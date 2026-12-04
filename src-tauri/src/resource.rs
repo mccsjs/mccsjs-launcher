@@ -3,6 +3,9 @@
 use crate::auth::{http_client, network_error};
 use crate::install::download::{download_file, DownloadTask};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::future::Future;
+use std::pin::Pin;
 use std::path::{Path, PathBuf};
 
 const API: &str = "https://api.modrinth.com/v2";
@@ -53,6 +56,13 @@ pub struct ResourceHit {
     pub downloads: u64,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResult {
+    pub hits: Vec<ResourceHit>,
+    pub total: u64,
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstalledResource {
@@ -60,7 +70,7 @@ pub struct InstalledResource {
     pub size: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct VersionFile {
     filename: String,
     url: String,
@@ -69,27 +79,50 @@ struct VersionFile {
     hashes: serde_json::Value,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
+struct Dependency {
+    version_id: Option<String>,
+    project_id: Option<String>,
+    dependency_type: String,
+}
+
+#[derive(Clone, Deserialize)]
 struct ProjectVersion {
     loaders: Vec<String>,
     game_versions: Vec<String>,
     files: Vec<VersionFile>,
+    #[serde(default)]
+    dependencies: Vec<Dependency>,
 }
 
 #[derive(Deserialize)]
 struct SearchResponse {
     hits: Vec<ResourceHit>,
+    #[serde(default)]
+    total_hits: u64,
 }
 
-pub async fn search(query: &str, kind: ResourceKind) -> Result<Vec<ResourceHit>, String> {
+pub async fn search(
+    query: &str,
+    kind: ResourceKind,
+    sort: &str,
+    offset: u32,
+) -> Result<SearchResult, String> {
     let facets = format!("[[\"project_type:{}\"]]", kind.project_type());
+    let order = if sort == "relevance" || sort == "updated" || sort == "created" {
+        sort
+    } else {
+        "downloads"
+    };
+
     let response = http_client()?
         .get(format!("{API}/search"))
         .query(&[
             ("query", query.trim()),
             ("facets", facets.as_str()),
             ("limit", "20"),
-            ("sort", "downloads"),
+            ("offset", &offset.to_string()),
+            ("sort", order),
         ])
         .send()
         .await
@@ -103,7 +136,10 @@ pub async fn search(query: &str, kind: ResourceKind) -> Result<Vec<ResourceHit>,
         .json()
         .await
         .map_err(|e| format!("搜索结果无法解析：{e}"))?;
-    Ok(body.hits)
+    Ok(SearchResult {
+        hits: body.hits,
+        total: body.total_hits,
+    })
 }
 
 fn loader_tags(loader: &str) -> Vec<&'static str> {
@@ -116,39 +152,39 @@ fn loader_tags(loader: &str) -> Vec<&'static str> {
     }
 }
 
-fn pick_file(versions: Vec<ProjectVersion>, version: &str, loader: &str) -> Result<VersionFile, String> {
+fn pick_file(
+    versions: &[ProjectVersion],
+    version: &str,
+    loader: &str,
+) -> Result<(usize, VersionFile), String> {
     let tags = loader_tags(loader);
-    let matched = versions.into_iter().find(|item| {
+    let index = versions.iter().position(|item| {
         let version_ok = item.game_versions.iter().any(|value| value == version);
-        let loader_ok = tags.is_empty() || tags.iter().any(|tag| item.loaders.iter().any(|value| value == tag));
+        let loader_ok =
+            tags.is_empty() || tags.iter().any(|tag| item.loaders.iter().any(|value| value == tag));
         version_ok && loader_ok
     });
 
-    let matched = matched.ok_or_else(|| {
-        if tags.is_empty() {
+    let Some(index) = index else {
+        return Err(if tags.is_empty() {
             format!("没有找到适配 {version} 的版本")
         } else {
             format!("没有找到适配 {version} 和 {loader} 的版本")
-        }
-    })?;
+        });
+    };
 
-    let mut files = matched.files;
-    if let Some(index) = files.iter().position(|file| file.primary) {
-        return Ok(files.remove(index));
+    let mut files = versions[index].files.clone();
+    if let Some(position) = files.iter().position(|file| file.primary) {
+        return Ok((index, files.remove(position)));
     }
     files
         .into_iter()
         .next()
+        .map(|file| (index, file))
         .ok_or_else(|| "这个版本没有可下载的文件".to_string())
 }
 
-pub async fn install(
-    game_directory: &Path,
-    project_id: &str,
-    kind: ResourceKind,
-    version: &str,
-    loader: &str,
-) -> Result<String, String> {
+async fn fetch_versions(project_id: &str) -> Result<Vec<ProjectVersion>, String> {
     let response = http_client()?
         .get(format!("{API}/project/{project_id}/version"))
         .query(&[("limit", "30")])
@@ -160,29 +196,114 @@ pub async fn install(
         return Err(format!("读取资源版本失败 HTTP {}", response.status().as_u16()));
     }
 
-    let versions: Vec<ProjectVersion> = response
+    response
         .json()
         .await
-        .map_err(|e| format!("资源版本无法解析：{e}"))?;
-    let file = pick_file(versions, version, loader)?;
+        .map_err(|e| format!("资源版本无法解析：{e}"))
+}
 
-    let folder = game_directory.join(kind.folder());
-    let target = folder.join(&file.filename);
+async fn fetch_version(version_id: &str) -> Result<ProjectVersion, String> {
+    let response = http_client()?
+        .get(format!("{API}/version/{version_id}"))
+        .send()
+        .await
+        .map_err(|e| network_error("读取依赖版本", e))?;
+
+    if !response.status().is_success() {
+        return Err(format!("读取依赖版本失败 HTTP {}", response.status().as_u16()));
+    }
+
+    response
+        .json()
+        .await
+        .map_err(|e| format!("依赖版本无法解析：{e}"))
+}
+
+async fn save_file(directory: &Path, file: VersionFile) -> Result<String, String> {
     let sha1 = file
         .hashes
         .get("sha1")
         .and_then(|value| value.as_str())
         .map(|value| value.to_string());
-
+    let name = file.filename.clone();
     download_file(DownloadTask {
         url: file.url,
-        path: target,
+        path: directory.join(&name),
         sha1,
         size: Some(file.size),
     })
     .await?;
+    Ok(name)
+}
 
-    Ok(file.filename)
+fn download_project<'a>(
+    directory: &'a Path,
+    project_id: &'a str,
+    version: &'a str,
+    loader: &'a str,
+    visited: &'a mut HashSet<String>,
+    names: &'a mut Vec<String>,
+) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+    Box::pin(async move {
+    if !visited.insert(project_id.to_string()) {
+        return Ok(());
+    }
+
+    let versions = fetch_versions(project_id).await?;
+    let (index, file) = pick_file(&versions, version, loader)?;
+    names.push(save_file(directory, file).await?);
+
+    // 只装必需依赖
+    let required: Vec<Dependency> = versions[index]
+        .dependencies
+        .iter()
+        .filter(|item| item.dependency_type == "required")
+        .cloned()
+        .collect();
+
+    for dependency in required {
+        if let Some(version_id) = dependency.version_id {
+            let detail = fetch_version(&version_id).await?;
+            let mut files = detail.files;
+            let primary = files.iter().position(|file| file.primary);
+            let file = if let Some(index) = primary {
+                Some(files.remove(index))
+            } else {
+                files.into_iter().next()
+            };
+            if let Some(file) = file {
+                names.push(save_file(directory, file).await?);
+            }
+        } else if let Some(id) = dependency.project_id {
+            download_project(directory, &id, version, loader, visited, names).await?;
+        }
+    }
+
+    Ok(())
+    })
+}
+
+pub async fn install(
+    game_directory: &Path,
+    project_id: &str,
+    kind: ResourceKind,
+    version: &str,
+    loader: &str,
+) -> Result<Vec<String>, String> {
+    let folder = game_directory.join(kind.folder());
+    std::fs::create_dir_all(&folder).map_err(|e| format!("无法创建资源目录：{e}"))?;
+    let mut visited = HashSet::new();
+    let mut names = Vec::new();
+    download_project(
+        &folder,
+        project_id,
+        version,
+        loader,
+        &mut visited,
+        &mut names,
+    )
+    .await?;
+    Ok(names)
 }
 
 pub fn installed(game_directory: &Path, kind: ResourceKind) -> Result<Vec<InstalledResource>, String> {

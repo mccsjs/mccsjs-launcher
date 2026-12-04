@@ -20,6 +20,11 @@
     downloads: number;
   };
 
+  type SearchResult = {
+    hits: ResourceHit[];
+    total: number;
+  };
+
   type InstalledResource = {
     name: string;
     size: number;
@@ -28,6 +33,9 @@
   let kind = $state<Kind>('mod');
   let keyword = $state('');
   let hits = $state<ResourceHit[]>([]);
+  let total = $state(0);
+  let offset = $state(0);
+  let sort = $state('downloads');
   let installed = $state<InstalledResource[]>([]);
   let busy = $state(false);
   let searched = $state(false);
@@ -71,13 +79,38 @@
     event.preventDefault();
     busy = true;
     searched = true;
+    hits = [];
     try {
-      hits = await invoke<ResourceHit[]>('search_resources', {
+      const result = await invoke<SearchResult>('search_resources', {
         query: keyword.trim(),
-        kind
+        kind,
+        sort,
+        offset: 0
       });
+      hits = result.hits;
+      total = result.total;
+      offset = result.hits.length;
     } catch (error) {
       hits = [];
+      showNotice(String(error));
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function loadMore() {
+    busy = true;
+    try {
+      const result = await invoke<SearchResult>('search_resources', {
+        query: keyword.trim(),
+        kind,
+        sort,
+        offset
+      });
+      hits = [...hits, ...result.hits];
+      total = result.total;
+      offset += result.hits.length;
+    } catch (error) {
       showNotice(String(error));
     } finally {
       busy = false;
@@ -91,12 +124,12 @@
     }
     busy = true;
     try {
-      const name = await invoke<string>('install_resource', {
+      const names = await invoke<string[]>('install_resource', {
         instanceId,
         projectId: hit.projectId,
         kind
       });
-      showNotice(`已安装 ${name}`);
+      showNotice(names.length > 1 ? `已安装 ${names.length} 个文件` : `已安装 ${names[0]}`);
       await loadInstalled();
     } catch (error) {
       showNotice(String(error));
@@ -154,7 +187,7 @@
         role="tab"
         aria-selected={kind === tab.value}
         class:active={kind === tab.value}
-        onclick={() => { kind = tab.value; hits = []; searched = false; }}
+        onclick={() => { kind = tab.value; hits = []; searched = false; offset = 0; total = 0; }}
       >{tab.label}</button>
     {/each}
   </div>
@@ -162,6 +195,12 @@
   <form class="resource-search" onsubmit={searchResources}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
     <input bind:value={keyword} placeholder="搜索资源名称" aria-label="搜索资源" spellcheck="false" />
+    <select aria-label="排序方式" bind:value={sort}>
+      <option value="downloads">下载量</option>
+      <option value="relevance">相关度</option>
+      <option value="updated">最近更新</option>
+      <option value="created">最新发布</option>
+    </select>
     <button type="submit" disabled={busy || !keyword.trim()}>{busy ? '搜索中…' : '搜索'}</button>
   </form>
 
@@ -185,6 +224,12 @@
         </article>
       {/each}
     </div>
+    {#if hits.length > 0}
+      <div class="resource-more">
+        <span>共 {total} 个结果 · 已显示 {hits.length}</span>
+        {#if hits.length < total}<button onclick={loadMore} disabled={busy}>加载更多</button>{/if}
+      </div>
+    {/if}
   {:else if searched}
     <div class="resource-empty">没有找到匹配的资源，换个关键词试试</div>
   {/if}
@@ -227,6 +272,7 @@
   .resource-search svg { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: #93a29a; stroke-width: 1.7; stroke-linecap: round; }
   .resource-search input { flex: 1; min-width: 0; height: 100%; color: #334339; background: transparent; border: 0; outline: 0; font-size: 12px; }
   .resource-search input::placeholder { color: #b4bdb6; }
+  .resource-search select { height: 30px; padding: 0 7px; color: #69796f; border: 1px solid #e2e8e2; border-radius: 6px; background: #fbfcfa; font-size: 10px; cursor: pointer; }
   .resource-search button { height: 30px; padding: 0 14px; color: #f7faf7; border: 1px solid #527b63; border-radius: 6px; background: #527b63; font-size: 11px; cursor: pointer; }
   .resource-search button:hover:enabled { background: #456f56; }
   .resource-search button:disabled { opacity: .5; cursor: not-allowed; }
@@ -241,6 +287,9 @@
   .card-install { align-self: center; padding: 5px 10px; color: #4f7460; border: 1px solid #d5e0d6; border-radius: 6px; background: #fff; font-size: 10px; cursor: pointer; }
   .card-install:hover:enabled { background: #f1f6f1; }
   .card-install:disabled { opacity: .5; cursor: not-allowed; }
+  .resource-more { display: flex; align-items: center; justify-content: space-between; padding: 2px 3px; color: #94a099; font-size: 10px; }
+  .resource-more button { padding: 6px 12px; color: #4f7460; border: 1px solid #d5e0d6; border-radius: 6px; background: #fff; font-size: 10px; cursor: pointer; }
+  .resource-more button:hover:enabled { background: #f1f6f1; }
   .resource-empty { padding: 22px; color: #8b9a90; border: 1px dashed #dce5dc; border-radius: 9px; background: #fafcf9; font-size: 11px; text-align: center; }
   .installed-section { margin-top: 6px; }
   .installed-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 9px; }

@@ -758,8 +758,16 @@ fn instance_for(id: &str, state: &LauncherState) -> Result<Instance, String> {
 pub async fn search_resources(
     query: String,
     kind: String,
-) -> Result<Vec<resource::ResourceHit>, String> {
-    resource::search(&query, ResourceKind::from_str(&kind)).await
+    sort: Option<String>,
+    offset: Option<u32>,
+) -> Result<resource::SearchResult, String> {
+    resource::search(
+        &query,
+        ResourceKind::from_str(&kind),
+        sort.as_deref().unwrap_or("downloads"),
+        offset.unwrap_or(0),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -768,7 +776,7 @@ pub async fn install_resource(
     project_id: String,
     kind: String,
     state: State<'_, LauncherState>,
-) -> Result<String, String> {
+) -> Result<Vec<String>, String> {
     let instance = instance_for(&instance_id, &state)?;
     let directory = PathBuf::from(&instance.game_directory);
     let category = ResourceKind::from_str(&kind);
