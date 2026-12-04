@@ -1,6 +1,7 @@
 //! 命令层
 
 use crate::auth::{callback, microsoft, offline, yggdrasil, AuthOutcome};
+use crate::curseforge;
 use crate::install;
 use crate::install::manifest::VersionSummary;
 use crate::resource::{self, ResourceKind};
@@ -809,6 +810,46 @@ pub fn remove_resource(
 ) -> Result<(), String> {
     let instance = instance_for(&instance_id, &state)?;
     resource::remove(&PathBuf::from(&instance.game_directory), ResourceKind::from_str(&kind), &name)
+}
+
+#[tauri::command]
+pub fn set_curseforge_key(key: String) -> Result<(), String> {
+    curseforge::save_key(&key)
+}
+
+#[tauri::command]
+pub fn has_curseforge_key() -> bool {
+    curseforge::has_key()
+}
+
+#[tauri::command]
+pub async fn search_curseforge(
+    query: String,
+    kind: String,
+    offset: Option<u32>,
+) -> Result<curseforge::SearchResult, String> {
+    let key = curseforge::configured_key().ok_or_else(|| "还没有配置 CurseForge API Key".to_string())?;
+    curseforge::search(&key, &query, ResourceKind::from_str(&kind), offset.unwrap_or(0)).await
+}
+
+#[tauri::command]
+pub async fn install_curseforge(
+    instance_id: String,
+    project_id: u32,
+    kind: String,
+    state: State<'_, LauncherState>,
+) -> Result<Vec<String>, String> {
+    let key = curseforge::configured_key().ok_or_else(|| "还没有配置 CurseForge API Key".to_string())?;
+    let instance = instance_for(&instance_id, &state)?;
+    curseforge::install(
+        &key,
+        &PathBuf::from(&instance.game_directory),
+        project_id,
+        ResourceKind::from_str(&kind),
+        &instance.version,
+        &instance.loader,
+    )
+    .await
 }
 
 /// 校正账户状态

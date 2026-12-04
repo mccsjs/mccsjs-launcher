@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
 
   type Props = {
@@ -25,11 +26,27 @@
     total: number;
   };
 
+  type CfHit = {
+    id: number;
+    name: string;
+    summary: string;
+    thumbnailUrl: string | null;
+    downloadCount: number;
+  };
+
+  type CfResult = {
+    hits: CfHit[];
+    total: number;
+  };
+
   type InstalledResource = {
     name: string;
     size: number;
   };
 
+  let source = $state<'modrinth' | 'curseforge'>('modrinth');
+  let hasKey = $state(false);
+  let keyDraft = $state('');
   let kind = $state<Kind>('mod');
   let keyword = $state('');
   let hits = $state<ResourceHit[]>([]);
@@ -47,6 +64,34 @@
     { value: 'resourcepack', label: '材质包' },
     { value: 'shader', label: '光影' }
   ];
+
+  onMount(async () => {
+    try {
+      hasKey = await invoke<boolean>('has_curseforge_key');
+    } catch {
+      hasKey = false;
+    }
+  });
+
+  async function saveKey(event: SubmitEvent) {
+    event.preventDefault();
+    try {
+      await invoke('set_curseforge_key', { key: keyDraft });
+      hasKey = true;
+      keyDraft = '';
+      showNotice('API Key 已保存到系统凭据库');
+    } catch (error) {
+      showNotice(String(error));
+    }
+  }
+
+  function switchSource(next: 'modrinth' | 'curseforge') {
+    source = next;
+    hits = [];
+    offset = 0;
+    total = 0;
+    searched = false;
+  }
 
   function showNotice(message: string) {
     notice = message;
@@ -81,15 +126,32 @@
     searched = true;
     hits = [];
     try {
-      const result = await invoke<SearchResult>('search_resources', {
-        query: keyword.trim(),
-        kind,
-        sort,
-        offset: 0
-      });
-      hits = result.hits;
-      total = result.total;
-      offset = result.hits.length;
+      if (source === 'curseforge') {
+        const result = await invoke<CfResult>('search_curseforge', {
+          query: keyword.trim(),
+          kind,
+          offset: 0
+        });
+        hits = result.hits.map((item) => ({
+          projectId: String(item.id),
+          slug: '',
+          title: item.name,
+          description: item.summary,
+          iconUrl: item.thumbnailUrl,
+          downloads: item.downloadCount
+        }));
+        total = result.total;
+      } else {
+        const result = await invoke<SearchResult>('search_resources', {
+          query: keyword.trim(),
+          kind,
+          sort,
+          offset: 0
+        });
+        hits = result.hits;
+        total = result.total;
+      }
+      offset = hits.length;
     } catch (error) {
       hits = [];
       showNotice(String(error));
@@ -101,15 +163,35 @@
   async function loadMore() {
     busy = true;
     try {
-      const result = await invoke<SearchResult>('search_resources', {
-        query: keyword.trim(),
-        kind,
-        sort,
-        offset
-      });
-      hits = [...hits, ...result.hits];
-      total = result.total;
-      offset += result.hits.length;
+      if (source === 'curseforge') {
+        const result = await invoke<CfResult>('search_curseforge', {
+          query: keyword.trim(),
+          kind,
+          offset
+        });
+        hits = [
+          ...hits,
+          ...result.hits.map((item) => ({
+            projectId: String(item.id),
+            slug: '',
+            title: item.name,
+            description: item.summary,
+            iconUrl: item.thumbnailUrl,
+            downloads: item.downloadCount
+          }))
+        ];
+        total = result.total;
+      } else {
+        const result = await invoke<SearchResult>('search_resources', {
+          query: keyword.trim(),
+          kind,
+          sort,
+          offset
+        });
+        hits = [...hits, ...result.hits];
+        total = result.total;
+      }
+      offset = hits.length;
     } catch (error) {
       showNotice(String(error));
     } finally {
@@ -124,11 +206,17 @@
     }
     busy = true;
     try {
-      const names = await invoke<string[]>('install_resource', {
-        instanceId,
-        projectId: hit.projectId,
-        kind
-      });
+      const names = source === 'curseforge'
+        ? await invoke<string[]>('install_curseforge', {
+            instanceId,
+            projectId: Number(hit.projectId),
+            kind
+          })
+        : await invoke<string[]>('install_resource', {
+            instanceId,
+            projectId: hit.projectId,
+            kind
+          });
       showNotice(names.length > 1 ? `已安装 ${names.length} 个文件` : `已安装 ${names[0]}`);
       await loadInstalled();
     } catch (error) {
@@ -181,6 +269,20 @@
     </div>
   {/if}
 
+  <div class="source-tabs" role="tablist" aria-label="资源来源">
+    <button role="tab" aria-selected={source === 'modrinth'} class:active={source === 'modrinth'} onclick={() => switchSource('modrinth')}>Modrinth</button>
+    <button role="tab" aria-selected={source === 'curseforge'} class:active={source === 'curseforge'} onclick={() => switchSource('curseforge')}>CurseForge</button>
+  </div>
+
+  {#if source === 'curseforge' && !hasKey}
+    <form class="key-form" onsubmit={saveKey}>
+      <label for="cf-key">CurseForge API Key</label>
+      <input id="cf-key" type="password" bind:value={keyDraft} placeholder="填你自己申请的 API Key" spellcheck="false" />
+      <button type="submit" disabled={!keyDraft.trim()}>保存</button>
+      <small>只写入系统凭据库，不进配置文件</small>
+    </form>
+  {/if}
+
   <div class="resource-tabs" role="tablist" aria-label="资源类型">
     {#each tabs as tab (tab.value)}
       <button
@@ -195,12 +297,12 @@
   <form class="resource-search" onsubmit={searchResources}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
     <input bind:value={keyword} placeholder="搜索资源名称" aria-label="搜索资源" spellcheck="false" />
-    <select aria-label="排序方式" bind:value={sort}>
+    {#if source === 'modrinth'}<select aria-label="排序方式" bind:value={sort}>
       <option value="downloads">下载量</option>
       <option value="relevance">相关度</option>
       <option value="updated">最近更新</option>
       <option value="created">最新发布</option>
-    </select>
+    </select>{/if}
     <button type="submit" disabled={busy || !keyword.trim()}>{busy ? '搜索中…' : '搜索'}</button>
   </form>
 
@@ -218,7 +320,7 @@
           <div class="card-body">
             <b title={hit.title}>{hit.title}</b>
             <p>{hit.description || '暂无介绍'}</p>
-            <div class="card-meta"><span>↓ {formatDownloads(hit.downloads)}</span><span>Modrinth</span></div>
+            <div class="card-meta"><span>↓ {formatDownloads(hit.downloads)}</span><span>{source === 'modrinth' ? 'Modrinth' : 'CurseForge'}</span></div>
           </div>
           <button class="card-install" disabled={busy || !instanceId} onclick={() => installResource(hit)}>安装</button>
         </article>
@@ -265,6 +367,14 @@
   .resource-context { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 7px 11px; color: #6e8075; border: 1px solid #dfe8df; border-radius: 6px; background: #f8faf7; font-size: 11px; }
   .resource-context b { color: #40584a; }
   .context-dot { width: 6px; height: 6px; background: #78a787; border-radius: 50%; }
+  .source-tabs { display: flex; width: fit-content; gap: 18px; border-bottom: 1px solid #e4eae4; }
+  .source-tabs button { padding: 0 2px 9px; color: #8b9a90; background: transparent; border: 0; border-bottom: 2px solid transparent; font-size: 11px; cursor: pointer; }
+  .source-tabs button.active { color: #3f6851; border-bottom-color: #5d8c72; font-weight: 650; }
+  .key-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 13px; border: 1px solid #e4eae4; border-radius: 9px; background: #fbfcfa; }
+  .key-form label { grid-column: 1 / -1; color: #607066; font-size: 11px; font-weight: 600; }
+  .key-form input { width: 100%; height: 38px; padding: 0 11px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
+  .key-form button { height: 38px; padding: 0 15px; color: #fff; border: 1px solid #527b63; border-radius: 6px; background: #527b63; font-size: 11px; cursor: pointer; }
+  .key-form small { grid-column: 1 / -1; color: #9aa79f; font-size: 10px; }
   .resource-tabs { display: flex; width: fit-content; gap: 3px; padding: 3px; border: 1px solid #e6ebe6; border-radius: 8px; background: #f5f8f4; }
   .resource-tabs button { min-width: 84px; height: 30px; color: #7b8a81; background: transparent; border: 0; border-radius: 6px; font-size: 11px; cursor: pointer; }
   .resource-tabs button.active { color: #35563f; background: #fff; box-shadow: 0 1px 3px rgba(40,60,45,.09); font-weight: 620; }

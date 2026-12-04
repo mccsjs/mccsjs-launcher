@@ -2,6 +2,7 @@
 
 mod auth;
 mod commands;
+mod curseforge;
 mod install;
 mod resource;
 mod model;
@@ -62,7 +63,11 @@ pub fn run() {
             commands::search_resources,
             commands::install_resource,
             commands::list_installed_resources,
-            commands::remove_resource
+            commands::remove_resource,
+            commands::set_curseforge_key,
+            commands::has_curseforge_key,
+            commands::search_curseforge,
+            commands::install_curseforge
         ])
         .run(tauri::generate_context!())
         .expect("mccsjs Launcher 启动失败");
