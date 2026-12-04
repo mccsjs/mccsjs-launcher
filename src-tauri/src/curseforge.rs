@@ -154,6 +154,8 @@ pub async fn search(
             ("index", offset.to_string()),
             ("pageSize", "20".to_string()),
             ("searchFilter", query.trim().to_string()),
+            ("sortField", "4".to_string()),
+            ("sortOrder", "desc".to_string()),
         ])
         .query(&version.filter(|v| !v.is_empty()).map(|v| vec![("gameVersion", v)]).unwrap_or_default())
         .send()

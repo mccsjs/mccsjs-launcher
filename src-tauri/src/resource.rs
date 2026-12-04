@@ -124,9 +124,9 @@ pub async fn search(
     version: Option<&str>,
     loader: Option<&str>,
 ) -> Result<SearchResult, String> {
-    let mut groups = vec![format!("[[\"project_type:{}\"]]", kind.project_type())];
+    let mut groups = vec![format!("[\"project_type:{}\"]", kind.project_type())];
     if let Some(value) = version.filter(|v| !v.is_empty()) {
-        groups.push(format!("[[\"versions:{}\"]]", value));
+        groups.push(format!("[\"versions:{}\"]", value));
     }
     if let Some(value) = loader.filter(|v| !v.is_empty() && *v != "原版") {
         let tag = match value {
@@ -137,7 +137,7 @@ pub async fn search(
             _ => "",
         };
         if !tag.is_empty() {
-            groups.push(format!("[[\"categories:{}\"]]", tag));
+            groups.push(format!("[\"categories:{}\"]", tag));
         }
     }
     let facets = format!("[{}]", groups.join(","));

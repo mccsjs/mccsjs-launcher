@@ -379,6 +379,7 @@
     </div>
   </div>
 
+  {#if !targetId}<div class="warning">还没有实例，先到实例库创建一个，才能安装资源</div>{/if}
   {#if warning}<div class="warning">{warning}</div>{/if}
 
   {#if firstLoad}
@@ -515,9 +516,10 @@
   .install-btn:hover:enabled { background: #456f56; }
   .install-btn.done { color: #50745c; border-color: #d5e0d6; background: #eef5ef; }
   .install-btn:disabled { opacity: .5; cursor: not-allowed; }
-  .result-grid.list .result-card { grid-template-columns: 40px 1fr 190px auto; align-items: center; }
+  .result-grid.list .result-card { grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+  .result-grid.list .card-top { min-width: 0; }
   .result-grid.list .card-desc, .result-grid.list .card-tags { display: none; }
-  .result-grid.list .card-foot { padding: 0; border: 0; }
+  .result-grid.list .card-foot { padding: 0; border: 0; gap: 14px; }
   .skeleton-card { display: grid; gap: 9px; padding: 14px; border: 1px solid #e8ede8; border-radius: 10px; background: #fbfcfa; }
   .skeleton-card span, .skeleton-card i { display: block; height: 10px; border-radius: 4px; background: linear-gradient(90deg,#eef2ee,#f7f9f6,#eef2ee); animation: pulse 1.2s ease infinite; }
   .skeleton-card span { width: 40px; height: 40px; border-radius: 8px; }
