@@ -68,6 +68,8 @@ pub struct ResourceHit {
     pub date_modified: String,
     #[serde(default)]
     pub categories: Vec<String>,
+    #[serde(default)]
+    pub gallery: Vec<String>,
 }
 
 #[derive(Serialize)]

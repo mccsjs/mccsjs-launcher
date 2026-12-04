@@ -3,7 +3,7 @@
   import { invoke } from '@tauri-apps/api/core';
 
   type Props = {
-    instances: { id: string; name: string; version: string; loader: string }[];
+    instances: { id: string; name: string; version: string; loader: string; color: string }[];
     instanceId: string | null;
   };
 
@@ -23,19 +23,34 @@
     categories: string[];
     downloads: number;
     updated: string;
+    gallery: string[];
   };
 
   type SearchResult = { hits: any[]; total: number };
 
-  const kinds: { value: Kind; label: string; icon: string }[] = [
-    { value: 'mod', label: '模组', icon: '▦' },
-    { value: 'resourcepack', label: '资源包', icon: '◈' },
-    { value: 'shader', label: '光影', icon: '✧' },
-    { value: 'world', label: '地图', icon: '◇' },
-    { value: 'datapack', label: '数据包', icon: '▤' }
+  const kinds: { value: Kind; label: string; icon: string; placeholder: string }[] = [
+    { value: 'mod', label: '模组', icon: '▦', placeholder: '搜索模组' },
+    { value: 'resourcepack', label: '资源包', icon: '◈', placeholder: '搜索资源包' },
+    { value: 'shader', label: '光影', icon: '✧', placeholder: '搜索光影' },
+    { value: 'world', label: '地图', icon: '◇', placeholder: '搜索地图' },
+    { value: 'datapack', label: '数据包', icon: '▤', placeholder: '搜索数据包' }
   ];
 
   const loaders = ['原版', 'Fabric', 'Forge', 'NeoForge', 'Quilt'];
+
+  // 自整理的常见项目中文名 只做展示映射
+  const displayNames: Record<string, string> = {
+    sodium: '钠',
+    iris: 'Iris 光影',
+    create: '机械动力',
+    waystones: '传送石碑',
+    jei: '物品管理器',
+    jade: 'Jade',
+    geckolib: 'GeckoLib',
+    fabricapi: 'Fabric API',
+    rei: 'REI 物品查看器',
+    journeymap: '小地图'
+  };
 
   let kind = $state<Kind>('mod');
   let source = $state<Source>('all');
@@ -44,7 +59,6 @@
   let version = $state('');
   let loader = $state('原版');
   let hideInstalled = $state(false);
-  let favoriteOnly = $state(false);
   let hits = $state<Hit[]>([]);
   let total = $state(0);
   let offset = $state(0);
@@ -59,6 +73,7 @@
   let view = $state<'grid' | 'list'>('grid');
   let filterOpen = $state(false);
   let favorites = $state<Hit[]>([]);
+  let favoriteOnly = $state(false);
   let installed = $state<string[]>([]);
   let detail = $state<Hit | null>(null);
   let detailVersions = $state<string[]>([]);
@@ -66,10 +81,18 @@
   let sentinel: HTMLDivElement | null = $state(null);
   let observer: IntersectionObserver | undefined;
 
+  const currentInstance = $derived(instances.find((item) => item.id === targetId));
+  const hasFilter = $derived(version.trim() !== '' || loader !== '原版' || hideInstalled || sort !== 'downloads');
+
   function showNotice(message: string) {
     notice = message;
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => (notice = ''), 2800);
+  }
+
+  function displayName(hit: Hit) {
+    const key = hit.title.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return displayNames[key] || '';
   }
 
   function normalize(hit: any, from: 'modrinth' | 'curseforge'): Hit {
@@ -84,7 +107,8 @@
         iconUrl: hit.icon_url || null,
         categories: hit.categories || [],
         downloads: hit.downloads || 0,
-        updated: hit.date_modified || ''
+        updated: hit.date_modified || '',
+        gallery: hit.gallery || []
       };
     }
     return {
@@ -97,7 +121,8 @@
       iconUrl: hit.thumbnail_url || null,
       categories: (hit.categories || []).map((c: any) => c.name).filter(Boolean),
       downloads: hit.download_count || 0,
-      updated: hit.date_modified || ''
+      updated: hit.date_modified || '',
+      gallery: []
     };
   }
 
@@ -111,23 +136,15 @@
     });
   }
 
-  async function fetchSource(from: 'modrinth' | 'curseforge', start: number): Promise<{ items: Hit[]; total: number }> {
+  async function fetchSource(from: 'modrinth' | 'curseforge', start: number) {
     if (from === 'modrinth') {
       const result = await invoke<SearchResult>('search_resources', {
-        query: keyword.trim(),
-        kind,
-        sort,
-        offset: start,
-        version,
-        loader
+        query: keyword.trim(), kind, sort, offset: start, version, loader
       });
       return { items: result.hits.map((hit) => normalize(hit, 'modrinth')), total: result.total };
     }
     const result = await invoke<SearchResult>('search_curseforge', {
-      query: keyword.trim(),
-      kind,
-      offset: start,
-      version
+      query: keyword.trim(), kind, offset: start, version
     });
     return { items: result.hits.map((hit) => normalize(hit, 'curseforge')), total: result.total };
   }
@@ -150,9 +167,7 @@
           fetchSource('modrinth', reset ? 0 : mrOffset),
           fetchSource('curseforge', reset ? 0 : cfOffset)
         ]);
-        if (results[1].status === 'rejected') {
-          warning = 'CurseForge 暂时不可用，只显示 Modrinth 结果';
-        }
+        if (results[1].status === 'rejected') warning = 'CurseForge 暂时不可用，只显示 Modrinth 结果';
         const mr = results[0].status === 'fulfilled' ? results[0].value : { items: [], total: 0 };
         const cf = results[1].status === 'fulfilled' ? results[1].value : { items: [], total: 0 };
         next = [...mr.items, ...cf.items].sort((a, b) => b.downloads - a.downloads);
@@ -167,9 +182,7 @@
         total = result.total;
       }
       next = dedupe(next);
-      if (hideInstalled) {
-        next = next.filter((item) => !installed.some((name) => item.title.toLowerCase().includes(name)));
-      }
+      if (hideInstalled) next = next.filter((item) => !installed.some((name) => item.title.toLowerCase().includes(name)));
       hits = reset ? next : [...hits, ...next];
       firstLoad = false;
     } catch (error) {
@@ -201,10 +214,7 @@
       return;
     }
     try {
-      const items = await invoke<{ name: string }[]>('list_installed_resources', {
-        instanceId: targetId,
-        kind
-      });
+      const items = await invoke<{ name: string }[]>('list_installed_resources', { instanceId: targetId, kind });
       installed = items.map((item) => item.name.toLowerCase());
     } catch {
       installed = [];
@@ -258,16 +268,8 @@
     }
     try {
       const names = hit.source === 'curseforge'
-        ? await invoke<string[]>('install_curseforge', {
-            instanceId: targetId,
-            projectId: Number(hit.id),
-            kind
-          })
-        : await invoke<string[]>('install_resource', {
-            instanceId: targetId,
-            projectId: hit.id,
-            kind
-          });
+        ? await invoke<string[]>('install_curseforge', { instanceId: targetId, projectId: Number(hit.id), kind })
+        : await invoke<string[]>('install_resource', { instanceId: targetId, projectId: hit.id, kind });
       showNotice(names.length > 1 ? `已安装 ${names.length} 个文件` : `已安装 ${names[0]}`);
       await loadInstalled();
     } catch (error) {
@@ -279,10 +281,7 @@
     detail = hit;
     detailVersions = [];
     try {
-      detailVersions = await invoke<string[]>('resource_versions', {
-        source: hit.source,
-        projectId: hit.id
-      });
+      detailVersions = await invoke<string[]>('resource_versions', { source: hit.source, projectId: hit.id });
     } catch {
       detailVersions = [];
     }
@@ -307,6 +306,14 @@
     if (value >= 10000) return `${(value / 10000).toFixed(1)} 万`;
     return String(value);
   }
+
+  function resetFilters() {
+    sort = 'downloads';
+    version = '';
+    loader = '原版';
+    hideInstalled = false;
+    resetAndLoad();
+  }
 </script>
 
 <div class="discover">
@@ -315,14 +322,20 @@
       <p class="eyebrow"><span></span>资源发现</p>
       <h1>发现内容</h1>
     </div>
-    <div class="target-picker">
-      <span>装到</span>
-      <select bind:value={targetId}>
-        {#each instances as instance (instance.id)}
-          <option value={instance.id}>{instance.name} · {instance.version}</option>
-        {/each}
-        {#if instances.length === 0}<option value={null}>暂无实例</option>{/if}
-      </select>
+    <div class="head-actions">
+      <button class:fav={favoriteOnly} class="fav-link" onclick={() => { favoriteOnly = !favoriteOnly; hits = favorites; total = favorites.length; firstLoad = false; }}>
+        <span>♡</span> 收藏夹
+      </button>
+      <div class="target-picker">
+        {#if currentInstance}<span class="target-avatar" style={`--swatch:${currentInstance.color}`}></span>{/if}
+        <span>装到</span>
+        <select bind:value={targetId}>
+          {#each instances as instance (instance.id)}
+            <option value={instance.id}>{instance.name} · {instance.version}</option>
+          {/each}
+          {#if instances.length === 0}<option value={null}>暂无实例</option>{/if}
+        </select>
+      </div>
     </div>
   </header>
 
@@ -346,7 +359,7 @@
 
     <form class="search-box" onsubmit={(event) => { event.preventDefault(); resetAndLoad(); }}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-      <input bind:value={keyword} oninput={scheduleSearch} placeholder={`搜索${kinds.find((item) => item.value === kind)?.label}`} aria-label="搜索资源" spellcheck="false" />
+      <input bind:value={keyword} oninput={scheduleSearch} placeholder={kinds.find((item) => item.value === kind)?.placeholder} aria-label="搜索资源" spellcheck="false" />
     </form>
 
     <div class="tool-actions">
@@ -368,7 +381,7 @@
               {#each loaders as item}<option value={item}>{item}</option>{/each}
             </select>
             <label class="check"><input type="checkbox" bind:checked={hideInstalled} onchange={resetAndLoad} /> 隐藏已安装</label>
-            <button class="filter-reset" onclick={() => { sort = 'downloads'; version = ''; loader = '原版'; hideInstalled = false; resetAndLoad(); }}>恢复默认</button>
+            <button class="filter-reset" onclick={resetFilters}>恢复默认</button>
           </div>
         {/if}
       </div>
@@ -379,20 +392,26 @@
     </div>
   </div>
 
+  {#if hasFilter && !favoriteOnly}
+    <div class="active-filters">
+      <span class="filter-lock">▣</span>
+      只显示适用于 Minecraft {version || '全部版本'} · {loader === '原版' ? '不限加载器' : loader} 的资源
+      <button onclick={resetFilters}>解除筛选</button>
+    </div>
+  {/if}
+
   {#if !targetId}<div class="warning">还没有实例，先到实例库创建一个，才能安装资源</div>{/if}
   {#if warning}<div class="warning">{warning}</div>{/if}
 
   {#if firstLoad}
     <div class:list={view === 'list'} class="skeleton-grid">
-      {#each Array(6) as _}
-        <div class="skeleton-card"><span></span><i></i><i></i><i></i></div>
-      {/each}
+      {#each Array(6) as _}<div class="skeleton-card"><span></span><i></i><i></i><i></i></div>{/each}
     </div>
   {:else if hits.length === 0}
     <div class="empty">
       <div class="empty-icon">◇</div>
-      <b>没有找到内容</b>
-      <p>换个关键词，或者调整筛选条件</p>
+      <b>{favoriteOnly ? '收藏夹是空的' : '没有找到内容'}</b>
+      <p>{favoriteOnly ? '点卡片上的心形就能收藏' : '换个关键词，或者调整筛选条件'}</p>
     </div>
   {:else}
     <div class:list={view === 'list'} class="result-grid">
@@ -403,10 +422,14 @@
               {#if hit.iconUrl}<img src={hit.iconUrl} alt="" loading="lazy" />{:else}<span>{hit.title.slice(0, 1).toUpperCase()}</span>{/if}
             </button>
             <div class="card-title">
-              <button class="title-link" onclick={() => openDetail(hit)}>{hit.title}</button>
-              <small>{hit.author || '未知作者'} · {hit.source === 'modrinth' ? 'Modrinth' : 'CurseForge'}</small>
+              <button class="title-link" onclick={() => openDetail(hit)}>
+                {#if displayName(hit)}<b>{displayName(hit)}</b><em>{hit.title}</em>{:else}<b>{hit.title}</b>{/if}
+              </button>
+              <small>{hit.author || '未知作者'} · <span class="source-mark">{hit.source === 'modrinth' ? 'Modrinth' : 'CurseForge'}</span></small>
             </div>
-            <button class:fav={favorites.some((item) => item.key === hit.key)} class="heart" aria-label="收藏" onclick={() => toggleFavorite(hit)}>♡</button>
+            <div class="card-menu">
+              <button class:fav={favorites.some((item) => item.key === hit.key)} class="heart" aria-label="收藏" onclick={() => toggleFavorite(hit)}>♡</button>
+            </div>
           </div>
           <p class="card-desc">{hit.description || '暂无介绍'}</p>
           <div class="card-tags">
@@ -416,7 +439,7 @@
           <div class="card-foot">
             <span class="metrics">↓ {formatDownloads(hit.downloads)} · {relativeTime(hit.updated)}</span>
             <button class:done={isInstalled(hit)} class="install-btn" onclick={() => installHit(hit)} disabled={!targetId}>
-              {isInstalled(hit) ? '已安装' : '安装'}
+              {isInstalled(hit) ? '✓ 已安装' : '↓ 安装'}
             </button>
           </div>
         </article>
@@ -434,15 +457,22 @@
         <div class="detail-head">
           {#if detail.iconUrl}<img src={detail.iconUrl} alt="" />{:else}<span>{detail.title.slice(0, 1).toUpperCase()}</span>{/if}
           <div>
-            <h2>{detail.title}</h2>
+            <h2>{displayName(detail) || detail.title}</h2>
             <p>{detail.author} · {detail.source === 'modrinth' ? 'Modrinth' : 'CurseForge'}</p>
           </div>
+          <button class:fav={favorites.some((item) => item.key === detail!.key)} class="detail-heart" onclick={() => toggleFavorite(detail!)}>♡</button>
         </div>
+        {#if detail.gallery.length > 0}
+          <div class="gallery">
+            {#each detail.gallery.slice(0, 4) as image}<img src={image} alt="" loading="lazy" />{/each}
+          </div>
+        {/if}
         <p class="detail-desc">{detail.description || '暂无介绍'}</p>
         <div class="detail-tags">{#each detail.categories as tag}<span>{tag}</span>{/each}</div>
         <div class="detail-stats">
           <span>下载 {formatDownloads(detail.downloads)}</span>
           <span>更新 {relativeTime(detail.updated)}</span>
+          <span>目标 {currentInstance?.version ?? '未选实例'}</span>
         </div>
         <h3>可用版本</h3>
         <div class="version-list">
@@ -466,8 +496,13 @@
   .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: #688174; font-size: 11px; font-weight: 650; }
   .eyebrow span { width: 17px; height: 1px; background: #82a28f; }
   .discover-head h1 { margin: 0; color: #2b3932; font-size: clamp(26px, 3vw, 34px); font-weight: 680; letter-spacing: -.05em; }
-  .target-picker { display: flex; align-items: center; gap: 8px; color: #8b9a90; font-size: 11px; }
-  .target-picker select { height: 32px; padding: 0 9px; color: #43584a; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
+  .head-actions { display: flex; align-items: center; gap: 16px; }
+  .fav-link { display: flex; align-items: center; gap: 5px; color: #84938a; background: none; border: 0; font-size: 11px; cursor: pointer; }
+  .fav-link span { font-size: 14px; }
+  .fav-link.fav { color: #b86855; }
+  .target-picker { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 6px 0 8px; color: #8b9a90; border: 1px solid #dfe6df; border-radius: 18px; background: #fff; font-size: 11px; }
+  .target-avatar { width: 20px; height: 20px; border: 1px solid #d9e3d9; border-radius: 50%; background: var(--swatch, #91a08d); }
+  .target-picker select { max-width: 160px; color: #43584a; border: 0; background: transparent; font-size: 11px; outline: 0; }
   .kind-tabs { display: flex; gap: 4px; padding-bottom: 9px; overflow-x: auto; border-bottom: 1px solid var(--line); }
   .kind-tabs button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; color: #7d8c83; white-space: nowrap; background: transparent; border: 0; border-radius: 7px; font-size: 12px; cursor: pointer; }
   .kind-tabs button:hover { color: #42624e; background: #f1f5f1; }
@@ -493,36 +528,42 @@
   .view-switch { display: flex; gap: 2px; }
   .view-switch button { width: 34px; padding: 0; font-size: 14px; }
   .view-switch button.active { color: #3d604b; border-color: #b8cbb9; background: #f2f7f1; }
+  .active-filters { display: flex; align-items: center; gap: 7px; width: fit-content; padding: 7px 11px; color: #708174; border: 1px solid #dce7dc; border-radius: 16px; background: #f4f8f3; font-size: 10px; }
+  .filter-lock { color: #7d9a84; }
+  .active-filters button { color: #4c7c60; background: none; border: 0; font-size: 10px; text-decoration: underline; cursor: pointer; }
   .warning { padding: 9px 12px; color: #8d6a41; border: 1px solid #ecdfc9; border-radius: 7px; background: #faf5ea; font-size: 11px; }
   .result-grid, .skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 12px; }
   .result-grid.list, .skeleton-grid.list { grid-template-columns: 1fr; }
-  .result-card { display: grid; gap: 10px; padding: 14px; border: 1px solid #e2e9e2; border-radius: 10px; background: #fbfcfa; transition: border-color .15s ease, box-shadow .15s ease; }
+  .result-card { display: grid; gap: 10px; padding: 15px; border: 1px solid #e4eae4; border-radius: 12px; background: #fff; transition: border-color .15s ease, box-shadow .15s ease; }
   .result-card:hover { border-color: #c9d9cb; box-shadow: 0 5px 18px rgba(45,64,49,.06); }
-  .card-top { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; }
-  .card-icon { display: grid; width: 40px; height: 40px; overflow: hidden; place-items: center; color: #4d755e; background: #e9f1e9; border: 0; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .card-top { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; }
+  .card-icon { display: grid; width: 44px; height: 44px; overflow: hidden; place-items: center; color: #fff; background: linear-gradient(135deg,#7ba3c4,#5b7fa6); border: 0; border-radius: 10px; font-size: 17px; font-weight: 700; cursor: pointer; }
   .card-icon img { width: 100%; height: 100%; object-fit: cover; }
   .card-title { min-width: 0; }
-  .title-link { display: block; overflow: hidden; max-width: 100%; padding: 0; color: #304136; text-align: left; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; font-size: 13px; font-weight: 660; cursor: pointer; }
-  .title-link:hover { color: #4a7a5e; }
-  .card-title small { display: block; overflow: hidden; margin-top: 3px; color: #98a59c; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-  .heart { color: #aab5ac; background: none; border: 0; font-size: 17px; cursor: pointer; }
+  .title-link { display: block; overflow: hidden; width: 100%; padding: 0; text-align: left; background: none; border: 0; cursor: pointer; }
+  .title-link b { display: block; overflow: hidden; color: #2e3f35; font-size: 13px; font-weight: 660; text-overflow: ellipsis; white-space: nowrap; }
+  .title-link em { display: block; overflow: hidden; margin-top: 1px; color: #93a099; font-size: 9px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+  .card-title small { display: block; overflow: hidden; margin-top: 3px; color: #9aa79f; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .source-mark { color: #7d9a84; }
+  .card-menu { display: flex; align-items: center; gap: 2px; }
+  .heart { color: #b3bdb4; background: none; border: 0; font-size: 17px; cursor: pointer; }
   .heart.fav { color: #c9755f; }
-  .card-desc { display: -webkit-box; overflow: hidden; min-height: 34px; margin: 0; color: #849289; font-size: 11px; line-height: 1.55; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+  .card-desc { overflow: hidden; margin: 0; color: #7f8d84; font-size: 11px; line-height: 1.6; text-overflow: ellipsis; white-space: nowrap; }
   .card-tags { display: flex; gap: 5px; flex-wrap: wrap; }
-  .card-tags span { padding: 3px 7px; color: #69806f; border: 1px solid #e0e9e0; border-radius: 4px; background: #f5f8f4; font-size: 9px; }
-  .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 9px; border-top: 1px solid #edf1ed; }
-  .metrics { color: #98a59c; font-size: 10px; }
-  .install-btn { min-width: 62px; height: 28px; padding: 0 11px; color: #f7faf7; border: 1px solid #527b63; border-radius: 6px; background: #527b63; font-size: 11px; cursor: pointer; }
-  .install-btn:hover:enabled { background: #456f56; }
-  .install-btn.done { color: #50745c; border-color: #d5e0d6; background: #eef5ef; }
+  .card-tags span { padding: 3px 7px; color: #6d8273; border: 1px solid #e2eae2; border-radius: 4px; background: #f6f9f5; font-size: 9px; }
+  .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid #f0f3f0; }
+  .metrics { color: #98a59c; font-size: 10px; white-space: nowrap; }
+  .install-btn { min-width: 68px; height: 29px; padding: 0 11px; color: #3f7355; border: 1px solid #9dc0a5; border-radius: 14px; background: #fff; font-size: 10px; cursor: pointer; }
+  .install-btn:hover:enabled { background: #f1f7f1; }
+  .install-btn.done { color: #62856b; border-color: #d5e0d6; background: #f4f8f3; }
   .install-btn:disabled { opacity: .5; cursor: not-allowed; }
   .result-grid.list .result-card { grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
   .result-grid.list .card-top { min-width: 0; }
   .result-grid.list .card-desc, .result-grid.list .card-tags { display: none; }
   .result-grid.list .card-foot { padding: 0; border: 0; gap: 14px; }
-  .skeleton-card { display: grid; gap: 9px; padding: 14px; border: 1px solid #e8ede8; border-radius: 10px; background: #fbfcfa; }
+  .skeleton-card { display: grid; gap: 9px; padding: 15px; border: 1px solid #e8ede8; border-radius: 12px; background: #fff; }
   .skeleton-card span, .skeleton-card i { display: block; height: 10px; border-radius: 4px; background: linear-gradient(90deg,#eef2ee,#f7f9f6,#eef2ee); animation: pulse 1.2s ease infinite; }
-  .skeleton-card span { width: 40px; height: 40px; border-radius: 8px; }
+  .skeleton-card span { width: 44px; height: 44px; border-radius: 10px; }
   .skeleton-card i:nth-child(2) { width: 62%; }
   .skeleton-card i:nth-child(3) { width: 100%; }
   .skeleton-card i:nth-child(4) { width: 45%; }
@@ -533,17 +574,21 @@
   .empty p { margin: 0; font-size: 11px; }
   .sentinel { padding: 12px; color: #9aa79f; font-size: 10px; text-align: center; }
   .mask { position: fixed; z-index: 25; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(35,48,39,.25); backdrop-filter: blur(3px); }
-  .detail { position: relative; width: min(100%, 520px); max-height: 84vh; overflow-y: auto; padding: 24px; border: 1px solid #e4eae4; border-radius: 13px; background: #fbfcfa; box-shadow: 0 25px 80px rgba(35,48,39,.2); }
+  .detail { position: relative; width: min(100%, 560px); max-height: 84vh; overflow-y: auto; padding: 24px; border: 1px solid #e4eae4; border-radius: 13px; background: #fff; box-shadow: 0 25px 80px rgba(35,48,39,.2); }
   .detail-close { position: absolute; top: 13px; right: 15px; width: 28px; height: 28px; color: #85938a; background: none; border: 0; font-size: 20px; cursor: pointer; }
-  .detail-head { display: flex; align-items: center; gap: 13px; margin-bottom: 14px; }
+  .detail-head { display: flex; align-items: center; gap: 13px; margin-bottom: 14px; padding-right: 28px; }
   .detail-head img, .detail-head > span { width: 56px; height: 56px; flex: 0 0 auto; object-fit: cover; border-radius: 10px; background: #e9f1e9; color: #4d755e; font-size: 22px; font-weight: 700; }
   .detail-head > span { display: grid; place-items: center; }
   .detail-head h2 { margin: 0; color: #304136; font-size: 19px; font-weight: 680; }
   .detail-head p { margin: 5px 0 0; color: #93a099; font-size: 11px; }
+  .detail-heart { margin-left: auto; color: #b3bdb4; background: none; border: 0; font-size: 20px; cursor: pointer; }
+  .detail-heart.fav { color: #c9755f; }
+  .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 14px; }
+  .gallery img { width: 100%; height: 108px; object-fit: cover; border: 1px solid #e6ebe6; border-radius: 7px; }
   .detail-desc { color: #6f8075; font-size: 12px; line-height: 1.75; }
   .detail-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
   .detail-tags span { padding: 4px 8px; color: #69806f; border: 1px solid #e0e9e0; border-radius: 5px; background: #f5f8f4; font-size: 10px; }
-  .detail-stats { display: flex; gap: 16px; padding: 10px 0; color: #8b9a90; border-top: 1px solid #edf1ed; border-bottom: 1px solid #edf1ed; font-size: 11px; }
+  .detail-stats { display: flex; flex-wrap: wrap; gap: 16px; padding: 10px 0; color: #8b9a90; border-top: 1px solid #edf1ed; border-bottom: 1px solid #edf1ed; font-size: 11px; }
   .detail h3 { margin: 16px 0 8px; color: #45564a; font-size: 12px; }
   .version-list { display: flex; gap: 6px; flex-wrap: wrap; }
   .version-list span { padding: 4px 8px; color: #6b7f71; border: 1px solid #e2e9e2; border-radius: 5px; background: #f5f8f4; font-size: 10px; }
