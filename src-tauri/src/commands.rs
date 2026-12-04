@@ -1,11 +1,13 @@
 //! 命令层
 
 use crate::auth::{callback, microsoft, offline, yggdrasil, AuthOutcome};
+use crate::install;
+use crate::install::manifest::VersionSummary;
 use crate::model::{Account, AccountKind, AccountStatus, AppSnapshot, LauncherData};
 use crate::store;
 use crate::vault;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     path::PathBuf,
     sync::{
@@ -40,16 +42,20 @@ struct PendingLogin {
 
 pub struct LauncherState {
     pub data_directory: PathBuf,
-    pub data: Mutex<LauncherData>,
+    pub data: Arc<Mutex<LauncherData>>,
     logins: Arc<Mutex<HashMap<String, PendingLogin>>>,
+    install_progress: install::ProgressMap,
+    install_cancel: install::CancelSet,
 }
 
 impl LauncherState {
     pub fn new(data_directory: PathBuf, data: LauncherData) -> Self {
         Self {
             data_directory,
-            data: Mutex::new(data),
+            data: Arc::new(Mutex::new(data)),
             logins: Arc::new(Mutex::new(HashMap::new())),
+            install_progress: Arc::new(Mutex::new(HashMap::new())),
+            install_cancel: Arc::new(Mutex::new(HashSet::new())),
         }
     }
 
@@ -626,6 +632,113 @@ pub async fn refresh_account(id: String, state: State<'_, LauncherState>) -> Res
     };
 
     state.commit_account(outcome)
+}
+
+#[tauri::command]
+pub async fn list_versions(state: State<'_, LauncherState>) -> Result<Vec<VersionSummary>, String> {
+    install::manifest::versions(&state.data_directory).await
+}
+
+#[tauri::command]
+pub fn start_install(
+    id: String,
+    state: State<'_, LauncherState>,
+) -> Result<install::InstallProgress, String> {
+    let instance = {
+        let data = state
+            .data
+            .lock()
+            .map_err(|_| "启动器状态不可用".to_string())?;
+        data.instances
+            .iter()
+            .find(|item| item.id == id)
+            .cloned()
+            .ok_or_else(|| "找不到这个实例".to_string())?
+    };
+
+    if let Ok(mut set) = state.install_cancel.lock() {
+        set.remove(&id);
+    }
+    let initial = install::InstallProgress {
+        stage: "准备".to_string(),
+        done: 0,
+        total: 0,
+        message: String::new(),
+    };
+    if let Ok(mut map) = state.install_progress.lock() {
+        map.insert(id.clone(), initial.clone());
+    }
+
+    let data = state.data.clone();
+    let progress = state.install_progress.clone();
+    let cancel = state.install_cancel.clone();
+    let data_directory = state.data_directory.clone();
+    let game_directory = PathBuf::from(&instance.game_directory);
+    let install_id = id.clone();
+
+    tauri::async_runtime::spawn(async move {
+        let result = install::install(
+            &data_directory,
+            &game_directory,
+            &instance,
+            progress.clone(),
+            cancel.clone(),
+        )
+        .await;
+        if let Ok(mut set) = cancel.lock() {
+            set.remove(&install_id);
+        }
+        match result {
+            Ok(()) => {
+                if let Ok(mut guard) = data.lock() {
+                    if let Some(item) = guard.instances.iter_mut().find(|item| item.id == install_id) {
+                        item.installed = true;
+                    }
+                    let next = guard.clone();
+                    drop(guard);
+                    let _ = crate::store::persist(&data_directory.join("launcher.json"), &next);
+                }
+            }
+            Err(message) => {
+                if let Ok(mut map) = progress.lock() {
+                    map.insert(
+                        install_id,
+                        install::InstallProgress {
+                            stage: "failed".to_string(),
+                            done: 0,
+                            total: 0,
+                            message,
+                        },
+                    );
+                }
+            }
+        }
+    });
+
+    Ok(initial)
+}
+
+#[tauri::command]
+pub fn get_install_progress(
+    id: String,
+    state: State<'_, LauncherState>,
+) -> Result<Option<install::InstallProgress>, String> {
+    Ok(state
+        .install_progress
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?
+        .get(&id)
+        .cloned())
+}
+
+#[tauri::command]
+pub fn cancel_install(id: String, state: State<'_, LauncherState>) -> Result<(), String> {
+    state
+        .install_cancel
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?
+        .insert(id);
+    Ok(())
 }
 
 /// 校正账户状态

@@ -40,6 +40,21 @@
     microsoftLoginReady: boolean;
   };
 
+  type VersionSummary = {
+    id: string;
+    kind: string;
+    url: string;
+    time: string;
+    releaseTime: string;
+  };
+
+  type InstallProgress = {
+    stage: string;
+    done: number;
+    total: number;
+    message: string;
+  };
+
   type AuthTab = 'microsoft' | 'offline' | 'thirdparty';
 
   type BeginLogin = {
@@ -79,6 +94,9 @@
   let busy = $state(false);
   let notice = $state('');
   let noticeTimer: ReturnType<typeof setTimeout>;
+  let versions = $state<VersionSummary[]>([]);
+  let installProgress = $state<Record<string, InstallProgress>>({});
+  let installTimer: ReturnType<typeof setInterval> | undefined;
 
   // 账户面板
   let authTab = $state<AuthTab>('microsoft');
@@ -98,6 +116,8 @@
 
   const selected = $derived(instances.find((instance) => instance.id === selectedId));
   const currentAccount = $derived(accounts.find((account) => account.id === selectedAccountId) ?? null);
+  const releaseVersions = $derived(versions.filter((version) => version.kind === 'release').slice(0, 14));
+  const selectedInstall = $derived(selectedId ? installProgress[selectedId] : undefined);
 
   function applySnapshot(snapshot: AppSnapshot) {
     instances = snapshot.instances;
@@ -116,6 +136,7 @@
   onMount(async () => {
     try {
       applySnapshot(await invoke<AppSnapshot>('get_app_state'));
+      versions = await invoke<VersionSummary[]>('list_versions');
     } catch (error) {
       showNotice(`无法读取启动器数据：${String(error)}`);
     }
@@ -142,10 +163,12 @@
     if (!name) return;
     busy = true;
     try {
-      applySnapshot(await invoke<AppSnapshot>('create_instance', { name, version: newVersion, loader: newLoader }));
+      const snapshot = await invoke<AppSnapshot>('create_instance', { name, version: newVersion, loader: newLoader });
+      applySnapshot(snapshot);
       newName = '';
       createOpen = false;
-      showNotice('实例已保存到本机');
+      if (snapshot.selectedInstanceId) startInstall(snapshot.selectedInstanceId);
+      else showNotice('实例已保存到本机');
     } catch (error) {
       showNotice(String(error));
     } finally {
@@ -178,6 +201,53 @@
       showNotice(String(error));
     } finally {
       busy = false;
+    }
+  }
+
+  function watchInstall(id: string) {
+    clearInterval(installTimer);
+    installTimer = setInterval(async () => {
+      try {
+        const result = await invoke<InstallProgress | null>('get_install_progress', { id });
+        if (!result) {
+          clearInterval(installTimer);
+          return;
+        }
+        installProgress = { ...installProgress, [id]: result };
+        if (result.stage === 'done' || result.stage === 'failed') {
+          clearInterval(installTimer);
+          if (result.stage === 'done') {
+            applySnapshot(await invoke<AppSnapshot>('get_app_state'));
+            showNotice('游戏安装完成');
+          } else {
+            showNotice(result.message || '安装失败');
+          }
+        }
+      } catch (error) {
+        clearInterval(installTimer);
+        showNotice(String(error));
+      }
+    }, 700);
+  }
+
+  async function startInstall(id: string) {
+    try {
+      const progress = await invoke<InstallProgress>('start_install', { id });
+      installProgress = { ...installProgress, [id]: progress };
+      watchInstall(id);
+      showNotice('开始安装游戏');
+    } catch (error) {
+      showNotice(String(error));
+    }
+  }
+
+  async function cancelInstall() {
+    if (!selectedId) return;
+    try {
+      await invoke('cancel_install', { id: selectedId });
+      showNotice('已请求取消安装');
+    } catch (error) {
+      showNotice(String(error));
     }
   }
 
@@ -499,6 +569,13 @@
           <p class="stage-version">{selected ? `${selected.version}  /  ${selected.loader}` : '准备好开始新世界'}</p>
           <h2>{selected?.name ?? '尚无实例'}</h2>
           <p class="stage-caption">{selected ? (selected.installed ? '游戏文件已就绪，可以启动。' : '实例已保存到本机，游戏文件尚未安装。') : '创建第一个实例，选择游戏版本与加载器。'}</p>
+          {#if selectedInstall && selectedInstall.stage !== 'done' && selectedInstall.stage !== 'failed'}
+            <p class="stage-progress">
+              {selectedInstall.stage}{#if selectedInstall.total > 0} · {selectedInstall.done}/{selectedInstall.total}{/if}
+            </p>
+            <div class="install-bar"><span style={`--fill:${selectedInstall.total ? Math.min(100, Math.round(selectedInstall.done / selectedInstall.total * 100)) : 6}%`}></span></div>
+            <button class="inline-action" onclick={cancelInstall}>取消安装</button>
+          {/if}
         </div>
         <div class="map-art" aria-hidden="true">
           <svg class="contours" viewBox="0 0 560 330" preserveAspectRatio="xMidYMid slice">
@@ -552,9 +629,12 @@
                   <div class="instance-row">
                     <button class:chosen={instance.id === selectedId} class="instance-option" role="option" aria-selected={instance.id === selectedId} onclick={() => chooseInstance(instance.id)}>
                       <span class="option-swatch" style={`--swatch:${instance.color}`}><i></i></span>
-                      <span class="option-copy"><b>{instance.name}</b><small>{instance.version} · {instance.loader} · {instance.installed ? '已安装' : '待安装'}</small></span>
+                      <span class="option-copy"><b>{instance.name}</b><small>{instance.version} · {instance.loader} · {installProgress[instance.id]?.stage ?? (instance.installed ? '已安装' : '待安装')}</small></span>
                       {#if instance.id === selectedId}<svg class="check-icon" viewBox="0 0 24 24" aria-label="当前选择"><path d="m5 12 4 4L19 6"/></svg>{/if}
                     </button>
+                    {#if !instance.installed && !installProgress[instance.id]}
+                      <button class="install-mini" aria-label={`安装 ${instance.name}`} title="安装游戏" onclick={() => { chooserOpen = false; startInstall(instance.id); }}>↓</button>
+                    {/if}
                     <button class="delete-instance" aria-label={`删除${instance.name}`} onclick={() => { deleteTarget = instance; chooserOpen = false; }}>×</button>
                   </div>
                 {/each}
@@ -570,7 +650,7 @@
       <div class="launch-actions">
         <button class="launch-button" disabled={!loaded || busy} onclick={instances.length ? startGame : () => (createOpen = true)}>
           <span class="play-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg></span>
-          <span class="launch-label">{instances.length ? (selected?.installed ? '开始游戏' : '游戏未安装') : '创建实例'}<small>{instances.length ? (selected?.installed ? '启动所选世界' : '待接入版本安装') : '准备你的第一个世界'}</small></span>
+          <span class="launch-label">{instances.length ? (selectedInstall && selectedInstall.stage !== 'done' && selectedInstall.stage !== 'failed' ? '安装中' : selected?.installed ? '开始游戏' : '游戏未安装') : '创建实例'}<small>{instances.length ? (selected?.installed ? '启动所选世界' : '待接入版本安装') : '准备你的第一个世界'}</small></span>
           <span class="launch-key">↵</span>
         </button>
       </div>
@@ -589,7 +669,10 @@
           <label for="instance-name">实例名称</label>
           <input id="instance-name" bind:value={newName} maxlength="28" placeholder="例如：云杉山径" />
           <label for="instance-version">Minecraft 版本</label>
-          <select id="instance-version" bind:value={newVersion}><option>1.21.4</option><option>1.21.1</option><option>1.20.1</option><option>1.19.4</option></select>
+          <select id="instance-version" bind:value={newVersion}>
+            {#each releaseVersions as version (version.id)}<option value={version.id}>{version.id}</option>{/each}
+            {#if releaseVersions.length === 0}<option>1.21.4</option><option>1.21.1</option><option>1.20.1</option><option>1.19.4</option>{/if}
+          </select>
           <label for="instance-loader">模组加载器</label>
           <select id="instance-loader" bind:value={newLoader}><option>原版</option><option>Fabric</option><option>Forge</option><option>NeoForge</option><option>Quilt</option></select>
           <button class="dialog-submit" type="submit" disabled={!newName.trim() || busy}>{busy ? '正在保存…' : '创建实例'} <span>→</span></button>
@@ -806,6 +889,9 @@
   .stage-version { margin: 31px 0 7px; color: #8b998f; font-size: 11px; }
   .stage-copy h2 { margin: 0; color: #344539; font-size: clamp(27px, 3vw, 37px); font-weight: 690; letter-spacing: -.06em; }
   .stage-caption { margin: 8px 0 0; color: #809084; font-size: 12px; }
+  .stage-progress { margin: 12px 0 0; color: #5d7f68; font-size: 11px; font-weight: 620; }
+  .install-bar { width: 180px; height: 4px; margin-top: 7px; overflow: hidden; border-radius: 4px; background: #dbe5da; }
+  .install-bar span { display: block; width: var(--fill, 6%); height: 100%; border-radius: inherit; background: #6f9a7c; transition: width .25s ease; }
   .map-art { position: absolute; inset: 0 0 0 28%; overflow: hidden; background: linear-gradient(122deg,#e7eee3,#dbe7db 57%,#d0e0d6); }
   .map-grid { position: absolute; inset: 0; opacity: .3; background-image: linear-gradient(90deg,rgba(255,255,255,.33) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.33) 1px,transparent 1px); background-size: 42px 42px; mask-image: linear-gradient(90deg,transparent,#000 22%); }
   .contours { position: absolute; inset: -9% -4%; width: 108%; height: 118%; opacity: .47; fill: none; stroke: #a1b89f; stroke-width: 1; }
@@ -886,6 +972,8 @@
   .instance-row .instance-option { flex: 1; min-width: 0; }
   .delete-instance { display: grid; width: 25px; height: 25px; flex: 0 0 auto; place-items: center; color: #9a837d; border: 0; border-radius: 5px; background: transparent; font-size: 17px; cursor: pointer; }
   .delete-instance:hover { color: #9e5249; background: #faece9; }
+  .install-mini { display: grid; width: 25px; height: 25px; flex: 0 0 auto; place-items: center; color: #5c8068; background: #eef5ef; border: 0; border-radius: 5px; font-size: 14px; cursor: pointer; }
+  .install-mini:hover { color: #335c44; background: #e2eee3; }
   .option-swatch { width: 31px; height: 31px; flex: 0 0 auto; border-radius: 6px; }
   .option-swatch i { position: absolute; z-index: 1; right: 22%; bottom: 17%; width: 4px; height: 6px; background: #f7f2d9; }
   .option-copy { display: grid; gap: 3px; min-width: 0; }

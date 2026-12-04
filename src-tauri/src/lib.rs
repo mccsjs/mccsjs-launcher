@@ -2,6 +2,7 @@
 
 mod auth;
 mod commands;
+mod install;
 mod model;
 mod store;
 mod vault;
@@ -52,7 +53,11 @@ pub fn run() {
             commands::login_third_party,
             commands::select_account,
             commands::remove_account,
-            commands::refresh_account
+            commands::refresh_account,
+            commands::list_versions,
+            commands::start_install,
+            commands::get_install_progress,
+            commands::cancel_install
         ])
         .run(tauri::generate_context!())
         .expect("mccsjs Launcher 启动失败");

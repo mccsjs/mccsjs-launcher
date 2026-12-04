@@ -41,7 +41,7 @@ uuid = { version = "1", features = ["v4"] }
 # 授权码流程需要 PKCE 与本地回调监听
 base64 = "0.22"
 ring = "0.17"
-tokio = { version = "1", features = ["net", "io-util", "time", "macros"] }
+tokio = { version = "1", features = ["net", "io-util", "time", "macros", "sync", "rt"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-native-keyring-store = { version = "1", default-features = false }
