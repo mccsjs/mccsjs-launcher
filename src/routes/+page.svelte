@@ -3,6 +3,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import ResourcePanel from '../lib/ResourcePanel.svelte';
 
   type Instance = {
     id: string;
@@ -82,6 +83,7 @@
   let microsoftClientId = $state('');
   let microsoftLoginReady = $state(false);
   let loaded = $state(false);
+  let view = $state<'home' | 'resources'>('home');
   let chooserOpen = $state(false);
   let createOpen = $state(false);
   let settingsOpen = $state(false);
@@ -500,17 +502,17 @@
     </a>
 
     <nav class="nav-group">
-      <a class="nav-item active" href="#home" aria-current="page">
+      <button class="nav-item" class:active={view === 'home'} onclick={() => (view = 'home')}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 10.5 8.5-7 8.5 7v9a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M9 20v-6h6v6"/></svg>
         <span>主页</span>
-      </a>
+      </button>
       <button class="nav-item" onclick={() => (chooserOpen = !chooserOpen)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
         <span>实例库</span>
       </button>
-      <button class="nav-item" onclick={() => showNotice('下载队列将在版本安装功能中开放')}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M5 17v3h14v-3"/></svg>
-        <span>下载</span>
+      <button class="nav-item" class:active={view === 'resources'} onclick={() => (view = 'resources')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2.4"/></svg>
+        <span>资源</span>
       </button>
     </nav>
 
@@ -553,6 +555,11 @@
       </div>
     </header>
 
+    {#if view === 'resources'}
+      <div class="content-scroll">
+        <ResourcePanel instanceId={selectedId} version={selected?.version ?? ''} loader={selected?.loader ?? ''} />
+      </div>
+    {:else}
     <div class="content-scroll">
       <section class="welcome-row" aria-label="欢迎信息">
         <div>
@@ -612,6 +619,7 @@
         </div>
       </section>
     </div>
+    {/if}
 
     <footer class="launch-dock">
       <div class="active-world">

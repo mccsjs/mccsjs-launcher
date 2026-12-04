@@ -29,6 +29,7 @@ serde_json = "1"
 reqwest = { version = "0.13", default-features = false, features = [
   "json",
   "form",
+  "query",
   "http2",
   "rustls-no-provider",
   "system-proxy",

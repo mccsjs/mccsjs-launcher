@@ -43,7 +43,7 @@ fn sha1_eq(actual: &str, expected: &str) -> bool {
     actual.eq_ignore_ascii_case(expected.trim())
 }
 
-async fn download_one(task: DownloadTask) -> Result<(), String> {
+pub async fn download_file(task: DownloadTask) -> Result<(), String> {
     if already_valid(&task.path, &task) {
         return Ok(());
     }
@@ -97,7 +97,7 @@ where
     let mut running = tokio::task::JoinSet::new();
     for _ in 0..concurrency.min(total) {
         if let Some(task) = pending.next() {
-            running.spawn(async move { download_one(task).await });
+            running.spawn(async move { download_file(task).await });
         }
     }
 
@@ -118,7 +118,7 @@ where
         }
         on_done();
         if let Some(task) = pending.next() {
-            running.spawn(async move { download_one(task).await });
+            running.spawn(async move { download_file(task).await });
         }
     }
 

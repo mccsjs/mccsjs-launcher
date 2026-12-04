@@ -3,7 +3,8 @@
 use crate::auth::{callback, microsoft, offline, yggdrasil, AuthOutcome};
 use crate::install;
 use crate::install::manifest::VersionSummary;
-use crate::model::{Account, AccountKind, AccountStatus, AppSnapshot, LauncherData};
+use crate::resource::{self, ResourceKind};
+use crate::model::{Account, AccountKind, AccountStatus, AppSnapshot, Instance, LauncherData};
 use crate::store;
 use crate::vault;
 use std::{
@@ -739,6 +740,67 @@ pub fn cancel_install(id: String, state: State<'_, LauncherState>) -> Result<(),
         .map_err(|_| "启动器状态不可用".to_string())?
         .insert(id);
     Ok(())
+}
+
+fn instance_for(id: &str, state: &LauncherState) -> Result<Instance, String> {
+    state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?
+        .instances
+        .iter()
+        .find(|item| item.id == id)
+        .cloned()
+        .ok_or_else(|| "找不到这个实例".to_string())
+}
+
+#[tauri::command]
+pub async fn search_resources(
+    query: String,
+    kind: String,
+) -> Result<Vec<resource::ResourceHit>, String> {
+    resource::search(&query, ResourceKind::from_str(&kind)).await
+}
+
+#[tauri::command]
+pub async fn install_resource(
+    instance_id: String,
+    project_id: String,
+    kind: String,
+    state: State<'_, LauncherState>,
+) -> Result<String, String> {
+    let instance = instance_for(&instance_id, &state)?;
+    let directory = PathBuf::from(&instance.game_directory);
+    let category = ResourceKind::from_str(&kind);
+    resource::install(
+        &directory,
+        &project_id,
+        category,
+        &instance.version,
+        &instance.loader,
+    )
+    .await
+}
+
+#[tauri::command]
+pub fn list_installed_resources(
+    instance_id: String,
+    kind: String,
+    state: State<'_, LauncherState>,
+) -> Result<Vec<resource::InstalledResource>, String> {
+    let instance = instance_for(&instance_id, &state)?;
+    resource::installed(&PathBuf::from(&instance.game_directory), ResourceKind::from_str(&kind))
+}
+
+#[tauri::command]
+pub fn remove_resource(
+    instance_id: String,
+    kind: String,
+    name: String,
+    state: State<'_, LauncherState>,
+) -> Result<(), String> {
+    let instance = instance_for(&instance_id, &state)?;
+    resource::remove(&PathBuf::from(&instance.game_directory), ResourceKind::from_str(&kind), &name)
 }
 
 /// 校正账户状态
