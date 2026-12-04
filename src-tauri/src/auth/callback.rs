@@ -83,10 +83,15 @@ pub async fn wait_for_code(
             // 图标请求先到，继续等
             let Some(code) = value_of(&params, "code").cloned() else {
                 if let Some(error) = value_of(&params, "error").cloned() {
+                    let detail = value_of(&params, "error_description")
+                        .map(|text| first_line(text))
+                        .unwrap_or_default();
                     let message = if error == "access_denied" {
                         "授权被取消".to_string()
-                    } else {
+                    } else if detail.is_empty() {
                         format!("授权失败：{error}")
+                    } else {
+                        format!("授权失败：{detail}")
                     };
                     respond(&mut stream, &page("登录未完成", &message)).await;
                     return Err(message);
@@ -183,7 +188,21 @@ fn decode(value: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
+fn first_line(text: &str) -> String {
+    let line = text.lines().next().unwrap_or("").trim();
+    line.chars().take(180).collect()
+}
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
 fn page(title: &str, message: &str) -> String {
+    let title = escape(title);
+    let message = escape(message);
     format!(
         "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>{title}</title>\
 <style>body{{margin:0;height:100vh;display:grid;place-items:center;background:#f5f7f4;color:#2f3f36;\

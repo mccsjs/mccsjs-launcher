@@ -6,9 +6,9 @@ use crate::vault::SecretBundle;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::Deserialize;
 
-const AUTHORIZE_URL: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
-const DEVICE_CODE_URL: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/devicecode";
-const TOKEN_URL: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
+const AUTHORIZE_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize";
+const DEVICE_CODE_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";
+const TOKEN_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
 const XBL_URL: &str = "https://user.auth.xboxlive.com/user/authenticate";
 const XSTS_URL: &str = "https://xsts.auth.xboxlive.com/xsts/authorize";
 const MC_LOGIN_URL: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
@@ -22,11 +22,17 @@ pub const BUILT_IN_CLIENT_ID: &str = "8a6c2c60-3091-4d2a-989d-ada54a926b03";
 /// 取生效的应用 ID
 pub fn effective_client_id(configured: &str) -> String {
     let value = configured.trim();
-    if value.is_empty() {
-        BUILT_IN_CLIENT_ID.trim().to_string()
-    } else {
-        value.to_string()
+    if !value.is_empty() {
+        return value.to_string();
     }
+    // 本机开发覆盖 仅编译期生效 不写入配置与发布包
+    if let Some(override_id) = option_env!("MCL_DEV_CLIENT_ID") {
+        let override_id = override_id.trim();
+        if !override_id.is_empty() {
+            return override_id.to_string();
+        }
+    }
+    BUILT_IN_CLIENT_ID.trim().to_string()
 }
 
 /// 浏览器登录材料
@@ -319,8 +325,8 @@ async fn complete_login(token: TokenResponse) -> Result<AuthOutcome, String> {
     let client = http_client()?;
     let refresh_token = token.refresh_token.clone();
 
-    let (xbl_token, user_hash) = xbox_authenticate(&client, &token.access_token).await?;
-    let (xsts_token, _) = xsts_authorize(&client, &xbl_token).await?;
+    let (xbl_token, _) = xbox_authenticate(&client, &token.access_token).await?;
+    let (xsts_token, user_hash) = xsts_authorize(&client, &xbl_token).await?;
     let (minecraft_token, expires_in) = minecraft_login(&client, &user_hash, &xsts_token).await?;
     let profile = minecraft_profile(&client, &minecraft_token).await?;
 
@@ -470,13 +476,22 @@ async fn minecraft_login(
 
     let response = client
         .post(MC_LOGIN_URL)
+        .header("Accept", "application/json")
         .json(&body)
         .send()
         .await
         .map_err(|e| network_error("换取 Minecraft 令牌", e))?;
 
     if !response.status().is_success() {
-        return Err("这个账户没有可用的 Minecraft 服务权限，请确认已购买 Java 版".to_string());
+        let status = response.status().as_u16();
+        let detail = response.text().await.unwrap_or_default();
+        let detail = detail.trim();
+        let detail: String = detail.chars().take(160).collect();
+        return Err(if detail.is_empty() {
+            format!("换取 Minecraft 令牌失败（HTTP {status}）")
+        } else {
+            format!("换取 Minecraft 令牌失败（HTTP {status}）：{detail}")
+        });
     }
 
     let value: serde_json::Value = response
