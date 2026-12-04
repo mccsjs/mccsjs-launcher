@@ -290,8 +290,3 @@ pub async fn install(
     Ok(())
 }
 
-pub fn clear(progress: &ProgressMap, id: &str) {
-    if let Ok(mut map) = progress.lock() {
-        map.remove(id);
-    }
-}
