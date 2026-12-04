@@ -28,6 +28,14 @@
 
   type SearchResult = { hits: any[]; total: number };
 
+  type ResourceDetail = {
+    description: string;
+    gallery: string[];
+    team: string[];
+    versions: string[];
+    dependencies: string[];
+  };
+
   const kinds: { value: Kind; label: string; icon: string; placeholder: string }[] = [
     { value: 'mod', label: '模组', icon: '▦', placeholder: '搜索模组' },
     { value: 'resourcepack', label: '资源包', icon: '◈', placeholder: '搜索资源包' },
@@ -38,7 +46,7 @@
 
   const loaders = ['原版', 'Fabric', 'Forge', 'NeoForge', 'Quilt'];
 
-  // 自整理的常见项目中文名 只做展示映射
+  // 中文名映射
   const displayNames: Record<string, string> = {
     sodium: '钠',
     iris: 'Iris 光影',
@@ -77,9 +85,11 @@
   let installed = $state<string[]>([]);
   let detail = $state<Hit | null>(null);
   let detailVersions = $state<string[]>([]);
+  let detailInfo = $state<ResourceDetail | null>(null);
   let targetId = $state<string | null>(null);
   let sentinel: HTMLDivElement | null = $state(null);
   let observer: IntersectionObserver | undefined;
+  const resultCache = new Map<string, { hits: Hit[]; total: number; at: number }>();
 
   const currentInstance = $derived(instances.find((item) => item.id === targetId));
   const hasFilter = $derived(version.trim() !== '' || loader !== '原版' || hideInstalled || sort !== 'downloads');
@@ -160,6 +170,15 @@
     loading = true;
     warning = '';
     const start = reset ? 0 : offset;
+    const cacheKey = `${source}|${kind}|${keyword.trim()}|${sort}|${version}|${loader}|${start}`;
+    const cached = resultCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < 600000) {
+      hits = reset ? cached.hits : [...hits, ...cached.hits];
+      total = cached.total;
+      firstLoad = false;
+      loading = false;
+      return;
+    }
     try {
       let next: Hit[];
       if (source === 'all') {
@@ -184,6 +203,7 @@
       next = dedupe(next);
       if (hideInstalled) next = next.filter((item) => !installed.some((name) => item.title.toLowerCase().includes(name)));
       hits = reset ? next : [...hits, ...next];
+      resultCache.set(cacheKey, { hits: next, total, at: Date.now() });
       firstLoad = false;
     } catch (error) {
       firstLoad = false;
@@ -280,8 +300,11 @@
   async function openDetail(hit: Hit) {
     detail = hit;
     detailVersions = [];
+    detailInfo = null;
     try {
-      detailVersions = await invoke<string[]>('resource_versions', { source: hit.source, projectId: hit.id });
+      const info = await invoke<ResourceDetail>('resource_detail', { source: hit.source, projectId: hit.id });
+      detailInfo = info;
+      detailVersions = info.versions;
     } catch {
       detailVersions = [];
     }
@@ -458,16 +481,16 @@
           {#if detail.iconUrl}<img src={detail.iconUrl} alt="" />{:else}<span>{detail.title.slice(0, 1).toUpperCase()}</span>{/if}
           <div>
             <h2>{displayName(detail) || detail.title}</h2>
-            <p>{detail.author} · {detail.source === 'modrinth' ? 'Modrinth' : 'CurseForge'}</p>
+            <p>{detailInfo?.team?.join('、') || detail.author} · {detail.source === 'modrinth' ? 'Modrinth' : 'CurseForge'}</p>
           </div>
           <button class:fav={favorites.some((item) => item.key === detail!.key)} class="detail-heart" onclick={() => toggleFavorite(detail!)}>♡</button>
         </div>
-        {#if detail.gallery.length > 0}
+        {#if detailInfo && detailInfo.gallery.length > 0}
           <div class="gallery">
-            {#each detail.gallery.slice(0, 4) as image}<img src={image} alt="" loading="lazy" />{/each}
+            {#each detailInfo.gallery.slice(0, 4) as image}<img src={image} alt="" loading="lazy" />{/each}
           </div>
         {/if}
-        <p class="detail-desc">{detail.description || '暂无介绍'}</p>
+        <p class="detail-desc">{detailInfo?.description || detail.description || '暂无介绍'}</p>
         <div class="detail-tags">{#each detail.categories as tag}<span>{tag}</span>{/each}</div>
         <div class="detail-stats">
           <span>下载 {formatDownloads(detail.downloads)}</span>

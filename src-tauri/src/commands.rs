@@ -857,6 +857,132 @@ pub async fn install_curseforge(
     .await
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceDetail {
+    pub description: String,
+    pub gallery: Vec<String>,
+    pub team: Vec<String>,
+    pub versions: Vec<String>,
+    pub dependencies: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn resource_detail(
+    source: String,
+    project_id: String,
+) -> Result<ResourceDetail, String> {
+    let client = crate::auth::http_client()?;
+    let mut detail = ResourceDetail {
+        description: String::new(),
+        gallery: Vec::new(),
+        team: Vec::new(),
+        versions: Vec::new(),
+        dependencies: Vec::new(),
+    };
+
+    if source == "curseforge" {
+        let key = curseforge::configured_key()
+            .ok_or_else(|| "还没有配置 CurseForge API Key".to_string())?;
+        let meta: serde_json::Value = client
+            .get(format!("https://api.curseforge.com/v1/mods/{project_id}"))
+            .header("x-api-key", key.clone())
+            .send()
+            .await
+            .map_err(|e| crate::auth::network_error("读取项目信息", e))?
+            .json()
+            .await
+            .map_err(|e| format!("项目信息无法解析：{e}"))?;
+        let data = meta.get("data").unwrap_or(&meta);
+        detail.description = data
+            .get("description")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        detail.team = data
+            .get("authors")
+            .and_then(|v| v.as_array())
+            .map(|list| {
+                list.iter()
+                    .filter_map(|a| a.get("name").and_then(|v| v.as_str()).map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        detail.gallery = data
+            .get("attachments")
+            .and_then(|v| v.as_array())
+            .map(|list| {
+                list.iter()
+                    .filter_map(|a| a.get("url").and_then(|v| v.as_str()).map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let files: serde_json::Value = client
+            .get(format!("https://api.curseforge.com/v1/mods/{project_id}/files?pageSize=20"))
+            .header("x-api-key", key)
+            .send()
+            .await
+            .map_err(|e| crate::auth::network_error("读取版本列表", e))?
+            .json()
+            .await
+            .map_err(|e| format!("版本列表无法解析：{e}"))?;
+        if let Some(list) = files.get("data").and_then(|v| v.as_array()) {
+            for file in list {
+                if let Some(name) = file.get("displayName").and_then(|v| v.as_str()) {
+                    detail.versions.push(name.to_string());
+                }
+            }
+        }
+    } else {
+        let meta: serde_json::Value = client
+            .get(format!("https://api.modrinth.com/v2/project/{project_id}"))
+            .send()
+            .await
+            .map_err(|e| crate::auth::network_error("读取项目信息", e))?
+            .json()
+            .await
+            .map_err(|e| format!("项目信息无法解析：{e}"))?;
+        detail.description = meta
+            .get("description")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        detail.gallery = meta
+            .get("gallery")
+            .and_then(|v| v.as_array())
+            .map(|list| {
+                list.iter()
+                    .filter_map(|item| {
+                        item.get("url")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string)
+                            .or_else(|| item.as_str().map(str::to_string))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let members: serde_json::Value = client
+            .get(format!("https://api.modrinth.com/v2/project/{project_id}/members"))
+            .send()
+            .await
+            .map_err(|e| crate::auth::network_error("读取团队信息", e))?
+            .json()
+            .await
+            .unwrap_or_default();
+        detail.team = members
+            .as_array()
+            .map(|list| {
+                list.iter()
+                    .filter_map(|item| item.get("username").and_then(|v| v.as_str()).map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+    }
+
+    Ok(detail)
+}
+
 #[tauri::command]
 pub async fn resource_versions(source: String, project_id: String) -> Result<Vec<String>, String> {
     let client = crate::auth::http_client()?;
