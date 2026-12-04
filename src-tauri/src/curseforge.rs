@@ -21,6 +21,26 @@ pub struct ResourceHit {
     pub thumbnail_url: Option<String>,
     #[serde(default)]
     pub download_count: u64,
+    #[serde(default)]
+    pub authors: Vec<CfAuthor>,
+    #[serde(rename = "dateModified", default)]
+    pub date_modified: String,
+    #[serde(default)]
+    pub categories: Vec<CfCategory>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CfAuthor {
+    #[serde(default)]
+    pub name: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CfCategory {
+    #[serde(default)]
+    pub name: String,
 }
 
 #[derive(Serialize)]
@@ -113,6 +133,8 @@ fn class_id(kind: ResourceKind) -> u32 {
         ResourceKind::Mod => 6,
         ResourceKind::ResourcePack => 12,
         ResourceKind::Shader => 6552,
+        ResourceKind::World => 17,
+        ResourceKind::DataPack => 6945,
     }
 }
 
@@ -121,6 +143,7 @@ pub async fn search(
     query: &str,
     kind: ResourceKind,
     offset: u32,
+    version: Option<&str>,
 ) -> Result<SearchResult, String> {
     let response = http_client()?
         .get(format!("{API}/mods/search"))
@@ -132,6 +155,7 @@ pub async fn search(
             ("pageSize", "20".to_string()),
             ("searchFilter", query.trim().to_string()),
         ])
+        .query(&version.filter(|v| !v.is_empty()).map(|v| vec![("gameVersion", v)]).unwrap_or_default())
         .send()
         .await
         .map_err(|e| network_error("搜索 CurseForge 资源", e))?;

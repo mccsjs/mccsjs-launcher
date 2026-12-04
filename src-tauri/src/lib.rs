@@ -67,7 +67,8 @@ pub fn run() {
             commands::set_curseforge_key,
             commands::has_curseforge_key,
             commands::search_curseforge,
-            commands::install_curseforge
+            commands::install_curseforge,
+            commands::resource_versions
         ])
         .run(tauri::generate_context!())
         .expect("mccsjs Launcher 启动失败");

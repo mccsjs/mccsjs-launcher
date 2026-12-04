@@ -761,12 +761,16 @@ pub async fn search_resources(
     kind: String,
     sort: Option<String>,
     offset: Option<u32>,
+    version: Option<String>,
+    loader: Option<String>,
 ) -> Result<resource::SearchResult, String> {
     resource::search(
         &query,
         ResourceKind::from_str(&kind),
         sort.as_deref().unwrap_or("downloads"),
         offset.unwrap_or(0),
+        version.as_deref(),
+        loader.as_deref(),
     )
     .await
 }
@@ -827,9 +831,10 @@ pub async fn search_curseforge(
     query: String,
     kind: String,
     offset: Option<u32>,
+    version: Option<String>,
 ) -> Result<curseforge::SearchResult, String> {
     let key = curseforge::configured_key().ok_or_else(|| "还没有配置 CurseForge API Key".to_string())?;
-    curseforge::search(&key, &query, ResourceKind::from_str(&kind), offset.unwrap_or(0)).await
+    curseforge::search(&key, &query, ResourceKind::from_str(&kind), offset.unwrap_or(0), version.as_deref()).await
 }
 
 #[tauri::command]
@@ -850,6 +855,49 @@ pub async fn install_curseforge(
         &instance.loader,
     )
     .await
+}
+
+#[tauri::command]
+pub async fn resource_versions(source: String, project_id: String) -> Result<Vec<String>, String> {
+    let client = crate::auth::http_client()?;
+    let url = if source == "curseforge" {
+        format!("https://api.curseforge.com/v1/mods/{project_id}/files?pageSize=20")
+    } else {
+        format!("https://api.modrinth.com/v2/project/{project_id}/version?limit=20")
+    };
+    let mut request = client.get(&url);
+    if source == "curseforge" {
+        let key = curseforge::configured_key()
+            .ok_or_else(|| "还没有配置 CurseForge API Key".to_string())?;
+        request = request.header("x-api-key", key);
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|e| crate::auth::network_error("读取版本列表", e))?;
+    if !response.status().is_success() {
+        return Err(format!("读取版本列表失败 HTTP {}", response.status().as_u16()));
+    }
+    let value: serde_json::Value = response
+        .json()
+        .await
+        .map_err(|e| format!("版本列表无法解析：{e}"))?;
+    let items = value
+        .get("data")
+        .and_then(|v| v.as_array())
+        .or_else(|| value.as_array());
+    Ok(items
+        .map(|list| {
+            list.iter()
+                .filter_map(|item| {
+                    item.get("displayName")
+                        .or_else(|| item.get("version_number"))
+                        .and_then(|v| v.as_str())
+                        .map(|v| v.to_string())
+                })
+                .collect()
+        })
+        .unwrap_or_default())
 }
 
 /// 校正账户状态

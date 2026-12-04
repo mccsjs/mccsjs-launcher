@@ -3,95 +3,68 @@
   import { invoke } from '@tauri-apps/api/core';
 
   type Props = {
+    instances: { id: string; name: string; version: string; loader: string }[];
     instanceId: string | null;
-    version: string;
-    loader: string;
   };
 
-  let { instanceId, version, loader }: Props = $props();
+  let { instances, instanceId }: Props = $props();
 
-  type Kind = 'mod' | 'resourcepack' | 'shader';
+  type Source = 'all' | 'modrinth' | 'curseforge';
+  type Kind = 'mod' | 'resourcepack' | 'shader' | 'world' | 'datapack';
 
-  type ResourceHit = {
-    projectId: string;
-    slug: string;
+  type Hit = {
+    key: string;
+    id: string;
+    source: 'modrinth' | 'curseforge';
     title: string;
+    author: string;
     description: string;
     iconUrl: string | null;
+    categories: string[];
     downloads: number;
+    updated: string;
   };
 
-  type SearchResult = {
-    hits: ResourceHit[];
-    total: number;
-  };
+  type SearchResult = { hits: any[]; total: number };
 
-  type CfHit = {
-    id: number;
-    name: string;
-    summary: string;
-    thumbnailUrl: string | null;
-    downloadCount: number;
-  };
-
-  type CfResult = {
-    hits: CfHit[];
-    total: number;
-  };
-
-  type InstalledResource = {
-    name: string;
-    size: number;
-  };
-
-  let source = $state<'modrinth' | 'curseforge'>('modrinth');
-  let hasKey = $state(false);
-  let keyDraft = $state('');
-  let kind = $state<Kind>('mod');
-  let keyword = $state('');
-  let hits = $state<ResourceHit[]>([]);
-  let total = $state(0);
-  let offset = $state(0);
-  let sort = $state('downloads');
-  let installed = $state<InstalledResource[]>([]);
-  let busy = $state(false);
-  let searched = $state(false);
-  let notice = $state('');
-  let noticeTimer: ReturnType<typeof setTimeout>;
-
-  const tabs: { value: Kind; label: string }[] = [
-    { value: 'mod', label: '模组' },
-    { value: 'resourcepack', label: '材质包' },
-    { value: 'shader', label: '光影' }
+  const kinds: { value: Kind; label: string; icon: string }[] = [
+    { value: 'mod', label: '模组', icon: '▦' },
+    { value: 'resourcepack', label: '资源包', icon: '◈' },
+    { value: 'shader', label: '光影', icon: '✧' },
+    { value: 'world', label: '地图', icon: '◇' },
+    { value: 'datapack', label: '数据包', icon: '▤' }
   ];
 
-  onMount(async () => {
-    try {
-      hasKey = await invoke<boolean>('has_curseforge_key');
-    } catch {
-      hasKey = false;
-    }
-  });
+  const loaders = ['原版', 'Fabric', 'Forge', 'NeoForge', 'Quilt'];
 
-  async function saveKey(event: SubmitEvent) {
-    event.preventDefault();
-    try {
-      await invoke('set_curseforge_key', { key: keyDraft });
-      hasKey = true;
-      keyDraft = '';
-      showNotice('API Key 已保存到系统凭据库');
-    } catch (error) {
-      showNotice(String(error));
-    }
-  }
-
-  function switchSource(next: 'modrinth' | 'curseforge') {
-    source = next;
-    hits = [];
-    offset = 0;
-    total = 0;
-    searched = false;
-  }
+  let kind = $state<Kind>('mod');
+  let source = $state<Source>('all');
+  let keyword = $state('');
+  let sort = $state('downloads');
+  let version = $state('');
+  let loader = $state('原版');
+  let hideInstalled = $state(false);
+  let favoriteOnly = $state(false);
+  let hits = $state<Hit[]>([]);
+  let total = $state(0);
+  let offset = $state(0);
+  let mrOffset = $state(0);
+  let cfOffset = $state(0);
+  let loading = $state(false);
+  let firstLoad = $state(true);
+  let warning = $state('');
+  let notice = $state('');
+  let noticeTimer: ReturnType<typeof setTimeout>;
+  let debounce: ReturnType<typeof setTimeout>;
+  let view = $state<'grid' | 'list'>('grid');
+  let filterOpen = $state(false);
+  let favorites = $state<Hit[]>([]);
+  let installed = $state<string[]>([]);
+  let detail = $state<Hit | null>(null);
+  let detailVersions = $state<string[]>([]);
+  let targetId = $state<string | null>(null);
+  let sentinel: HTMLDivElement | null = $state(null);
+  let observer: IntersectionObserver | undefined;
 
   function showNotice(message: string) {
     notice = message;
@@ -99,323 +72,487 @@
     noticeTimer = setTimeout(() => (notice = ''), 2800);
   }
 
+  function normalize(hit: any, from: 'modrinth' | 'curseforge'): Hit {
+    if (from === 'modrinth') {
+      return {
+        key: `mr-${hit.project_id}`,
+        id: String(hit.project_id),
+        source: from,
+        title: hit.title || '',
+        author: hit.author || '',
+        description: hit.description || '',
+        iconUrl: hit.icon_url || null,
+        categories: hit.categories || [],
+        downloads: hit.downloads || 0,
+        updated: hit.date_modified || ''
+      };
+    }
+    return {
+      key: `cf-${hit.id}`,
+      id: String(hit.id),
+      source: from,
+      title: hit.name || '',
+      author: (hit.authors || []).map((a: any) => a.name).filter(Boolean).join(', '),
+      description: hit.summary || '',
+      iconUrl: hit.thumbnail_url || null,
+      categories: (hit.categories || []).map((c: any) => c.name).filter(Boolean),
+      downloads: hit.download_count || 0,
+      updated: hit.date_modified || ''
+    };
+  }
+
+  function dedupe(items: Hit[]) {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+      const identity = `${item.title.toLowerCase()}|${item.author.toLowerCase()}`;
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    });
+  }
+
+  async function fetchSource(from: 'modrinth' | 'curseforge', start: number): Promise<{ items: Hit[]; total: number }> {
+    if (from === 'modrinth') {
+      const result = await invoke<SearchResult>('search_resources', {
+        query: keyword.trim(),
+        kind,
+        sort,
+        offset: start,
+        version,
+        loader
+      });
+      return { items: result.hits.map((hit) => normalize(hit, 'modrinth')), total: result.total };
+    }
+    const result = await invoke<SearchResult>('search_curseforge', {
+      query: keyword.trim(),
+      kind,
+      offset: start,
+      version
+    });
+    return { items: result.hits.map((hit) => normalize(hit, 'curseforge')), total: result.total };
+  }
+
+  async function load(reset = true) {
+    if (favoriteOnly) {
+      hits = favorites;
+      total = favorites.length;
+      firstLoad = false;
+      return;
+    }
+    if (loading) return;
+    loading = true;
+    warning = '';
+    const start = reset ? 0 : offset;
+    try {
+      let next: Hit[];
+      if (source === 'all') {
+        const results = await Promise.allSettled([
+          fetchSource('modrinth', reset ? 0 : mrOffset),
+          fetchSource('curseforge', reset ? 0 : cfOffset)
+        ]);
+        if (results[1].status === 'rejected') {
+          warning = 'CurseForge 暂时不可用，只显示 Modrinth 结果';
+        }
+        const mr = results[0].status === 'fulfilled' ? results[0].value : { items: [], total: 0 };
+        const cf = results[1].status === 'fulfilled' ? results[1].value : { items: [], total: 0 };
+        next = [...mr.items, ...cf.items].sort((a, b) => b.downloads - a.downloads);
+        mrOffset = (reset ? 0 : mrOffset) + mr.items.length;
+        cfOffset = (reset ? 0 : cfOffset) + cf.items.length;
+        offset = mrOffset + cfOffset;
+        total = mr.total + cf.total;
+      } else {
+        const result = await fetchSource(source, start);
+        next = result.items;
+        offset = start + next.length;
+        total = result.total;
+      }
+      next = dedupe(next);
+      if (hideInstalled) {
+        next = next.filter((item) => !installed.some((name) => item.title.toLowerCase().includes(name)));
+      }
+      hits = reset ? next : [...hits, ...next];
+      firstLoad = false;
+    } catch (error) {
+      firstLoad = false;
+      showNotice(String(error));
+    } finally {
+      loading = false;
+    }
+  }
+
+  function scheduleSearch() {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => load(true), 250);
+  }
+
+  function resetAndLoad() {
+    hits = [];
+    offset = 0;
+    mrOffset = 0;
+    cfOffset = 0;
+    total = 0;
+    firstLoad = true;
+    load(true);
+  }
+
   async function loadInstalled() {
-    if (!instanceId) {
+    if (!targetId) {
       installed = [];
       return;
     }
     try {
-      installed = await invoke<InstalledResource[]>('list_installed_resources', {
-        instanceId,
+      const items = await invoke<{ name: string }[]>('list_installed_resources', {
+        instanceId: targetId,
         kind
       });
-    } catch (error) {
-      showNotice(String(error));
+      installed = items.map((item) => item.name.toLowerCase());
+    } catch {
+      installed = [];
     }
   }
+
+  onMount(() => {
+    targetId = instanceId;
+    try {
+      favorites = JSON.parse(localStorage.getItem('mcl-favorites') || '[]');
+      view = (localStorage.getItem('mcl-resource-view') as 'grid' | 'list') || 'grid';
+    } catch {
+      favorites = [];
+    }
+    loadInstalled();
+    resetAndLoad();
+  });
 
   $effect(() => {
     kind;
-    instanceId;
+    targetId;
     loadInstalled();
   });
 
-  async function searchResources(event: SubmitEvent) {
-    event.preventDefault();
-    busy = true;
-    searched = true;
-    hits = [];
-    try {
-      if (source === 'curseforge') {
-        const result = await invoke<CfResult>('search_curseforge', {
-          query: keyword.trim(),
-          kind,
-          offset: 0
-        });
-        hits = result.hits.map((item) => ({
-          projectId: String(item.id),
-          slug: '',
-          title: item.name,
-          description: item.summary,
-          iconUrl: item.thumbnailUrl,
-          downloads: item.downloadCount
-        }));
-        total = result.total;
-      } else {
-        const result = await invoke<SearchResult>('search_resources', {
-          query: keyword.trim(),
-          kind,
-          sort,
-          offset: 0
-        });
-        hits = result.hits;
-        total = result.total;
-      }
-      offset = hits.length;
-    } catch (error) {
-      hits = [];
-      showNotice(String(error));
-    } finally {
-      busy = false;
+  $effect(() => {
+    if (sentinel && hits.length > 0 && hits.length < total) {
+      observer?.disconnect();
+      observer = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting && !loading) load(false);
+      });
+      observer.observe(sentinel);
     }
+  });
+
+  function toggleFavorite(hit: Hit) {
+    favorites = favorites.some((item) => item.key === hit.key)
+      ? favorites.filter((item) => item.key !== hit.key)
+      : [...favorites, hit];
+    localStorage.setItem('mcl-favorites', JSON.stringify(favorites));
   }
 
-  async function loadMore() {
-    busy = true;
-    try {
-      if (source === 'curseforge') {
-        const result = await invoke<CfResult>('search_curseforge', {
-          query: keyword.trim(),
-          kind,
-          offset
-        });
-        hits = [
-          ...hits,
-          ...result.hits.map((item) => ({
-            projectId: String(item.id),
-            slug: '',
-            title: item.name,
-            description: item.summary,
-            iconUrl: item.thumbnailUrl,
-            downloads: item.downloadCount
-          }))
-        ];
-        total = result.total;
-      } else {
-        const result = await invoke<SearchResult>('search_resources', {
-          query: keyword.trim(),
-          kind,
-          sort,
-          offset
-        });
-        hits = [...hits, ...result.hits];
-        total = result.total;
-      }
-      offset = hits.length;
-    } catch (error) {
-      showNotice(String(error));
-    } finally {
-      busy = false;
-    }
+  function switchView(next: 'grid' | 'list') {
+    view = next;
+    localStorage.setItem('mcl-resource-view', next);
   }
 
-  async function installResource(hit: ResourceHit) {
-    if (!instanceId) {
-      showNotice('请先选择一个实例');
+  async function installHit(hit: Hit) {
+    if (!targetId) {
+      showNotice('请先在右上角选择目标实例');
       return;
     }
-    busy = true;
     try {
-      const names = source === 'curseforge'
+      const names = hit.source === 'curseforge'
         ? await invoke<string[]>('install_curseforge', {
-            instanceId,
-            projectId: Number(hit.projectId),
+            instanceId: targetId,
+            projectId: Number(hit.id),
             kind
           })
         : await invoke<string[]>('install_resource', {
-            instanceId,
-            projectId: hit.projectId,
+            instanceId: targetId,
+            projectId: hit.id,
             kind
           });
       showNotice(names.length > 1 ? `已安装 ${names.length} 个文件` : `已安装 ${names[0]}`);
       await loadInstalled();
     } catch (error) {
       showNotice(String(error));
-    } finally {
-      busy = false;
     }
   }
 
-  async function removeResource(name: string) {
-    if (!instanceId) return;
-    busy = true;
+  async function openDetail(hit: Hit) {
+    detail = hit;
+    detailVersions = [];
     try {
-      await invoke('remove_resource', { instanceId, kind, name });
-      showNotice(`已移除 ${name}`);
-      await loadInstalled();
-    } catch (error) {
-      showNotice(String(error));
-    } finally {
-      busy = false;
+      detailVersions = await invoke<string[]>('resource_versions', {
+        source: hit.source,
+        projectId: hit.id
+      });
+    } catch {
+      detailVersions = [];
     }
   }
 
-  function formatSize(bytes: number) {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  function isInstalled(hit: Hit) {
+    return installed.some((name) => hit.title.toLowerCase().includes(name.slice(0, 10)));
+  }
+
+  function relativeTime(value: string) {
+    if (!value) return '';
+    const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000);
+    if (Number.isNaN(days)) return '';
+    if (days <= 0) return '今天';
+    if (days < 30) return `${days} 天前`;
+    if (days < 365) return `${Math.floor(days / 30)} 个月前`;
+    return `${Math.floor(days / 365)} 年前`;
   }
 
   function formatDownloads(value: number) {
-    if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
-    if (value >= 1000) return `${Math.round(value / 1000)}K`;
+    if (value >= 100000000) return `${(value / 100000000).toFixed(1)} 亿`;
+    if (value >= 10000) return `${(value / 10000).toFixed(1)} 万`;
     return String(value);
   }
 </script>
 
-<div class="resource-page">
-  <div class="resource-heading">
-    <p class="eyebrow"><span class="eyebrow-line"></span>资源库</p>
-    <h1>发现，<em>然后装进去。</em></h1>
-    <p class="resource-copy">从 Modrinth 搜索模组、材质包与光影。文件会下载到当前实例，不会动其他实例</p>
-  </div>
-
-  {#if !instanceId}
-    <div class="resource-empty">先在实例库里选择一个实例，才能安装资源</div>
-  {:else}
-    <div class="resource-context">
-      <span class="context-dot"></span>
-      当前实例 <b>{version}</b> · {loader}
+<div class="discover">
+  <header class="discover-head">
+    <div>
+      <p class="eyebrow"><span></span>资源发现</p>
+      <h1>发现内容</h1>
     </div>
-  {/if}
+    <div class="target-picker">
+      <span>装到</span>
+      <select bind:value={targetId}>
+        {#each instances as instance (instance.id)}
+          <option value={instance.id}>{instance.name} · {instance.version}</option>
+        {/each}
+        {#if instances.length === 0}<option value={null}>暂无实例</option>{/if}
+      </select>
+    </div>
+  </header>
 
-  <div class="source-tabs" role="tablist" aria-label="资源来源">
-    <button role="tab" aria-selected={source === 'modrinth'} class:active={source === 'modrinth'} onclick={() => switchSource('modrinth')}>Modrinth</button>
-    <button role="tab" aria-selected={source === 'curseforge'} class:active={source === 'curseforge'} onclick={() => switchSource('curseforge')}>CurseForge</button>
-  </div>
-
-  {#if source === 'curseforge' && !hasKey}
-    <form class="key-form" onsubmit={saveKey}>
-      <label for="cf-key">CurseForge API Key</label>
-      <input id="cf-key" type="password" bind:value={keyDraft} placeholder="填你自己申请的 API Key" spellcheck="false" />
-      <button type="submit" disabled={!keyDraft.trim()}>保存</button>
-      <small>只写入系统凭据库，不进配置文件</small>
-    </form>
-  {/if}
-
-  <div class="resource-tabs" role="tablist" aria-label="资源类型">
-    {#each tabs as tab (tab.value)}
-      <button
-        role="tab"
-        aria-selected={kind === tab.value}
-        class:active={kind === tab.value}
-        onclick={() => { kind = tab.value; hits = []; searched = false; offset = 0; total = 0; }}
-      >{tab.label}</button>
+  <nav class="kind-tabs" aria-label="内容分类">
+    {#each kinds as item (item.value)}
+      <button class:active={!favoriteOnly && kind === item.value} onclick={() => { kind = item.value; favoriteOnly = false; resetAndLoad(); }}>
+        <span class="kind-icon">{item.icon}</span>{item.label}
+      </button>
     {/each}
+    <button class:active={favoriteOnly} onclick={() => { favoriteOnly = true; hits = favorites; total = favorites.length; firstLoad = false; }}>
+      <span class="kind-icon">♡</span>收藏
+    </button>
+  </nav>
+
+  <div class="tool-row">
+    <div class="source-pills" role="group" aria-label="资源来源">
+      <button class:active={source === 'all'} onclick={() => { source = 'all'; resetAndLoad(); }}>全部</button>
+      <button class:active={source === 'modrinth'} onclick={() => { source = 'modrinth'; resetAndLoad(); }}>Modrinth</button>
+      <button class:active={source === 'curseforge'} onclick={() => { source = 'curseforge'; resetAndLoad(); }}>CurseForge</button>
+    </div>
+
+    <form class="search-box" onsubmit={(event) => { event.preventDefault(); resetAndLoad(); }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <input bind:value={keyword} oninput={scheduleSearch} placeholder={`搜索${kinds.find((item) => item.value === kind)?.label}`} aria-label="搜索资源" spellcheck="false" />
+    </form>
+
+    <div class="tool-actions">
+      <div class="filter-wrap">
+        <button class:active={filterOpen} onclick={() => (filterOpen = !filterOpen)}>筛选</button>
+        {#if filterOpen}
+          <div class="filter-pop">
+            <label for="filter-sort">排序</label>
+            <select id="filter-sort" bind:value={sort} onchange={resetAndLoad}>
+              <option value="relevance">相关度</option>
+              <option value="downloads">下载量</option>
+              <option value="updated">最近更新</option>
+              <option value="created">最新发布</option>
+            </select>
+            <label for="filter-version">游戏版本</label>
+            <input id="filter-version" bind:value={version} placeholder="留空不限" onchange={resetAndLoad} />
+            <label for="filter-loader">加载器</label>
+            <select id="filter-loader" bind:value={loader} onchange={resetAndLoad}>
+              {#each loaders as item}<option value={item}>{item}</option>{/each}
+            </select>
+            <label class="check"><input type="checkbox" bind:checked={hideInstalled} onchange={resetAndLoad} /> 隐藏已安装</label>
+            <button class="filter-reset" onclick={() => { sort = 'downloads'; version = ''; loader = '原版'; hideInstalled = false; resetAndLoad(); }}>恢复默认</button>
+          </div>
+        {/if}
+      </div>
+      <div class="view-switch">
+        <button class:active={view === 'grid'} aria-label="网格视图" onclick={() => switchView('grid')}>▦</button>
+        <button class:active={view === 'list'} aria-label="列表视图" onclick={() => switchView('list')}>☰</button>
+      </div>
+    </div>
   </div>
 
-  <form class="resource-search" onsubmit={searchResources}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-    <input bind:value={keyword} placeholder="搜索资源名称" aria-label="搜索资源" spellcheck="false" />
-    {#if source === 'modrinth'}<select aria-label="排序方式" bind:value={sort}>
-      <option value="downloads">下载量</option>
-      <option value="relevance">相关度</option>
-      <option value="updated">最近更新</option>
-      <option value="created">最新发布</option>
-    </select>{/if}
-    <button type="submit" disabled={busy || !keyword.trim()}>{busy ? '搜索中…' : '搜索'}</button>
-  </form>
+  {#if warning}<div class="warning">{warning}</div>{/if}
 
-  {#if hits.length > 0}
-    <div class="resource-grid">
-      {#each hits as hit (hit.projectId)}
-        <article class="resource-card">
-          <div class="card-icon">
-            {#if hit.iconUrl}
-              <img src={hit.iconUrl} alt="" loading="lazy" />
-            {:else}
-              <span>{hit.title.slice(0, 1).toUpperCase()}</span>
-            {/if}
+  {#if firstLoad}
+    <div class:list={view === 'list'} class="skeleton-grid">
+      {#each Array(6) as _}
+        <div class="skeleton-card"><span></span><i></i><i></i><i></i></div>
+      {/each}
+    </div>
+  {:else if hits.length === 0}
+    <div class="empty">
+      <div class="empty-icon">◇</div>
+      <b>没有找到内容</b>
+      <p>换个关键词，或者调整筛选条件</p>
+    </div>
+  {:else}
+    <div class:list={view === 'list'} class="result-grid">
+      {#each hits as hit (hit.key)}
+        <article class="result-card">
+          <div class="card-top">
+            <button class="card-icon" onclick={() => openDetail(hit)} aria-label={`查看 ${hit.title}`}>
+              {#if hit.iconUrl}<img src={hit.iconUrl} alt="" loading="lazy" />{:else}<span>{hit.title.slice(0, 1).toUpperCase()}</span>{/if}
+            </button>
+            <div class="card-title">
+              <button class="title-link" onclick={() => openDetail(hit)}>{hit.title}</button>
+              <small>{hit.author || '未知作者'} · {hit.source === 'modrinth' ? 'Modrinth' : 'CurseForge'}</small>
+            </div>
+            <button class:fav={favorites.some((item) => item.key === hit.key)} class="heart" aria-label="收藏" onclick={() => toggleFavorite(hit)}>♡</button>
           </div>
-          <div class="card-body">
-            <b title={hit.title}>{hit.title}</b>
-            <p>{hit.description || '暂无介绍'}</p>
-            <div class="card-meta"><span>↓ {formatDownloads(hit.downloads)}</span><span>{source === 'modrinth' ? 'Modrinth' : 'CurseForge'}</span></div>
+          <p class="card-desc">{hit.description || '暂无介绍'}</p>
+          <div class="card-tags">
+            {#each hit.categories.slice(0, 3) as tag}<span>{tag}</span>{/each}
+            {#if hit.categories.length > 3}<span>+{hit.categories.length - 3}</span>{/if}
           </div>
-          <button class="card-install" disabled={busy || !instanceId} onclick={() => installResource(hit)}>安装</button>
+          <div class="card-foot">
+            <span class="metrics">↓ {formatDownloads(hit.downloads)} · {relativeTime(hit.updated)}</span>
+            <button class:done={isInstalled(hit)} class="install-btn" onclick={() => installHit(hit)} disabled={!targetId}>
+              {isInstalled(hit) ? '已安装' : '安装'}
+            </button>
+          </div>
         </article>
       {/each}
     </div>
-    {#if hits.length > 0}
-      <div class="resource-more">
-        <span>共 {total} 个结果 · 已显示 {hits.length}</span>
-        {#if hits.length < total}<button onclick={loadMore} disabled={busy}>加载更多</button>{/if}
-      </div>
-    {/if}
-  {:else if searched}
-    <div class="resource-empty">没有找到匹配的资源，换个关键词试试</div>
+    <div bind:this={sentinel} class="sentinel">
+      {#if loading}<span>正在加载…</span>{:else if hits.length >= total}<span>到底了</span>{/if}
+    </div>
   {/if}
 
-  <section class="installed-section">
-    <div class="installed-heading"><h3>已安装</h3><span>{installed.length} 个文件</span></div>
-    {#if installed.length === 0}
-      <p class="installed-empty">当前实例还没有这类资源</p>
-    {:else}
-      <ul class="installed-list">
-        {#each installed as item (item.name)}
-          <li>
-            <span class="file-mark"></span>
-            <span class="file-name" title={item.name}>{item.name}</span>
-            <small>{formatSize(item.size)}</small>
-            <button aria-label={`移除 ${item.name}`} onclick={() => removeResource(item.name)} disabled={busy}>×</button>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
+  {#if detail}
+    <div class="mask" role="presentation" onclick={(event) => { if (event.target === event.currentTarget) detail = null; }}>
+      <div class="detail" role="dialog" aria-modal="true">
+        <button class="detail-close" onclick={() => (detail = null)}>×</button>
+        <div class="detail-head">
+          {#if detail.iconUrl}<img src={detail.iconUrl} alt="" />{:else}<span>{detail.title.slice(0, 1).toUpperCase()}</span>{/if}
+          <div>
+            <h2>{detail.title}</h2>
+            <p>{detail.author} · {detail.source === 'modrinth' ? 'Modrinth' : 'CurseForge'}</p>
+          </div>
+        </div>
+        <p class="detail-desc">{detail.description || '暂无介绍'}</p>
+        <div class="detail-tags">{#each detail.categories as tag}<span>{tag}</span>{/each}</div>
+        <div class="detail-stats">
+          <span>下载 {formatDownloads(detail.downloads)}</span>
+          <span>更新 {relativeTime(detail.updated)}</span>
+        </div>
+        <h3>可用版本</h3>
+        <div class="version-list">
+          {#each detailVersions.slice(0, 12) as item}<span>{item}</span>{/each}
+          {#if detailVersions.length === 0}<span>暂时读不到版本列表</span>{/if}
+        </div>
+        <div class="detail-foot">
+          <button class="fav-wide" onclick={() => toggleFavorite(detail!)}>{favorites.some((item) => item.key === detail!.key) ? '取消收藏' : '收藏'}</button>
+          <button onclick={() => installHit(detail!)} disabled={!targetId}>安装到实例</button>
+        </div>
+      </div>
+    </div>
+  {/if}
 
-  {#if notice}<div class="resource-toast" role="status">{notice}</div>{/if}
+  {#if notice}<div class="toast" role="status">{notice}</div>{/if}
 </div>
 
 <style>
-  .resource-page { --ink: #2f4036; --muted: #8b9a90; display: grid; gap: 18px; padding-bottom: 40px; }
-  .resource-heading .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 9px; color: #688174; font-size: 11px; font-weight: 650; }
-  .eyebrow-line { width: 17px; height: 1px; background: #82a28f; }
-  .resource-heading h1 { margin: 0; color: #2b3932; font-size: clamp(26px, 3vw, 34px); font-weight: 680; letter-spacing: -.05em; }
-  .resource-heading h1 em { color: #67816e; font-style: normal; font-weight: 480; }
-  .resource-copy { margin: 9px 0 0; color: #839088; font-size: 12px; line-height: 1.65; }
-  .resource-context { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 7px 11px; color: #6e8075; border: 1px solid #dfe8df; border-radius: 6px; background: #f8faf7; font-size: 11px; }
-  .resource-context b { color: #40584a; }
-  .context-dot { width: 6px; height: 6px; background: #78a787; border-radius: 50%; }
-  .source-tabs { display: flex; width: fit-content; gap: 18px; border-bottom: 1px solid #e4eae4; }
-  .source-tabs button { padding: 0 2px 9px; color: #8b9a90; background: transparent; border: 0; border-bottom: 2px solid transparent; font-size: 11px; cursor: pointer; }
-  .source-tabs button.active { color: #3f6851; border-bottom-color: #5d8c72; font-weight: 650; }
-  .key-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 13px; border: 1px solid #e4eae4; border-radius: 9px; background: #fbfcfa; }
-  .key-form label { grid-column: 1 / -1; color: #607066; font-size: 11px; font-weight: 600; }
-  .key-form input { width: 100%; height: 38px; padding: 0 11px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
-  .key-form button { height: 38px; padding: 0 15px; color: #fff; border: 1px solid #527b63; border-radius: 6px; background: #527b63; font-size: 11px; cursor: pointer; }
-  .key-form small { grid-column: 1 / -1; color: #9aa79f; font-size: 10px; }
-  .resource-tabs { display: flex; width: fit-content; gap: 3px; padding: 3px; border: 1px solid #e6ebe6; border-radius: 8px; background: #f5f8f4; }
-  .resource-tabs button { min-width: 84px; height: 30px; color: #7b8a81; background: transparent; border: 0; border-radius: 6px; font-size: 11px; cursor: pointer; }
-  .resource-tabs button.active { color: #35563f; background: #fff; box-shadow: 0 1px 3px rgba(40,60,45,.09); font-weight: 620; }
-  .resource-search { display: flex; align-items: center; gap: 9px; max-width: 560px; height: 42px; padding: 0 6px 0 13px; border: 1px solid #dfe6df; border-radius: 8px; background: #fff; }
-  .resource-search svg { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: #93a29a; stroke-width: 1.7; stroke-linecap: round; }
-  .resource-search input { flex: 1; min-width: 0; height: 100%; color: #334339; background: transparent; border: 0; outline: 0; font-size: 12px; }
-  .resource-search input::placeholder { color: #b4bdb6; }
-  .resource-search select { height: 30px; padding: 0 7px; color: #69796f; border: 1px solid #e2e8e2; border-radius: 6px; background: #fbfcfa; font-size: 10px; cursor: pointer; }
-  .resource-search button { height: 30px; padding: 0 14px; color: #f7faf7; border: 1px solid #527b63; border-radius: 6px; background: #527b63; font-size: 11px; cursor: pointer; }
-  .resource-search button:hover:enabled { background: #456f56; }
-  .resource-search button:disabled { opacity: .5; cursor: not-allowed; }
-  .resource-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(274px, 1fr)); gap: 11px; }
-  .resource-card { position: relative; display: grid; grid-template-columns: 40px 1fr auto; align-items: start; gap: 10px; padding: 13px; border: 1px solid #e4eae4; border-radius: 9px; background: #fbfcfa; }
-  .card-icon { display: grid; width: 40px; height: 40px; overflow: hidden; place-items: center; color: #4f7460; border-radius: 7px; background: #eaf1e9; font-size: 16px; font-weight: 700; }
+  .discover { --ink: #2d3d34; --muted: #8b9a90; --line: #e4eae4; display: grid; gap: 16px; padding-bottom: 48px; }
+  .discover-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: #688174; font-size: 11px; font-weight: 650; }
+  .eyebrow span { width: 17px; height: 1px; background: #82a28f; }
+  .discover-head h1 { margin: 0; color: #2b3932; font-size: clamp(26px, 3vw, 34px); font-weight: 680; letter-spacing: -.05em; }
+  .target-picker { display: flex; align-items: center; gap: 8px; color: #8b9a90; font-size: 11px; }
+  .target-picker select { height: 32px; padding: 0 9px; color: #43584a; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
+  .kind-tabs { display: flex; gap: 4px; padding-bottom: 9px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+  .kind-tabs button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; color: #7d8c83; white-space: nowrap; background: transparent; border: 0; border-radius: 7px; font-size: 12px; cursor: pointer; }
+  .kind-tabs button:hover { color: #42624e; background: #f1f5f1; }
+  .kind-tabs button.active { color: #3b6249; background: #eaf2eb; font-weight: 650; }
+  .kind-icon { font-size: 13px; }
+  .tool-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .source-pills { display: flex; gap: 2px; padding: 3px; border: 1px solid #e1e8e1; border-radius: 18px; background: #f6f9f5; }
+  .source-pills button { padding: 5px 12px; color: #84938a; background: transparent; border: 0; border-radius: 14px; font-size: 11px; cursor: pointer; }
+  .source-pills button.active { color: #3d604b; background: #fff; box-shadow: 0 1px 3px rgba(40,60,45,.08); font-weight: 620; }
+  .search-box { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 220px; height: 40px; padding: 0 13px; border: 1px solid #dfe6df; border-radius: 8px; background: #fff; }
+  .search-box svg { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: #94a29a; stroke-width: 1.7; stroke-linecap: round; }
+  .search-box input { flex: 1; min-width: 0; height: 100%; color: #334339; background: transparent; border: 0; outline: 0; font-size: 12px; }
+  .search-box input::placeholder { color: #b4bdb6; }
+  .tool-actions { display: flex; align-items: center; gap: 8px; }
+  .filter-wrap { position: relative; }
+  .filter-wrap > button, .view-switch button { height: 34px; padding: 0 12px; color: #6e7f74; border: 1px solid #dfe6df; border-radius: 7px; background: #fff; font-size: 11px; cursor: pointer; }
+  .filter-wrap > button.active { color: #3d604b; border-color: #b8cbb9; background: #f2f7f1; }
+  .filter-pop { position: absolute; z-index: 8; top: 40px; right: 0; display: grid; gap: 7px; width: 220px; padding: 14px; border: 1px solid #e1e8e1; border-radius: 9px; background: #fff; box-shadow: 0 12px 32px rgba(36,52,40,.13); }
+  .filter-pop label { color: #728378; font-size: 10px; font-weight: 600; }
+  .filter-pop select, .filter-pop input:not([type=checkbox]) { width: 100%; height: 32px; padding: 0 8px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
+  .filter-pop .check { display: flex; align-items: center; gap: 7px; }
+  .filter-reset { margin-top: 3px; padding: 6px 0; color: #5c7f6a; background: none; border: 0; font-size: 10px; text-decoration: underline; cursor: pointer; }
+  .view-switch { display: flex; gap: 2px; }
+  .view-switch button { width: 34px; padding: 0; font-size: 14px; }
+  .view-switch button.active { color: #3d604b; border-color: #b8cbb9; background: #f2f7f1; }
+  .warning { padding: 9px 12px; color: #8d6a41; border: 1px solid #ecdfc9; border-radius: 7px; background: #faf5ea; font-size: 11px; }
+  .result-grid, .skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 12px; }
+  .result-grid.list, .skeleton-grid.list { grid-template-columns: 1fr; }
+  .result-card { display: grid; gap: 10px; padding: 14px; border: 1px solid #e2e9e2; border-radius: 10px; background: #fbfcfa; transition: border-color .15s ease, box-shadow .15s ease; }
+  .result-card:hover { border-color: #c9d9cb; box-shadow: 0 5px 18px rgba(45,64,49,.06); }
+  .card-top { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; }
+  .card-icon { display: grid; width: 40px; height: 40px; overflow: hidden; place-items: center; color: #4d755e; background: #e9f1e9; border: 0; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
   .card-icon img { width: 100%; height: 100%; object-fit: cover; }
-  .card-body { min-width: 0; }
-  .card-body b { display: block; overflow: hidden; color: #34453a; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-  .card-body p { display: -webkit-box; overflow: hidden; margin: 5px 0 7px; color: #8b9a90; font-size: 10px; line-height: 1.55; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
-  .card-meta { display: flex; gap: 10px; color: #9aa79f; font-size: 9px; }
-  .card-install { align-self: center; padding: 5px 10px; color: #4f7460; border: 1px solid #d5e0d6; border-radius: 6px; background: #fff; font-size: 10px; cursor: pointer; }
-  .card-install:hover:enabled { background: #f1f6f1; }
-  .card-install:disabled { opacity: .5; cursor: not-allowed; }
-  .resource-more { display: flex; align-items: center; justify-content: space-between; padding: 2px 3px; color: #94a099; font-size: 10px; }
-  .resource-more button { padding: 6px 12px; color: #4f7460; border: 1px solid #d5e0d6; border-radius: 6px; background: #fff; font-size: 10px; cursor: pointer; }
-  .resource-more button:hover:enabled { background: #f1f6f1; }
-  .resource-empty { padding: 22px; color: #8b9a90; border: 1px dashed #dce5dc; border-radius: 9px; background: #fafcf9; font-size: 11px; text-align: center; }
-  .installed-section { margin-top: 6px; }
-  .installed-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 9px; }
-  .installed-heading h3 { margin: 0; color: #3a4940; font-size: 14px; font-weight: 660; }
-  .installed-heading span { color: #9aa49d; font-size: 10px; }
-  .installed-empty { margin: 0; padding: 16px; color: #9aa49d; border: 1px solid #e9ede9; border-radius: 8px; background: #fbfcfa; font-size: 11px; }
-  .installed-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-  .installed-list li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid #e9ede9; border-radius: 7px; background: #fbfcfa; }
-  .file-mark { width: 7px; height: 9px; flex: 0 0 auto; border: 1px solid #9db49f; border-radius: 2px; background: #e8f0e7; }
-  .file-name { overflow: hidden; color: #46564b; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-  .installed-list small { margin-left: auto; color: #9aa79f; font-size: 10px; white-space: nowrap; }
-  .installed-list button { width: 22px; height: 22px; flex: 0 0 auto; color: #9a837d; border: 0; border-radius: 5px; background: transparent; font-size: 15px; cursor: pointer; }
-  .installed-list button:hover { color: #9e5249; background: #faece9; }
-  .resource-toast { position: fixed; z-index: 30; right: 26px; bottom: 112px; padding: 11px 15px; color: #506055; border: 1px solid #e1e8e1; border-radius: 7px; background: #fff; box-shadow: 0 8px 24px rgba(39,56,43,.1); font-size: 11px; }
+  .card-title { min-width: 0; }
+  .title-link { display: block; overflow: hidden; max-width: 100%; padding: 0; color: #304136; text-align: left; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; font-size: 13px; font-weight: 660; cursor: pointer; }
+  .title-link:hover { color: #4a7a5e; }
+  .card-title small { display: block; overflow: hidden; margin-top: 3px; color: #98a59c; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .heart { color: #aab5ac; background: none; border: 0; font-size: 17px; cursor: pointer; }
+  .heart.fav { color: #c9755f; }
+  .card-desc { display: -webkit-box; overflow: hidden; min-height: 34px; margin: 0; color: #849289; font-size: 11px; line-height: 1.55; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+  .card-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .card-tags span { padding: 3px 7px; color: #69806f; border: 1px solid #e0e9e0; border-radius: 4px; background: #f5f8f4; font-size: 9px; }
+  .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 9px; border-top: 1px solid #edf1ed; }
+  .metrics { color: #98a59c; font-size: 10px; }
+  .install-btn { min-width: 62px; height: 28px; padding: 0 11px; color: #f7faf7; border: 1px solid #527b63; border-radius: 6px; background: #527b63; font-size: 11px; cursor: pointer; }
+  .install-btn:hover:enabled { background: #456f56; }
+  .install-btn.done { color: #50745c; border-color: #d5e0d6; background: #eef5ef; }
+  .install-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .result-grid.list .result-card { grid-template-columns: 40px 1fr 190px auto; align-items: center; }
+  .result-grid.list .card-desc, .result-grid.list .card-tags { display: none; }
+  .result-grid.list .card-foot { padding: 0; border: 0; }
+  .skeleton-card { display: grid; gap: 9px; padding: 14px; border: 1px solid #e8ede8; border-radius: 10px; background: #fbfcfa; }
+  .skeleton-card span, .skeleton-card i { display: block; height: 10px; border-radius: 4px; background: linear-gradient(90deg,#eef2ee,#f7f9f6,#eef2ee); animation: pulse 1.2s ease infinite; }
+  .skeleton-card span { width: 40px; height: 40px; border-radius: 8px; }
+  .skeleton-card i:nth-child(2) { width: 62%; }
+  .skeleton-card i:nth-child(3) { width: 100%; }
+  .skeleton-card i:nth-child(4) { width: 45%; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .empty { display: grid; justify-items: center; gap: 6px; padding: 46px 20px; color: #8b9a90; border: 1px dashed #dce5dc; border-radius: 10px; background: #fafcf9; }
+  .empty-icon { color: #a8bbab; font-size: 30px; }
+  .empty b { color: #526257; font-size: 13px; }
+  .empty p { margin: 0; font-size: 11px; }
+  .sentinel { padding: 12px; color: #9aa79f; font-size: 10px; text-align: center; }
+  .mask { position: fixed; z-index: 25; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(35,48,39,.25); backdrop-filter: blur(3px); }
+  .detail { position: relative; width: min(100%, 520px); max-height: 84vh; overflow-y: auto; padding: 24px; border: 1px solid #e4eae4; border-radius: 13px; background: #fbfcfa; box-shadow: 0 25px 80px rgba(35,48,39,.2); }
+  .detail-close { position: absolute; top: 13px; right: 15px; width: 28px; height: 28px; color: #85938a; background: none; border: 0; font-size: 20px; cursor: pointer; }
+  .detail-head { display: flex; align-items: center; gap: 13px; margin-bottom: 14px; }
+  .detail-head img, .detail-head > span { width: 56px; height: 56px; flex: 0 0 auto; object-fit: cover; border-radius: 10px; background: #e9f1e9; color: #4d755e; font-size: 22px; font-weight: 700; }
+  .detail-head > span { display: grid; place-items: center; }
+  .detail-head h2 { margin: 0; color: #304136; font-size: 19px; font-weight: 680; }
+  .detail-head p { margin: 5px 0 0; color: #93a099; font-size: 11px; }
+  .detail-desc { color: #6f8075; font-size: 12px; line-height: 1.75; }
+  .detail-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+  .detail-tags span { padding: 4px 8px; color: #69806f; border: 1px solid #e0e9e0; border-radius: 5px; background: #f5f8f4; font-size: 10px; }
+  .detail-stats { display: flex; gap: 16px; padding: 10px 0; color: #8b9a90; border-top: 1px solid #edf1ed; border-bottom: 1px solid #edf1ed; font-size: 11px; }
+  .detail h3 { margin: 16px 0 8px; color: #45564a; font-size: 12px; }
+  .version-list { display: flex; gap: 6px; flex-wrap: wrap; }
+  .version-list span { padding: 4px 8px; color: #6b7f71; border: 1px solid #e2e9e2; border-radius: 5px; background: #f5f8f4; font-size: 10px; }
+  .detail-foot { display: flex; gap: 9px; margin-top: 20px; }
+  .detail-foot button { flex: 1; height: 38px; color: #fff; border: 1px solid #527b63; border-radius: 7px; background: #527b63; font-size: 12px; cursor: pointer; }
+  .detail-foot .fav-wide { color: #5d7f68; border-color: #d5e0d6; background: #fff; }
+  .toast { position: fixed; z-index: 40; right: 26px; bottom: 112px; padding: 11px 15px; color: #506055; border: 1px solid #e1e8e1; border-radius: 7px; background: #fff; box-shadow: 0 8px 24px rgba(39,56,43,.1); font-size: 11px; }
   @media (max-width: 620px) {
-    .resource-grid { grid-template-columns: 1fr; }
-    .resource-toast { right: 12px; left: 68px; text-align: center; }
+    .result-grid { grid-template-columns: 1fr; }
+    .result-grid.list .result-card { grid-template-columns: 1fr; }
+    .discover-head { align-items: start; }
+    .toast { right: 12px; left: 68px; text-align: center; }
   }
 </style>

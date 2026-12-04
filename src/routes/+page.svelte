@@ -557,7 +557,7 @@
 
     {#if view === 'resources'}
       <div class="content-scroll">
-        <ResourcePanel instanceId={selectedId} version={selected?.version ?? ''} loader={selected?.loader ?? ''} />
+        <ResourcePanel instances={instances} instanceId={selectedId} />
       </div>
     {:else}
     <div class="content-scroll">

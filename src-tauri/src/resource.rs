@@ -15,6 +15,8 @@ pub enum ResourceKind {
     Mod,
     ResourcePack,
     Shader,
+    World,
+    DataPack,
 }
 
 impl ResourceKind {
@@ -22,6 +24,8 @@ impl ResourceKind {
         match value {
             "resourcepack" => Self::ResourcePack,
             "shader" => Self::Shader,
+            "world" => Self::World,
+            "datapack" => Self::DataPack,
             _ => Self::Mod,
         }
     }
@@ -31,6 +35,8 @@ impl ResourceKind {
             Self::Mod => "mod",
             Self::ResourcePack => "resourcepack",
             Self::Shader => "shader",
+            Self::World => "world",
+            Self::DataPack => "datapack",
         }
     }
 
@@ -39,6 +45,8 @@ impl ResourceKind {
             Self::Mod => "mods",
             Self::ResourcePack => "resourcepacks",
             Self::Shader => "shaderpacks",
+            Self::World => "saves",
+            Self::DataPack => "datapacks",
         }
     }
 }
@@ -54,6 +62,12 @@ pub struct ResourceHit {
     pub icon_url: Option<String>,
     #[serde(default)]
     pub downloads: u64,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub date_modified: String,
+    #[serde(default)]
+    pub categories: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -107,8 +121,26 @@ pub async fn search(
     kind: ResourceKind,
     sort: &str,
     offset: u32,
+    version: Option<&str>,
+    loader: Option<&str>,
 ) -> Result<SearchResult, String> {
-    let facets = format!("[[\"project_type:{}\"]]", kind.project_type());
+    let mut groups = vec![format!("[[\"project_type:{}\"]]", kind.project_type())];
+    if let Some(value) = version.filter(|v| !v.is_empty()) {
+        groups.push(format!("[[\"versions:{}\"]]", value));
+    }
+    if let Some(value) = loader.filter(|v| !v.is_empty() && *v != "原版") {
+        let tag = match value {
+            "Fabric" => "fabric",
+            "Forge" => "forge",
+            "NeoForge" => "neoforge",
+            "Quilt" => "quilt",
+            _ => "",
+        };
+        if !tag.is_empty() {
+            groups.push(format!("[[\"categories:{}\"]]", tag));
+        }
+    }
+    let facets = format!("[{}]", groups.join(","));
     let order = if sort == "relevance" || sort == "updated" || sort == "created" {
         sort
     } else {
