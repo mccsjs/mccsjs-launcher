@@ -1,62 +1,59 @@
 # mccsjs Launcher
 
-一个轻量的 Minecraft Java 版桌面启动器，简称 MCL。基于 Tauri 2、Rust、Svelte 5 构建，目前面向 Windows 桌面端。
+mccsjs Launcher (MCL) is a lightweight, open-source launcher for Minecraft: Java Edition on Windows. It is built with Tauri 2, Rust, and Svelte 5, and keeps all of its data on the local machine.
 
-> 非官方产品，与 Mojang Studios 及 Microsoft 无隶属关系。使用微软正版登录需要自行拥有 Minecraft Java 版。
+> Independent third-party project. Not affiliated with or endorsed by Mojang Studios or Microsoft. Microsoft sign-in requires a Microsoft account that owns Minecraft: Java Edition.
 
-## 是什么
+## Overview
 
-- **实例管理**：每个实例有独立目录、版本与模组加载器记录，删除记录不会动游戏文件、模组和存档
-- **三条登录路径**：微软正版、离线档案、第三方认证源，三种身份在界面上明确区分
-- **微软正版**：系统浏览器授权码加 PKCE 换取令牌，再走 Xbox Live、XSTS、Minecraft Services 确认 Java 版档案
-- **离线档案**：本机生成身份，UUID 与离线模式一致，只能进单机与离线服务器
-- **第三方认证**：兼容 Authlib-Injector 协议的认证服务器，地址可自行填写
-- **凭据安全**：访问令牌、刷新令牌只进系统凭据库，配置文件里只有账户名、UUID 这类非敏感信息
-- **界面**：默认浅色，无边框窗口，标题栏自绘
+- **Instance management** — create and switch between local instances. Each instance keeps its own directory, game version, and mod loader selection. Removing an instance record never deletes game files, mods, or saves.
+- **Microsoft sign-in** — uses the standard OAuth 2.0 authorization code flow with PKCE, followed by the official Xbox Live, XSTS, and Minecraft Services authentication chain. An account is marked as ready only after the Minecraft profile endpoint confirms that it owns Minecraft: Java Edition.
+- **Local credentials** — access tokens and refresh tokens are stored in the operating system credential store, never in plain configuration files.
+- **Interface** — light theme by default, frameless window with a custom title bar, designed for small footprint and low memory use.
 
-版本安装、Java 运行时、游戏进程启动尚未接入，当前版本只负责实例与账户。
+Game download and process launching are still under development. The current build focuses on accounts and local instance management.
 
-配置文件位于 `%APPDATA%\com.mccsjs.launcher\launcher.json`，实例默认放在同目录的 `game\instances` 下。
+Configuration is stored at `%APPDATA%\com.mccsjs.launcher\launcher.json`. Instances are created under `game\instances` alongside it.
 
-## 代码结构
+## Code structure
 
 ```
-src/                     前端
-  routes/+page.svelte    界面与命令绑定
-  app.html               页面外壳
-src-tauri/               后端
-  src/lib.rs             启动装配
-  src/model.rs           数据模型
-  src/store.rs           配置读写
-  src/vault.rs           系统凭据库
-  src/commands.rs        Tauri 命令
-  src/auth/mod.rs        认证入口
-  src/auth/microsoft.rs  微软登录
-  src/auth/offline.rs    离线档案
-  src/auth/yggdrasil.rs  第三方认证
-  src/auth/callback.rs   回环回调
-  tauri.conf.json        窗口与打包配置
+src/                      Frontend
+  routes/+page.svelte     UI and command bindings
+  app.html                Page shell
+src-tauri/                Backend
+  src/lib.rs              Application setup
+  src/model.rs            Data models
+  src/store.rs            Configuration persistence
+  src/vault.rs            OS credential store
+  src/commands.rs         Tauri commands
+  src/auth/               Authentication modules
+  tauri.conf.json         Window and bundle settings
 ```
 
-前后端通过 Tauri 命令通信。所有命令返回完整状态快照，前端整体替换，不做增量同步。
+The frontend and backend communicate through Tauri commands. Every command returns a complete state snapshot, and the frontend replaces its state in one pass.
 
-## 开发
+## Development
 
-前置：Node 20+、Rust 1.85+、Windows 需安装 WebView2 运行时。
+Requirements: Node 20+, Rust 1.85+, and WebView2 on Windows.
 
 ```powershell
 npm install
 npm run tauri dev
 ```
 
-前端单独构建：
+Build the frontend only:
 
 ```powershell
 npm run build
 ```
 
-打包：
+Create a release bundle:
 
 ```powershell
 npm run tauri build
 ```
+
+## License
+
+GPL-3.0-only. See [LICENSE](LICENSE).
