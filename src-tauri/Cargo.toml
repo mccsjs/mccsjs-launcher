@@ -1,60 +1,24 @@
 [package]
-name = "mccsjs-launcher"
-version = "0.1.0"
-description = "mccsjs Launcher — 轻量 Minecraft 启动器"
-authors = ["mccsjs"]
-license = "GPL-3.0-only"
-repository = "https://github.com/mccsjs/mccsjs-launcher"
-edition = "2024"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-
-[lib]
-# The `_lib` suffix may seem redundant but it is necessary
-# to make the lib name unique and wouldn't conflict with the bin name.
-# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "mccsjs_launcher_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+name = "mcl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "mccsjs Launcher"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+mcl-core.workspace = true
+serde_json.workspace = true
+specta.workspace = true
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-# 网络：认证链路只用到 HTTPS + JSON，关闭默认特性后改用 ring 提供密码学后端，
-# 避免引入 aws-lc 这类需要额外本机构建步骤的重型依赖。
-reqwest = { version = "0.13", default-features = false, features = [
-  "json",
-  "form",
-  "query",
-  "http2",
-  "rustls-no-provider",
-  "system-proxy",
-] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
-# 机密凭据交给系统凭据库，不落盘到普通配置。
-keyring-core = "1"
-md5 = "0.8"
-uuid = { version = "1", features = ["v4"] }
-zip = { version = "2", default-features = false, features = ["deflate"] }
-# 授权码流程需要 PKCE 与本地回调监听
-base64 = "0.22"
-ring = "0.17"
-tokio = { version = "1", features = ["net", "io-util", "time", "macros", "sync", "rt"] }
-quick-xml = { version = "0.42.0", features = ["serialize"] }
-futures-executor = "0.3.34"
-
-[target.'cfg(windows)'.dependencies]
-windows-native-keyring-store = { version = "1", default-features = false }
-
-
-# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
-[profile.release]
-codegen-units = 1
-lto = true
-opt-level = 3
-panic = "abort"
-strip = true
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
+specta-typescript = "=0.0.15"
+tokio.workspace = true

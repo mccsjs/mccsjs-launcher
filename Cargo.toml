@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["lib", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+authors = ["mccsjs"]
+publish = false
+
+[workspace.dependencies]
+mcl-core = { path = "lib" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+thiserror = "2"
+tokio = { version = "1", features = ["sync", "time", "rt", "rt-multi-thread", "macros"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+panic = "abort"
+codegen-units = 16
+incremental = false

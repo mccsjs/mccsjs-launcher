@@ -1,0 +1,9 @@
+:root {
+  --bg: #0f1115;
+  --panel: #161a22;
+  --line: #242a36;
+  --fg: #e8eaf0;
+  --dim: #8b93a7;
+  --accent: #4f8cff;
+  color-scheme: dark;
+}

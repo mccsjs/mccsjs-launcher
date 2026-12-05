@@ -1,134 +1,67 @@
-//! mccsjs Launcher
-
-mod auth;
 mod commands;
-mod download_source;
-mod curseforge;
-mod install;
-mod java;
-mod resource;
-mod model;
-mod store;
-mod transfer;
-mod vault;
+mod jobs;
 
-use commands::LauncherState;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
-};
 use tauri::Manager;
+use tauri_specta::{collect_commands, Builder};
 
-/// 读取本机 .env
-fn load_env_file() {
-    let mut candidates = vec![PathBuf::from(".env")];
-    if let Ok(current) = std::env::current_dir() {
-        candidates.push(current.join(".env"));
-        if let Some(parent) = current.parent() {
-            candidates.push(parent.join(".env"));
-        }
-    }
-    if cfg!(debug_assertions) {
-        candidates.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.env"));
-    }
-    for path in candidates {
-        let Ok(text) = fs::read_to_string(&path) else {
-            continue;
-        };
-        for line in text.lines() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            let key = key.trim();
-            if key.is_empty() || std::env::var_os(key).is_some() {
-                continue;
-            }
-            let value = value.trim().trim_matches('"').trim_matches('\'');
-            unsafe { std::env::set_var(key, value) };
-        }
-        break;
-    }
+fn builder() -> Builder<tauri::Wry> {
+    Builder::<tauri::Wry>::new().commands(collect_commands![
+        commands::app_cmds::paths_info,
+        commands::app_cmds::open_game_dir,
+        commands::app_cmds::open_version_dir,
+        commands::app_cmds::version_delete,
+        commands::app_cmds::game_log_tail,
+        commands::app_cmds::instance_info,
+        commands::loader_cmds::loaders_versions,
+        commands::loader_cmds::loader_install,
+        commands::mod_cmds::mods_list,
+        commands::mod_cmds::mods_set_enabled,
+        commands::mod_cmds::mods_delete,
+        commands::mod_cmds::mods_open_dir,
+        commands::mod_cmds::modrinth_search,
+        commands::mod_cmds::modrinth_install,
+        commands::auth_cmds::account_list,
+        commands::auth_cmds::auth_add_offline,
+        commands::auth_cmds::auth_logout,
+        commands::auth_cmds::auth_device_code_start,
+        commands::install_cmds::versions_installed,
+        commands::install_cmds::versions_remote,
+        commands::install_cmds::install_version,
+        commands::launch_cmds::launch_game,
+        commands::launch_cmds::task_cancel,
+        commands::settings_cmds::settings_get,
+        commands::settings_cmds::settings_set,
+    ])
 }
 
-/// 当前 Unix 秒
-pub fn now_seconds() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
+pub fn export_bindings() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/api/bindings.ts");
+    builder()
+        .export(specta_typescript::Typescript::default(), path)
+        .expect("绑定导出失败");
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    load_env_file();
-    // 注册 ring 后端
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    #[cfg(debug_assertions)]
+    export_bindings();
+
+    let builder = builder();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .setup(|app| {
-            let data_directory = app.path().app_data_dir()?;
-            fs::create_dir_all(&data_directory)?;
-            let mut data = store::load(&data_directory);
-            // 校正账户状态
-            commands::reconcile_status(&mut data.accounts);
-            app.manage(LauncherState::new(data_directory, data));
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(jobs::JobRegistry::default())
+        .invoke_handler(builder.invoke_handler())
+        .setup(move |app| {
+            builder.mount_events(app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::save_java_settings,
-            commands::clear_java_default,
-            commands::get_skin_image,
-            commands::discover_java,
-            commands::add_java,
-            commands::validate_java,
-            commands::set_java_default,
-            commands::get_app_state,
-            commands::create_instance,
-            commands::select_instance,
-            commands::delete_instance,
-            commands::set_game_directory,
-            commands::set_microsoft_client_id,
-            commands::begin_microsoft_login,
-            commands::poll_microsoft_login,
-            commands::cancel_microsoft_login,
-            commands::login_offline,
-            commands::login_third_party,
-            commands::select_account,
-            commands::remove_account,
-            commands::refresh_account,
-            commands::set_download_sources,
-            commands::list_versions,
-            commands::start_install,
-            commands::get_install_progress,
-            commands::cancel_install,
-            commands::search_resources,
-            commands::install_resource,
-            commands::list_installed_resources,
-            commands::remove_resource,
-            commands::set_curseforge_key,
-            commands::has_curseforge_key,
-            commands::search_curseforge,
-            commands::install_curseforge,
-            commands::resource_detail,
-            commands::resource_versions,
-            commands::resource_meta,
-            commands::rename_instance,
-            commands::toggle_instance_pin,
-            commands::set_instance_group,
-            commands::clone_instance,
-            commands::mark_instance_played,
-            commands::open_instance_directory,
-            commands::create_instance_group,
-            commands::rename_instance_group,
-            commands::delete_instance_group
-        ])
         .run(tauri::generate_context!())
-        .expect("mccsjs Launcher 启动失败");
+        .expect("启动失败");
 }

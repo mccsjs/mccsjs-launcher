@@ -1,0 +1,18 @@
+@import "./tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-bg text-fg antialiased;
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+.nav-link {
+  @apply rounded-lg px-3 py-2 text-sm text-dim hover:bg-panel hover:text-fg;
+}
+
+.nav-link.router-link-active {
+  @apply bg-panel text-fg;
+}

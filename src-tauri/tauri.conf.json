@@ -2,23 +2,23 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "mccsjs Launcher",
   "version": "0.1.0",
-  "identifier": "com.mccsjs.launcher",
+  "identifier": "red.ghs.mcl",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../build"
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
   },
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "mccsjs Launcher",
-        "width": 1180,
-        "height": 820,
-        "minWidth": 760,
-        "minHeight": 620,
-        "decorations": false,
-        "shadow": true
+        "width": 1024,
+        "height": 660,
+        "minWidth": 880,
+        "minHeight": 600,
+        "center": true
       }
     ],
     "security": {
@@ -27,13 +27,35 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "skip"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "SimpChinese",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE4N0MzQzJBM0NCMDVFMDgKUldRSVhyQThLang4R1BtdkdtYWJOazJFYmxqUjJoWVcrUVlBUG1ZZjZtMVNnclBFelNuNkNwaVEK",
+      "endpoints": [
+        "https://example.invalid/mcl/latest.json"
+      ]
+    }
   }
 }

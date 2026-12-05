@@ -1,33 +1,36 @@
 {
-  "name": "mccsjs-launcher",
+  "name": "mcl",
+  "private": true,
   "version": "0.1.0",
-  "description": "",
   "type": "module",
+  "packageManager": "pnpm@12.18.0",
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
-    "prepare": "svelte-kit sync || echo ''",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "budget": "node scripts/bundle-budget.mjs"
   },
-  "license": "GPL-3.0-only",
   "dependencies": {
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
-    "dompurify": "^3.5.1",
-    "lucide-static": "^1.86.0",
-    "marked": "^18.4.0"
+    "@tauri-apps/plugin-updater": "^2",
+    "dayjs": "^1.11.13",
+    "lucide-vue-next": "^0.468.0",
+    "pinia": "^2.3.0",
+    "reka-ui": "^2.0.0",
+    "vue": "^3.5.13",
+    "vue-i18n": "^11.1.0",
+    "vue-router": "^4.5.0"
   },
   "devDependencies": {
-    "@sveltejs/adapter-static": "^3.0.10",
-    "@sveltejs/kit": "^2.65.1",
-    "@sveltejs/vite-plugin-svelte": "^7.1.2",
     "@tauri-apps/cli": "^2",
-    "svelte": "^5.56.3",
-    "svelte-check": "^4.6.0",
-    "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "@vitejs/plugin-vue": "^5.2.1",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.5",
+    "vue-tsc": "^2.2.0"
   }
 }
