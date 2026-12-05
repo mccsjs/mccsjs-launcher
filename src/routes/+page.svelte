@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
+  import Icon from '../lib/Icon.svelte';
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import ResourcePanel from '../lib/ResourcePanel.svelte';
@@ -696,22 +697,22 @@
       <nav class="nav-seg nav-seg--center" aria-label="主导航" bind:this={navCenter}>
         <span class="nav-indicator" class:ready={navReady} style:left={`${navIndicator.left}px`} style:width={`${navIndicator.width}px`} aria-hidden="true"></span>
         <button class="nav-pill" class:active={view === 'home'} onclick={() => goView('home')}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 10.5 8.5-7 8.5 7v9a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M9 20v-6h6v6"/></svg>
+          <Icon name="house" />
           <span>主页</span>
         </button>
         <button class="nav-pill" class:active={view === 'instances'} onclick={openLibrary}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+          <Icon name="grid-3x3" />
           <span>实例库</span>
         </button>
         <button class="nav-pill" class:active={view === 'resources'} onclick={() => goView('resources')}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2.4"/></svg>
+          <Icon name="list" />
           <span>资源</span>
         </button>
       </nav>
 
       <div class="nav-seg nav-seg--right">
         <button class="nav-icon-button" aria-label="设置" title="设置" onclick={() => { nextGameDirectory = gameDirectory; settingsOpen = true; }}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4L17 17.4a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2A1.7 1.7 0 0 0 5.4 7l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2v-.2a1.7 1.7 0 0 1 3.4 0v.2A1.7 1.7 0 0 0 17 4.6l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 1.7Z"/></svg>
+          <Icon name="settings" />
         </button>
         <button class="nav-profile" onclick={openAccounts} aria-haspopup="dialog" aria-label="账户与登录">
           <span class="nav-avatar" style={`--avatar:${accountTint(currentAccount)};--avatar-ink:${accountInk(currentAccount)}`}>{accountInitial(currentAccount)}</span>
@@ -761,7 +762,7 @@
           <h1>世界，<em>等你回来。</em></h1>
           <p class="welcome-copy">从上次离开的地方继续，或者整理好行囊，开启新的旅程。</p>
         </div>
-        <div class="date-note"><svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.36-6.36-2.12 2.12M7.76 16.24l-2.12 2.12m12.72 0-2.12-2.12M7.76 7.76 5.64 5.64"/><circle cx="12" cy="12" r="4"/></svg><span>每个世界<br /><b>都有下一章</b></span></div>
+        <div class="date-note"><Icon name="sun" class="sun-icon" /><span>每个世界<br /><b>都有下一章</b></span></div>
       </section>
 
       <section class="world-stage" aria-label="当前实例预览">
@@ -823,7 +824,7 @@
         {#if instances.length > 0}
           <div class="switcher-wrap">
             <button class:open={chooserOpen} class="switcher-button" aria-label="切换实例" aria-haspopup="listbox" aria-expanded={chooserOpen} onclick={() => (chooserOpen = !chooserOpen)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5-5 5 5M17 14l-5 5-5-5"/></svg>
+              <Icon name="chevron-down" />
             </button>
             {#if chooserOpen}
               <div class="instance-menu" role="listbox" aria-label="选择实例">
@@ -833,7 +834,7 @@
                     <button class:chosen={instance.id === selectedId} class="instance-option" role="option" aria-selected={instance.id === selectedId} onclick={() => chooseInstance(instance.id)}>
                       <span class="option-swatch" style={`--swatch:${instance.color}`}><i></i></span>
                       <span class="option-copy"><b>{instance.name}</b><small>{instance.version} · {instance.loader} · {installProgress[instance.id]?.stage ?? (instance.installed ? '已安装' : '待安装')}</small></span>
-                      {#if instance.id === selectedId}<svg class="check-icon" viewBox="0 0 24 24" aria-label="当前选择"><path d="m5 12 4 4L19 6"/></svg>{/if}
+                      {#if instance.id === selectedId}<Icon name="check" class="check-icon" />{/if}
                     </button>
                     {#if !instance.installed && !installProgress[instance.id]}
                       <button class="install-mini" aria-label={`安装 ${instance.name}`} title="安装游戏" onclick={() => { chooserOpen = false; startInstall(instance.id); }}>↓</button>
@@ -852,7 +853,7 @@
       <div class="dock-separator"></div>
       <div class="launch-actions">
         <button class="launch-button" disabled={!loaded || busy} onclick={instances.length ? startGame : () => (createOpen = true)}>
-          <span class="play-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg></span>
+          <span class="play-symbol" aria-hidden="true"><Icon name="play" /></span>
           <span class="launch-label">{instances.length ? (selectedInstall && selectedInstall.stage !== 'done' && selectedInstall.stage !== 'failed' ? '安装中' : selected?.installed ? '开始游戏' : '游戏未安装') : '创建实例'}<small>{instances.length ? (selected?.installed ? '启动所选世界' : '待接入版本安装') : '准备你的第一个世界'}</small></span>
           <span class="launch-key">↵</span>
         </button>
@@ -1062,7 +1063,7 @@
                 <button class:chosen={account.id === selectedAccountId} class="account-option" onclick={() => chooseAccount(account.id)}>
                   <span class="account-avatar" style={`--avatar:${accountTint(account)};--avatar-ink:${accountInk(account)}`}>{accountInitial(account)}</span>
                   <span class="account-id"><b>{account.name}</b><small>{kindLabel[account.kind]}</small></span>
-                  {#if account.id === selectedAccountId}<svg class="check-icon" viewBox="0 0 24 24" aria-label="当前账户"><path d="m5 12 4 4L19 6"/></svg>{/if}
+                  {#if account.id === selectedAccountId}<Icon name="check" class="check-icon" />{/if}
                 </button>
                 <button class="account-remove" aria-label={`移除 ${account.name}`} onclick={() => removeAccount(account)}>×</button>
               </div>
@@ -1175,7 +1176,6 @@
   .nav-pill:hover { color: #c66019; background: #f5f5f5; }
   .nav-pill.active { color: #c66019; background: transparent; font-weight: 650; }
   .nav-pill.active:hover { background: transparent; }
-  .nav-pill svg, .nav-icon-button svg { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .nav-icon-button { display: grid; width: 36px; height: 36px; place-items: center; color: #686a72; background: transparent; border: 0; border-radius: 50%; cursor: pointer; transition: color .15s ease, background .15s ease; }
   .nav-icon-button:hover { color: #c66019; background: #f5f5f5; }
   .nav-profile { display: flex; align-items: center; height: 36px; gap: 8px; padding: 0 10px 0 4px; color: inherit; background: transparent; border: 0; border-radius: 999px; cursor: pointer; transition: background .15s ease; }
@@ -1190,7 +1190,7 @@
   .window-control:hover { color: #c66019; background: #f5f5f5; }
   .window-control.close:hover { color: #ffffff; background: #cb2245; }
   .toast-dot { width: 7px; height: 7px; border-radius: 50%; background: #e08325; box-shadow: 0 0 0 3px #f9eacc; }
-  .stat-icon svg, .footer-pin svg, .switcher-button svg, .check-icon, .play-symbol svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+  .switcher-button :global(svg) { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; flex: 0 0 auto; }
   .main-panel { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
   .content-scroll { width: min(100%, 1180px); flex: 1 1 auto; min-height: 0; margin: 0 auto; padding: 92px 42px 126px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -ms-overflow-style: none; }
   .content-scroll::-webkit-scrollbar { display: none; }
@@ -1204,7 +1204,7 @@
   .welcome-copy { margin: 10px 0 0; color: #686a72; font-size: 13px; line-height: 1.7; }
   .date-note { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; color: #83868d; font-size: 11px; line-height: 1.55; }
   .date-note b { color: #484d54; font-weight: 620; }
-  .sun-icon { width: 21px; height: 21px; fill: none; stroke: #c66019; stroke-width: 1.4; stroke-linecap: round; }
+  :global(.sun-icon) { width: 21px; height: 21px; fill: none; stroke: #c66019; stroke-width: 1.4; stroke-linecap: round; }
   .world-stage { position: relative; min-height: 286px; overflow: hidden; border: 1px solid #dddddd; border-radius: 13px; background: #f0f0f0; }
   .stage-copy { position: relative; z-index: 2; width: 44%; min-height: 232px; padding: 26px 31px; background: linear-gradient(90deg, #f5f5f5 65%, rgba(245, 245, 245,0)); }
   .stage-tag { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; color: #484d54; border: 1px solid rgba(0, 0, 0,.24); border-radius: 5px; background: rgba(255,255,255,.48); font-size: 10px; }
@@ -1272,15 +1272,15 @@
   .switcher-wrap { position: relative; }
   .switcher-button { display: grid; width: 34px; height: 34px; place-items: center; color: #686a72; border: 1px solid #dddddd; border-radius: 7px; background: #ffffff; cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .15s ease; }
   .switcher-button:hover, .switcher-button.open { color: #c66019; border-color: #dddddd; background: #f5f5f5; }
-  .switcher-button.open svg { transform: rotate(180deg); }
-  .switcher-button svg { width: 16px; height: 16px; transition: transform .16s ease; }
+  .switcher-button.open :global(svg) { transform: rotate(180deg); }
+  .switcher-button :global(svg) { width: 16px; height: 16px; transition: transform .16s ease; }
   .dock-separator { width: 1px; height: 43px; margin: 0 auto 0 28px; background: #e5e5e8; }
   .launch-actions { display: flex; align-items: center; }
   .launch-button { display: flex; align-items: center; gap: 13px; min-width: 190px; min-height: 55px; padding: 8px 15px; color: #ffffff; text-align: left; border: 1px solid #e08325; border-radius: 8px; background: #e08325; box-shadow: 0 4px 12px rgba(26, 32, 44,.13); cursor: pointer; transition: background .15s ease, transform .15s ease, box-shadow .15s ease; }
   .launch-button:hover { background: #c66019; box-shadow: 0 7px 15px rgba(26, 32, 44,.18); transform: translateY(-1px); }
   .launch-button:active { transform: translateY(0) scale(.98); }
   .play-symbol { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; color: #e08325; border-radius: 6px; background: #fdf1e5; }
-  .play-symbol svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+  .play-symbol :global(svg) { width: 16px; height: 16px; fill: currentColor; stroke: none; }
   .launch-label { display: grid; gap: 2px; font-size: 13px; font-weight: 680; }
   .launch-label small { color: rgba(255, 255, 255,.72); font-size: 9px; font-weight: 450; }
   .launch-key { display: grid; width: 21px; height: 21px; margin-left: auto; place-items: center; color: rgba(255,255,255,.8); border: 1px solid rgba(255,255,255,.3); border-radius: 4px; font-size: 12px; }
@@ -1303,7 +1303,7 @@
   .option-copy { display: grid; gap: 3px; min-width: 0; }
   .option-copy b { overflow: hidden; color: #2c2e31; font-size: 11px; font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
   .option-copy small { color: #83868d; font-size: 9px; }
-  .check-icon { width: 15px; height: 15px; margin-left: auto; color: #e08325; }
+  :global(.check-icon) { width: 15px; height: 15px; margin-left: auto; color: #e08325; }
   .menu-divider { height: 1px; margin: 6px 4px; background: #e5e5e8; }
   .new-instance-link { display: flex; align-items: center; width: 100%; gap: 7px; padding: 8px; color: #e08325; border: 0; border-radius: 6px; background: #ffffff; text-align: left; font-size: 10px; cursor: pointer; }
   .new-instance-link:hover { background: #f5f5f5; }
@@ -1464,7 +1464,7 @@
     .nav-seg--left { padding: 4px 8px; }
     .nav-pill { padding: 0 10px; }
     .nav-pill span { display: none; }
-    .nav-pill svg { width: 17px; height: 17px; }
+    .nav-pill :global(svg) { width: 17px; height: 17px; }
     .nav-icon-button { width: 32px; }
     .window-control { width: 28px; }
     .content-scroll { padding: 78px 15px 132px; }

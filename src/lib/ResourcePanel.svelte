@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import type { IconName } from './icons';
   import { onMount, tick } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { marked } from 'marked';
@@ -57,31 +59,31 @@
   };
 
   const icons = {
-    modpack: 'M21 8.5 12 3 3 8.5v7L12 21l9-5.5zM3 8.5l9 5 9-5M12 21v-7.5',
-    mod: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
-    resourcepack: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9a1 1 0 1 0 .01 0',
-    world: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
-    datapack: 'M12 3 3 7.5 12 12l9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5',
-    shader: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM18 15l.9 2.1 2.1.9-2.1.9L18 21l-.9-2.1-2.1-.9 2.1-.9z',
-    server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
-    heart: 'M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.7A4 4 0 0 1 19 11c0 4.6-7 9-7 9z',
-    search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.5 16.5 21 21',
-    filter: 'M4 6h16M7 12h10M10 18h4',
-    grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
-    list: 'M4 6h16M4 12h16M4 18h16',
-    download: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14',
-    clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 1.8',
-    plus: 'M12 5v14M5 12h14',
-    check: 'm5 12 4.5 4.5L19 7',
-    copy: 'M9 9h10v10H9zM5 15V5h10',
-    up: 'M12 19V5M6 11l6-6 6 6',
-    users: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19a5.5 5.5 0 0 1 11 0M15.5 5.5a3 3 0 0 1 0 5.6M17 13.5a5.5 5.5 0 0 1 4.5 5.5',
-    close: 'm5 5 14 14M19 5 5 19',
-    compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z',
-    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
-    back: 'm15 5-7 7 7 7',
-    forward: 'm9 5 7 7-7 7'
-  };
+    modpack: 'box',
+    mod: 'layers',
+    resourcepack: 'image',
+    world: 'globe',
+    datapack: 'package',
+    shader: 'sparkles',
+    server: 'server',
+    heart: 'heart',
+    search: 'search',
+    filter: 'filter',
+    grid: 'grid-3x3',
+    list: 'list',
+    download: 'download',
+    clock: 'clock',
+    plus: 'plus',
+    check: 'check',
+    copy: 'copy',
+    up: 'arrow-left',
+    users: 'users',
+    close: 'x',
+    compass: 'compass',
+    calendar: 'circle-dot',
+    back: 'chevron-left',
+    forward: 'chevron-right'
+  } as const satisfies Record<string, IconName>;
 
   const kinds: { value: Kind; label: string; placeholder: string }[] = [
     { value: 'modpack', label: '整合包', placeholder: '搜索整合包' },
@@ -93,7 +95,7 @@
     { value: 'server', label: '服务器', placeholder: '搜索服务器' }
   ];
 
-  const kindIcon: Record<Kind, string> = {
+  const kindIcon: Record<Kind, IconName> = {
     modpack: icons.modpack,
     mod: icons.mod,
     resourcepack: icons.resourcepack,
@@ -948,8 +950,8 @@
   });
 </script>
 
-{#snippet glyph(d: string)}
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
+{#snippet glyph(name: IconName)}
+  <Icon {name} size={16} />
 {/snippet}
 
 {#snippet action(hit: Hit, itemKind: Kind)}
@@ -1037,7 +1039,7 @@
               <p class="ph-summary">{plain(detail.description || '暂无简介')}</p>
               <div class="ph-stats">
                 <span class="stat">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons.download} /></svg>
+                  <Icon name="download" size={16} />
                   {formatCount(detail.downloads)}
                 </span>
                 {#if categoryTags.length > 0}
@@ -1588,10 +1590,10 @@
   .head-actions { display: flex; align-items: center; gap: 10px; }
 
   .fav-toggle { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; color: #686a72; border: 1px solid #dddddd; border-radius: 999px; background: #ffffff; font-size: 11px; cursor: pointer; transition: color .15s ease, border-color .15s ease, background .15s ease; }
-  .fav-toggle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .fav-toggle  :global(svg) { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .fav-toggle:hover { color: #c66019; border-color: #dddddd; }
   .fav-toggle.fav { color: #db2777; border-color: #fccfd3; background: #fdf2f8; }
-  .fav-toggle.fav svg { fill: currentColor; }
+  .fav-toggle.fav  :global(svg) { fill: currentColor; }
   .fav-count { display: grid; min-width: 17px; height: 17px; padding: 0 5px; place-items: center; color: #e08325; border-radius: 999px; background: #f5f5f5; font-size: 9px; }
 
   .target-picker { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 8px 0 9px; color: #686a72; border: 1px solid #dddddd; border-radius: 999px; background: #ffffff; font-size: 11px; }
@@ -1602,7 +1604,7 @@
   .kind-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
   .kind-tabs::-webkit-scrollbar { display: none; }
   .kind-tabs button { position: relative; display: inline-flex; align-items: center; height: 38px; gap: 7px; padding: 0 12px; color: #686a72; white-space: nowrap; background: none; border: 0; border-radius: 8px 8px 0 0; font-size: 12px; cursor: pointer; transition: color .15s ease, background .15s ease; }
-  .kind-tabs button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .kind-tabs button :global(svg) { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .kind-tabs button:hover { color: #c66019; background: #f5f5f5; }
   .kind-tabs button.active { color: #c66019; font-weight: 650; }
   .kind-tabs button.active::after { position: absolute; right: 10px; bottom: -1px; left: 10px; height: 2px; content: ""; background: #e08325; border-radius: 2px 2px 0 0; }
@@ -1612,19 +1614,19 @@
   .segmented button { height: 30px; padding: 0 13px; color: #686a72; white-space: nowrap; background: transparent; border: 0; border-radius: 999px; font-size: 11px; cursor: pointer; transition: color .15s ease, background .15s ease; }
   .segmented button.active { color: #c66019; background: #ffffff; box-shadow: 0 1px 3px rgba(26, 32, 44, .1); font-weight: 650; }
   .view-toggle button { display: grid; width: 32px; padding: 0; place-items: center; }
-  .view-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .view-toggle  :global(svg) { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
   .search { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 210px; height: 38px; padding: 0 13px; border: 1px solid #dddddd; border-radius: 999px; background: #ffffff; transition: border-color .15s ease, box-shadow .15s ease; }
   .search:focus-within { border-color: #eec08a; box-shadow: 0 0 0 3px rgba(224,131,37, .08); }
-  .search svg { width: 15px; height: 15px; flex: 0 0 auto; fill: none; stroke: #83868d; stroke-width: 1.7; stroke-linecap: round; }
+  .search  :global(svg) { width: 15px; height: 15px; flex: 0 0 auto; fill: none; stroke: #83868d; stroke-width: 1.7; stroke-linecap: round; }
   .search input { flex: 1; min-width: 0; height: 100%; color: #2c2e31; background: none; border: 0; outline: 0; font-size: 12px; }
   .search input::placeholder { color: #adb0b3; }
   .search-clear { display: grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; color: #adb0b3; background: none; border: 0; cursor: pointer; }
-  .search-clear svg { width: 11px; height: 11px; stroke: currentColor; stroke-width: 2; }
+  .search-clear  :global(svg) { width: 11px; height: 11px; stroke: currentColor; stroke-width: 2; }
 
   .filter-wrap { position: relative; }
   .filter-button { display: inline-flex; align-items: center; height: 38px; gap: 6px; padding: 0 14px; color: #686a72; border: 1px solid #dddddd; border-radius: 999px; background: #ffffff; font-size: 11px; cursor: pointer; }
-  .filter-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+  .filter-button  :global(svg) { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
   .filter-button.active { color: #c66019; border-color: #dddddd; background: #f5f5f5; }
   .filter-button .count { display: grid; min-width: 16px; height: 16px; padding: 0 4px; place-items: center; color: #ffffff; border-radius: 999px; background: #e08325; font-size: 9px; }
   .filter-pop { position: absolute; z-index: 12; top: 44px; right: 0; display: grid; gap: 7px; width: 236px; padding: 14px; border: 1px solid #dddddd; border-radius: 12px; background: #ffffff; box-shadow: 0 16px 44px rgba(26, 32, 44, .16); animation: pop-in .16s cubic-bezier(.2, .75, .25, 1) both; }
@@ -1676,7 +1678,7 @@
   .card-foot { display: flex; align-items: flex-end; gap: 8px; margin-top: auto; padding-top: 2px; }
   .meta { display: grid; gap: 3px; color: #83868d; font-size: 10px; }
   .meta span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .meta svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .meta  :global(svg) { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .card-icon { display: grid; width: 38px; height: 38px; flex: 0 0 auto; overflow: hidden; place-items: center; color: #83868d; border-radius: 9px; background: transparent; font-size: 15px; font-weight: 700; }
   .card-icon span { color: #83868d; }
@@ -1688,14 +1690,14 @@
   .compact-head .titles { min-width: 0; }
 
   .heart { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; color: #adb0b3; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .88); box-shadow: 0 2px 8px rgba(26, 32, 44, .14); cursor: pointer; transition: color .15s ease, transform .15s ease; }
-  .heart svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .heart  :global(svg) { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .heart:hover { transform: scale(1.06); }
   .heart.fav { color: #db2777; }
-  .heart.fav svg { fill: currentColor; }
+  .heart.fav  :global(svg) { fill: currentColor; }
   .heart.plain { background: transparent; box-shadow: none; }
 
   .action-btn { display: inline-flex; align-items: center; height: 32px; gap: 5px; margin-left: auto; padding: 0 13px; color: #c66019; white-space: nowrap; border: 1px solid #eec08a; border-radius: 999px; background: #ffffff; font-size: 11px; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
-  .action-btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .action-btn  :global(svg) { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .action-btn:hover:enabled { border-color: #eec08a; background: #f5f5f5; }
   .action-btn.done { color: #e08325; border-color: #dddddd; background: #f8f8f8; }
   .action-btn:disabled { opacity: .55; cursor: not-allowed; }
@@ -1727,7 +1729,7 @@
 
   .empty { display: grid; justify-items: center; gap: 6px; padding: 48px 20px; color: #686a72; border: 1px dashed #dddddd; border-radius: 12px; background: #ffffff; }
   .empty-art { color: #adb0b3; }
-  .empty-art svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .empty-art  :global(svg) { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
   .empty b { color: #484d54; font-size: 13px; }
   .empty p { margin: 0; font-size: 11px; }
 
@@ -1742,7 +1744,7 @@
   .pager-controls button:hover:enabled { color: #c66019; border-color: #dddddd; background: #f8f8f8; }
   .pager-controls button.active { color: #ffffff; border-color: #e08325; background: #e08325; font-weight: 650; }
   .pager-controls button:disabled { opacity: .45; cursor: not-allowed; }
-  .pager-controls .page-step svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .pager-controls .page-step  :global(svg) { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .pager-gap { display: grid; width: 24px; height: 32px; place-items: center; color: #adb0b3; font-size: 12px; }
   .pager-jump { display: flex; align-items: center; gap: 5px; color: #83868d; font-size: 11px; }
   .pager-jump input { width: 52px; height: 28px; padding: 0 6px; color: #2c2e31; text-align: center; border: 1px solid #dddddd; border-radius: 7px; background: #ffffff; font-size: 11px; }
@@ -1756,7 +1758,7 @@
   .detail-top { display: flex; align-items: center; gap: 12px; }
   .back-pill { display: inline-flex; align-items: center; height: 36px; gap: 6px; padding: 0 14px 0 10px; color: #2c2e31; border: 0; border-radius: 999px; background: #ffffff; box-shadow: inset 0 0 0 1px #dddddd, 0 1px 1px rgba(0, 0, 0, .12); font-size: 14px; font-weight: 600; cursor: pointer; }
   .back-pill:hover { color: #c66019; }
-  .back-pill svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .back-pill  :global(svg) { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .detail-crumb { color: #83868d; font-size: 14px; }
 
   .instance-bar { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid #dddddd; }
@@ -1777,20 +1779,20 @@
   .ph-summary { display: -webkit-box; overflow: hidden; max-width: 44rem; margin: 0; color: #2c2e31; font-size: 16px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .ph-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .ph-stats .stat { display: inline-flex; align-items: center; gap: 8px; color: #2c2e31; font-size: 16px; font-weight: 600; }
-  .ph-stats .stat svg { width: 24px; height: 24px; fill: none; stroke: #484d54; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ph-stats .stat  :global(svg) { width: 24px; height: 24px; fill: none; stroke: #484d54; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .ph-tags { display: flex; flex-wrap: wrap; gap: 8px; }
   .pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; color: #484d54; border: 1px solid #dddddd; border-radius: 999px; background: #ffffff; font-size: 14px; line-height: 1; white-space: nowrap; text-transform: capitalize; }
   .ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .icon-btn { position: relative; display: grid; width: 48px; height: 48px; place-items: center; color: #484d54; border: 0; border-radius: 16px; background: #ffffff; box-shadow: inset 0 0 0 1px #dddddd, 0 1px 1px rgba(0, 0, 0, .12); cursor: pointer; transition: color .15s ease; }
-  .icon-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-btn  :global(svg) { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .icon-btn:hover { color: #c66019; }
   .icon-btn.fav { color: #db2777; }
-  .icon-btn.fav svg { fill: currentColor; }
+  .icon-btn.fav  :global(svg) { fill: currentColor; }
   .install-btn { position: relative; display: inline-flex; align-items: center; height: 48px; gap: 8px; padding: 0 14px; overflow: hidden; color: #ffffff; border: 0; border-radius: 16px; background: #e08325; box-shadow: 0 0 0 1px rgba(224, 131, 37, .3), 0 2px 4px rgba(0, 0, 0, .04), 0 5px 8px rgba(0, 0, 0, .04), 0 10px 18px rgba(0, 0, 0, .03), 0 24px 48px rgba(0, 0, 0, .03); font-size: 16px; font-weight: 800; line-height: 20px; cursor: pointer; transition: background .15s ease; }
   .install-btn::before { position: absolute; inset: 0; padding: 1px; pointer-events: none; content: ""; border-radius: inherit; background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
   .install-btn:hover:enabled { background: #c66019; }
   .install-btn:disabled { opacity: .5; cursor: not-allowed; }
-  .install-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .install-btn  :global(svg) { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   .pill-tabs { position: relative; display: flex; width: fit-content; max-width: 100%; flex: 0 0 auto; padding: 4px; overflow-x: auto; border-radius: 999px; background: #f8f8f8; scrollbar-width: none; }
   .pill-tabs::-webkit-scrollbar { display: none; }
@@ -1856,7 +1858,7 @@
   .person-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rail-rows { display: flex; flex-direction: column; gap: 12px; }
   .rail-rows .row { display: flex; align-items: center; gap: 8px; color: #2c2e31; font-size: 15px; font-weight: 600; line-height: 1.3; }
-  .rail-rows .row svg { width: 24px; height: 24px; flex: 0 0 auto; fill: none; stroke: #484d54; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .rail-rows .row  :global(svg) { width: 24px; height: 24px; flex: 0 0 auto; fill: none; stroke: #484d54; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .lightbox { position: fixed; z-index: 70; inset: 0; display: grid; place-items: center; padding: 60px; background: rgba(10, 14, 20, .72); backdrop-filter: blur(6px); animation: overlay-in .18s ease both; }
   .lightbox img { max-width: min(92vw, 1200px); max-height: 82vh; object-fit: contain; border-radius: 16px; box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
@@ -1865,11 +1867,11 @@
   .lb-nav { top: 50%; width: 44px; height: 44px; transform: translateY(-50%); }
   .lb-nav.prev { left: 22px; }
   .lb-nav.next { right: 22px; }
-  .lb-close svg, .lb-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .lb-close  :global(svg), .lb-nav  :global(svg) { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   .to-top { position: fixed; z-index: 18; right: 26px; bottom: 26px; display: grid; width: 40px; height: 40px; place-items: center; color: #e08325; border: 1px solid #dddddd; border-radius: 50%; background: rgba(255, 255, 255, .92); box-shadow: 0 8px 22px rgba(26, 32, 44, .14); cursor: pointer; backdrop-filter: blur(8px); }
   .to-top:hover { color: #c66019; border-color: #dddddd; }
-  .to-top svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .to-top  :global(svg) { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
   .toast { position: fixed; z-index: 40; right: 26px; bottom: 78px; padding: 11px 15px; color: #484d54; border: 1px solid #dddddd; border-radius: 8px; background: #ffffff; box-shadow: 0 8px 24px rgba(26, 32, 44, .12); font-size: 11px; }
 

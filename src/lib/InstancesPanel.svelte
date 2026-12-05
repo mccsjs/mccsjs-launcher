@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { fade, fly } from 'svelte/transition';
 
@@ -231,19 +232,19 @@
 <div class="instances-page">
   <header class="ip-header">
     <button class="back-btn" onclick={onBack} aria-label="返回">
-      <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
+      <Icon name="chevron-left" />
     </button>
     <h1>实例库</h1>
     <span class="count-badge">{instances.length}</span>
     <button class="new-btn" onclick={onCreate}>
-      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <Icon name="plus" />
       新建实例
     </button>
   </header>
 
   <div class="ip-toolbar">
     <div class="search-wrap">
-      <svg class="search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <Icon name="search" class="search-icon" />
       <input type="text" placeholder="搜索实例…" bind:value={keyword} />
     </div>
     <select class="sort-select" bind:value={sort}>
@@ -251,10 +252,10 @@
     </select>
     <div class="view-toggle">
       <button class:active={view === 'grid'} onclick={() => (view = 'grid')} aria-label="网格视图">
-        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>
+        <Icon name="grid-3x3" />
       </button>
       <button class:active={view === 'list'} onclick={() => (view = 'list')} aria-label="列表视图">
-        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <Icon name="list" />
       </button>
     </div>
   </div>
@@ -270,7 +271,7 @@
       </button>
     {/each}
     <button class="chip add-chip" aria-label="新建分组" onclick={() => (newGroupName = '', (document.querySelector('.group-add-input') as HTMLElement)?.focus())}>
-      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <Icon name="plus" />
     </button>
     {#if newGroupName.trim() !== ''}
       <input class="group-add-input" bind:value={newGroupName} placeholder="分组名" onkeydown={(e) => { if (e.key === 'Enter') createGroup(); if (e.key === 'Escape') newGroupName = ''; }} />
@@ -301,7 +302,7 @@
               <span class="cover-letter">{inst.name.slice(0, 1).toUpperCase()}</span>
               {#if inst.pinned}<span class="pin-badge" title="已置顶"><svg viewBox="0 0 24 24"><path d="M12 2v6l3-1 1 4 3 1v2H8v-2l3-1 1-4 3 1z" fill="currentColor"/></svg></span>{/if}
               <button class="card-menu-btn" onclick={(e) => { e.stopPropagation(); menuOpen = menuOpen === inst.id ? null : inst.id; }} aria-label="更多操作">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg>
+                <Icon name="ellipsis" />
               </button>
               {#if menuOpen === inst.id}
                 <div class="card-menu" role="menu">
@@ -321,13 +322,13 @@
                 <span class="ver-tag">{inst.version}</span>
               </div>
               <div class="card-time">
-                <svg viewBox="0 0 24 24" class="time-icon"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                <Icon name="clock" class="time-icon" />
                 {relativeTime(inst.lastPlayed)}
               </div>
               {#if inst.group}<span class="group-tag">{inst.group}</span>{/if}
             </div>
             <button class="card-select" class:selected={inst.id === selectedId} onclick={() => onSelect(inst.id)} aria-label={`选择 ${inst.name}`}>
-              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+              <Icon name="play" />
             </button>
           </article>
         {/each}
@@ -346,10 +347,10 @@
               </div>
             </div>
             <button class="list-select" class:selected={inst.id === selectedId} onclick={() => onSelect(inst.id)} aria-label={`选择 ${inst.name}`}>
-              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+              <Icon name="play" />
             </button>
             <button class="list-menu-btn" onclick={(e) => { e.stopPropagation(); menuOpen = menuOpen === inst.id ? null : inst.id; }} aria-label="更多">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg>
+              <Icon name="ellipsis" />
             </button>
             {#if menuOpen === inst.id}
               <div class="card-menu list-menu">
@@ -415,20 +416,20 @@
   .count-badge { font-size: 13px; color: #8a8f98; background: #f0f1f3; padding: 2px 10px; border-radius: 20px; }
   .new-btn { display: flex; align-items: center; gap: 5px; height: 34px; margin-left: auto; padding: 0 13px; color: #fff; border: 1px solid #527b63; border-radius: 9px; background: #527b63; font-size: 12px; cursor: pointer; }
   .new-btn:hover { background: #456f56; }
-  .new-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .new-btn :global(svg) { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .empty-create { margin-top: 12px; }
   .back-btn { display: grid; place-items: center; width: 36px; height: 36px; border: none; border-radius: 10px; background: #f0f1f3; cursor: pointer; color: #2c2e31; }
-  .back-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+  .back-btn :global(svg) { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 
   .ip-toolbar { display: flex; gap: 10px; align-items: center; }
   .search-wrap { flex: 1; position: relative; }
-  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; fill: none; stroke: #8a8f98; stroke-width: 2; }
+  :global(.search-icon) { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; fill: none; stroke: #8a8f98; stroke-width: 2; }
   .search-wrap input { width: 100%; padding: 8px 12px 8px 36px; border: 1px solid #d8dade; border-radius: 10px; font-size: 14px; background: #fff; }
   .sort-select { padding: 8px 12px; border: 1px solid #d8dade; border-radius: 10px; font-size: 14px; background: #fff; cursor: pointer; }
   .view-toggle { display: flex; gap: 4px; }
   .view-toggle button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #d8dade; border-radius: 10px; background: #fff; cursor: pointer; color: #5a5e66; }
   .view-toggle button.active { background: #2c2e31; color: #fff; border-color: #2c2e31; }
-  .view-toggle button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+  .view-toggle button :global(svg) { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
 
   .group-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border: 1px solid #d8dade; border-radius: 20px; font-size: 13px; background: #fff; cursor: pointer; color: #2c2e31; }
@@ -437,7 +438,7 @@
   .chip-count { font-size: 11px; color: #8a8f98; }
   .chip.active .chip-count { color: #b0b4ba; }
   .add-chip { padding: 5px 10px; }
-  .add-chip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+  .add-chip :global(svg) { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
   .group-add-input { padding: 5px 10px; border: 1px solid #d8dade; border-radius: 20px; font-size: 13px; width: 100px; }
   .group-menu-wrap { display: inline-flex; }
   .group-more { border: none; background: none; cursor: pointer; font-size: 16px; color: #8a8f98; padding: 0 2px; }
@@ -455,7 +456,7 @@
   .pin-badge { position: absolute; top: 8px; left: 8px; width: 18px; height: 18px; color: #ffd24a; }
   .pin-badge svg { width: 18px; height: 18px; }
   .card-menu-btn { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: none; border-radius: 8px; background: rgba(0,0,0,0.25); cursor: pointer; color: #fff; display: grid; place-items: center; }
-  .card-menu-btn svg { width: 16px; height: 16px; }
+  .card-menu-btn :global(svg) { width: 16px; height: 16px; }
   .card-menu { position: absolute; top: 36px; right: 8px; z-index: 10; min-width: 120px; background: #fff; border: 1px solid #e4e6e9; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); padding: 4px; }
   .card-menu button { display: block; width: 100%; text-align: left; padding: 7px 12px; border: none; background: none; font-size: 13px; cursor: pointer; border-radius: 6px; color: #2c2e31; }
   .card-menu button:hover { background: #f0f1f3; }
@@ -466,11 +467,11 @@
   .loader-tag { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--lc, #888) 15%, #fff); color: var(--lc, #888); font-weight: 500; }
   .ver-tag { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #f0f1f3; color: #5a5e66; }
   .card-time { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #8a8f98; }
-  .time-icon { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
+  :global(.time-icon) { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
   .group-tag { display: inline-block; margin-top: 6px; font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #eef0f3; color: #5a5e66; }
   .card-select { position: absolute; bottom: 10px; right: 10px; width: 32px; height: 32px; border: 2px solid #fff; border-radius: 50%; background: rgba(255,255,255,0.9); cursor: pointer; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
   .card-select.selected { background: #2c2e31; border-color: #fff; }
-  .card-select svg { width: 16px; height: 16px; color: #fff; }
+  .card-select :global(svg) { width: 16px; height: 16px; color: #fff; }
 
   .list { display: flex; flex-direction: column; gap: 6px; }
   .list-row { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid #e4e6e9; border-radius: 12px; background: #fff; cursor: pointer; }
@@ -483,9 +484,9 @@
   .list-time { margin-left: auto; }
   .list-select { width: 32px; height: 32px; border: 2px solid #e4e6e9; border-radius: 50%; background: #fff; cursor: pointer; display: grid; place-items: center; flex-shrink: 0; }
   .list-select.selected { background: #2c2e31; border-color: #2c2e31; }
-  .list-select svg { width: 14px; height: 14px; color: #fff; }
+  .list-select :global(svg) { width: 14px; height: 14px; color: #fff; }
   .list-menu-btn { width: 28px; height: 28px; border: none; background: none; cursor: pointer; color: #8a8f98; display: grid; place-items: center; flex-shrink: 0; }
-  .list-menu-btn svg { width: 16px; height: 16px; }
+  .list-menu-btn :global(svg) { width: 16px; height: 16px; }
   .list-menu { position: absolute; right: 14px; top: 48px; z-index: 10; }
 
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.3); display: grid; place-items: center; z-index: 100; }
