@@ -167,7 +167,7 @@ pub fn curseforge(url: &str, sources: &DownloadSources) -> Vec<String> {
     candidates(url, &sources.curseforge, "curseforge")
 }
 
-/// CurseForge 文件备用域名
+/// 文件备用域名
 pub fn cf_file(url: &str) -> Vec<String> {
     candidates(url, "mirror_preferred", "cf_file")
 }
