@@ -61,18 +61,29 @@ fn download_task(url: String, path: PathBuf, sha1: Option<String>, size: Option<
 }
 
 fn maven_path(name: &str, classifier: Option<&str>) -> Option<String> {
+    let name = name.split('@').next().unwrap_or(name);
     let parts: Vec<&str> = name.split(':').collect();
-    if parts.len() < 3 {
+    if !(3..=4).contains(&parts.len()) {
         return None;
     }
     let group = parts[0].replace('.', "/");
     let artifact = parts[1];
     let version = parts[2];
-    let file = match classifier {
+    let extra = classifier.map(str::to_string).or_else(|| parts.get(3).map(|value| (*value).to_string()));
+    let file = match extra {
         Some(value) => format!("{artifact}-{version}-{value}.jar"),
         None => format!("{artifact}-{version}.jar"),
     };
     Some(format!("{group}/{artifact}/{version}/{file}"))
+}
+
+fn maven_url(library: &manifest::Library, relative: &str) -> Option<String> {
+    let base = library
+        .url
+        .as_deref()
+        .filter(|value| !value.is_empty())
+        .unwrap_or("https://libraries.minecraft.net/");
+    Some(format!("{}{}", base.trim_end_matches('/'), format!("/{relative}")))
 }
 
 fn native_arch(host: &Host) -> &'static str {
@@ -93,15 +104,27 @@ fn library_tasks(
         if !rules::allows(&library.rules, host) {
             continue;
         }
-        let Some(downloads) = &library.downloads else {
-            continue;
-        };
-
-        // 原生库优先
         let native = library.natives.as_ref().and_then(|map| {
             map.get(&format!("natives-{}", host.os))
                 .map(|value| value.replace("${arch}", native_arch(host)))
         });
+
+        if library.downloads.is_none() {
+            let relative = maven_path(&library.name, native.as_deref());
+            if let Some(relative) = relative {
+                if let Some(url) = maven_url(library, &relative) {
+                    let sha1 = details
+                        .checksums
+                        .as_ref()
+                        .and_then(|map| map.get(&library.name))
+                        .cloned();
+                    tasks.push(download_task(url, libraries_root.join(relative), sha1, None));
+                }
+            }
+            continue;
+        }
+
+        let downloads = library.downloads.as_ref().unwrap();
 
         if let Some(classifier) = native {
             if let Some(file) = downloads
@@ -169,6 +192,26 @@ fn asset_tasks(index: &AssetIndex, assets_root: &Path) -> Vec<DownloadTask> {
             )
         })
         .collect()
+}
+
+fn copy_legacy_assets(index: &AssetIndex, assets_root: &Path) -> Result<(), String> {
+    let legacy_root = assets_root.join("legacy");
+    for (name, object) in &index.objects {
+        let hash = &object.hash;
+        let source = assets_root
+            .join("objects")
+            .join(&hash[..2.min(hash.len())])
+            .join(hash);
+        let target = legacy_root.join(name);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("无法创建旧版资源目录：{e}"))?;
+        }
+        if !source.is_file() {
+            continue;
+        }
+        std::fs::copy(&source, &target).map_err(|e| format!("无法复制旧版资源：{e}"))?;
+    }
+    Ok(())
 }
 
 async fn download_batch(
@@ -253,6 +296,27 @@ pub async fn install(
             client.size,
         ));
     }
+    if let Some(mappings) = details
+        .downloads
+        .as_ref()
+        .and_then(|map| map.get("client_mappings"))
+    {
+        tasks.push(download_task(
+            mappings.url.clone(),
+            version_root.join(format!("{version_id}-mappings.txt")),
+            mappings.sha1.clone(),
+            mappings.size,
+        ));
+    }
+    if let Some(logging) = details.logging.as_ref().and_then(|map| map.get("client")) {
+        let file = &logging.file;
+        tasks.push(download_task(
+            file.url.clone(),
+            assets_root.join("log_configs").join(file.id.clone()),
+            Some(file.sha1.clone()),
+            Some(file.size),
+        ));
+    }
     tasks.extend(library_tasks(&details, &libraries_root, &rules::current_host()));
     download_batch(tasks, "下载游戏文件", id, &progress).await?;
 
@@ -276,6 +340,11 @@ pub async fn install(
     }
 
     download_batch(asset_tasks(&index, &assets_root), "下载资源", id, &progress).await?;
+
+    if details.assets == "legacy" {
+        copy_legacy_assets(&index, &assets_root)
+            .map_err(|e| format!("整理旧版资源失败：{e}"))?;
+    }
 
     update(
         &progress,

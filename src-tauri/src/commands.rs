@@ -260,7 +260,7 @@ pub fn rename_instance(id: String, name: String, state: State<'_, LauncherState>
         return Err("找不到这个实例".to_string());
     };
     instance.name = name;
-    let mut next = data.clone();
+    let next = data.clone();
     state.save(&next)?;
     *data = next;
     drop(data);
@@ -278,7 +278,7 @@ pub fn toggle_instance_pin(id: String, state: State<'_, LauncherState>) -> Resul
         return Err("找不到这个实例".to_string());
     };
     instance.pinned = !instance.pinned;
-    let mut next = data.clone();
+    let next = data.clone();
     state.save(&next)?;
     *data = next;
     drop(data);
@@ -310,7 +310,7 @@ pub fn set_instance_group(
         return Err("找不到这个实例".to_string());
     };
     instance.group = group;
-    let mut next = data.clone();
+    let next = data.clone();
     state.save(&next)?;
     *data = next;
     drop(data);
@@ -360,7 +360,7 @@ pub fn mark_instance_played(id: String, state: State<'_, LauncherState>) -> Resu
         return Err("找不到这个实例".to_string());
     };
     instance.last_played = Some(crate::now_seconds());
-    let mut next = data.clone();
+    let next = data.clone();
     state.save(&next)?;
     *data = next;
     drop(data);
@@ -447,7 +447,7 @@ pub fn rename_instance_group(
         return Err("找不到这个分组".to_string());
     };
     group.name = value.to_string();
-    let mut next = data.clone();
+    let next = data.clone();
     state.save(&next)?;
     *data = next;
     drop(data);
@@ -471,7 +471,7 @@ pub fn delete_instance_group(id: String, state: State<'_, LauncherState>) -> Res
         }
     }
     data.instance_groups.retain(|item| item.id != id);
-    let mut next = data.clone();
+    let next = data.clone();
     state.save(&next)?;
     *data = next;
     drop(data);

@@ -53,6 +53,16 @@ pub struct Library {
     pub rules: Option<Vec<Rule>>,
     #[serde(default)]
     pub natives: Option<HashMap<String, String>>,
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub extract: Option<LibraryExtract>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct LibraryExtract {
+    #[serde(default)]
+    pub exclude: Vec<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -64,6 +74,21 @@ pub struct AssetIndexRef {
     pub url: String,
     #[serde(default)]
     pub total_size: Option<u64>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoggingFile {
+    pub id: String,
+    pub sha1: String,
+    pub size: u64,
+    pub url: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoggingConfig {
+    pub file: LoggingFile,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -83,6 +108,10 @@ pub struct VersionDetails {
     pub main_class: Option<String>,
     #[serde(default)]
     pub minecraft_arguments: Option<String>,
+    #[serde(default)]
+    pub logging: Option<HashMap<String, LoggingConfig>>,
+    #[serde(default)]
+    pub checksums: Option<HashMap<String, String>>,
 }
 
 #[derive(Serialize, Deserialize)]

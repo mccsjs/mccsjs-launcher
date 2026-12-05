@@ -68,6 +68,10 @@ pub async fn download_file(task: DownloadTask) -> Result<(), String> {
         if !hash.is_empty() && !sha1_eq(&sha1_hex(&bytes), hash) {
             return Err(format!("文件校验失败：{}", task.path.display()));
         }
+    } else if let Some(size) = task.size {
+        if size != bytes.len() as u64 {
+            return Err(format!("文件大小不符：{}", task.path.display()));
+        }
     }
 
     if let Some(parent) = task.path.parent() {
