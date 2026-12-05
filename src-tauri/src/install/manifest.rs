@@ -1,6 +1,8 @@
 //! 版本清单与版本 JSON
 
 use crate::auth::{http_client, network_error};
+use crate::download_source;
+use crate::model::DownloadSources;
 use crate::install::rules::Rule;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, fs, path::Path, time::Duration};
@@ -140,13 +142,13 @@ fn cache_fresh(path: &Path) -> bool {
 }
 
 /// 读取版本清单
-pub async fn versions(directory: &Path) -> Result<Vec<VersionSummary>, String> {
+pub async fn versions(directory: &Path, sources: &DownloadSources) -> Result<Vec<VersionSummary>, String> {
     let path = cache_path(directory);
     let cached = fs::read(&path).ok().and_then(|bytes| serde_json::from_slice::<VersionManifest>(&bytes).ok());
 
     if !cache_fresh(&path) || cached.is_none() {
         let response = http_client()?
-            .get(MANIFEST_URL)
+            .get(download_source::metadata(MANIFEST_URL, sources))
             .send()
             .await
             .map_err(|e| network_error("读取版本清单", e))?;
@@ -168,9 +170,9 @@ pub async fn versions(directory: &Path) -> Result<Vec<VersionSummary>, String> {
         .ok_or_else(|| "无法读取版本清单 请检查网络连接".to_string())
 }
 
-pub async fn version_details(url: &str) -> Result<VersionDetails, String> {
+pub async fn version_details(url: &str, sources: &DownloadSources) -> Result<VersionDetails, String> {
     let response = http_client()?
-        .get(url)
+        .get(download_source::metadata(url, sources))
         .send()
         .await
         .map_err(|e| network_error("读取版本信息", e))?;
@@ -183,9 +185,9 @@ pub async fn version_details(url: &str) -> Result<VersionDetails, String> {
         .map_err(|e| format!("版本信息无法解析：{e}"))
 }
 
-pub async fn asset_index(reference: &AssetIndexRef) -> Result<AssetIndex, String> {
+pub async fn asset_index(reference: &AssetIndexRef, sources: &DownloadSources) -> Result<AssetIndex, String> {
     let response = http_client()?
-        .get(&reference.url)
+        .get(download_source::metadata(&reference.url, sources))
         .send()
         .await
         .map_err(|e| network_error("读取资源索引", e))?;

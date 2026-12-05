@@ -2,6 +2,7 @@
 
 mod auth;
 mod commands;
+mod download_source;
 mod curseforge;
 mod install;
 mod resource;
@@ -93,6 +94,7 @@ pub fn run() {
             commands::select_account,
             commands::remove_account,
             commands::refresh_account,
+            commands::set_download_sources,
             commands::list_versions,
             commands::start_install,
             commands::get_install_progress,

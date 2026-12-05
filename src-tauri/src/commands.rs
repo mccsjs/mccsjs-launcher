@@ -77,6 +77,7 @@ impl LauncherState {
             microsoft_login_ready: !microsoft::effective_client_id(&data.microsoft_client_id).is_empty(),
             microsoft_client_id: data.microsoft_client_id.clone(),
             instance_groups: data.instance_groups.clone(),
+            download_sources: data.download_sources.clone(),
         })
     }
 
@@ -872,8 +873,45 @@ pub async fn refresh_account(id: String, state: State<'_, LauncherState>) -> Res
 }
 
 #[tauri::command]
+pub fn set_download_sources(
+    metadata: String,
+    files: String,
+    modrinth: String,
+    curseforge: String,
+    state: State<'_, LauncherState>,
+) -> Result<AppSnapshot, String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    data.download_sources = crate::model::DownloadSources {
+        metadata: normalize_source(&metadata),
+        files: normalize_source(&files),
+        modrinth: normalize_source(&modrinth),
+        curseforge: normalize_source(&curseforge),
+    };
+    let next = data.clone();
+    drop(data);
+    state.save(&next)?;
+    state.snapshot()
+}
+
+fn normalize_source(value: &str) -> String {
+    match value {
+        "official" | "mirror" => value.to_string(),
+        _ => "auto".to_string(),
+    }
+}
+
+#[tauri::command]
 pub async fn list_versions(state: State<'_, LauncherState>) -> Result<Vec<VersionSummary>, String> {
-    install::manifest::versions(&state.data_directory).await
+    let sources = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?
+        .download_sources
+        .clone();
+    install::manifest::versions(&state.data_directory, &sources).await
 }
 
 #[tauri::command]
@@ -998,7 +1036,14 @@ pub async fn search_resources(
     offset: Option<u32>,
     version: Option<String>,
     loader: Option<String>,
+    state: State<'_, LauncherState>,
 ) -> Result<resource::SearchResult, String> {
+    let sources = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?
+        .download_sources
+        .clone();
     resource::search(
         &query,
         ResourceKind::from_str(&kind),
@@ -1006,6 +1051,7 @@ pub async fn search_resources(
         offset.unwrap_or(0),
         version.as_deref(),
         loader.as_deref(),
+        &sources,
     )
     .await
 }
@@ -1020,12 +1066,19 @@ pub async fn install_resource(
     let instance = instance_for(&instance_id, &state)?;
     let directory = PathBuf::from(&instance.game_directory);
     let category = ResourceKind::from_str(&kind);
+    let sources = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?
+        .download_sources
+        .clone();
     resource::install(
         &directory,
         &project_id,
         category,
         &instance.version,
         &instance.loader,
+        &sources,
     )
     .await
 }
@@ -1068,8 +1121,15 @@ pub async fn search_curseforge(
     sort: Option<String>,
     offset: Option<u32>,
     version: Option<String>,
+    state: State<'_, LauncherState>,
 ) -> Result<curseforge::SearchResult, String> {
     let key = curseforge::configured_key().ok_or_else(|| "还没有配置 CurseForge API Key".to_string())?;
+    let sources = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?
+        .download_sources
+        .clone();
     curseforge::search(
         &key,
         &query,
@@ -1077,6 +1137,7 @@ pub async fn search_curseforge(
         sort.as_deref().unwrap_or("relevance"),
         offset.unwrap_or(0),
         version.as_deref(),
+        &sources,
     )
     .await
 }
@@ -1090,6 +1151,12 @@ pub async fn install_curseforge(
 ) -> Result<Vec<String>, String> {
     let key = curseforge::configured_key().ok_or_else(|| "还没有配置 CurseForge API Key".to_string())?;
     let instance = instance_for(&instance_id, &state)?;
+    let sources = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?
+        .download_sources
+        .clone();
     curseforge::install(
         &key,
         &PathBuf::from(&instance.game_directory),
@@ -1097,6 +1164,7 @@ pub async fn install_curseforge(
         ResourceKind::from_str(&kind),
         &instance.version,
         &instance.loader,
+        &sources,
     )
     .await
 }

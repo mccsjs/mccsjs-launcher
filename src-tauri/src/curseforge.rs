@@ -1,6 +1,8 @@
 //! 第三方资源发现与安装
 
 use crate::auth::{http_client, network_error};
+use crate::download_source;
+use crate::model::DownloadSources;
 use crate::install::download::{download_file, DownloadTask};
 use crate::resource::ResourceKind;
 use crate::vault::{self, SecretBundle};
@@ -170,12 +172,13 @@ pub async fn search(
     sort: &str,
     offset: u32,
     version: Option<&str>,
+    sources: &DownloadSources,
 ) -> Result<SearchResult, String> {
     if kind == ResourceKind::Server {
         return Err("CurseForge 不提供服务器列表".to_string());
     }
     let response = http_client()?
-        .get(format!("{API}/mods/search"))
+        .get(download_source::curseforge(&format!("{API}/mods/search"), sources))
         .header("x-api-key", key)
         .query(&[
             ("gameId", GAME_ID.to_string()),
@@ -205,9 +208,14 @@ pub async fn search(
     })
 }
 
-async fn fetch_files(key: &str, mod_id: u32, version: &str) -> Result<Vec<ModFile>, String> {
+async fn fetch_files(
+    key: &str,
+    mod_id: u32,
+    version: &str,
+    sources: &DownloadSources,
+) -> Result<Vec<ModFile>, String> {
     let response = http_client()?
-        .get(format!("{API}/mods/{mod_id}/files"))
+        .get(download_source::curseforge(&format!("{API}/mods/{mod_id}/files"), sources))
         .header("x-api-key", key)
         .query(&[
             ("gameVersion", version),
@@ -268,6 +276,7 @@ pub async fn install(
     kind: ResourceKind,
     version: &str,
     loader: &str,
+    sources: &DownloadSources,
 ) -> Result<Vec<String>, String> {
     let folder_name = kind.folder();
     if folder_name.is_empty() {
@@ -280,7 +289,7 @@ pub async fn install(
     let folder = game_directory.join(folder_name);
     std::fs::create_dir_all(&folder).map_err(|e| format!("无法创建资源目录：{e}"))?;
 
-    let files = fetch_files(key, mod_id, version).await?;
+    let files = fetch_files(key, mod_id, version, sources).await?;
     let file = files
         .iter()
         .find(|item| loader_matches(item, loader) && item.download_url.is_some())
@@ -293,7 +302,7 @@ pub async fn install(
         if dependency.relation_type != 3 {
             continue;
         }
-        let Ok(dep_files) = fetch_files(key, dependency.mod_id, version).await else {
+        let Ok(dep_files) = fetch_files(key, dependency.mod_id, version, sources).await else {
             continue;
         };
         if let Some(dep_file) = dep_files

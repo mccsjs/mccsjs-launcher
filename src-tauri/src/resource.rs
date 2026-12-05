@@ -1,6 +1,8 @@
 //! 资源发现与安装
 
 use crate::auth::{http_client, network_error};
+use crate::download_source;
+use crate::model::DownloadSources;
 use crate::install::download::{download_file, DownloadTask};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -147,9 +149,10 @@ pub async fn search(
     offset: u32,
     version: Option<&str>,
     loader: Option<&str>,
+    sources: &DownloadSources,
 ) -> Result<SearchResult, String> {
     if kind == ResourceKind::Server {
-        return search_servers(query, sort, offset).await;
+        return search_servers(query, sort, offset, sources).await;
     }
     let mut groups = vec![format!("[\"project_types:{}\"]", kind.project_type())];
     if let Some(value) = version.filter(|v| !v.is_empty()) {
@@ -176,7 +179,7 @@ pub async fn search(
     };
 
     let response = http_client()?
-        .get(format!("{API_V3}/search"))
+        .get(download_source::modrinth(&format!("{API_V3}/search"), sources))
         .query(&[
             ("query", query.trim()),
             ("facets", facets.as_str()),
@@ -271,7 +274,12 @@ struct RawPingData {
     players_max: Option<u64>,
 }
 
-async fn search_servers(query: &str, sort: &str, offset: u32) -> Result<SearchResult, String> {
+async fn search_servers(
+    query: &str,
+    sort: &str,
+    offset: u32,
+    sources: &DownloadSources,
+) -> Result<SearchResult, String> {
     let order = match sort {
         "relevance" => "relevance",
         "updated" => "updated",
@@ -279,7 +287,7 @@ async fn search_servers(query: &str, sort: &str, offset: u32) -> Result<SearchRe
         _ => "downloads",
     };
     let response = http_client()?
-        .get(format!("{API_V3}/search"))
+        .get(download_source::modrinth(&format!("{API_V3}/search"), sources))
         .query(&[
             ("query", query.trim()),
             ("facets", "[[\"project_types:minecraft_java_server\"]]"),
@@ -383,9 +391,12 @@ fn pick_file(
         .ok_or_else(|| "这个版本没有可下载的文件".to_string())
 }
 
-async fn fetch_versions(project_id: &str) -> Result<Vec<ProjectVersion>, String> {
+async fn fetch_versions(
+    project_id: &str,
+    sources: &DownloadSources,
+) -> Result<Vec<ProjectVersion>, String> {
     let response = http_client()?
-        .get(format!("{API}/project/{project_id}/version"))
+        .get(download_source::modrinth(&format!("{API}/project/{project_id}/version"), sources))
         .query(&[("limit", "30")])
         .send()
         .await
@@ -401,9 +412,9 @@ async fn fetch_versions(project_id: &str) -> Result<Vec<ProjectVersion>, String>
         .map_err(|e| format!("资源版本无法解析：{e}"))
 }
 
-async fn fetch_version(version_id: &str) -> Result<ProjectVersion, String> {
+async fn fetch_version(version_id: &str, sources: &DownloadSources) -> Result<ProjectVersion, String> {
     let response = http_client()?
-        .get(format!("{API}/version/{version_id}"))
+        .get(download_source::modrinth(&format!("{API}/version/{version_id}"), sources))
         .send()
         .await
         .map_err(|e| network_error("读取依赖版本", e))?;
@@ -440,6 +451,7 @@ fn download_project<'a>(
     project_id: &'a str,
     version: &'a str,
     loader: &'a str,
+    sources: &'a DownloadSources,
     visited: &'a mut HashSet<String>,
     names: &'a mut Vec<String>,
 ) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
@@ -448,7 +460,7 @@ fn download_project<'a>(
         return Ok(());
     }
 
-    let versions = fetch_versions(project_id).await?;
+    let versions = fetch_versions(project_id, sources).await?;
     let (index, file) = pick_file(&versions, version, loader)?;
     names.push(save_file(directory, file).await?);
 
@@ -462,7 +474,7 @@ fn download_project<'a>(
 
     for dependency in required {
         if let Some(version_id) = dependency.version_id {
-            let detail = fetch_version(&version_id).await?;
+            let detail = fetch_version(&version_id, sources).await?;
             let mut files = detail.files;
             let primary = files.iter().position(|file| file.primary);
             let file = if let Some(index) = primary {
@@ -474,7 +486,7 @@ fn download_project<'a>(
                 names.push(save_file(directory, file).await?);
             }
         } else if let Some(id) = dependency.project_id {
-            download_project(directory, &id, version, loader, visited, names).await?;
+            download_project(directory, &id, version, loader, sources, visited, names).await?;
         }
     }
 
@@ -488,6 +500,7 @@ pub async fn install(
     kind: ResourceKind,
     version: &str,
     loader: &str,
+    sources: &DownloadSources,
 ) -> Result<Vec<String>, String> {
     let folder_name = kind.folder();
     if folder_name.is_empty() {
@@ -506,6 +519,7 @@ pub async fn install(
         project_id,
         version,
         loader,
+        sources,
         &mut visited,
         &mut names,
     )

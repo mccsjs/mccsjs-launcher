@@ -103,6 +103,37 @@ pub struct LauncherData {
     /// 实例分组
     #[serde(default)]
     pub instance_groups: Vec<InstanceGroup>,
+    /// 下载源
+    #[serde(default)]
+    pub download_sources: DownloadSources,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadSources {
+    #[serde(default = "default_source")]
+    pub metadata: String,
+    #[serde(default = "default_source")]
+    pub files: String,
+    #[serde(default = "default_source")]
+    pub modrinth: String,
+    #[serde(default = "default_source")]
+    pub curseforge: String,
+}
+
+fn default_source() -> String {
+    "auto".to_string()
+}
+
+impl Default for DownloadSources {
+    fn default() -> Self {
+        Self {
+            metadata: default_source(),
+            files: default_source(),
+            modrinth: default_source(),
+            curseforge: default_source(),
+        }
+    }
 }
 
 /// 状态快照
@@ -119,6 +150,8 @@ pub struct AppSnapshot {
     pub microsoft_login_ready: bool,
     /// 实例分组
     pub instance_groups: Vec<InstanceGroup>,
+    /// 下载源
+    pub download_sources: DownloadSources,
 }
 
 impl Account {

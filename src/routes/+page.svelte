@@ -36,6 +36,13 @@
     status: AccountStatus;
   };
 
+  type DownloadSources = {
+    metadata: string;
+    files: string;
+    modrinth: string;
+    curseforge: string;
+  };
+
   type AppSnapshot = {
     dataDirectory: string;
     gameDirectory: string;
@@ -46,6 +53,7 @@
     microsoftClientId: string;
     microsoftLoginReady: boolean;
     instanceGroups: { id: string; name: string; color: string }[];
+    downloadSources: DownloadSources;
   };
 
   type VersionSummary = {
@@ -101,6 +109,7 @@
   let newVersion = $state('1.21.4');
   let newLoader = $state('原版');
   let nextGameDirectory = $state('');
+  let sources = $state<DownloadSources>({ metadata: 'auto', files: 'auto', modrinth: 'auto', curseforge: 'auto' });
   let busy = $state(false);
   let notice = $state('');
   let noticeTimer: ReturnType<typeof setTimeout>;
@@ -141,6 +150,7 @@
     microsoftLoginReady = snapshot.microsoftLoginReady;
     clientIdDraft = snapshot.microsoftClientId;
     snapshotGroups = snapshot.instanceGroups ?? [];
+    sources = snapshot.downloadSources ?? sources;
     loaded = true;
   }
 
@@ -198,6 +208,20 @@
       showNotice(String(error));
     } finally {
       busy = false;
+    }
+  }
+
+  async function saveSources() {
+    try {
+      applySnapshot(await invoke<AppSnapshot>('set_download_sources', {
+        metadata: sources.metadata,
+        files: sources.files,
+        modrinth: sources.modrinth,
+        curseforge: sources.curseforge
+      }));
+      showNotice('下载源已保存');
+    } catch (error) {
+      showNotice(String(error));
     }
   }
 
@@ -765,6 +789,24 @@
           <p class="directory-note">启动器配置：{dataDirectory}</p>
           <button class="dialog-submit" type="submit" disabled={!nextGameDirectory.trim() || busy}>{busy ? '正在保存…' : '保存目录'} <span>→</span></button>
         </form>
+        <div class="source-settings">
+          <h3>下载源</h3>
+          <p>自动模式在中文环境下优先使用社区镜像，其他环境走官方源</p>
+          {#each [{ key: 'metadata', label: '元数据' }, { key: 'files', label: '游戏文件' }, { key: 'modrinth', label: 'Modrinth' }, { key: 'curseforge', label: 'CurseForge' }] as item}
+            <div class="source-row">
+              <label for={`source-${item.key}`}>{item.label}</label>
+              <select
+                id={`source-${item.key}`}
+                value={sources[item.key as keyof DownloadSources]}
+                onchange={(event) => { sources = { ...sources, [item.key]: (event.target as HTMLSelectElement).value }; saveSources(); }}
+              >
+                <option value="auto">自动</option>
+                <option value="official">官方源</option>
+                <option value="mirror">社区镜像</option>
+              </select>
+            </div>
+          {/each}
+        </div>
       </div>
     </div>
   {/if}
@@ -1073,6 +1115,12 @@
   .dialog-submit:hover:enabled { background: #c66019; }
   .dialog-submit:disabled { color: #adb0b3; border-color: #dddddd; background: #e5e5e8; cursor: not-allowed; }
   .dialog-submit span { font-size: 16px; }
+  .source-settings { margin-top: 22px; padding-top: 18px; border-top: 1px solid #eef1ed; }
+  .source-settings h3 { margin: 0; color: #39483e; font-size: 14px; }
+  .source-settings > p { margin: 6px 0 14px; color: #9aa49d; font-size: 11px; }
+  .source-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  .source-row label { color: #66776c; font-size: 11px; }
+  .source-row select { height: 32px; padding: 0 9px; color: #43584a; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
   .directory-note { overflow-wrap: anywhere; margin: 1px 0 5px; color: #686a72; font-size: 10px; line-height: 1.5; }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 23px; }
   .cancel-button, .danger-button { min-width: 88px; height: 39px; padding: 0 13px; border: 1px solid #dddddd; border-radius: 6px; cursor: pointer; font-size: 11px; }

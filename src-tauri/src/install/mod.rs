@@ -4,7 +4,8 @@ pub mod download;
 pub mod manifest;
 pub mod rules;
 
-use crate::model::Instance;
+use crate::download_source;
+use crate::model::{DownloadSources, Instance};
 use download::DownloadTask;
 use manifest::{AssetIndex, VersionDetails, VersionSummary};
 use rules::Host;
@@ -98,6 +99,7 @@ fn library_tasks(
     details: &VersionDetails,
     libraries_root: &Path,
     host: &Host,
+    sources: &DownloadSources,
 ) -> Vec<DownloadTask> {
     let mut tasks = Vec::new();
     for library in &details.libraries {
@@ -118,7 +120,7 @@ fn library_tasks(
                         .as_ref()
                         .and_then(|map| map.get(&library.name))
                         .cloned();
-                    tasks.push(download_task(url, libraries_root.join(relative), sha1, None));
+                    tasks.push(download_task(download_source::file(&url, sources), libraries_root.join(relative), sha1, None));
                 }
             }
             continue;
@@ -138,7 +140,7 @@ fn library_tasks(
                     .or_else(|| maven_path(&library.name, Some(&classifier)));
                 if let Some(relative) = relative {
                     tasks.push(download_task(
-                        file.url.clone(),
+                        download_source::file(&file.url, sources),
                         libraries_root.join(relative),
                         file.sha1.clone(),
                         file.size,
@@ -155,7 +157,7 @@ fn library_tasks(
                 .or_else(|| maven_path(&library.name, None));
             if let Some(relative) = relative {
                 tasks.push(download_task(
-                    file.url.clone(),
+                    download_source::file(&file.url, sources),
                     libraries_root.join(relative),
                     file.sha1.clone(),
                     file.size,
@@ -166,7 +168,7 @@ fn library_tasks(
     tasks
 }
 
-fn asset_tasks(index: &AssetIndex, assets_root: &Path) -> Vec<DownloadTask> {
+fn asset_tasks(index: &AssetIndex, assets_root: &Path, sources: &DownloadSources) -> Vec<DownloadTask> {
     index
         .objects
         .iter()
@@ -181,10 +183,13 @@ fn asset_tasks(index: &AssetIndex, assets_root: &Path) -> Vec<DownloadTask> {
                 assets_root.join("objects").join(hash)
             };
             download_task(
-                format!(
-                    "https://resources.download.minecraft.net/{}/{}",
-                    &hash[..2.min(hash.len())],
-                    hash
+                download_source::file(
+                    &format!(
+                        "https://resources.download.minecraft.net/{}/{}",
+                        &hash[..2.min(hash.len())],
+                        hash
+                    ),
+                    sources,
                 ),
                 target,
                 Some(hash.clone()),
@@ -255,9 +260,10 @@ pub async fn install(
 ) -> Result<(), String> {
     let id = &instance.id;
     let version_id = &instance.version;
+    let sources = crate::store::load(data_directory).download_sources;
     update(&progress, id, InstallProgress::new("读取版本清单"));
 
-    let versions: Vec<VersionSummary> = manifest::versions(data_directory).await?;
+    let versions: Vec<VersionSummary> = manifest::versions(data_directory, &sources).await?;
     let selected = versions
         .iter()
         .find(|version| version.id == *version_id)
@@ -268,7 +274,7 @@ pub async fn install(
     }
 
     update(&progress, id, InstallProgress::new("读取版本信息"));
-    let details = manifest::version_details(&selected.url).await?;
+    let details = manifest::version_details(&selected.url, &sources).await?;
 
     let version_root = game_directory.join("versions").join(version_id);
     let libraries_root = game_directory.join("libraries");
@@ -290,7 +296,7 @@ pub async fn install(
         .and_then(|map| map.get("client"))
     {
         tasks.push(download_task(
-            client.url.clone(),
+            download_source::file(&client.url, &sources),
             version_root.join(format!("{version_id}.jar")),
             client.sha1.clone(),
             client.size,
@@ -302,7 +308,7 @@ pub async fn install(
         .and_then(|map| map.get("client_mappings"))
     {
         tasks.push(download_task(
-            mappings.url.clone(),
+            download_source::file(&mappings.url, &sources),
             version_root.join(format!("{version_id}-mappings.txt")),
             mappings.sha1.clone(),
             mappings.size,
@@ -311,13 +317,13 @@ pub async fn install(
     if let Some(logging) = details.logging.as_ref().and_then(|map| map.get("client")) {
         let file = &logging.file;
         tasks.push(download_task(
-            file.url.clone(),
+            download_source::file(&file.url, &sources),
             assets_root.join("log_configs").join(file.id.clone()),
             Some(file.sha1.clone()),
             Some(file.size),
         ));
     }
-    tasks.extend(library_tasks(&details, &libraries_root, &rules::current_host()));
+    tasks.extend(library_tasks(&details, &libraries_root, &rules::current_host(), &sources));
     download_batch(tasks, "下载游戏文件", id, &progress).await?;
 
     if cancelled(&cancel, id) {
@@ -329,7 +335,7 @@ pub async fn install(
         .asset_index
         .clone()
         .ok_or_else(|| "版本信息缺少资源索引".to_string())?;
-    let index = manifest::asset_index(&reference).await?;
+    let index = manifest::asset_index(&reference, &sources).await?;
     let index_json = serde_json::to_vec_pretty(&index).map_err(|e| format!("资源索引无法保存：{e}"))?;
     std::fs::create_dir_all(assets_root.join("indexes")).map_err(|e| format!("无法创建资源目录：{e}"))?;
     std::fs::write(assets_root.join("indexes").join(format!("{}.json", reference.id)), index_json)
@@ -339,7 +345,7 @@ pub async fn install(
         return Err("安装已取消".to_string());
     }
 
-    download_batch(asset_tasks(&index, &assets_root), "下载资源", id, &progress).await?;
+    download_batch(asset_tasks(&index, &assets_root, &sources), "下载资源", id, &progress).await?;
 
     if details.assets == "legacy" {
         copy_legacy_assets(&index, &assets_root)
