@@ -20,6 +20,10 @@ pub struct ResourceHit {
     #[serde(default)]
     pub thumbnail_url: Option<String>,
     #[serde(default)]
+    pub logo: Option<CfImage>,
+    #[serde(default)]
+    pub screenshots: Vec<CfImage>,
+    #[serde(default)]
     pub download_count: u64,
     #[serde(default)]
     pub authors: Vec<CfAuthor>,
@@ -27,6 +31,15 @@ pub struct ResourceHit {
     pub date_modified: String,
     #[serde(default)]
     pub categories: Vec<CfCategory>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CfImage {
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub thumbnail_url: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -130,11 +143,23 @@ pub fn save_key(key: &str) -> Result<(), String> {
 
 fn class_id(kind: ResourceKind) -> u32 {
     match kind {
+        ResourceKind::Modpack => 4471,
         ResourceKind::Mod => 6,
         ResourceKind::ResourcePack => 12,
         ResourceKind::Shader => 6552,
         ResourceKind::World => 17,
         ResourceKind::DataPack => 6945,
+        ResourceKind::Server => 0,
+    }
+}
+
+fn sort_field(sort: &str, query: &str) -> u32 {
+    match sort {
+        "updated" => 3,
+        "newest" | "created" => 11,
+        "downloads" => 6,
+        _ if query.trim().is_empty() => 6,
+        _ => 1,
     }
 }
 
@@ -142,9 +167,13 @@ pub async fn search(
     key: &str,
     query: &str,
     kind: ResourceKind,
+    sort: &str,
     offset: u32,
     version: Option<&str>,
 ) -> Result<SearchResult, String> {
+    if kind == ResourceKind::Server {
+        return Err("CurseForge 不提供服务器列表".to_string());
+    }
     let response = http_client()?
         .get(format!("{API}/mods/search"))
         .header("x-api-key", key)
@@ -152,9 +181,9 @@ pub async fn search(
             ("gameId", GAME_ID.to_string()),
             ("classId", class_id(kind).to_string()),
             ("index", offset.to_string()),
-            ("pageSize", "20".to_string()),
+            ("pageSize", "18".to_string()),
             ("searchFilter", query.trim().to_string()),
-            ("sortField", "4".to_string()),
+            ("sortField", sort_field(sort, query).to_string()),
             ("sortOrder", "desc".to_string()),
         ])
         .query(&version.filter(|v| !v.is_empty()).map(|v| vec![("gameVersion", v)]).unwrap_or_default())
@@ -240,7 +269,15 @@ pub async fn install(
     version: &str,
     loader: &str,
 ) -> Result<Vec<String>, String> {
-    let folder = game_directory.join(kind.folder());
+    let folder_name = kind.folder();
+    if folder_name.is_empty() {
+        return Err(if kind == ResourceKind::Modpack {
+            "整合包安装还没接入".to_string()
+        } else {
+            "服务器不能安装到实例".to_string()
+        });
+    }
+    let folder = game_directory.join(folder_name);
     std::fs::create_dir_all(&folder).map_err(|e| format!("无法创建资源目录：{e}"))?;
 
     let files = fetch_files(key, mod_id, version).await?;

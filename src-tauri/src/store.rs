@@ -24,6 +24,7 @@ pub fn default_data(data_directory: &Path) -> LauncherData {
         accounts: Vec::new(),
         selected_account_id: None,
         microsoft_client_id: String::new(),
+        instance_groups: Vec::new(),
     }
 }
 

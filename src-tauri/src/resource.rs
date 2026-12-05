@@ -9,34 +9,41 @@ use std::pin::Pin;
 use std::path::{Path, PathBuf};
 
 const API: &str = "https://api.modrinth.com/v2";
+const API_V3: &str = "https://api.modrinth.com/v3";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResourceKind {
+    Modpack,
     Mod,
     ResourcePack,
     Shader,
     World,
     DataPack,
+    Server,
 }
 
 impl ResourceKind {
     pub fn from_str(value: &str) -> Self {
         match value {
+            "modpack" => Self::Modpack,
             "resourcepack" => Self::ResourcePack,
             "shader" => Self::Shader,
             "world" => Self::World,
             "datapack" => Self::DataPack,
+            "server" => Self::Server,
             _ => Self::Mod,
         }
     }
 
     fn project_type(self) -> &'static str {
         match self {
+            Self::Modpack => "modpack",
             Self::Mod => "mod",
             Self::ResourcePack => "resourcepack",
             Self::Shader => "shader",
             Self::World => "world",
             Self::DataPack => "datapack",
+            Self::Server => "server",
         }
     }
 
@@ -47,16 +54,19 @@ impl ResourceKind {
             Self::Shader => "shaderpacks",
             Self::World => "saves",
             Self::DataPack => "datapacks",
+            Self::Modpack | Self::Server => "",
         }
     }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all(serialize = "camelCase", deserialize = "snake_case"))]
 pub struct ResourceHit {
     pub project_id: String,
     pub slug: String,
+    #[serde(alias = "name")]
     pub title: String,
+    #[serde(alias = "summary")]
     pub description: String,
     #[serde(default)]
     pub icon_url: Option<String>,
@@ -70,6 +80,18 @@ pub struct ResourceHit {
     pub categories: Vec<String>,
     #[serde(default)]
     pub gallery: Vec<String>,
+    /// v3 搜索返回的主封面图
+    #[serde(default)]
+    pub featured_gallery: Option<String>,
+    /// v3 搜索返回的项目主题色
+    #[serde(default)]
+    pub color: Option<u64>,
+    #[serde(default)]
+    pub address: Option<String>,
+    #[serde(default)]
+    pub players_online: Option<u64>,
+    #[serde(default)]
+    pub players_max: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -126,9 +148,12 @@ pub async fn search(
     version: Option<&str>,
     loader: Option<&str>,
 ) -> Result<SearchResult, String> {
-    let mut groups = vec![format!("[\"project_type:{}\"]", kind.project_type())];
+    if kind == ResourceKind::Server {
+        return search_servers(query, sort, offset).await;
+    }
+    let mut groups = vec![format!("[\"project_types:{}\"]", kind.project_type())];
     if let Some(value) = version.filter(|v| !v.is_empty()) {
-        groups.push(format!("[\"versions:{}\"]", value));
+        groups.push(format!("[\"game_versions:{}\"]", value));
     }
     if let Some(value) = loader.filter(|v| !v.is_empty() && *v != "原版") {
         let tag = match value {
@@ -143,18 +168,19 @@ pub async fn search(
         }
     }
     let facets = format!("[{}]", groups.join(","));
-    let order = if sort == "relevance" || sort == "updated" || sort == "created" {
-        sort
-    } else {
-        "downloads"
+    let order = match sort {
+        "relevance" => "relevance",
+        "updated" => "updated",
+        "newest" | "created" => "newest",
+        _ => "downloads",
     };
 
     let response = http_client()?
-        .get(format!("{API}/search"))
+        .get(format!("{API_V3}/search"))
         .query(&[
             ("query", query.trim()),
             ("facets", facets.as_str()),
-            ("limit", "20"),
+            ("limit", "18"),
             ("offset", &offset.to_string()),
             ("sort", order),
         ])
@@ -170,8 +196,147 @@ pub async fn search(
         .json()
         .await
         .map_err(|e| format!("搜索结果无法解析：{e}"))?;
+    let hits = body
+        .hits
+        .into_iter()
+        .map(|mut hit| {
+            if let Some(featured) = hit.featured_gallery.take().filter(|url| !url.is_empty()) {
+                hit.gallery.retain(|url| url != &featured);
+                hit.gallery.insert(0, featured);
+            }
+            hit
+        })
+        .collect();
     Ok(SearchResult {
-        hits: body.hits,
+        hits,
+        total: body.total_hits,
+    })
+}
+
+#[derive(Deserialize)]
+struct ServerSearchResponse {
+    #[serde(default)]
+    hits: Vec<RawServerHit>,
+    #[serde(default)]
+    total_hits: u64,
+}
+
+#[derive(Deserialize)]
+struct RawServerHit {
+    #[serde(default)]
+    project_id: String,
+    #[serde(default)]
+    slug: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    summary: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    icon_url: Option<String>,
+    #[serde(default)]
+    downloads: u64,
+    #[serde(default)]
+    display_categories: Vec<String>,
+    #[serde(default)]
+    featured_gallery: Option<String>,
+    #[serde(default)]
+    gallery: Vec<String>,
+    #[serde(default)]
+    date_modified: Option<String>,
+    #[serde(default)]
+    minecraft_java_server: Option<RawJavaServer>,
+}
+
+#[derive(Deserialize)]
+struct RawJavaServer {
+    #[serde(default)]
+    address: String,
+    #[serde(default)]
+    ping: Option<RawPing>,
+}
+
+#[derive(Deserialize)]
+struct RawPing {
+    #[serde(default)]
+    data: Option<RawPingData>,
+}
+
+#[derive(Deserialize)]
+struct RawPingData {
+    #[serde(default)]
+    players_online: Option<u64>,
+    #[serde(default)]
+    players_max: Option<u64>,
+}
+
+async fn search_servers(query: &str, sort: &str, offset: u32) -> Result<SearchResult, String> {
+    let order = match sort {
+        "relevance" => "relevance",
+        "updated" => "updated",
+        "newest" | "created" => "newest",
+        _ => "downloads",
+    };
+    let response = http_client()?
+        .get(format!("{API_V3}/search"))
+        .query(&[
+            ("query", query.trim()),
+            ("facets", "[[\"project_types:minecraft_java_server\"]]"),
+            ("limit", "18"),
+            ("offset", &offset.to_string()),
+            ("index", order),
+        ])
+        .send()
+        .await
+        .map_err(|e| network_error("搜索服务器", e))?;
+
+    if !response.status().is_success() {
+        return Err(format!("服务器搜索失败 HTTP {}", response.status().as_u16()));
+    }
+
+    let body: ServerSearchResponse = response
+        .json()
+        .await
+        .map_err(|e| format!("服务器结果无法解析：{e}"))?;
+
+    let hits = body
+        .hits
+        .into_iter()
+        .filter_map(|item| {
+            let java = item.minecraft_java_server?;
+            let address = java.address.trim().to_string();
+            if address.is_empty() {
+                return None;
+            }
+            let ping = java.ping.and_then(|p| p.data);
+            let mut gallery = Vec::new();
+            if let Some(image) = item.featured_gallery.filter(|v| !v.is_empty()) {
+                gallery.push(image);
+            }
+            gallery.extend(item.gallery);
+            Some(ResourceHit {
+                project_id: item.project_id,
+                slug: item.slug,
+                title: item.name,
+                description: item.summary,
+                icon_url: item.icon_url.filter(|v| !v.is_empty()),
+                downloads: item.downloads,
+                author: item.author,
+                date_modified: item.date_modified.unwrap_or_default(),
+                categories: item.display_categories,
+                gallery,
+                featured_gallery: None,
+                color: None,
+                address: Some(address),
+                players_online: ping.as_ref().and_then(|p| p.players_online),
+                players_max: ping.as_ref().and_then(|p| p.players_max),
+            })
+        })
+        .collect();
+
+    Ok(SearchResult {
+        hits,
         total: body.total_hits,
     })
 }
@@ -324,7 +489,15 @@ pub async fn install(
     version: &str,
     loader: &str,
 ) -> Result<Vec<String>, String> {
-    let folder = game_directory.join(kind.folder());
+    let folder_name = kind.folder();
+    if folder_name.is_empty() {
+        return Err(if kind == ResourceKind::Modpack {
+            "整合包安装还没接入".to_string()
+        } else {
+            "服务器不能安装到实例".to_string()
+        });
+    }
+    let folder = game_directory.join(folder_name);
     std::fs::create_dir_all(&folder).map_err(|e| format!("无法创建资源目录：{e}"))?;
     let mut visited = HashSet::new();
     let mut names = Vec::new();

@@ -14,8 +14,9 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicU64, Ordering},
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
     },
+    time::{Duration, Instant},
 };
 use tauri::State;
 
@@ -75,6 +76,7 @@ impl LauncherState {
             selected_account_id: data.selected_account_id.clone(),
             microsoft_login_ready: !microsoft::effective_client_id(&data.microsoft_client_id).is_empty(),
             microsoft_client_id: data.microsoft_client_id.clone(),
+            instance_groups: data.instance_groups.clone(),
         })
     }
 
@@ -187,6 +189,9 @@ pub fn create_instance(
         created_at,
         game_directory: instance_path.to_string_lossy().into_owned(),
         installed: false,
+        last_played: None,
+        pinned: false,
+        group: None,
     };
     let mut next = data.clone();
     next.instances.insert(0, instance);
@@ -239,6 +244,236 @@ pub fn delete_instance(id: String, state: State<'_, LauncherState>) -> Result<Ap
     {
         let _ = fs::remove_dir(directory);
     }
+    drop(data);
+    state.snapshot()
+}
+
+/// 实例库：重命名实例
+#[tauri::command]
+pub fn rename_instance(id: String, name: String, state: State<'_, LauncherState>) -> Result<AppSnapshot, String> {
+    let name = safe_name(&name)?;
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    let Some(instance) = data.instances.iter_mut().find(|item| item.id == id) else {
+        return Err("找不到这个实例".to_string());
+    };
+    instance.name = name;
+    let mut next = data.clone();
+    state.save(&next)?;
+    *data = next;
+    drop(data);
+    state.snapshot()
+}
+
+/// 实例库：置顶/取消置顶
+#[tauri::command]
+pub fn toggle_instance_pin(id: String, state: State<'_, LauncherState>) -> Result<AppSnapshot, String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    let Some(instance) = data.instances.iter_mut().find(|item| item.id == id) else {
+        return Err("找不到这个实例".to_string());
+    };
+    instance.pinned = !instance.pinned;
+    let mut next = data.clone();
+    state.save(&next)?;
+    *data = next;
+    drop(data);
+    state.snapshot()
+}
+
+/// 移动实例分组
+#[tauri::command]
+pub fn set_instance_group(
+    id: String,
+    group: Option<String>,
+    state: State<'_, LauncherState>,
+) -> Result<AppSnapshot, String> {
+    let group = group.and_then(|value| {
+        let value = value.trim();
+        (!value.is_empty()).then(|| value.to_string())
+    });
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    if let Some(ref g) = group {
+        let known = data.instance_groups.iter().any(|item| &item.name == g);
+        if !known {
+            return Err("目标分组不存在".to_string());
+        }
+    }
+    let Some(instance) = data.instances.iter_mut().find(|item| item.id == id) else {
+        return Err("找不到这个实例".to_string());
+    };
+    instance.group = group;
+    let mut next = data.clone();
+    state.save(&next)?;
+    *data = next;
+    drop(data);
+    state.snapshot()
+}
+
+/// 克隆实例记录
+#[tauri::command]
+pub fn clone_instance(id: String, state: State<'_, LauncherState>) -> Result<AppSnapshot, String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    let Some(source) = data.instances.iter().find(|item| item.id == id).cloned() else {
+        return Err("找不到这个实例".to_string());
+    };
+    let (new_id, created_at) = make_id();
+    let mut cloned = source.clone();
+    cloned.id = new_id.clone();
+    cloned.name = format!("{} 副本", source.name);
+    cloned.created_at = created_at;
+    cloned.last_played = None;
+    cloned.pinned = false;
+    cloned.game_directory = PathBuf::from(&data.game_directory)
+        .join("instances")
+        .join(&new_id)
+        .to_string_lossy()
+        .into_owned();
+    let instance_path = PathBuf::from(&cloned.game_directory);
+    fs::create_dir_all(&instance_path).map_err(|e| format!("无法创建实例目录：{e}"))?;
+    let mut next = data.clone();
+    next.instances.insert(0, cloned);
+    state.save(&next)?;
+    *data = next;
+    drop(data);
+    state.snapshot()
+}
+
+/// 记录最近游玩
+#[tauri::command]
+pub fn mark_instance_played(id: String, state: State<'_, LauncherState>) -> Result<AppSnapshot, String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    let Some(instance) = data.instances.iter_mut().find(|item| item.id == id) else {
+        return Err("找不到这个实例".to_string());
+    };
+    instance.last_played = Some(crate::now_seconds());
+    let mut next = data.clone();
+    state.save(&next)?;
+    *data = next;
+    drop(data);
+    state.snapshot()
+}
+
+/// 打开实例目录
+#[tauri::command]
+pub fn open_instance_directory(id: String, state: State<'_, LauncherState>) -> Result<(), String> {
+    let data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    let Some(instance) = data.instances.iter().find(|item| item.id == id) else {
+        return Err("找不到这个实例".to_string());
+    };
+    let directory = PathBuf::from(&instance.game_directory);
+    if !directory.is_dir() {
+        return Err("实例目录还不存在".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .arg(directory)
+            .spawn()
+            .map_err(|e| format!("无法打开目录：{e}"))?;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        std::process::Command::new("open")
+            .arg(directory)
+            .spawn()
+            .map_err(|e| format!("无法打开目录：{e}"))?;
+    }
+    Ok(())
+}
+
+/// 实例库：新建分组
+#[tauri::command]
+pub fn create_instance_group(name: String, state: State<'_, LauncherState>) -> Result<AppSnapshot, String> {
+    let value = name.trim();
+    if value.is_empty() || value.chars().count() > 16 {
+        return Err("分组名称需为 1-16 个字符".to_string());
+    }
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    if data.instance_groups.iter().any(|item| item.name == value) {
+        return Err("已存在同名分组".to_string());
+    }
+    let group = crate::model::InstanceGroup {
+        id: format!("group-{}", crate::now_seconds()),
+        name: value.to_string(),
+        color: color_for(data.instance_groups.len()).to_string(),
+    };
+    let mut next = data.clone();
+    next.instance_groups.push(group);
+    state.save(&next)?;
+    *data = next;
+    drop(data);
+    state.snapshot()
+}
+
+/// 实例库：重命名分组
+#[tauri::command]
+pub fn rename_instance_group(
+    id: String,
+    name: String,
+    state: State<'_, LauncherState>,
+) -> Result<AppSnapshot, String> {
+    let value = name.trim();
+    if value.is_empty() || value.chars().count() > 16 {
+        return Err("分组名称需为 1-16 个字符".to_string());
+    }
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    if data.instance_groups.iter().any(|item| item.id != id && item.name == value) {
+        return Err("已存在同名分组".to_string());
+    }
+    let Some(group) = data.instance_groups.iter_mut().find(|item| item.id == id) else {
+        return Err("找不到这个分组".to_string());
+    };
+    group.name = value.to_string();
+    let mut next = data.clone();
+    state.save(&next)?;
+    *data = next;
+    drop(data);
+    state.snapshot()
+}
+
+/// 删除实例分组
+#[tauri::command]
+pub fn delete_instance_group(id: String, state: State<'_, LauncherState>) -> Result<AppSnapshot, String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    let Some(group) = data.instance_groups.iter().find(|item| item.id == id) else {
+        return Err("找不到这个分组".to_string());
+    };
+    let group_name = group.name.clone();
+    for instance in &mut data.instances {
+        if instance.group.as_deref() == Some(group_name.as_str()) {
+            instance.group = None;
+        }
+    }
+    data.instance_groups.retain(|item| item.id != id);
+    let mut next = data.clone();
+    state.save(&next)?;
+    *data = next;
     drop(data);
     state.snapshot()
 }
@@ -830,11 +1065,20 @@ pub fn has_curseforge_key() -> bool {
 pub async fn search_curseforge(
     query: String,
     kind: String,
+    sort: Option<String>,
     offset: Option<u32>,
     version: Option<String>,
 ) -> Result<curseforge::SearchResult, String> {
     let key = curseforge::configured_key().ok_or_else(|| "还没有配置 CurseForge API Key".to_string())?;
-    curseforge::search(&key, &query, ResourceKind::from_str(&kind), offset.unwrap_or(0), version.as_deref()).await
+    curseforge::search(
+        &key,
+        &query,
+        ResourceKind::from_str(&kind),
+        sort.as_deref().unwrap_or("relevance"),
+        offset.unwrap_or(0),
+        version.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -860,11 +1104,239 @@ pub async fn install_curseforge(
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourceDetail {
+    /// 项目完整介绍
     pub description: String,
+    /// 介绍格式
+    pub format: String,
     pub gallery: Vec<String>,
     pub team: Vec<String>,
     pub versions: Vec<String>,
     pub dependencies: Vec<String>,
+    pub game_versions: Vec<String>,
+    pub loaders: Vec<String>,
+    pub published: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceVersion {
+    pub name: String,
+    pub date: String,
+    pub downloads: u64,
+    pub game_versions: Vec<String>,
+    pub loaders: Vec<String>,
+    pub channel: String,
+}
+
+fn loader_display(name: &str) -> Option<&'static str> {
+    match name.to_ascii_lowercase().as_str() {
+        "fabric" => Some("Fabric"),
+        "forge" => Some("Forge"),
+        "neoforge" => Some("NeoForge"),
+        "quilt" => Some("Quilt"),
+        "liteloader" => Some("LiteLoader"),
+        "cauldron" => Some("Cauldron"),
+        "rift" => Some("Rift"),
+        _ => None,
+    }
+}
+
+fn cf_mod_loader_name(id: i64) -> Option<&'static str> {
+    match id {
+        1 => Some("Forge"),
+        2 => Some("Cauldron"),
+        3 => Some("LiteLoader"),
+        4 => Some("Fabric"),
+        5 => Some("Quilt"),
+        6 => Some("NeoForge"),
+        _ => None,
+    }
+}
+
+fn push_unique(list: &mut Vec<String>, value: &str) {
+    if !value.is_empty() && !list.iter().any(|item| item == value) {
+        list.push(value.to_string());
+    }
+}
+
+fn cover_cache() -> &'static Mutex<HashMap<String, ((Option<String>, Option<String>), Instant)>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, ((Option<String>, Option<String>), Instant)>>> =
+        OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn attribute_value(tag: &str, name: &str) -> Option<String> {
+    let lower = tag.to_ascii_lowercase();
+    let mut search = 0;
+    while let Some(found) = lower[search..].find(name) {
+        let start = search + found;
+        let rest = lower[start + name.len()..].trim_start();
+        if let Some(rest) = rest.strip_prefix('=') {
+            let rest = rest.trim_start();
+            if let Some(quote) = rest.chars().next().filter(|value| *value == '"' || *value == '\'') {
+                if let Some(end) = rest[1..].find(quote) {
+                    return Some(rest[1..1 + end].to_string());
+                }
+            }
+        }
+        search = start + name.len();
+    }
+    None
+}
+
+fn is_badge_image(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    [
+        "shields.io",
+        "badge",
+        "discord.com/api",
+        "ko-fi.com",
+        "patreon.com",
+        "paypal.com",
+        "buymeacoffee.com",
+    ]
+    .iter()
+    .any(|token| lower.contains(token))
+}
+
+fn first_description_image(html: &str) -> Option<String> {
+    let lower = html.to_ascii_lowercase();
+    let mut index = 0;
+    while let Some(found) = lower[index..].find("<img") {
+        let start = index + found;
+        let end = lower[start..]
+            .find('>')
+            .map(|offset| start + offset)
+            .unwrap_or(lower.len());
+        if let Some(source) = attribute_value(&html[start..end], "src") {
+            let url = source.trim();
+            if url.starts_with("https://") && !is_badge_image(url) {
+                return Some(url.to_string());
+            }
+        }
+        if end >= lower.len() {
+            break;
+        }
+        index = end + 1;
+    }
+    None
+}
+
+/// 补全封面与图标
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceMeta {
+    pub cover: Option<String>,
+    pub icon: Option<String>,
+}
+
+#[tauri::command]
+pub async fn resource_meta(source: String, project_id: String) -> Result<ResourceMeta, String> {
+    let cache_key = format!("meta:{source}:{project_id}");
+    if let Ok(cache) = cover_cache().lock() {
+        if let Some(((cover, icon), at)) = cache.get(&cache_key) {
+            if at.elapsed() < Duration::from_secs(1800) {
+                return Ok(ResourceMeta {
+                    cover: cover.clone(),
+                    icon: icon.clone(),
+                });
+            }
+        }
+    }
+
+    let client = crate::auth::http_client()?;
+    let mut cover = None;
+    let mut icon = None;
+
+    if source == "curseforge" {
+        let key = curseforge::configured_key()
+            .ok_or_else(|| "还没有配置 CurseForge API Key".to_string())?;
+        let meta: serde_json::Value = client
+            .get(format!("https://api.curseforge.com/v1/mods/{project_id}"))
+            .header("x-api-key", key)
+            .send()
+            .await
+            .map_err(|e| crate::auth::network_error("读取项目信息", e))?
+            .json()
+            .await
+            .unwrap_or_default();
+        if let Some(list) = meta
+            .get("data")
+            .and_then(|data| data.get("screenshots"))
+            .and_then(|value| value.as_array())
+        {
+            cover = list.iter().find_map(|item| {
+                item.get("url")
+                    .and_then(|value| value.as_str())
+                    .filter(|value| value.starts_with("https://"))
+                    .map(str::to_string)
+            });
+        }
+        icon = meta
+            .get("data")
+            .and_then(|data| data.get("logo"))
+            .and_then(|logo| logo.get("url"))
+            .and_then(|url| url.as_str())
+            .map(str::to_string)
+            .filter(|url| url.starts_with("https://"));
+        if cover.is_none() {
+            let response = client
+                .get(format!(
+                    "https://api.curseforge.com/v1/mods/{project_id}/description"
+                ))
+                .send()
+                .await;
+            if let Ok(response) = response {
+                if response.status().is_success() {
+                    if let Ok(body) = response.json::<serde_json::Value>().await {
+                        if let Some(html) = body.get("data").and_then(|value| value.as_str()) {
+                            cover = first_description_image(html);
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        let response = client
+            .get(format!("https://api.modrinth.com/v2/project/{project_id}"))
+            .send()
+            .await;
+        if let Ok(response) = response {
+            if response.status().is_success() {
+                if let Ok(meta) = response.json::<serde_json::Value>().await {
+                    if let Some(list) = meta.get("gallery").and_then(|value| value.as_array()) {
+                        let pick = |featured: bool| {
+                            list.iter()
+                                .filter(|item| {
+                                    item.get("featured")
+                                        .and_then(|value| value.as_bool())
+                                        .unwrap_or(false)
+                                        == featured
+                                })
+                                .find_map(|item| {
+                                    item.get("url")
+                                        .and_then(|value| value.as_str())
+                                        .filter(|value| value.starts_with("https://"))
+                                        .map(str::to_string)
+                                })
+                        };
+                        cover = pick(true).or_else(|| pick(false));
+                    }
+                    icon = meta
+                        .get("icon_url")
+                        .and_then(|url| url.as_str())
+                        .map(str::to_string)
+                        .filter(|url| url.starts_with("https://"));
+                }
+            }
+        }
+    }
+
+    if let Ok(mut cache) = cover_cache().lock() {
+        cache.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(1800));
+        cache.insert(cache_key, ((cover.clone(), icon.clone()), Instant::now()));
+    }
+    Ok(ResourceMeta { cover, icon })
 }
 
 #[tauri::command]
@@ -875,10 +1347,14 @@ pub async fn resource_detail(
     let client = crate::auth::http_client()?;
     let mut detail = ResourceDetail {
         description: String::new(),
+        format: "markdown".to_string(),
         gallery: Vec::new(),
         team: Vec::new(),
         versions: Vec::new(),
         dependencies: Vec::new(),
+        game_versions: Vec::new(),
+        loaders: Vec::new(),
+        published: String::new(),
     };
 
     if source == "curseforge" {
@@ -899,6 +1375,53 @@ pub async fn resource_detail(
             .and_then(|v| v.as_str())
             .unwrap_or_default()
             .to_string();
+        if let Ok(response) = client
+            .get(format!(
+                "https://api.curseforge.com/v1/mods/{project_id}/description"
+            ))
+            .header("x-api-key", key.clone())
+            .send()
+            .await
+        {
+            if response.status().is_success() {
+                if let Ok(body) = response.json::<serde_json::Value>().await {
+                    if let Some(html) = body.get("data").and_then(|v| v.as_str()) {
+                        if !html.trim().is_empty() {
+                            detail.description = html.to_string();
+                        }
+                    }
+                }
+            }
+        }
+        detail.format = "html".to_string();
+        detail.published = data
+            .get("dateCreated")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        if let Some(categories) = data.get("categories").and_then(|v| v.as_array()) {
+            for category in categories {
+                if let Some(name) = category.get("name").and_then(|v| v.as_str()) {
+                    if loader_display(name).is_some() {
+                        push_unique(&mut detail.loaders, name);
+                    }
+                }
+            }
+        }
+        if let Some(indexes) = data.get("latestFilesIndexes").and_then(|v| v.as_array()) {
+            for index in indexes {
+                if let Some(version) = index.get("gameVersion").and_then(|v| v.as_str()) {
+                    push_unique(&mut detail.game_versions, version);
+                }
+                if let Some(loader) = index
+                    .get("modLoader")
+                    .and_then(|v| v.as_i64())
+                    .and_then(cf_mod_loader_name)
+                {
+                    push_unique(&mut detail.loaders, loader);
+                }
+            }
+        }
         detail.team = data
             .get("authors")
             .and_then(|v| v.as_array())
@@ -932,6 +1455,17 @@ pub async fn resource_detail(
                 if let Some(name) = file.get("displayName").and_then(|v| v.as_str()) {
                     detail.versions.push(name.to_string());
                 }
+                if detail.game_versions.is_empty() {
+                    if let Some(values) = file.get("gameVersions").and_then(|v| v.as_array()) {
+                        for value in values {
+                            if let Some(text) = value.as_str() {
+                                if loader_display(text).is_none() {
+                                    push_unique(&mut detail.game_versions, text);
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     } else {
@@ -944,10 +1478,30 @@ pub async fn resource_detail(
             .await
             .map_err(|e| format!("项目信息无法解析：{e}"))?;
         detail.description = meta
-            .get("description")
+            .get("body")
+            .and_then(|v| v.as_str())
+            .filter(|value| !value.trim().is_empty())
+            .or_else(|| meta.get("description").and_then(|v| v.as_str()))
+            .unwrap_or_default()
+            .to_string();
+        detail.format = "markdown".to_string();
+        detail.published = meta
+            .get("published")
             .and_then(|v| v.as_str())
             .unwrap_or_default()
             .to_string();
+        if let Some(values) = meta.get("game_versions").and_then(|v| v.as_array()) {
+            detail.game_versions = values
+                .iter()
+                .filter_map(|value| value.as_str().map(str::to_string))
+                .collect();
+        }
+        if let Some(values) = meta.get("loaders").and_then(|v| v.as_array()) {
+            detail.loaders = values
+                .iter()
+                .filter_map(|value| value.as_str().map(str::to_string))
+                .collect();
+        }
         detail.gallery = meta
             .get("gallery")
             .and_then(|v| v.as_array())
@@ -984,7 +1538,10 @@ pub async fn resource_detail(
 }
 
 #[tauri::command]
-pub async fn resource_versions(source: String, project_id: String) -> Result<Vec<String>, String> {
+pub async fn resource_versions(
+    source: String,
+    project_id: String,
+) -> Result<Vec<ResourceVersion>, String> {
     let client = crate::auth::http_client()?;
     let url = if source == "curseforge" {
         format!("https://api.curseforge.com/v1/mods/{project_id}/files?pageSize=20")
@@ -1012,18 +1569,87 @@ pub async fn resource_versions(source: String, project_id: String) -> Result<Vec
         .get("data")
         .and_then(|v| v.as_array())
         .or_else(|| value.as_array());
-    Ok(items
-        .map(|list| {
-            list.iter()
-                .filter_map(|item| {
-                    item.get("displayName")
-                        .or_else(|| item.get("version_number"))
+    let mut result = Vec::new();
+    if let Some(list) = items {
+        for item in list {
+            if source == "curseforge" {
+                let name = item
+                    .get("displayName")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .to_string();
+                let mut game_versions = Vec::new();
+                let mut loaders = Vec::new();
+                if let Some(values) = item.get("gameVersions").and_then(|v| v.as_array()) {
+                    for value in values {
+                        if let Some(text) = value.as_str() {
+                            if let Some(loader) = loader_display(text) {
+                                push_unique(&mut loaders, loader);
+                            } else {
+                                push_unique(&mut game_versions, text);
+                            }
+                        }
+                    }
+                }
+                let channel = match item.get("releaseType").and_then(|v| v.as_i64()) {
+                    Some(2) => "beta",
+                    Some(3) => "alpha",
+                    _ => "release",
+                };
+                result.push(ResourceVersion {
+                    name,
+                    date: item
+                        .get("fileDate")
                         .and_then(|v| v.as_str())
-                        .map(|v| v.to_string())
-                })
-                .collect()
-        })
-        .unwrap_or_default())
+                        .unwrap_or_default()
+                        .to_string(),
+                    downloads: item.get("downloadCount").and_then(|v| v.as_u64()).unwrap_or(0),
+                    game_versions,
+                    loaders,
+                    channel: channel.to_string(),
+                });
+            } else {
+                result.push(ResourceVersion {
+                    name: item
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .or_else(|| item.get("version_number").and_then(|v| v.as_str()))
+                        .unwrap_or_default()
+                        .to_string(),
+                    date: item
+                        .get("date_published")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default()
+                        .to_string(),
+                    downloads: item.get("downloads").and_then(|v| v.as_u64()).unwrap_or(0),
+                    game_versions: item
+                        .get("game_versions")
+                        .and_then(|v| v.as_array())
+                        .map(|list| {
+                            list.iter()
+                                .filter_map(|value| value.as_str().map(str::to_string))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    loaders: item
+                        .get("loaders")
+                        .and_then(|v| v.as_array())
+                        .map(|list| {
+                            list.iter()
+                                .filter_map(|value| value.as_str().map(str::to_string))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    channel: item
+                        .get("version_type")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("release")
+                        .to_string(),
+                });
+            }
+        }
+    }
+    Ok(result)
 }
 
 /// 校正账户状态

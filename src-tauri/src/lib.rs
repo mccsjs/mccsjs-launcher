@@ -12,9 +12,45 @@ mod vault;
 use commands::LauncherState;
 use std::{
     fs,
+    path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::Manager;
+
+/// 读取本机 .env
+fn load_env_file() {
+    let mut candidates = vec![PathBuf::from(".env")];
+    if let Ok(current) = std::env::current_dir() {
+        candidates.push(current.join(".env"));
+        if let Some(parent) = current.parent() {
+            candidates.push(parent.join(".env"));
+        }
+    }
+    if cfg!(debug_assertions) {
+        candidates.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.env"));
+    }
+    for path in candidates {
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let key = key.trim();
+            if key.is_empty() || std::env::var_os(key).is_some() {
+                continue;
+            }
+            let value = value.trim().trim_matches('"').trim_matches('\'');
+            unsafe { std::env::set_var(key, value) };
+        }
+        break;
+    }
+}
 
 /// 当前 Unix 秒
 pub fn now_seconds() -> u64 {
@@ -26,6 +62,7 @@ pub fn now_seconds() -> u64 {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    load_env_file();
     // 注册 ring 后端
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -69,7 +106,17 @@ pub fn run() {
             commands::search_curseforge,
             commands::install_curseforge,
             commands::resource_detail,
-            commands::resource_versions
+            commands::resource_versions,
+            commands::resource_meta,
+            commands::rename_instance,
+            commands::toggle_instance_pin,
+            commands::set_instance_group,
+            commands::clone_instance,
+            commands::mark_instance_played,
+            commands::open_instance_directory,
+            commands::create_instance_group,
+            commands::rename_instance_group,
+            commands::delete_instance_group
         ])
         .run(tauri::generate_context!())
         .expect("mccsjs Launcher 启动失败");

@@ -66,6 +66,24 @@ pub struct Instance {
     pub created_at: u64,
     pub game_directory: String,
     pub installed: bool,
+    /// 最近游玩时间
+    #[serde(default)]
+    pub last_played: Option<u64>,
+    /// 是否置顶
+    #[serde(default)]
+    pub pinned: bool,
+    /// 所属分组
+    #[serde(default)]
+    pub group: Option<String>,
+}
+
+/// 实例分组
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstanceGroup {
+    pub id: String,
+    pub name: String,
+    pub color: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -82,6 +100,9 @@ pub struct LauncherData {
     /// 微软应用 ID
     #[serde(default)]
     pub microsoft_client_id: String,
+    /// 实例分组
+    #[serde(default)]
+    pub instance_groups: Vec<InstanceGroup>,
 }
 
 /// 状态快照
@@ -96,6 +117,8 @@ pub struct AppSnapshot {
     pub selected_account_id: Option<String>,
     pub microsoft_client_id: String,
     pub microsoft_login_ready: bool,
+    /// 实例分组
+    pub instance_groups: Vec<InstanceGroup>,
 }
 
 impl Account {
