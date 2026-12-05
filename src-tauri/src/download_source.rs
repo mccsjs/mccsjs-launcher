@@ -123,6 +123,7 @@ fn mirror_for(url: &str, mode: &str, category: &str) -> Option<String> {
             "https://api.curseforge.com/v1/",
             &format!("{MCIM}/curseforge/v1/"),
         ),
+        "loader" => replace_prefix(url, "https://meta.fabricmc.net/", &format!("{BMCLAPI}/fabric-meta/")),
         "cf_file" => {
             if let Some(path) = url.strip_prefix("https://edge.forgecdn.net/") {
                 return Some(format!("https://mediafilez.forgecdn.net/{path}"));

@@ -160,8 +160,7 @@
     const minor = parts[1] ?? 0;
     const patch = parts[2] ?? 0;
     if (loader === 'Fabric' || loader === 'Quilt') return minor >= 14;
-    if (loader === 'NeoForge') return minor > 20 || (minor === 20 && patch >= 2);
-    return minor <= 21;
+    return false;
   }
 
   const autoName = $derived(
@@ -796,7 +795,7 @@
         <button class="dialog-close" aria-label="关闭" onclick={() => (createOpen = false)}>×</button>
         <p class="eyebrow">新建旅程</p>
         <h2 id="create-title">创建实例</h2>
-        <p class="dialog-copy">选择游戏版本和加载器，实例会立即开始下载游戏文件</p>
+        <p class="dialog-copy">选择游戏版本和加载器，实例会立即下载原版与 Fabric 或 Quilt 加载器</p>
 
         <form onsubmit={createInstance}>
           <div class="wizard-section">
@@ -823,7 +822,9 @@
                   type="button"
                   class:active={newLoader === loader}
                   disabled={!loaderSupported(loader, newVersion)}
-                  title={loaderSupported(loader, newVersion) ? '' : '这个版本不支持该加载器'}
+                  title={loader === 'Forge' || loader === 'NeoForge'
+                    ? 'Forge 与 NeoForge 安装还没接入'
+                    : loaderSupported(loader, newVersion) ? '' : '这个版本不支持该加载器'}
                   onclick={() => { newLoader = loader; if (loader === '原版') newLoaderVersion = ''; }}
                 >{loader}</button>
               {/each}

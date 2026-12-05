@@ -3,6 +3,7 @@
 pub mod download;
 pub mod manifest;
 pub mod rules;
+pub mod loader;
 
 use crate::download_source;
 use crate::model::{DownloadSources, Instance};
@@ -351,6 +352,33 @@ pub async fn install(
         copy_legacy_assets(&index, &assets_root)
             .map_err(|e| format!("整理旧版资源失败：{e}"))?;
     }
+
+    if instance.loader != "原版" {
+        update(&progress, id, InstallProgress::new("安装加载器"));
+        let profile = loader::install(
+            &instance.loader,
+            instance.loader_version.as_deref(),
+            version_id,
+            game_directory,
+            &sources,
+            &progress,
+            id,
+        )
+        .await?;
+        update(
+            &progress,
+            id,
+            InstallProgress {
+                stage: "完成".to_string(),
+                done: 1,
+                total: 1,
+                message: profile,
+            },
+        );
+        return Ok(());
+    }
+
+
 
     update(
         &progress,
