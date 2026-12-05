@@ -133,13 +133,51 @@ fn safe_name(value: &str) -> Result<String, String> {
     if name.is_empty() {
         return Err("请填写实例名称".to_string());
     }
-    if name.chars().count() > 28 {
-        return Err("实例名称不能超过 28 个字符".to_string());
+    if name.chars().count() > 48 {
+        return Err("实例名称不能超过 48 个字符".to_string());
     }
     if name.chars().any(|c| c.is_control()) {
         return Err("实例名称包含无效字符".to_string());
     }
     Ok(name.to_string())
+}
+
+fn clean_name(value: &str) -> String {
+    let mut name: String = value
+        .trim()
+        .chars()
+        .map(|c| {
+            if "<>:\"/\\|?*".contains(c) || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    while name.ends_with('.') || name.ends_with(' ') {
+        name.pop();
+    }
+    if name.is_empty() {
+        "实例".to_string()
+    } else {
+        name
+    }
+}
+
+fn unique_name(value: &str, used: &[String]) -> String {
+    let lower = value.to_ascii_lowercase();
+    if !used.iter().any(|name| name.eq_ignore_ascii_case(&lower)) {
+        return value.to_string();
+    }
+    let mut index = 2;
+    loop {
+        let candidate = format!("{value} ({index})");
+        let candidate_lower = candidate.to_ascii_lowercase();
+        if !used.iter().any(|name| name.eq_ignore_ascii_case(&candidate_lower)) {
+            return candidate;
+        }
+        index += 1;
+    }
 }
 
 fn color_for(index: usize) -> &'static str {
@@ -158,9 +196,9 @@ pub fn create_instance(
     name: String,
     version: String,
     loader: String,
+    loader_version: Option<String>,
     state: State<'_, LauncherState>,
 ) -> Result<AppSnapshot, String> {
-    let name = safe_name(&name)?;
     let version = version.trim().to_string();
     if version.is_empty()
         || version.len() > 32
@@ -175,10 +213,22 @@ pub fn create_instance(
         return Err("不支持的模组加载器".to_string());
     }
 
+    let auto_name = if loader == "原版" {
+        version.clone()
+    } else {
+        format!("{version} {loader}")
+    };
+    let name = if name.trim().is_empty() {
+        clean_name(&auto_name)
+    } else {
+        safe_name(&name)?
+    };
     let mut data = state
         .data
         .lock()
         .map_err(|_| "启动器状态不可用".to_string())?;
+    let used: Vec<String> = data.instances.iter().map(|item| item.name.clone()).collect();
+    let name = unique_name(&clean_name(&name), &used);
     let (id, created_at) = make_id();
     let instance_path = PathBuf::from(&data.game_directory).join("instances").join(&id);
     fs::create_dir_all(&instance_path).map_err(|e| format!("无法创建实例目录：{e}"))?;
@@ -187,6 +237,9 @@ pub fn create_instance(
         name,
         version,
         loader,
+        loader_version: loader_version
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
         color: color_for(data.instances.len()).to_string(),
         created_at,
         game_directory: instance_path.to_string_lossy().into_owned(),

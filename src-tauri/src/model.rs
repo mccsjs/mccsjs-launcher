@@ -62,6 +62,8 @@ pub struct Instance {
     pub name: String,
     pub version: String,
     pub loader: String,
+    #[serde(default)]
+    pub loader_version: Option<String>,
     pub color: String,
     pub created_at: u64,
     pub game_directory: String,

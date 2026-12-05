@@ -13,6 +13,7 @@
     name: string;
     version: string;
     loader: string;
+    loaderVersion: string | null;
     color: string;
     createdAt: number;
     gameDirectory: string;
@@ -108,6 +109,10 @@
   let newName = $state('');
   let newVersion = $state('1.21.4');
   let newLoader = $state('原版');
+  let newLoaderVersion = $state('');
+  let nameTouched = $state(false);
+  let versionTab = $state<'release' | 'snapshot' | 'ancient'>('release');
+  let versionQuery = $state('');
   let nextGameDirectory = $state('');
   let sources = $state<DownloadSources>({ metadata: 'auto', files: 'auto', modrinth: 'auto', curseforge: 'auto' });
   let busy = $state(false);
@@ -136,6 +141,32 @@
   const selected = $derived(instances.find((instance) => instance.id === selectedId));
   const currentAccount = $derived(accounts.find((account) => account.id === selectedAccountId) ?? null);
   const releaseVersions = $derived(versions.filter((version) => version.kind === 'release').slice(0, 14));
+  const snapshotVersions = $derived(versions.filter((version) => version.kind === 'snapshot').slice(0, 14));
+  const ancientVersions = $derived(versions.filter((version) => version.kind === 'old_beta' || version.kind === 'old_alpha').slice(0, 14));
+  const createVersions = $derived(
+    versionTab === 'release' ? releaseVersions : versionTab === 'snapshot' ? snapshotVersions : ancientVersions
+  );
+  const filteredVersions = $derived(
+    versionQuery.trim()
+      ? createVersions.filter((version) => version.id.toLowerCase().includes(versionQuery.trim().toLowerCase()))
+      : createVersions
+  );
+  const loaders = ['原版', 'Fabric', 'Forge', 'NeoForge', 'Quilt'];
+
+  function loaderSupported(loader: string, version: string) {
+    if (loader === '原版') return true;
+    if (!/^\d+\.\d+/.test(version)) return false;
+    const parts = version.split('.').map(Number);
+    const minor = parts[1] ?? 0;
+    const patch = parts[2] ?? 0;
+    if (loader === 'Fabric' || loader === 'Quilt') return minor >= 14;
+    if (loader === 'NeoForge') return minor > 20 || (minor === 20 && patch >= 2);
+    return minor <= 21;
+  }
+
+  const autoName = $derived(
+    newLoader === '原版' ? newVersion : `${newVersion} ${newLoader}${newLoaderVersion ? ` ${newLoaderVersion}` : ''}`
+  );
   const selectedInstall = $derived(selectedId ? installProgress[selectedId] : undefined);
 
   function applySnapshot(snapshot: AppSnapshot) {
@@ -184,9 +215,16 @@
     if (!name) return;
     busy = true;
     try {
-      const snapshot = await invoke<AppSnapshot>('create_instance', { name, version: newVersion, loader: newLoader });
+      const snapshot = await invoke<AppSnapshot>('create_instance', {
+        name,
+        version: newVersion,
+        loader: newLoader,
+        loaderVersion: newLoader === '原版' ? null : newLoaderVersion
+      });
       applySnapshot(snapshot);
       newName = '';
+      newLoaderVersion = '';
+      nameTouched = false;
       createOpen = false;
       if (snapshot.selectedInstanceId) startInstall(snapshot.selectedInstanceId);
       else showNotice('实例已保存到本机');
@@ -754,23 +792,57 @@
 
   {#if createOpen}
     <div class="modal-backdrop" role="presentation" onclick={(event) => { if (event.target === event.currentTarget) createOpen = false; }} onkeydown={(event) => { if (event.key === 'Escape') createOpen = false; }}>
-      <div class="create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-title" tabindex="-1">
+      <div class="create-dialog create-wizard" role="dialog" aria-modal="true" aria-labelledby="create-title" tabindex="-1">
         <button class="dialog-close" aria-label="关闭" onclick={() => (createOpen = false)}>×</button>
-        <span class="dialog-mark"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
         <p class="eyebrow">新建旅程</p>
-        <h2 id="create-title">给这个世界一个名字</h2>
-        <p class="dialog-copy">实例配置会保存在本机。当前先保存名称、版本和加载器；游戏文件安装将在下一阶段接入。</p>
+        <h2 id="create-title">创建实例</h2>
+        <p class="dialog-copy">选择游戏版本和加载器，实例会立即开始下载游戏文件</p>
+
         <form onsubmit={createInstance}>
-          <label for="instance-name">实例名称</label>
-          <input id="instance-name" bind:value={newName} maxlength="28" placeholder="例如：云杉山径" />
-          <label for="instance-version">Minecraft 版本</label>
-          <select id="instance-version" bind:value={newVersion}>
-            {#each releaseVersions as version (version.id)}<option value={version.id}>{version.id}</option>{/each}
-            {#if releaseVersions.length === 0}<option>1.21.4</option><option>1.21.1</option><option>1.20.1</option><option>1.19.4</option>{/if}
-          </select>
-          <label for="instance-loader">模组加载器</label>
-          <select id="instance-loader" bind:value={newLoader}><option>原版</option><option>Fabric</option><option>Forge</option><option>NeoForge</option><option>Quilt</option></select>
-          <button class="dialog-submit" type="submit" disabled={!newName.trim() || busy}>{busy ? '正在保存…' : '创建实例'} <span>→</span></button>
+          <div class="wizard-section">
+            <div class="wizard-label">游戏版本</div>
+            <div class="version-tabs" role="tablist">
+              <button type="button" class:active={versionTab === 'release'} onclick={() => { versionTab = 'release'; versionQuery = ''; newVersion = releaseVersions[0]?.id ?? newVersion; }}>正式版 <span>{versions.filter((v) => v.kind === 'release').length}</span></button>
+              <button type="button" class:active={versionTab === 'snapshot'} onclick={() => { versionTab = 'snapshot'; versionQuery = ''; newVersion = snapshotVersions[0]?.id ?? newVersion; }}>快照 <span>{versions.filter((v) => v.kind === 'snapshot').length}</span></button>
+              <button type="button" class:active={versionTab === 'ancient'} onclick={() => { versionTab = 'ancient'; versionQuery = ''; newVersion = ancientVersions[0]?.id ?? newVersion; }}>远古版 <span>{ancientVersions.length}</span></button>
+            </div>
+            <input class="version-search" bind:value={versionQuery} placeholder="搜索版本号" aria-label="搜索版本" spellcheck="false" />
+            <div class="version-list" role="listbox" aria-label="版本列表">
+              {#each filteredVersions as version (version.id)}
+                <button type="button" class:active={newVersion === version.id} onclick={() => (newVersion = version.id)}>{version.id}</button>
+              {/each}
+              {#if filteredVersions.length === 0}<span class="version-none">没有匹配的版本</span>{/if}
+            </div>
+          </div>
+
+          <div class="wizard-section">
+            <div class="wizard-label">模组加载器</div>
+            <div class="loader-grid">
+              {#each loaders as loader}
+                <button
+                  type="button"
+                  class:active={newLoader === loader}
+                  disabled={!loaderSupported(loader, newVersion)}
+                  title={loaderSupported(loader, newVersion) ? '' : '这个版本不支持该加载器'}
+                  onclick={() => { newLoader = loader; if (loader === '原版') newLoaderVersion = ''; }}
+                >{loader}</button>
+              {/each}
+            </div>
+            {#if newLoader !== '原版'}
+              <label for="loader-version" class="sub-label">加载器版本（留空自动选择）</label>
+              <input id="loader-version" bind:value={newLoaderVersion} placeholder="例如：0.16.10" spellcheck="false" />
+            {/if}
+          </div>
+
+          <div class="wizard-section">
+            <label for="instance-name">实例名称（可留空自动生成）</label>
+            <input id="instance-name" bind:value={newName} maxlength="48" placeholder={autoName} oninput={() => (nameTouched = true)} />
+            <p class="wizard-hint">Java 运行时与内存会自动选择，后续可在实例设置里调整</p>
+          </div>
+
+          <button class="dialog-submit" type="submit" disabled={!newVersion || !loaderSupported(newLoader, newVersion) || busy}>
+            {busy ? '正在创建…' : '创建并安装'} <span>→</span>
+          </button>
         </form>
       </div>
     </div>
@@ -1102,8 +1174,6 @@
   .create-dialog { position: relative; width: min(100%, 420px); padding: 31px; border: 1px solid #dddddd; border-radius: 13px; background: #ffffff; box-shadow: 0 25px 80px rgba(26, 32, 44,.2); animation: menu-in .2s cubic-bezier(0, 0, .2, 1) both; }
   .dialog-close { position: absolute; top: 15px; right: 17px; width: 30px; height: 30px; color: #686a72; border: 0; border-radius: 6px; background: transparent; font-size: 21px; cursor: pointer; }
   .dialog-close:hover { background: #f5f5f5; }
-  .dialog-mark { display: grid; width: 42px; height: 42px; margin-bottom: 21px; place-items: center; border-radius: 9px; background: #fdf1e5; }
-  .dialog-mark .brand-mark { transform: scale(1.05) rotate(-8deg); }
   .create-dialog .eyebrow { margin-bottom: 8px; font-size: 10px; }
   .create-dialog h2 { margin: 0; color: #1a202c; font-size: 22px; font-weight: 680; letter-spacing: -.045em; }
   .dialog-copy { margin: 9px 0 24px; color: #686a72; font-size: 12px; line-height: 1.65; }
@@ -1112,6 +1182,25 @@
   .create-dialog input, .create-dialog select { width: 100%; height: 43px; padding: 0 12px; color: #2c2e31; border: 1px solid #dddddd; border-radius: 6px; background: #ffffff; }
   .create-dialog select { cursor: pointer; }
   .create-dialog input::placeholder { color: #adb0b3; }
+  .create-wizard { max-width: 560px; }
+  .create-wizard form { display: grid; gap: 18px; }
+  .wizard-section { display: grid; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid #eef1ed; }
+  .wizard-label { color: #3e5043; font-size: 12px; font-weight: 650; }
+  .sub-label { margin-top: 4px; color: #7f8f84; font-size: 11px; }
+  .wizard-hint { margin: 2px 0 0; color: #9aa79f; font-size: 10px; }
+  .version-tabs { display: flex; gap: 6px; }
+  .version-tabs button { padding: 6px 11px; color: #7c8b82; border: 1px solid #dfe6df; border-radius: 14px; background: #fff; font-size: 11px; cursor: pointer; }
+  .version-tabs button span { margin-left: 3px; color: #a3aea6; font-size: 9px; }
+  .version-tabs button.active { color: #3d604b; border-color: #9dc0a5; background: #f2f7f1; font-weight: 620; }
+  .version-search { width: 100%; height: 32px; padding: 0 10px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
+  .version-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; max-height: 128px; overflow-y: auto; }
+  .version-list button { padding: 6px 4px; color: #6e7f74; border: 1px solid #e3e9e3; border-radius: 6px; background: #fafcf9; font-size: 10px; cursor: pointer; }
+  .version-list button.active { color: #3d604b; border-color: #9dc0a5; background: #eff6ef; font-weight: 620; }
+  .version-none { grid-column: 1 / -1; padding: 10px; color: #9aa79f; font-size: 11px; text-align: center; }
+  .loader-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .loader-grid button { height: 32px; color: #6e7f74; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; cursor: pointer; }
+  .loader-grid button.active { color: #3d604b; border-color: #9dc0a5; background: #f2f7f1; font-weight: 620; }
+  .loader-grid button:disabled { color: #c2cac4; background: #f6f8f5; cursor: not-allowed; }
   .dialog-submit { display: flex; align-items: center; justify-content: space-between; height: 43px; margin-top: 6px; padding: 0 13px; color: white; border: 1px solid #e08325; border-radius: 6px; background: #e08325; font-size: 12px; font-weight: 620; cursor: pointer; }
   .dialog-submit:hover:enabled { background: #c66019; }
   .dialog-submit:disabled { color: #adb0b3; border-color: #dddddd; background: #e5e5e8; cursor: not-allowed; }
