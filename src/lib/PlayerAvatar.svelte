@@ -23,7 +23,7 @@
 
   function cached(key: string) {
     try {
-      return localStorage.getItem(`mcl-head:${key}`);
+      return localStorage.getItem(`mcl-head-v2:${key}`);
     } catch {
       return null;
     }
@@ -31,7 +31,7 @@
 
   function store(key: string, value: string) {
     try {
-      localStorage.setItem(`mcl-head:${key}`, value);
+      localStorage.setItem(`mcl-head-v2:${key}`, value);
     } catch {
       // 存储不可用时直接显示
     }
@@ -40,7 +40,6 @@
   function renderHead(source: string): Promise<string> {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.crossOrigin = 'anonymous';
       img.onload = () => {
         if (img.width < 64 || img.height < 32) {
           reject(new Error('皮肤尺寸无效'));
@@ -97,7 +96,7 @@
       image = cachedHead;
       return;
     }
-    invoke<string | null>('get_skin_url', { id: accountId })
+    invoke<string | null>('get_skin_image', { id: accountId })
       .then((url) => {
         if (!url || !active) return;
         return renderHead(url)

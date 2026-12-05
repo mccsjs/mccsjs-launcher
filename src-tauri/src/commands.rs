@@ -187,9 +187,9 @@ fn color_for(index: usize) -> &'static str {
 
 // 实例
 
-/// 读取账户皮肤地址
+/// 读取账户皮肤图片
 #[tauri::command]
-pub async fn get_skin_url(id: String, state: State<'_, LauncherState>) -> Result<Option<String>, String> {
+pub async fn get_skin_image(id: String, state: State<'_, LauncherState>) -> Result<Option<String>, String> {
     let account = {
         let data = state
             .data
@@ -247,8 +247,29 @@ pub async fn get_skin_url(id: String, state: State<'_, LauncherState>) -> Result
         .and_then(|value| value.get("SKIN"))
         .and_then(|value| value.get("url"))
         .and_then(|value| value.as_str())
-        .filter(|value| value.starts_with("https://textures.minecraft.net/texture/"));
-    Ok(skin.map(str::to_string))
+        .filter(|value| {
+            value.starts_with("https://textures.minecraft.net/texture/")
+                || value.starts_with("http://textures.minecraft.net/texture/")
+        })
+        .map(|value| value.replacen("http://", "https://", 1));
+    let Some(skin) = skin else { return Ok(None) };
+
+    let response = client
+        .get(&skin)
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|e| format!("下载皮肤失败：{e}"))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|e| format!("读取皮肤失败：{e}"))?;
+    use base64::Engine;
+    let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+    Ok(Some(format!("data:image/png;base64,{encoded}")))
 }
 
 #[tauri::command]
