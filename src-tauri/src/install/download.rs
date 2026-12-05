@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Clone, Deserialize)]
 pub struct DownloadTask {
-    pub url: String,
+    pub urls: Vec<String>,
     pub path: PathBuf,
     #[serde(default)]
     pub sha1: Option<String>,
@@ -48,21 +48,28 @@ pub async fn download_file(task: DownloadTask) -> Result<(), String> {
         return Ok(());
     }
 
-    let client = crate::auth::http_client()?;
-    let response = client
-        .get(&task.url)
-        .send()
-        .await
-        .map_err(|e| crate::auth::network_error("下载文件", e))?;
-
-    if !response.status().is_success() {
-        return Err(format!("下载失败 HTTP {}：{}", response.status().as_u16(), task.path.display()));
+    let mut bytes = None;
+    let mut last_error = String::new();
+    for url in &task.urls {
+        let client = crate::auth::http_client()?;
+        let response = client
+            .get(url)
+            .send()
+            .await;
+        match response {
+            Ok(value) if value.status().is_success() => {
+                match value.bytes().await {
+                    Ok(data) => { bytes = Some(data); break; }
+                    Err(error) => last_error = format!("下载内容读取失败：{error}"),
+                }
+            }
+            Ok(value) => {
+                last_error = format!("下载失败 HTTP {}：{}", value.status().as_u16(), task.path.display());
+            }
+            Err(error) => last_error = crate::auth::network_error("下载文件", error),
+        }
     }
-
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|e| format!("下载内容读取失败：{e}"))?;
+    let bytes = bytes.ok_or(last_error)?;
 
     if let Some(hash) = &task.sha1 {
         if !hash.is_empty() && !sha1_eq(&sha1_hex(&bytes), hash) {

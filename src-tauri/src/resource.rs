@@ -1,6 +1,5 @@
 //! 资源发现与安装
 
-use crate::auth::{http_client, network_error};
 use crate::download_source;
 use crate::model::DownloadSources;
 use crate::install::download::{download_file, DownloadTask};
@@ -178,18 +177,20 @@ pub async fn search(
         _ => "downloads",
     };
 
-    let response = http_client()?
-        .get(download_source::modrinth(&format!("{API_V3}/search"), sources))
-        .query(&[
-            ("query", query.trim()),
-            ("facets", facets.as_str()),
-            ("limit", "18"),
-            ("offset", &offset.to_string()),
-            ("sort", order),
-        ])
-        .send()
-        .await
-        .map_err(|e| network_error("搜索资源", e))?;
+    let params = vec![
+        ("query", query.trim().to_string()),
+        ("facets", facets),
+        ("limit", "18".to_string()),
+        ("offset", offset.to_string()),
+        ("sort", order.to_string()),
+    ];
+    let pairs: Vec<(&str, String)> = params.iter().map(|(k, v)| (*k, v.clone())).collect();
+    let response = download_source::get(
+        download_source::modrinth(&format!("{API_V3}/search"), sources),
+        &pairs,
+        &[],
+    )
+    .await?;
 
     if !response.status().is_success() {
         return Err(format!("资源搜索失败 HTTP {}", response.status().as_u16()));
@@ -286,19 +287,20 @@ async fn search_servers(
         "newest" | "created" => "newest",
         _ => "downloads",
     };
-    let response = http_client()?
-        .get(download_source::modrinth(&format!("{API_V3}/search"), sources))
-        .query(&[
-            ("query", query.trim()),
-            ("facets", "[[\"project_types:minecraft_java_server\"]]"),
-            ("limit", "18"),
-            ("offset", &offset.to_string()),
-            ("index", order),
-        ])
-        .send()
-        .await
-        .map_err(|e| network_error("搜索服务器", e))?;
-
+    let params = vec![
+        ("query", query.trim().to_string()),
+        ("facets", "[[\"project_types:minecraft_java_server\"]]".to_string()),
+        ("limit", "18".to_string()),
+        ("offset", offset.to_string()),
+        ("index", order.to_string()),
+    ];
+    let pairs: Vec<(&str, String)> = params.iter().map(|(k, v)| (*k, v.clone())).collect();
+    let response = download_source::get(
+        download_source::modrinth(&format!("{API_V3}/search"), sources),
+        &pairs,
+        &[],
+    )
+    .await?;
     if !response.status().is_success() {
         return Err(format!("服务器搜索失败 HTTP {}", response.status().as_u16()));
     }
@@ -395,12 +397,12 @@ async fn fetch_versions(
     project_id: &str,
     sources: &DownloadSources,
 ) -> Result<Vec<ProjectVersion>, String> {
-    let response = http_client()?
-        .get(download_source::modrinth(&format!("{API}/project/{project_id}/version"), sources))
-        .query(&[("limit", "30")])
-        .send()
-        .await
-        .map_err(|e| network_error("读取资源版本", e))?;
+    let response = download_source::get(
+        download_source::modrinth(&format!("{API}/project/{project_id}/version"), sources),
+        &[("limit", "30".to_string())],
+        &[],
+    )
+    .await?;
 
     if !response.status().is_success() {
         return Err(format!("读取资源版本失败 HTTP {}", response.status().as_u16()));
@@ -413,11 +415,12 @@ async fn fetch_versions(
 }
 
 async fn fetch_version(version_id: &str, sources: &DownloadSources) -> Result<ProjectVersion, String> {
-    let response = http_client()?
-        .get(download_source::modrinth(&format!("{API}/version/{version_id}"), sources))
-        .send()
-        .await
-        .map_err(|e| network_error("读取依赖版本", e))?;
+    let response = download_source::get(
+        download_source::modrinth(&format!("{API}/version/{version_id}"), sources),
+        &[],
+        &[],
+    )
+    .await?;
 
     if !response.status().is_success() {
         return Err(format!("读取依赖版本失败 HTTP {}", response.status().as_u16()));
@@ -437,7 +440,7 @@ async fn save_file(directory: &Path, file: VersionFile) -> Result<String, String
         .map(|value| value.to_string());
     let name = file.filename.clone();
     download_file(DownloadTask {
-        url: file.url,
+        urls: vec![file.url],
         path: directory.join(&name),
         sha1,
         size: Some(file.size),

@@ -1,6 +1,5 @@
 //! 第三方资源发现与安装
 
-use crate::auth::{http_client, network_error};
 use crate::download_source;
 use crate::model::DownloadSources;
 use crate::install::download::{download_file, DownloadTask};
@@ -177,23 +176,25 @@ pub async fn search(
     if kind == ResourceKind::Server {
         return Err("CurseForge 不提供服务器列表".to_string());
     }
-    let response = http_client()?
-        .get(download_source::curseforge(&format!("{API}/mods/search"), sources))
-        .header("x-api-key", key)
-        .query(&[
-            ("gameId", GAME_ID.to_string()),
-            ("classId", class_id(kind).to_string()),
-            ("index", offset.to_string()),
-            ("pageSize", "18".to_string()),
-            ("searchFilter", query.trim().to_string()),
-            ("sortField", sort_field(sort, query).to_string()),
-            ("sortOrder", "desc".to_string()),
-        ])
-        .query(&version.filter(|v| !v.is_empty()).map(|v| vec![("gameVersion", v)]).unwrap_or_default())
-        .send()
-        .await
-        .map_err(|e| network_error("搜索 CurseForge 资源", e))?;
-
+    let mut params = vec![
+        ("gameId".to_string(), GAME_ID.to_string()),
+        ("classId".to_string(), class_id(kind).to_string()),
+        ("index".to_string(), offset.to_string()),
+        ("pageSize".to_string(), "18".to_string()),
+        ("searchFilter".to_string(), query.trim().to_string()),
+        ("sortField".to_string(), sort_field(sort, query).to_string()),
+        ("sortOrder".to_string(), "desc".to_string()),
+    ];
+    if let Some(value) = version.filter(|v| !v.is_empty()) {
+        params.push(("gameVersion".to_string(), value.to_string()));
+    }
+    let pairs: Vec<(&str, String)> = params.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+    let response = download_source::get(
+        download_source::curseforge(&format!("{API}/mods/search"), sources),
+        &pairs,
+        &[("x-api-key".to_string(), key.to_string())],
+    )
+    .await?;
     if !response.status().is_success() {
         return Err(format!("CurseForge 搜索失败 HTTP {}", response.status().as_u16()));
     }
@@ -214,18 +215,19 @@ async fn fetch_files(
     version: &str,
     sources: &DownloadSources,
 ) -> Result<Vec<ModFile>, String> {
-    let response = http_client()?
-        .get(download_source::curseforge(&format!("{API}/mods/{mod_id}/files"), sources))
-        .header("x-api-key", key)
-        .query(&[
-            ("gameVersion", version),
-            ("pageSize", "30"),
-            ("sortField", "3"),
-            ("sortOrder", "desc"),
-        ])
-        .send()
-        .await
-        .map_err(|e| network_error("读取 CurseForge 文件", e))?;
+    let params = vec![
+        ("gameVersion".to_string(), version.to_string()),
+        ("pageSize".to_string(), "30".to_string()),
+        ("sortField".to_string(), "3".to_string()),
+        ("sortOrder".to_string(), "desc".to_string()),
+    ];
+    let response = download_source::get(
+        download_source::curseforge(&format!("{API}/mods/{mod_id}/files"), sources),
+        &params.iter().map(|(k, v)| (k.as_str(), v.clone())).collect::<Vec<_>>(),
+        &[("x-api-key".to_string(), key.to_string())],
+    )
+    .await
+    ?;
 
     if !response.status().is_success() {
         return Err(format!("读取文件列表失败 HTTP {}", response.status().as_u16()));
@@ -260,7 +262,7 @@ async fn save_file(directory: &std::path::Path, file: &ModFile) -> Result<String
         .clone()
         .ok_or_else(|| "这个文件不允许通过 API 下载".to_string())?;
     download_file(DownloadTask {
-        url,
+        urls: vec![url],
         path: directory.join(&file.file_name),
         sha1: sha1_of(file),
         size: Some(file.file_length),

@@ -1,6 +1,5 @@
 //! 版本清单与版本 JSON
 
-use crate::auth::{http_client, network_error};
 use crate::download_source;
 use crate::model::DownloadSources;
 use crate::install::rules::Rule;
@@ -147,11 +146,9 @@ pub async fn versions(directory: &Path, sources: &DownloadSources) -> Result<Vec
     let cached = fs::read(&path).ok().and_then(|bytes| serde_json::from_slice::<VersionManifest>(&bytes).ok());
 
     if !cache_fresh(&path) || cached.is_none() {
-        let response = http_client()?
-            .get(download_source::metadata(MANIFEST_URL, sources))
-            .send()
+        let response = download_source::get(download_source::metadata(MANIFEST_URL, sources), &[], &[])
             .await
-            .map_err(|e| network_error("读取版本清单", e))?;
+            .map_err(|e| e)?;
         if response.status().is_success() {
             if let Ok(bytes) = response.bytes().await {
                 if let Ok(manifest) = serde_json::from_slice::<VersionManifest>(&bytes) {
@@ -171,11 +168,9 @@ pub async fn versions(directory: &Path, sources: &DownloadSources) -> Result<Vec
 }
 
 pub async fn version_details(url: &str, sources: &DownloadSources) -> Result<VersionDetails, String> {
-    let response = http_client()?
-        .get(download_source::metadata(url, sources))
-        .send()
+    let response = download_source::get(download_source::metadata(url, sources), &[], &[])
         .await
-        .map_err(|e| network_error("读取版本信息", e))?;
+        .map_err(|e| e)?;
     if !response.status().is_success() {
         return Err(format!("读取版本信息失败 HTTP {}", response.status().as_u16()));
     }
@@ -186,11 +181,9 @@ pub async fn version_details(url: &str, sources: &DownloadSources) -> Result<Ver
 }
 
 pub async fn asset_index(reference: &AssetIndexRef, sources: &DownloadSources) -> Result<AssetIndex, String> {
-    let response = http_client()?
-        .get(download_source::metadata(&reference.url, sources))
-        .send()
+    let response = download_source::get(download_source::metadata(&reference.url, sources), &[], &[])
         .await
-        .map_err(|e| network_error("读取资源索引", e))?;
+        .map_err(|e| e)?;
     if !response.status().is_success() {
         return Err(format!("读取资源索引失败 HTTP {}", response.status().as_u16()));
     }

@@ -52,9 +52,9 @@ fn cancelled(cancel: &CancelSet, id: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn download_task(url: String, path: PathBuf, sha1: Option<String>, size: Option<u64>) -> DownloadTask {
+fn download_task(urls: Vec<String>, path: PathBuf, sha1: Option<String>, size: Option<u64>) -> DownloadTask {
     DownloadTask {
-        url,
+        urls,
         path,
         sha1,
         size,

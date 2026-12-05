@@ -898,7 +898,7 @@ pub fn set_download_sources(
 
 fn normalize_source(value: &str) -> String {
     match value {
-        "official" | "mirror" => value.to_string(),
+        "official_only" | "mirror_preferred" | "official_preferred" => value.to_string(),
         _ => "auto".to_string(),
     }
 }

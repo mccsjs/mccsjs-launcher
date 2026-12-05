@@ -801,8 +801,9 @@
                 onchange={(event) => { sources = { ...sources, [item.key]: (event.target as HTMLSelectElement).value }; saveSources(); }}
               >
                 <option value="auto">自动</option>
-                <option value="official">官方源</option>
-                <option value="mirror">社区镜像</option>
+                <option value="official_preferred">优先官方</option>
+                <option value="mirror_preferred">优先镜像</option>
+                <option value="official_only">仅官方源</option>
               </select>
             </div>
           {/each}
