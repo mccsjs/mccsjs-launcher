@@ -13,7 +13,7 @@ const RETRIES: [Duration; 3] = [
 const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
 const MCIM: &str = "https://mod.mcimirror.top";
 const ALIYUN: &str = "https://maven.aliyun.com/repository/public";
-const CERNET: &str = "https://mirrors.cernet.edu.cn/maven";
+const LAUNCHER_META: &str = "https://launcher-meta.modrinth.com";
 /// 修正退役域名
 pub fn canonical(url: &str) -> String {
     if let Some(path) = url.strip_prefix("https://cdn-alt.modrinth.com/") {
@@ -21,6 +21,24 @@ pub fn canonical(url: &str) -> String {
     }
     if let Some(path) = url.strip_prefix("https://bmclapi.bangbang93.com/") {
         return format!("{BMCLAPI}/{path}");
+    }
+    if let Some(path) = url.strip_prefix("https://mod.tianpao.top/data/") {
+        return format!("https://cdn.modrinth.com/data/{path}");
+    }
+    if let Some(path) = url.strip_prefix("https://mod.tianpao.top/files/") {
+        return format!("https://edge.forgecdn.net/files/{path}");
+    }
+    if let Some(path) = url.strip_prefix("https://mod.tianpao.top/media/") {
+        return format!("https://media.forgecdn.net/{path}");
+    }
+    if url.starts_with("https://mod.tianpao.top/") {
+        return url.to_string();
+    }
+    if let Some(path) = url.strip_prefix("http://files.minecraftforge.net/maven/") {
+        return format!("https://maven.minecraftforge.net/{path}");
+    }
+    if let Some(path) = url.strip_prefix("https://files.minecraftforge.net/maven/") {
+        return format!("https://maven.minecraftforge.net/{path}");
     }
     url.to_string()
 }
@@ -85,9 +103,6 @@ fn mirror_for(url: &str, mode: &str, category: &str) -> Option<String> {
             if let Some(path) = url.strip_prefix("https://repo1.maven.org/maven2/") {
                 return Some(format!("{ALIYUN}/{path}"));
             }
-            if let Some(path) = url.strip_prefix("https://repo.maven.apache.org/maven2/") {
-                return Some(format!("{CERNET}/{path}"));
-            }
             if let Some(path) = url.strip_prefix("https://maven.fabricmc.net/") {
                 return Some(format!("{BMCLAPI}/maven/{path}"));
             }
@@ -102,6 +117,21 @@ fn mirror_for(url: &str, mode: &str, category: &str) -> Option<String> {
             }
             if let Some(path) = url.strip_prefix("https://files.minecraftforge.net/maven/") {
                 return Some(format!("{BMCLAPI}/maven/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://maven.quiltmc.org/repository/release/") {
+                return Some(format!("{BMCLAPI}/maven/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://repo.spongepowered.org/maven/") {
+                return Some(format!("{BMCLAPI}/maven/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://repo.cleanroommc.com/releases/") {
+                return Some(format!("{BMCLAPI}/maven/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://maven.glass-launcher.net/babric/") {
+                return Some(format!("{BMCLAPI}/maven/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://maven.neoforged.net/releases/") {
+                return Some(format!("https://neoforged.forgecdn.net/releases/{path}"));
             }
             None
         }
@@ -123,8 +153,22 @@ fn mirror_for(url: &str, mode: &str, category: &str) -> Option<String> {
             "https://api.curseforge.com/v1/",
             &format!("{MCIM}/curseforge/v1/"),
         ),
-        "loader" => replace_prefix(url, "https://meta.fabricmc.net/", &format!("{BMCLAPI}/fabric-meta/")),
+        "loader" => {
+            if let Some(value) = replace_prefix(url, "https://meta.fabricmc.net/", &format!("{BMCLAPI}/fabric-meta/")) {
+                return Some(value);
+            }
+            if url.starts_with("https://bmclapi2.bangbang93.com/optifine") {
+                return None;
+            }
+            if let Some(value) = replace_prefix(url, "https://launcher-meta.modrinth.com/", &format!("{LAUNCHER_META}/")) {
+                return Some(value);
+            }
+            None
+        }
         "cf_file" => {
+            if let Some(path) = url.strip_prefix("https://maven.neoforged.net/releases/") {
+                return Some(format!("https://neoforged.forgecdn.net/releases/{path}"));
+            }
             if let Some(path) = url.strip_prefix("https://edge.forgecdn.net/") {
                 return Some(format!("https://mediafilez.forgecdn.net/{path}"));
             }
