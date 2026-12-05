@@ -28,6 +28,9 @@ pub fn default_data(data_directory: &Path) -> LauncherData {
         instance_groups: Vec::new(),
         download_sources: Default::default(),
         java_defaults: HashMap::new(),
+        java_arguments: Vec::new(),
+        auto_memory: true,
+        memory_mb: 0,
     }
 }
 

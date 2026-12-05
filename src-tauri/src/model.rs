@@ -112,6 +112,15 @@ pub struct LauncherData {
     /// Java 默认路径
     #[serde(default)]
     pub java_defaults: HashMap<String, String>,
+    /// Java 启动参数
+    #[serde(default)]
+    pub java_arguments: Vec<String>,
+    /// 自动分配内存
+    #[serde(default = "default_true")]
+    pub auto_memory: bool,
+    /// 手动内存上限
+    #[serde(default)]
+    pub memory_mb: u64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -160,6 +169,12 @@ pub struct AppSnapshot {
     pub download_sources: DownloadSources,
     /// Java 默认路径
     pub java_defaults: HashMap<String, String>,
+    /// Java 启动参数
+    pub java_arguments: Vec<String>,
+    /// 自动分配内存
+    pub auto_memory: bool,
+    /// 手动内存上限
+    pub memory_mb: u64,
 }
 
 impl Account {

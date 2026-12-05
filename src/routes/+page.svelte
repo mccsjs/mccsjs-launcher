@@ -67,6 +67,9 @@
     instanceGroups: { id: string; name: string; color: string }[];
     downloadSources: DownloadSources;
     javaDefaults: Record<string, string>;
+    javaArguments: string[];
+    autoMemory: boolean;
+    memoryMb: number;
   };
 
   type VersionSummary = {
@@ -127,6 +130,14 @@
   let javaScanning = $state(false);
   let javaPath = $state('');
   let javaDefaults = $state<Record<string, string>>({});
+  let javaArguments = $state<string[]>([]);
+  let autoMemory = $state(true);
+  let memoryMb = $state(0);
+  let argsDraft = $state('');
+  let detectionOpen = $state(false);
+  let detectionList = $state<JavaRuntime[]>([]);
+  let detectionTarget = $state(25);
+  let detectionBusy = $state(false);
   let accountOpen = $state(false);
   let accountPage = $state<'switch' | 'add'>('switch');
   let deleteTarget = $state<Instance | null>(null);
@@ -207,6 +218,10 @@
     snapshotGroups = snapshot.instanceGroups ?? [];
     sources = snapshot.downloadSources ?? sources;
     javaDefaults = snapshot.javaDefaults ?? {};
+    javaArguments = snapshot.javaArguments ?? [];
+    autoMemory = snapshot.autoMemory ?? true;
+    memoryMb = snapshot.memoryMb ?? 0;
+    argsDraft = javaArguments.join(' ');
     loaded = true;
   }
 
@@ -274,6 +289,56 @@
     }
   }
 
+  async function saveJavaSettings() {
+    try {
+      const parsed = argsDraft.split(/\s+/).filter(Boolean);
+      applySnapshot(
+        await invoke<AppSnapshot>('save_java_settings', {
+          javaArguments: parsed,
+          autoMemory,
+          memoryMb
+        })
+      );
+      showNotice('Java 设置已保存');
+    } catch (error) {
+      showNotice(String(error));
+    }
+  }
+
+  async function openDetection(major: number) {
+    detectionTarget = major;
+    detectionOpen = true;
+    detectionBusy = true;
+    detectionList = [];
+    try {
+      detectionList = await invoke<JavaRuntime[]>('discover_java', { deep: false });
+    } catch (error) {
+      showNotice(String(error));
+    } finally {
+      detectionBusy = false;
+    }
+  }
+
+  async function pickDetected(runtime: JavaRuntime) {
+    await setJavaDefault(detectionTarget, runtime.path);
+    await checkJavaPath(detectionTarget);
+    detectionOpen = false;
+  }
+
+  async function browseForJava(major: number) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.exe,java';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const path = (file as File & { path?: string }).path ?? file.name;
+      await setJavaDefault(major, path);
+      await checkJavaPath(major);
+    };
+    input.click();
+  }
+
   async function scanJava(deep = false) {
     if (javaScanning) return;
     javaScanning = true;
@@ -338,15 +403,19 @@
 
   async function saveJavaSlot(major: number, event: Event) {
     const path = (event.target as HTMLInputElement).value.trim();
-    if (!path) return;
+    if (!path) {
+      try {
+        applySnapshot(await invoke<AppSnapshot>('clear_java_default', { major }));
+        javaValid[major] = false;
+      } catch (error) {
+        showNotice(String(error));
+      }
+      return;
+    }
     await setJavaDefault(major, path);
     await checkJavaPath(major);
   }
 
-  function browseJava(major: number) {
-    const path = javaPathFor(major);
-    showNotice(path ? `手动填写路径后按检测：${path}` : '手动填写 Java 可执行文件路径');
-  }
 
   async function saveSources() {
     try {
@@ -1015,8 +1084,8 @@
                     </div>
                     <div class="java-slot-actions">
                       <button disabled onclick={() => showNotice('Java 自动安装还没接入')}>↓ 安装推荐版本</button>
-                      <button onclick={() => checkJavaPath(major)}>⌕ 检测</button>
-                      <button onclick={() => browseJava(major)}>▢ 浏览</button>
+                      <button onclick={() => openDetection(major)}>⌕ 检测</button>
+                      <button onclick={() => browseForJava(major)}>▢ 浏览</button>
                     </div>
                   </div>
                 {/each}
@@ -1033,9 +1102,27 @@
                   <button onclick={addManualJava} disabled={!javaPath.trim()}>添加</button>
                 </div>
 
-                <div class="java-placeholder">
-                  <h4>性能设置</h4>
-                  <p>高性能显卡、内存分配与 Java 参数将在启动器模块完成后接入</p>
+                <div class="java-perf">
+                  <h4>内存分配</h4>
+                  <label class="java-check"><input type="checkbox" bind:checked={autoMemory} /> 启动器自动分配内存</label>
+                  {#if !autoMemory}
+                    <div class="java-slider">
+                      <input type="range" min="512" max="16384" step="64" bind:value={memoryMb} />
+                      <span>{memoryMb || 1024} MB</span>
+                    </div>
+                  {/if}
+                  <p>自动模式按本机内存和模组数量分配，最少保留 512 MB 给系统</p>
+                </div>
+
+                <div class="java-perf">
+                  <h4>Java 参数</h4>
+                  <input bind:value={argsDraft} placeholder="-Xmx2G -Dfile.encoding=UTF-8" spellcheck="false" />
+                  <div class="java-presets">
+                    <button onclick={() => { argsDraft = '-XX:+UseG1GC -XX:+ParallelRefProcEnabled'; saveJavaSettings(); }}>G1GC</button>
+                    <button onclick={() => { argsDraft = '-XX:+UseZGC'; saveJavaSettings(); }}>ZGC</button>
+                    <button onclick={() => { argsDraft = ''; saveJavaSettings(); }}>清空</button>
+                  </div>
+                  <button class="java-save" onclick={saveJavaSettings}>保存设置</button>
                 </div>
               </section>
             {:else}
@@ -1175,6 +1262,30 @@
         {/if}
 
         {#if authError}<p class="auth-error" role="alert">{authError}</p>{/if}
+        {/if}
+      </div>
+    </div>
+  {/if}
+
+  {#if detectionOpen}
+    <div class="modal-backdrop" role="presentation" onclick={(event) => { if (event.target === event.currentTarget) detectionOpen = false; }}>
+      <div class="create-dialog detection-dialog" role="dialog" aria-modal="true" aria-labelledby="detection-title" tabindex="-1">
+        <button class="dialog-close" aria-label="关闭" onclick={() => (detectionOpen = false)}>×</button>
+        <p class="eyebrow">Java {detectionTarget}</p>
+        <h2 id="detection-title">检测结果</h2>
+        {#if detectionBusy}
+          <p class="dialog-copy">正在扫描本机 Java…</p>
+        {:else if detectionList.length === 0}
+          <p class="dialog-copy">没有找到 Java {detectionTarget}，可以手动添加</p>
+        {:else}
+          <div class="detection-list" role="list">
+            {#each detectionList.filter((item) => item.major === detectionTarget) as runtime (runtime.path)}
+              <button class="detection-row" onclick={() => pickDetected(runtime)}>
+                <span><b>{runtime.vendor}</b> {runtime.version}</span>
+                <small>{runtime.path}</small>
+              </button>
+            {/each}
+          </div>
         {/if}
       </div>
     </div>
@@ -1420,9 +1531,22 @@
   .java-toolbar { display: flex; flex-wrap: wrap; gap: 7px; }
   .java-manual-add { display: flex; gap: 8px; }
   .java-manual-add input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; font-size: 11px; }
-  .java-placeholder { margin-top: 6px; padding: 14px; border: 1px dashed #dce5dc; border-radius: 9px; }
-  .java-placeholder h4 { margin: 0 0 6px; color: #6b7c71; font-size: 12px; }
-  .java-placeholder p { margin: 0; color: #9aa79f; font-size: 10px; line-height: 1.6; }
+  .java-perf { padding: 12px 14px; border: 1px solid #e4eae4; border-radius: 9px; background: #fafcf9; }
+  .java-perf h4 { margin: 0 0 9px; color: #43584a; font-size: 12px; font-weight: 660; }
+  .java-perf > input { width: 100%; height: 32px; padding: 0 10px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
+  .java-perf p { margin: 8px 0 0; color: #9aa79f; font-size: 10px; line-height: 1.6; }
+  .java-check { display: flex; align-items: center; gap: 7px; color: #5c6f62; font-size: 11px; cursor: pointer; }
+  .java-slider { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .java-slider input { flex: 1; }
+  .java-slider span { min-width: 62px; color: #4d6e58; font-size: 11px; text-align: right; }
+  .java-presets { display: flex; gap: 7px; margin-top: 9px; }
+  .java-presets button { height: 25px; padding: 0 9px; color: #4d6e58; border: 1px solid #cfddd0; border-radius: 5px; background: #fff; font-size: 10px; cursor: pointer; }
+  .java-save { margin-top: 9px; height: 28px; padding: 0 12px; color: #fff; border: 0; border-radius: 6px; background: #527b63; font-size: 10px; cursor: pointer; }
+  .detection-list { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
+  .detection-row { display: grid; gap: 3px; padding: 10px 12px; color: #43584a; text-align: left; border: 1px solid #e4eae4; border-radius: 7px; background: #fafcf9; cursor: pointer; }
+  .detection-row:hover { border-color: #9dc0a5; background: #f2f7f1; }
+  .detection-row span { font-size: 11px; }
+  .detection-row small { overflow: hidden; color: #9aa79f; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
   .source-settings { margin-top: 22px; padding-top: 18px; border-top: 1px solid #eef1ed; }
   .source-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
   .source-row label { color: #66776c; font-size: 11px; }

@@ -80,6 +80,9 @@ impl LauncherState {
             instance_groups: data.instance_groups.clone(),
             download_sources: data.download_sources.clone(),
             java_defaults: data.java_defaults.clone(),
+            java_arguments: data.java_arguments.clone(),
+            auto_memory: data.auto_memory,
+            memory_mb: data.memory_mb,
         })
     }
 
@@ -270,6 +273,41 @@ pub async fn get_skin_image(id: String, state: State<'_, LauncherState>) -> Resu
     use base64::Engine;
     let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
     Ok(Some(format!("data:image/png;base64,{encoded}")))
+}
+
+/// 保存 Java 设置
+#[tauri::command]
+pub fn save_java_settings(
+    java_arguments: Vec<String>,
+    auto_memory: bool,
+    memory_mb: u64,
+    state: State<'_, LauncherState>,
+) -> Result<AppSnapshot, String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    data.java_arguments = java_arguments;
+    data.auto_memory = auto_memory;
+    data.memory_mb = memory_mb;
+    let next = data.clone();
+    drop(data);
+    state.save(&next)?;
+    state.snapshot()
+}
+
+/// 清除主版本默认
+#[tauri::command]
+pub fn clear_java_default(major: u32, state: State<'_, LauncherState>) -> Result<AppSnapshot, String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    data.java_defaults.remove(&major.to_string());
+    let next = data.clone();
+    drop(data);
+    state.save(&next)?;
+    state.snapshot()
 }
 
 #[tauri::command]

@@ -82,6 +82,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::save_java_settings,
+            commands::clear_java_default,
             commands::get_skin_image,
             commands::discover_java,
             commands::add_java,
