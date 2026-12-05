@@ -114,7 +114,13 @@
   let chooserOpen = $state(false);
   let createOpen = $state(false);
   let settingsOpen = $state(false);
-  let settingsTab = $state<'general' | 'java'>('general');
+  let settingsTab = $state<'general' | 'download' | 'java' | 'about'>('general');
+  const settingSections = [
+    { key: 'general', label: '常规', hint: '存储位置' },
+    { key: 'download', label: '下载', hint: '下载源' },
+    { key: 'java', label: 'Java', hint: '运行时' },
+    { key: 'about', label: '关于', hint: '版本信息' },
+  ] as const;
   let javas = $state<JavaRuntime[]>([]);
   let javaScanning = $state(false);
   let javaPath = $state('');
@@ -704,7 +710,7 @@
       </nav>
 
       <div class="nav-seg nav-seg--right">
-        <button class="nav-icon-button" aria-label="设置" title="设置" onclick={() => { nextGameDirectory = gameDirectory; settingsTab = 'general'; settingsOpen = true; }}>
+        <button class="nav-icon-button" aria-label="设置" title="设置" onclick={() => { nextGameDirectory = gameDirectory; settingsOpen = true; }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4L17 17.4a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2A1.7 1.7 0 0 0 5.4 7l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2v-.2a1.7 1.7 0 0 1 3.4 0v.2A1.7 1.7 0 0 0 17 4.6l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 1.7Z"/></svg>
         </button>
         <button class="nav-profile" onclick={openAccounts} aria-haspopup="dialog" aria-label="账户与登录">
@@ -915,72 +921,101 @@
 
   {#if settingsOpen}
     <div class="modal-backdrop" role="presentation" onclick={(event) => { if (event.target === event.currentTarget) settingsOpen = false; }}>
-      <div class="create-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1">
-        <button class="dialog-close" aria-label="关闭" onclick={() => (settingsOpen = false)}>×</button>
-        <p class="eyebrow">本机设置</p>
-        <h2 id="settings-title">设置</h2>
-        <div class="settings-tabs" role="tablist">
-          <button class:active={settingsTab === 'general'} onclick={() => (settingsTab = 'general')}>常规</button>
-          <button class:active={settingsTab === 'java'} onclick={() => { settingsTab = 'java'; if (javas.length === 0) scanJava(); }}>Java</button>
-        </div>
-
-        {#if settingsTab === 'general'}
-          <p class="dialog-copy">新建实例会放在此目录的 instances 子目录中。已有实例不会被移动。</p>
-          <form onsubmit={saveGameDirectory}>
-            <label for="game-directory">存储位置</label>
-            <input id="game-directory" bind:value={nextGameDirectory} spellcheck="false" />
-            <p class="directory-note">启动器配置：{dataDirectory}</p>
-            <button class="dialog-submit" type="submit" disabled={!nextGameDirectory.trim() || busy}>{busy ? '正在保存…' : '保存目录'} <span>→</span></button>
-          </form>
-          <div class="source-settings">
-            <h3>下载源</h3>
-            <p>自动模式在中文环境下优先使用社区镜像，其他环境走官方源</p>
-            {#each [{ key: 'metadata', label: '元数据' }, { key: 'files', label: '游戏文件' }, { key: 'modrinth', label: 'Modrinth' }, { key: 'curseforge', label: 'CurseForge' }] as item}
-              <div class="source-row">
-                <label for={`source-${item.key}`}>{item.label}</label>
-                <select
-                  id={`source-${item.key}`}
-                  value={sources[item.key as keyof DownloadSources]}
-                  onchange={(event) => { sources = { ...sources, [item.key]: (event.target as HTMLSelectElement).value }; saveSources(); }}
-                >
-                  <option value="auto">自动</option>
-                  <option value="official_preferred">优先官方</option>
-                  <option value="mirror_preferred">优先镜像</option>
-                  <option value="official_only">仅官方源</option>
-                </select>
-              </div>
+      <div class="settings-shell" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1">
+        <aside class="settings-side">
+          <div class="settings-side-title">设置</div>
+          <div class="settings-nav" role="list">
+            {#each settingSections as item (item.key)}
+              <button class:active={settingsTab === item.key} onclick={() => { settingsTab = item.key; if (item.key === 'java' && javas.length === 0) scanJava(); }}>
+                <b>{item.label}</b><small>{item.hint}</small>
+              </button>
             {/each}
           </div>
-        {:else}
-          <p class="dialog-copy">扫描本机 Java 运行时，按主版本设置默认值。1.16.5 及以下用 Java 8，1.18 到 1.20.4 用 Java 17，1.20.5 以上用 Java 21。</p>
-          <div class="java-actions">
-            <button onclick={() => scanJava(false)} disabled={javaScanning}>{javaScanning ? '扫描中…' : '查找 Java'}</button>
-            <button onclick={() => scanJava(true)} disabled={javaScanning}>深度扫描</button>
-          </div>
-          <div class="java-add">
-            <input bind:value={javaPath} placeholder="手动填写 Java 可执行文件路径" spellcheck="false" />
-            <button onclick={addManualJava} disabled={!javaPath.trim()}>添加</button>
-          </div>
-          {#if javaGroups.length === 0 && !javaScanning}
-            <p class="java-empty">还没有发现 Java 运行时，点「查找 Java」开始扫描</p>
-          {/if}
-          {#each javaGroups as group (group.major)}
-            <div class="java-group">
-              <h3>Java {group.major}</h3>
-              {#each group.runtimes as runtime (runtime.path)}
-                <div class="java-row">
-                  <span class="java-vendor">{runtime.vendor}</span>
-                  <span class="java-version">{runtime.version}</span>
-                  <span class="java-arch">{runtime.architecture}</span>
-                  <button class:active={javaDefaults[String(group.major)] === runtime.path} onclick={() => setJavaDefault(group.major, runtime.path)}>
-                    {javaDefaults[String(group.major)] === runtime.path ? '默认' : '设为默认'}
-                  </button>
+          <div class="settings-side-foot">改动即时保存</div>
+        </aside>
+        <div class="settings-main">
+          <header class="settings-head">
+            <div><span>本机设置</span><h2 id="settings-title">{settingSections.find((item) => item.key === settingsTab)?.label}</h2></div>
+            <button class="dialog-close" aria-label="关闭" onclick={() => (settingsOpen = false)}>×</button>
+          </header>
+          <div class="settings-body">
+            {#if settingsTab === 'general'}
+              <section class="settings-panel">
+                <h3>存储位置</h3>
+                <p>新建实例会放在此目录的 instances 子目录中。已有实例不会被移动。</p>
+                <form class="settings-form" onsubmit={saveGameDirectory}>
+                  <label for="game-directory">游戏目录</label>
+                  <input id="game-directory" bind:value={nextGameDirectory} spellcheck="false" />
+                  <p class="directory-note">启动器配置：{dataDirectory}</p>
+                  <button class="dialog-submit" type="submit" disabled={!nextGameDirectory.trim() || busy}>{busy ? '正在保存…' : '保存目录'} <span>→</span></button>
+                </form>
+              </section>
+            {:else if settingsTab === 'download'}
+              <section class="settings-panel">
+                <h3>下载源</h3>
+                <p>自动模式在中文环境下优先使用社区镜像，其他环境走官方源</p>
+                <div class="source-settings">
+                  {#each [{ key: 'metadata', label: '元数据' }, { key: 'files', label: '游戏文件' }, { key: 'modrinth', label: 'Modrinth' }, { key: 'curseforge', label: 'CurseForge' }] as item}
+                    <div class="source-row">
+                      <label for={`source-${item.key}`}>{item.label}</label>
+                      <select
+                        id={`source-${item.key}`}
+                        value={sources[item.key as keyof DownloadSources]}
+                        onchange={(event) => { sources = { ...sources, [item.key]: (event.target as HTMLSelectElement).value }; saveSources(); }}
+                      >
+                        <option value="auto">自动</option>
+                        <option value="official_preferred">优先官方</option>
+                        <option value="mirror_preferred">优先镜像</option>
+                        <option value="official_only">仅官方源</option>
+                      </select>
+                    </div>
+                  {/each}
                 </div>
-                <p class="java-path">{runtime.path}</p>
-              {/each}
-            </div>
-          {/each}
-        {/if}
+              </section>
+            {:else if settingsTab === 'java'}
+              <section class="settings-panel">
+                <h3>Java 运行时</h3>
+                <p>扫描本机 Java 运行时，按主版本设置默认值。1.16.5 及以下用 Java 8，1.18 到 1.20.4 用 Java 17，1.20.5 以上用 Java 21。</p>
+                <div class="java-actions">
+                  <button onclick={() => scanJava(false)} disabled={javaScanning}>{javaScanning ? '扫描中…' : '查找 Java'}</button>
+                  <button onclick={() => scanJava(true)} disabled={javaScanning}>深度扫描</button>
+                </div>
+                <div class="java-add">
+                  <input bind:value={javaPath} placeholder="手动填写 Java 可执行文件路径" spellcheck="false" />
+                  <button onclick={addManualJava} disabled={!javaPath.trim()}>添加</button>
+                </div>
+                {#if javaGroups.length === 0 && !javaScanning}
+                  <p class="java-empty">还没有发现 Java 运行时，点「查找 Java」开始扫描</p>
+                {/if}
+                {#each javaGroups as group (group.major)}
+                  <div class="java-group">
+                    <h4>Java {group.major}</h4>
+                    {#each group.runtimes as runtime (runtime.path)}
+                      <div class="java-row">
+                        <span class="java-vendor">{runtime.vendor}</span>
+                        <span class="java-version">{runtime.version}</span>
+                        <span class="java-arch">{runtime.architecture}</span>
+                        <button class:active={javaDefaults[String(group.major)] === runtime.path} onclick={() => setJavaDefault(group.major, runtime.path)}>
+                          {javaDefaults[String(group.major)] === runtime.path ? '默认' : '设为默认'}
+                        </button>
+                      </div>
+                      <p class="java-path">{runtime.path}</p>
+                    {/each}
+                  </div>
+                {/each}
+              </section>
+            {:else}
+              <section class="settings-panel">
+                <h3>mccsjs Launcher</h3>
+                <p>轻量、开源、数据全部留在本地的 Minecraft Java 版启动器</p>
+                <div class="about-row"><span>版本</span><b>0.1.0</b></div>
+                <div class="about-row"><span>技术栈</span><b>Tauri 2 · Rust · Svelte 5</b></div>
+                <div class="about-row"><span>许可</span><b>GPL-3.0-only</b></div>
+                <div class="about-row"><span>配置目录</span><b>{dataDirectory}</b></div>
+              </section>
+            {/if}
+          </div>
+        </div>
       </div>
     </div>
   {/if}
@@ -1285,8 +1320,8 @@
   .dialog-copy { margin: 9px 0 24px; color: #686a72; font-size: 12px; line-height: 1.65; }
   .create-dialog form { display: grid; gap: 9px; }
   .create-dialog label { color: #484d54; font-size: 11px; font-weight: 600; }
-  .create-dialog input, .create-dialog select { width: 100%; height: 43px; padding: 0 12px; color: #2c2e31; border: 1px solid #dddddd; border-radius: 6px; background: #ffffff; }
-  .create-dialog select { cursor: pointer; }
+.create-dialog input, select { width: 100%; height: 43px; padding: 0 12px; color: #2c2e31; border: 1px solid #dddddd; border-radius: 6px; background: #ffffff; }
+  select { cursor: pointer; }
   .create-dialog input::placeholder { color: #adb0b3; }
   .create-wizard { max-width: 560px; }
   .create-wizard form { display: grid; gap: 18px; }
@@ -1311,9 +1346,31 @@
   .dialog-submit:hover:enabled { background: #c66019; }
   .dialog-submit:disabled { color: #adb0b3; border-color: #dddddd; background: #e5e5e8; cursor: not-allowed; }
   .dialog-submit span { font-size: 16px; }
-  .settings-tabs { display: flex; gap: 5px; margin: 14px 0 16px; padding-bottom: 10px; border-bottom: 1px solid #eef1ed; }
-  .settings-tabs button { padding: 6px 14px; color: #7c8b82; border: 1px solid #dfe6df; border-radius: 14px; background: #fff; font-size: 11px; cursor: pointer; }
-  .settings-tabs button.active { color: #3d604b; border-color: #9dc0a5; background: #f2f7f1; font-weight: 620; }
+  .settings-shell { display: flex; width: min(920px, calc(100vw - 48px)); height: min(640px, calc(100vh - 64px)); overflow: hidden; border: 1px solid #dbe3da; border-radius: 14px; background: #fff; box-shadow: 0 24px 70px rgba(37, 54, 42, .2); }
+  .settings-side { display: flex; flex: 0 0 216px; flex-direction: column; padding: 20px 14px 16px; background: #f5f8f3; border-right: 1px solid #e3eae1; }
+  .settings-side-title { margin: 0 10px 16px; color: #43584a; font-size: 16px; font-weight: 680; }
+  .settings-nav { display: grid; gap: 4px; }
+  .settings-nav button { display: grid; gap: 2px; padding: 10px 12px; color: #6b7c71; text-align: left; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
+  .settings-nav button b { font-size: 12px; font-weight: 620; }
+  .settings-nav button small { color: #9aa79f; font-size: 10px; }
+  .settings-nav button.active { color: #3d604b; border-color: #c9dcc9; background: #fff; }
+  .settings-nav button.active small { color: #7a9a83; }
+  .settings-side-foot { margin-top: auto; padding: 0 12px; color: #a3aea6; font-size: 10px; }
+  .settings-main { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+  .settings-head { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; padding: 18px 24px 14px; border-bottom: 1px solid #eef1ed; }
+  .settings-head span { color: #9aa79f; font-size: 10px; }
+  .settings-head h2 { margin: 2px 0 0; color: #334339; font-size: 18px; font-weight: 680; }
+  .settings-head .dialog-close { position: static; }
+  .settings-body { flex: 1; min-height: 0; padding: 20px 24px 26px; overflow-y: auto; }
+  .settings-panel { display: grid; align-content: start; gap: 10px; }
+  .settings-panel h3 { margin: 0; color: #43584a; font-size: 13px; font-weight: 660; }
+  .settings-panel h4 { margin: 0 0 8px; color: #43584a; font-size: 12px; }
+  .settings-panel > p { margin: 0 0 6px; color: #7f8f84; font-size: 11px; line-height: 1.6; }
+  .settings-form { display: grid; gap: 8px; padding: 14px; border: 1px solid #e4eae4; border-radius: 9px; background: #fafcf9; }
+  .settings-form .dialog-submit { justify-self: start; }
+  .about-row { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid #eef1ed; }
+  .about-row span { color: #8b9990; font-size: 11px; }
+  .about-row b { color: #43584a; font-size: 11px; font-weight: 600; text-align: right; }
   .java-actions { display: flex; gap: 8px; margin-bottom: 10px; }
   .java-actions button, .java-add button { height: 32px; padding: 0 12px; color: #4d6e58; border: 1px solid #b8cdbb; border-radius: 6px; background: #fff; font-size: 11px; cursor: pointer; }
   .java-actions button:disabled, .java-add button:disabled { opacity: .5; cursor: not-allowed; }
@@ -1321,7 +1378,6 @@
   .java-add input { flex: 1; min-width: 0; height: 32px; padding: 0 9px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; font-size: 11px; }
   .java-empty { padding: 18px; color: #9aa79f; border: 1px dashed #dce5dc; border-radius: 8px; font-size: 11px; text-align: center; }
   .java-group { margin-bottom: 14px; padding: 12px; border: 1px solid #e4eae4; border-radius: 9px; background: #fafcf9; }
-  .java-group h3 { margin: 0 0 9px; color: #43584a; font-size: 12px; }
   .java-row { display: flex; align-items: center; gap: 8px; }
   .java-row span { color: #7d8c83; font-size: 10px; }
   .java-vendor { min-width: 72px; color: #43584a !important; font-weight: 600; }
@@ -1332,8 +1388,6 @@
   .account-foot { margin-top: 14px; }
   .account-back { margin-bottom: 10px; }
   .source-settings { margin-top: 22px; padding-top: 18px; border-top: 1px solid #eef1ed; }
-  .source-settings h3 { margin: 0; color: #39483e; font-size: 14px; }
-  .source-settings > p { margin: 6px 0 14px; color: #9aa49d; font-size: 11px; }
   .source-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
   .source-row label { color: #66776c; font-size: 11px; }
   .source-row select { height: 32px; padding: 0 9px; color: #43584a; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
