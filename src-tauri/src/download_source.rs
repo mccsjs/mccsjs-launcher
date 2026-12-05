@@ -122,7 +122,7 @@ fn mirror_for(url: &str, mode: &str, category: &str) -> Option<String> {
     }
 }
 
-/// 生成候选地址 官方地址始终在列表中
+/// 生成候选地址
 pub fn candidates(url: &str, mode: &str, category: &str) -> Vec<String> {
     let Some(mirror) = mirror_for(url, mode, category) else {
         return vec![url.to_string()];
@@ -161,7 +161,7 @@ fn sensitive(name: &str) -> bool {
     )
 }
 
-/// 带换源的 GET 请求 敏感头不会发给镜像
+/// 带换源的 GET 请求
 pub async fn get(
     urls: Vec<String>,
     query: &[(&str, String)],
