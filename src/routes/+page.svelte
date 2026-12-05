@@ -307,10 +307,14 @@
     }
   }
 
-  const javaGroups = $derived([21, 17, 8].map((major) => ({
-    major,
-    runtimes: javas.filter((item) => item.major === major)
-  })).filter((group) => group.runtimes.length > 0));
+  const javaGroups = $derived(
+    [...new Set(javas.map((item) => item.major))]
+      .sort((a, b) => b - a)
+      .map((major) => ({
+        major,
+        runtimes: javas.filter((item) => item.major === major)
+      }))
+  );
 
   async function saveSources() {
     try {
