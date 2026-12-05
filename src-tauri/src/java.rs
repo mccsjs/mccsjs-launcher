@@ -38,35 +38,140 @@ fn javaw() -> &'static str {
     if cfg!(windows) { "javaw.exe" } else { "java" }
 }
 
-fn candidate_roots() -> Vec<PathBuf> {
+const VENDORS: [&str; 11] = [
+    "Java", "Eclipse Adoptium", "Eclipse Foundation", "Zulu", "Microsoft", "BellSoft",
+    "Amazon Corretto", "Semeru", "Semeru Runtimes", "Liberica", "GraalVM",
+];
+
+fn program_files_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
-    if let Some(home) = std::env::var_os("JAVA_HOME") {
-        roots.push(PathBuf::from(home));
+    for key in ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"] {
+        if let Some(value) = std::env::var_os(key) {
+            roots.push(PathBuf::from(value));
+        }
     }
-    if let Some(path) = std::env::var_os("PATH") {
-        for item in std::env::split_paths(&path) {
-            let parent = item.parent().unwrap_or(&item);
-            if parent.file_name().is_some_and(|name| name.eq_ignore_ascii_case("bin")) {
-                roots.push(parent.to_path_buf());
-            } else {
-                roots.push(item);
+    roots
+}
+
+fn registry_homes() -> Vec<PathBuf> {
+    let mut homes = Vec::new();
+    #[cfg(windows)]
+    {
+        use std::process::Command;
+        let keys = [
+            r"HKLM\SOFTWARE\JavaSoft\Java Development Kit",
+            r"HKLM\SOFTWARE\JavaSoft\Java Runtime Environment",
+            r"HKLM\SOFTWARE\JavaSoft\JDK",
+            r"HKLM\SOFTWARE\JavaSoft\JRE",
+            r"HKLM\SOFTWARE\Eclipse Foundation\JDK",
+            r"HKLM\SOFTWARE\Eclipse Adoptium\JDK",
+            r"HKLM\SOFTWARE\Eclipse Adoptium\JRE",
+            r"HKLM\SOFTWARE\Microsoft\JDK",
+            r"HKLM\SOFTWARE\Azul Systems\Zulu",
+            r"HKLM\SOFTWARE\BellSoft\Liberica",
+            r"HKLM\SOFTWARE\WOW6432Node\JavaSoft\Java Development Kit",
+            r"HKLM\SOFTWARE\WOW6432Node\JavaSoft\Java Runtime Environment",
+        ];
+        for key in keys {
+            let output = Command::new("reg")
+                .args(["query", key, "/s", "/v", "JavaHome"])
+                .output();
+            if let Ok(output) = output {
+                let text = String::from_utf8_lossy(&output.stdout);
+                for line in text.lines() {
+                    let trimmed = line.trim();
+                    if let Some(rest) = trimmed.strip_prefix("JavaHome") {
+                        let value = rest.trim().trim_start_matches("REG_SZ").trim();
+                        if Path::new(value).is_absolute() {
+                            homes.push(PathBuf::from(value));
+                        }
+                    }
+                }
             }
         }
     }
+    homes
+}
+
+fn candidate_homes() -> Vec<PathBuf> {
+    let mut homes = Vec::new();
+
+    if let Some(home) = std::env::var_os("JAVA_HOME") {
+        homes.push(PathBuf::from(home));
+    }
+    if let Some(path) = std::env::var_os("PATH") {
+        for item in std::env::split_paths(&path) {
+            if item.file_name().is_some_and(|name| name.eq_ignore_ascii_case("bin")) {
+                if let Some(parent) = item.parent() {
+                    homes.push(parent.to_path_buf());
+                }
+            }
+        }
+    }
+
+    for pf in program_files_roots() {
+        for vendor in VENDORS {
+            let base = pf.join(vendor);
+            if let Ok(entries) = fs::read_dir(&base) {
+                for entry in entries.flatten() {
+                    if entry.path().is_dir() {
+                        homes.push(entry.path());
+                    }
+                }
+            }
+        }
+    }
+
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        roots.push(Path::new(&local).join("Programs"));
+        let programs = Path::new(&local).join("Programs");
+        if let Ok(entries) = fs::read_dir(&programs) {
+            for entry in entries.flatten() {
+                if entry.path().is_dir() {
+                    homes.push(entry.path());
+                }
+            }
+        }
+        let runtime = Path::new(&local).join("Packages");
+        if runtime.exists() {
+            homes.push(runtime);
+        }
     }
-    for name in ["Program Files", "Program Files (x86)"] {
-        roots.push(PathBuf::from(format!("C:\\{name}\\Java")));
-        roots.push(PathBuf::from(format!("C:\\{name}\\Eclipse Adoptium")));
-        roots.push(PathBuf::from(format!("C:\\{name}\\Microsoft")));
-        roots.push(PathBuf::from(format!("C:\\{name}\\Zulu")));
+
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        let runtime = Path::new(&appdata).join(".minecraft").join("runtime");
+        if let Ok(components) = fs::read_dir(&runtime) {
+            for component in components.flatten() {
+                if let Ok(platforms) = fs::read_dir(component.path()) {
+                    for platform in platforms.flatten() {
+                        if let Ok(installs) = fs::read_dir(platform.path()) {
+                            for install in installs.flatten() {
+                                homes.push(install.path().join("bin").parent().unwrap().to_path_buf());
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
-    roots.push(PathBuf::from("/usr/lib/jvm"));
-    roots.push(PathBuf::from("/opt/java"));
-    roots.push(PathBuf::from("/opt/jdk"));
-    roots.push(PathBuf::from("/Library/Java/JavaVirtualMachines"));
-    roots
+
+    homes.extend(registry_homes());
+
+    homes.push(PathBuf::from("/usr/lib/jvm"));
+    homes.push(PathBuf::from("/usr/java"));
+    homes.push(PathBuf::from("/opt/java"));
+    homes.push(PathBuf::from("/opt/jdk"));
+    homes.push(PathBuf::from("/Library/Java/JavaVirtualMachines"));
+
+    homes
+}
+
+fn home_candidates(home: &Path) -> Vec<PathBuf> {
+    vec![
+        home.to_path_buf(),
+        home.join("jre"),
+        home.join("Contents").join("Home"),
+        home.join("jre.bundle").join("Contents").join("Home"),
+    ]
 }
 
 fn release_info(home: &Path) -> Option<(String, String, String)> {
@@ -194,27 +299,32 @@ mod tests {
         let list = discover(false);
         assert!(!list.is_empty(), "应能发现本机 Java");
         assert!(list.iter().all(|item| item.major >= 8));
+        let majors: Vec<u32> = list.iter().map(|item| item.major).collect();
+        assert!(majors.contains(&25), "应能发现 Java 25 当前：{majors:?}");
     }
 }
 
 /// 扫描 Java 运行时
 pub fn discover(deep: bool) -> Vec<JavaRuntime> {
     let mut found = HashSet::new();
-    let mut visited = HashSet::new();
-    for root in candidate_roots() {
-        if !root.exists() {
-            continue;
+
+    for home in candidate_homes() {
+        for candidate in home_candidates(&home) {
+            let exe = candidate.join("bin").join(executable());
+            if exe.is_file() {
+                found.insert(exe);
+            }
         }
-        if root.join("bin").join(executable()).is_file() {
-            found.insert(root.join("bin").join(executable()));
-            continue;
-        }
-        walk(&root, &mut found, &mut visited, if deep { 0 } else { 1 });
     }
-    let mut list: Vec<JavaRuntime> = found
-        .iter()
-        .filter_map(|path| probe(path))
-        .collect();
+
+    if deep {
+        let mut visited = HashSet::new();
+        for root in candidate_homes() {
+            walk(&root, &mut found, &mut visited, 0);
+        }
+    }
+
+    let mut list: Vec<JavaRuntime> = found.iter().filter_map(|path| probe(path)).collect();
     list.sort_by(|a, b| b.major.cmp(&a.major).then(a.path.cmp(&b.path)));
     list.dedup_by(|a, b| a.path == b.path);
     list
