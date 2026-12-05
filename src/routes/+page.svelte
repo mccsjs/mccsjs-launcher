@@ -278,7 +278,14 @@
     if (javaScanning) return;
     javaScanning = true;
     try {
-      javas = await invoke<JavaRuntime[]>('discover_java', { deep });
+      const found = await invoke<JavaRuntime[]>('discover_java', { deep });
+      javas = found;
+      for (const major of javaSlots) {
+        const path = javaDefaults[String(major)] ?? found.find((item) => item.major === major)?.path;
+        if (!path) continue;
+        const detected = await invoke<number>('validate_java', { path });
+        javaValid[major] = detected === major;
+      }
     } catch (error) {
       showNotice(String(error));
     } finally {
@@ -307,14 +314,39 @@
     }
   }
 
-  const javaGroups = $derived(
-    [...new Set(javas.map((item) => item.major))]
-      .sort((a, b) => b - a)
-      .map((major) => ({
-        major,
-        runtimes: javas.filter((item) => item.major === major)
-      }))
-  );
+  const javaSlots = [25, 21, 17, 8];
+  const javaValid = $state<Record<number, boolean>>({});
+
+  function javaPathFor(major: number): string {
+    const chosen = javaDefaults[String(major)];
+    if (chosen) return chosen;
+    return javas.find((item) => item.major === major)?.path ?? '';
+  }
+
+  async function checkJavaPath(major: number) {
+    const path = javaPathFor(major);
+    if (!path.trim()) return;
+    try {
+      const found = await invoke<number>('validate_java', { path });
+      javaValid[major] = found === major;
+      if (found !== major) showNotice(`这个路径是 Java ${found}，不是 Java ${major}`);
+    } catch (error) {
+      javaValid[major] = false;
+      showNotice(String(error));
+    }
+  }
+
+  async function saveJavaSlot(major: number, event: Event) {
+    const path = (event.target as HTMLInputElement).value.trim();
+    if (!path) return;
+    await setJavaDefault(major, path);
+    await checkJavaPath(major);
+  }
+
+  function browseJava(major: number) {
+    const path = javaPathFor(major);
+    showNotice(path ? `手动填写路径后按检测：${path}` : '手动填写 Java 可执行文件路径');
+  }
 
   async function saveSources() {
     try {
@@ -964,36 +996,47 @@
                 </div>
               </section>
             {:else if settingsTab === 'java'}
-              <section class="settings-panel">
-                <h3>Java 运行时</h3>
-                <p>扫描本机 Java 运行时，按主版本设置默认值。1.16.5 及以下用 Java 8，1.18 到 1.20.4 用 Java 17，1.20.5 以上用 Java 21。</p>
-                <div class="java-actions">
-                  <button onclick={() => scanJava(false)} disabled={javaScanning}>{javaScanning ? '扫描中…' : '查找 Java'}</button>
-                  <button onclick={() => scanJava(true)} disabled={javaScanning}>深度扫描</button>
-                </div>
-                <div class="java-add">
-                  <input bind:value={javaPath} placeholder="手动填写 Java 可执行文件路径" spellcheck="false" />
-                  <button onclick={addManualJava} disabled={!javaPath.trim()}>添加</button>
-                </div>
-                {#if javaGroups.length === 0 && !javaScanning}
-                  <p class="java-empty">还没有发现 Java 运行时，点「查找 Java」开始扫描</p>
-                {/if}
-                {#each javaGroups as group (group.major)}
-                  <div class="java-group">
-                    <h4>Java {group.major}</h4>
-                    {#each group.runtimes as runtime (runtime.path)}
-                      <div class="java-row">
-                        <span class="java-vendor">{runtime.vendor}</span>
-                        <span class="java-version">{runtime.version}</span>
-                        <span class="java-arch">{runtime.architecture}</span>
-                        <button class:active={javaDefaults[String(group.major)] === runtime.path} onclick={() => setJavaDefault(group.major, runtime.path)}>
-                          {javaDefaults[String(group.major)] === runtime.path ? '默认' : '设为默认'}
-                        </button>
-                      </div>
-                      <p class="java-path">{runtime.path}</p>
-                    {/each}
+              <section class="settings-panel java-panel">
+                <h3>Java 与性能</h3>
+                {#each javaSlots as major (major)}
+                  {@const path = javaPathFor(major)}
+                  <div class="java-slot">
+                    <h4>Java {major} 位置</h4>
+                    <div class="java-slot-row">
+                      <input
+                        value={path}
+                        placeholder={`/path/to/java${major}`}
+                        spellcheck="false"
+                        onchange={(event) => saveJavaSlot(major, event)}
+                      />
+                      <span class="java-state" class:ok={javaValid[major]} class:bad={path && javaValid[major] === false} title={javaValid[major] === false ? '检测未通过' : ''}>
+                        {javaValid[major] === true ? '✓' : javaValid[major] === false ? '×' : ''}
+                      </span>
+                    </div>
+                    <div class="java-slot-actions">
+                      <button disabled onclick={() => showNotice('Java 自动安装还没接入')}>↓ 安装推荐版本</button>
+                      <button onclick={() => checkJavaPath(major)}>⌕ 检测</button>
+                      <button onclick={() => browseJava(major)}>▢ 浏览</button>
+                    </div>
                   </div>
                 {/each}
+
+                <div class="java-toolbar">
+                  <button onclick={() => scanJava(false)} disabled={javaScanning}>⌕ 查找 Java</button>
+                  <button onclick={() => scanJava(true)} disabled={javaScanning}>◎ 强力查找</button>
+                  <button onclick={() => document.getElementById('java-manual')?.focus()}>＋ 手动添加</button>
+                  <button disabled onclick={() => showNotice('Java 下载还没接入')}>↓ 下载 Java</button>
+                  <button disabled onclick={() => showNotice('已安装列表还没接入')}>▤ 查看已安装</button>
+                </div>
+                <div class="java-manual-add">
+                  <input id="java-manual" bind:value={javaPath} placeholder="手动填写 Java 可执行文件路径" spellcheck="false" />
+                  <button onclick={addManualJava} disabled={!javaPath.trim()}>添加</button>
+                </div>
+
+                <div class="java-placeholder">
+                  <h4>性能设置</h4>
+                  <p>高性能显卡、内存分配与 Java 参数将在启动器模块完成后接入</p>
+                </div>
               </section>
             {:else}
               <section class="settings-panel">
@@ -1361,22 +1404,25 @@
   .about-row { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid #eef1ed; }
   .about-row span { color: #8b9990; font-size: 11px; }
   .about-row b { color: #43584a; font-size: 11px; font-weight: 600; text-align: right; }
-  .java-actions { display: flex; gap: 8px; margin-bottom: 10px; }
-  .java-actions button, .java-add button { height: 32px; padding: 0 12px; color: #4d6e58; border: 1px solid #b8cdbb; border-radius: 6px; background: #fff; font-size: 11px; cursor: pointer; }
-  .java-actions button:disabled, .java-add button:disabled { opacity: .5; cursor: not-allowed; }
-  .java-add { display: flex; gap: 8px; margin-bottom: 16px; }
-  .java-add input { flex: 1; min-width: 0; height: 32px; padding: 0 9px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; font-size: 11px; }
-  .java-empty { padding: 18px; color: #9aa79f; border: 1px dashed #dce5dc; border-radius: 8px; font-size: 11px; text-align: center; }
-  .java-group { margin-bottom: 14px; padding: 12px; border: 1px solid #e4eae4; border-radius: 9px; background: #fafcf9; }
-  .java-row { display: flex; align-items: center; gap: 8px; }
-  .java-row span { color: #7d8c83; font-size: 10px; }
-  .java-vendor { min-width: 72px; color: #43584a !important; font-weight: 600; }
-  .java-version { flex: 1; }
-  .java-row button { height: 25px; padding: 0 9px; color: #4d6e58; border: 1px solid #b8cdbb; border-radius: 5px; background: #fff; font-size: 10px; cursor: pointer; }
-  .java-row button.active { color: #fff; border-color: #527b63; background: #527b63; }
-  .java-path { margin: 4px 0 9px; overflow: hidden; color: #a3aea6; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
   .account-foot { margin-top: 14px; }
   .account-back { margin-bottom: 10px; }
+  .java-panel { gap: 14px; }
+  .java-slot { padding: 12px 14px; border: 1px solid #e4eae4; border-radius: 9px; background: #fafcf9; }
+  .java-slot h4 { margin: 0 0 8px; color: #43584a; font-size: 12px; font-weight: 660; }
+  .java-slot-row { display: flex; align-items: center; gap: 8px; }
+  .java-slot-row input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; background: #fff; font-size: 11px; }
+  .java-state { display: grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; border-radius: 50%; font-size: 11px; }
+  .java-state.ok { color: #2f7d4f; border: 1px solid #9dc8a8; background: #eff8f1; }
+  .java-state.bad { color: #b4472f; border: 1px solid #dca79b; background: #fdf2ef; }
+  .java-slot-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+  .java-slot-actions button, .java-toolbar button, .java-manual-add button { height: 28px; padding: 0 10px; color: #4d6e58; border: 1px solid #cfddd0; border-radius: 6px; background: #fff; font-size: 10px; cursor: pointer; }
+  .java-slot-actions button:disabled, .java-toolbar button:disabled { color: #b3bdb5; cursor: not-allowed; }
+  .java-toolbar { display: flex; flex-wrap: wrap; gap: 7px; }
+  .java-manual-add { display: flex; gap: 8px; }
+  .java-manual-add input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; font-size: 11px; }
+  .java-placeholder { margin-top: 6px; padding: 14px; border: 1px dashed #dce5dc; border-radius: 9px; }
+  .java-placeholder h4 { margin: 0 0 6px; color: #6b7c71; font-size: 12px; }
+  .java-placeholder p { margin: 0; color: #9aa79f; font-size: 10px; line-height: 1.6; }
   .source-settings { margin-top: 22px; padding-top: 18px; border-top: 1px solid #eef1ed; }
   .source-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
   .source-row label { color: #66776c; font-size: 11px; }
