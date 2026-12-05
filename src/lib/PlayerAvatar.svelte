@@ -23,7 +23,7 @@
 
   function cached(key: string) {
     try {
-      return localStorage.getItem(`mcl-head-v2:${key}`);
+      return localStorage.getItem(`mcl-head-v3:${key}`);
     } catch {
       return null;
     }
@@ -31,7 +31,7 @@
 
   function store(key: string, value: string) {
     try {
-      localStorage.setItem(`mcl-head-v2:${key}`, value);
+      localStorage.setItem(`mcl-head-v3:${key}`, value);
     } catch {
       // 存储不可用时直接显示
     }
@@ -45,23 +45,12 @@
           reject(new Error('皮肤尺寸无效'));
           return;
         }
-        const canvas = document.createElement('canvas');
         const scale = img.width / 64;
-        const faceX = 8 * scale;
-        const faceY = 8 * scale;
-        const hatX = 40 * scale;
-        const hatY = 8 * scale;
-        const hasHat = img.width >= 64 && img.height >= 64;
-        const out = document.createElement('canvas');
-        out.width = 64;
-        out.height = 64;
-        const ctx = out.getContext('2d');
-        if (!ctx) {
-          reject(new Error('无法创建画布'));
-          return;
-        }
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, faceX, faceY, 8 * scale, 8 * scale, 0, 0, 64, 64);
+        const face = [8 * scale, 8 * scale];
+        const hat = [40 * scale, 8 * scale];
+        const hasHat = img.height >= 64;
+
+        let hatTransparent = false;
         if (hasHat) {
           const probe = document.createElement('canvas');
           probe.width = img.width;
@@ -69,18 +58,30 @@
           const pctx = probe.getContext('2d');
           if (pctx) {
             pctx.drawImage(img, 0, 0);
-            const data = pctx.getImageData(hatX, hatY, 8 * scale, 8 * scale).data;
-            let transparent = false;
+            const data = pctx.getImageData(hat[0], hat[1], 8 * scale, 8 * scale).data;
             for (let i = 3; i < data.length; i += 4) {
               if (data[i] < 128) {
-                transparent = true;
+                hatTransparent = true;
                 break;
               }
             }
-            if (transparent) {
-              ctx.drawImage(img, hatX, hatY, 8 * scale, 8 * scale, 0, 0, 64, 64);
-            }
           }
+        }
+
+        const size = hatTransparent ? 72 : 64;
+        const offset = hatTransparent ? 4 : 0;
+        const out = document.createElement('canvas');
+        out.width = size;
+        out.height = size;
+        const ctx = out.getContext('2d');
+        if (!ctx) {
+          reject(new Error('无法创建画布'));
+          return;
+        }
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, face[0], face[1], 8 * scale, 8 * scale, offset, offset, 64, 64);
+        if (hasHat) {
+          ctx.drawImage(img, hat[0], hat[1], 8 * scale, 8 * scale, 0, 0, size, size);
         }
         resolve(out.toDataURL('image/png'));
       };
