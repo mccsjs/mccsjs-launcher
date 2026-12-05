@@ -79,6 +79,7 @@ impl LauncherState {
             microsoft_client_id: data.microsoft_client_id.clone(),
             instance_groups: data.instance_groups.clone(),
             download_sources: data.download_sources.clone(),
+            java_defaults: data.java_defaults.clone(),
         })
     }
 
@@ -185,6 +186,37 @@ fn color_for(index: usize) -> &'static str {
 }
 
 // 实例
+
+#[tauri::command]
+pub fn discover_java(deep: bool) -> Vec<crate::java::JavaRuntime> {
+    crate::java::discover(deep)
+}
+
+#[tauri::command]
+pub fn add_java(path: String) -> Result<crate::java::JavaRuntime, String> {
+    crate::java::add(&path)
+}
+
+#[tauri::command]
+pub fn validate_java(path: String) -> Result<u32, String> {
+    crate::java::validate(&path)
+}
+
+#[tauri::command]
+pub fn set_java_default(major: u32, path: String, state: State<'_, LauncherState>) -> Result<AppSnapshot, String> {
+    if !PathBuf::from(&path).is_file() {
+        return Err("Java 路径不存在".to_string());
+    }
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "启动器状态不可用".to_string())?;
+    data.java_defaults.insert(major.to_string(), path);
+    let next = data.clone();
+    drop(data);
+    state.save(&next)?;
+    state.snapshot()
+}
 
 #[tauri::command]
 pub fn get_app_state(state: State<'_, LauncherState>) -> Result<AppSnapshot, String> {

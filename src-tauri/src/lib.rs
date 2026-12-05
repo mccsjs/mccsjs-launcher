@@ -5,6 +5,7 @@ mod commands;
 mod download_source;
 mod curseforge;
 mod install;
+mod java;
 mod resource;
 mod model;
 mod store;
@@ -81,6 +82,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::discover_java,
+            commands::add_java,
+            commands::validate_java,
+            commands::set_java_default,
             commands::get_app_state,
             commands::create_instance,
             commands::select_instance,

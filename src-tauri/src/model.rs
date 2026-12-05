@@ -1,6 +1,7 @@
 //! 数据模型
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// 账户来源
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,6 +109,9 @@ pub struct LauncherData {
     /// 下载源
     #[serde(default)]
     pub download_sources: DownloadSources,
+    /// Java 默认路径
+    #[serde(default)]
+    pub java_defaults: HashMap<String, String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -154,6 +158,8 @@ pub struct AppSnapshot {
     pub instance_groups: Vec<InstanceGroup>,
     /// 下载源
     pub download_sources: DownloadSources,
+    /// Java 默认路径
+    pub java_defaults: HashMap<String, String>,
 }
 
 impl Account {

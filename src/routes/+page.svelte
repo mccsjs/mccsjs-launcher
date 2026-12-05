@@ -37,6 +37,15 @@
     status: AccountStatus;
   };
 
+  type JavaRuntime = {
+    path: string;
+    major: number;
+    version: string;
+    architecture: string;
+    vendor: string;
+    manual: boolean;
+  };
+
   type DownloadSources = {
     metadata: string;
     files: string;
@@ -55,6 +64,7 @@
     microsoftLoginReady: boolean;
     instanceGroups: { id: string; name: string; color: string }[];
     downloadSources: DownloadSources;
+    javaDefaults: Record<string, string>;
   };
 
   type VersionSummary = {
@@ -104,6 +114,11 @@
   let chooserOpen = $state(false);
   let createOpen = $state(false);
   let settingsOpen = $state(false);
+  let settingsTab = $state<'general' | 'java'>('general');
+  let javas = $state<JavaRuntime[]>([]);
+  let javaScanning = $state(false);
+  let javaPath = $state('');
+  let javaDefaults = $state<Record<string, string>>({});
   let accountOpen = $state(false);
   let deleteTarget = $state<Instance | null>(null);
   let newName = $state('');
@@ -182,6 +197,7 @@
     clientIdDraft = snapshot.microsoftClientId;
     snapshotGroups = snapshot.instanceGroups ?? [];
     sources = snapshot.downloadSources ?? sources;
+    javaDefaults = snapshot.javaDefaults ?? {};
     loaded = true;
   }
 
@@ -248,6 +264,44 @@
       busy = false;
     }
   }
+
+  async function scanJava(deep = false) {
+    if (javaScanning) return;
+    javaScanning = true;
+    try {
+      javas = await invoke<JavaRuntime[]>('discover_java', { deep });
+    } catch (error) {
+      showNotice(String(error));
+    } finally {
+      javaScanning = false;
+    }
+  }
+
+  async function addManualJava() {
+    if (!javaPath.trim()) return;
+    try {
+      const runtime = await invoke<JavaRuntime>('add_java', { path: javaPath.trim() });
+      javas = [runtime, ...javas.filter((item) => item.path !== runtime.path)];
+      javaPath = '';
+      showNotice(`已添加 Java ${runtime.major}`);
+    } catch (error) {
+      showNotice(String(error));
+    }
+  }
+
+  async function setJavaDefault(major: number, path: string) {
+    try {
+      applySnapshot(await invoke<AppSnapshot>('set_java_default', { major, path }));
+      showNotice(`Java ${major} 已设为默认`);
+    } catch (error) {
+      showNotice(String(error));
+    }
+  }
+
+  const javaGroups = $derived([21, 17, 8].map((major) => ({
+    major,
+    runtimes: javas.filter((item) => item.major === major)
+  })).filter((group) => group.runtimes.length > 0));
 
   async function saveSources() {
     try {
@@ -639,7 +693,7 @@
       </nav>
 
       <div class="nav-seg nav-seg--right">
-        <button class="nav-icon-button" aria-label="设置" title="设置" onclick={() => { nextGameDirectory = gameDirectory; settingsOpen = true; }}>
+        <button class="nav-icon-button" aria-label="设置" title="设置" onclick={() => { nextGameDirectory = gameDirectory; settingsTab = 'general'; settingsOpen = true; }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4L17 17.4a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2A1.7 1.7 0 0 0 5.4 7l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2v-.2a1.7 1.7 0 0 1 3.4 0v.2A1.7 1.7 0 0 0 17 4.6l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 1.7Z"/></svg>
         </button>
         <button class="nav-profile" onclick={openAccounts} aria-haspopup="dialog" aria-label="账户与登录">
@@ -853,33 +907,69 @@
       <div class="create-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1">
         <button class="dialog-close" aria-label="关闭" onclick={() => (settingsOpen = false)}>×</button>
         <p class="eyebrow">本机设置</p>
-        <h2 id="settings-title">游戏目录</h2>
-        <p class="dialog-copy">新建实例会放在此目录的 instances 子目录中。已有实例不会被移动。</p>
-        <form onsubmit={saveGameDirectory}>
-          <label for="game-directory">存储位置</label>
-          <input id="game-directory" bind:value={nextGameDirectory} spellcheck="false" />
-          <p class="directory-note">启动器配置：{dataDirectory}</p>
-          <button class="dialog-submit" type="submit" disabled={!nextGameDirectory.trim() || busy}>{busy ? '正在保存…' : '保存目录'} <span>→</span></button>
-        </form>
-        <div class="source-settings">
-          <h3>下载源</h3>
-          <p>自动模式在中文环境下优先使用社区镜像，其他环境走官方源</p>
-          {#each [{ key: 'metadata', label: '元数据' }, { key: 'files', label: '游戏文件' }, { key: 'modrinth', label: 'Modrinth' }, { key: 'curseforge', label: 'CurseForge' }] as item}
-            <div class="source-row">
-              <label for={`source-${item.key}`}>{item.label}</label>
-              <select
-                id={`source-${item.key}`}
-                value={sources[item.key as keyof DownloadSources]}
-                onchange={(event) => { sources = { ...sources, [item.key]: (event.target as HTMLSelectElement).value }; saveSources(); }}
-              >
-                <option value="auto">自动</option>
-                <option value="official_preferred">优先官方</option>
-                <option value="mirror_preferred">优先镜像</option>
-                <option value="official_only">仅官方源</option>
-              </select>
+        <h2 id="settings-title">设置</h2>
+        <div class="settings-tabs" role="tablist">
+          <button class:active={settingsTab === 'general'} onclick={() => (settingsTab = 'general')}>常规</button>
+          <button class:active={settingsTab === 'java'} onclick={() => { settingsTab = 'java'; if (javas.length === 0) scanJava(); }}>Java</button>
+        </div>
+
+        {#if settingsTab === 'general'}
+          <p class="dialog-copy">新建实例会放在此目录的 instances 子目录中。已有实例不会被移动。</p>
+          <form onsubmit={saveGameDirectory}>
+            <label for="game-directory">存储位置</label>
+            <input id="game-directory" bind:value={nextGameDirectory} spellcheck="false" />
+            <p class="directory-note">启动器配置：{dataDirectory}</p>
+            <button class="dialog-submit" type="submit" disabled={!nextGameDirectory.trim() || busy}>{busy ? '正在保存…' : '保存目录'} <span>→</span></button>
+          </form>
+          <div class="source-settings">
+            <h3>下载源</h3>
+            <p>自动模式在中文环境下优先使用社区镜像，其他环境走官方源</p>
+            {#each [{ key: 'metadata', label: '元数据' }, { key: 'files', label: '游戏文件' }, { key: 'modrinth', label: 'Modrinth' }, { key: 'curseforge', label: 'CurseForge' }] as item}
+              <div class="source-row">
+                <label for={`source-${item.key}`}>{item.label}</label>
+                <select
+                  id={`source-${item.key}`}
+                  value={sources[item.key as keyof DownloadSources]}
+                  onchange={(event) => { sources = { ...sources, [item.key]: (event.target as HTMLSelectElement).value }; saveSources(); }}
+                >
+                  <option value="auto">自动</option>
+                  <option value="official_preferred">优先官方</option>
+                  <option value="mirror_preferred">优先镜像</option>
+                  <option value="official_only">仅官方源</option>
+                </select>
+              </div>
+            {/each}
+          </div>
+        {:else}
+          <p class="dialog-copy">扫描本机 Java 运行时，按主版本设置默认值。1.16.5 及以下用 Java 8，1.18 到 1.20.4 用 Java 17，1.20.5 以上用 Java 21。</p>
+          <div class="java-actions">
+            <button onclick={() => scanJava(false)} disabled={javaScanning}>{javaScanning ? '扫描中…' : '查找 Java'}</button>
+            <button onclick={() => scanJava(true)} disabled={javaScanning}>深度扫描</button>
+          </div>
+          <div class="java-add">
+            <input bind:value={javaPath} placeholder="手动填写 Java 可执行文件路径" spellcheck="false" />
+            <button onclick={addManualJava} disabled={!javaPath.trim()}>添加</button>
+          </div>
+          {#if javaGroups.length === 0 && !javaScanning}
+            <p class="java-empty">还没有发现 Java 运行时，点「查找 Java」开始扫描</p>
+          {/if}
+          {#each javaGroups as group (group.major)}
+            <div class="java-group">
+              <h3>Java {group.major}</h3>
+              {#each group.runtimes as runtime (runtime.path)}
+                <div class="java-row">
+                  <span class="java-vendor">{runtime.vendor}</span>
+                  <span class="java-version">{runtime.version}</span>
+                  <span class="java-arch">{runtime.architecture}</span>
+                  <button class:active={javaDefaults[String(group.major)] === runtime.path} onclick={() => setJavaDefault(group.major, runtime.path)}>
+                    {javaDefaults[String(group.major)] === runtime.path ? '默认' : '设为默认'}
+                  </button>
+                </div>
+                <p class="java-path">{runtime.path}</p>
+              {/each}
             </div>
           {/each}
-        </div>
+        {/if}
       </div>
     </div>
   {/if}
@@ -1205,6 +1295,24 @@
   .dialog-submit:hover:enabled { background: #c66019; }
   .dialog-submit:disabled { color: #adb0b3; border-color: #dddddd; background: #e5e5e8; cursor: not-allowed; }
   .dialog-submit span { font-size: 16px; }
+  .settings-tabs { display: flex; gap: 5px; margin: 14px 0 16px; padding-bottom: 10px; border-bottom: 1px solid #eef1ed; }
+  .settings-tabs button { padding: 6px 14px; color: #7c8b82; border: 1px solid #dfe6df; border-radius: 14px; background: #fff; font-size: 11px; cursor: pointer; }
+  .settings-tabs button.active { color: #3d604b; border-color: #9dc0a5; background: #f2f7f1; font-weight: 620; }
+  .java-actions { display: flex; gap: 8px; margin-bottom: 10px; }
+  .java-actions button, .java-add button { height: 32px; padding: 0 12px; color: #4d6e58; border: 1px solid #b8cdbb; border-radius: 6px; background: #fff; font-size: 11px; cursor: pointer; }
+  .java-actions button:disabled, .java-add button:disabled { opacity: .5; cursor: not-allowed; }
+  .java-add { display: flex; gap: 8px; margin-bottom: 16px; }
+  .java-add input { flex: 1; min-width: 0; height: 32px; padding: 0 9px; color: #334339; border: 1px solid #dfe6df; border-radius: 6px; font-size: 11px; }
+  .java-empty { padding: 18px; color: #9aa79f; border: 1px dashed #dce5dc; border-radius: 8px; font-size: 11px; text-align: center; }
+  .java-group { margin-bottom: 14px; padding: 12px; border: 1px solid #e4eae4; border-radius: 9px; background: #fafcf9; }
+  .java-group h3 { margin: 0 0 9px; color: #43584a; font-size: 12px; }
+  .java-row { display: flex; align-items: center; gap: 8px; }
+  .java-row span { color: #7d8c83; font-size: 10px; }
+  .java-vendor { min-width: 72px; color: #43584a !important; font-weight: 600; }
+  .java-version { flex: 1; }
+  .java-row button { height: 25px; padding: 0 9px; color: #4d6e58; border: 1px solid #b8cdbb; border-radius: 5px; background: #fff; font-size: 10px; cursor: pointer; }
+  .java-row button.active { color: #fff; border-color: #527b63; background: #527b63; }
+  .java-path { margin: 4px 0 9px; overflow: hidden; color: #a3aea6; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
   .source-settings { margin-top: 22px; padding-top: 18px; border-top: 1px solid #eef1ed; }
   .source-settings h3 { margin: 0; color: #39483e; font-size: 14px; }
   .source-settings > p { margin: 6px 0 14px; color: #9aa49d; font-size: 11px; }

@@ -1,6 +1,7 @@
 //! 配置读写
 
 use crate::model::LauncherData;
+use std::collections::HashMap;
 use std::{fs, path::Path};
 
 pub fn load(data_directory: &Path) -> LauncherData {
@@ -26,6 +27,7 @@ pub fn default_data(data_directory: &Path) -> LauncherData {
         microsoft_client_id: String::new(),
         instance_groups: Vec::new(),
         download_sources: Default::default(),
+        java_defaults: HashMap::new(),
     }
 }
 
