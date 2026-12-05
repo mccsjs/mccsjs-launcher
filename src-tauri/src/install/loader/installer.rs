@@ -26,6 +26,13 @@ struct Versions {
     list: Vec<String>,
 }
 
+fn canonical_url(url: &str) -> String {
+    if let Some(tail) = url.strip_prefix("https://maven.neoforged.net/releases/") {
+        return format!("https://neoforged.forgecdn.net/releases/{tail}");
+    }
+    url.to_string()
+}
+
 pub fn fetch_text(url: &str) -> Result<String, String> {
     let response = futures_executor::block_on(async {
         crate::download_source::get(
@@ -104,11 +111,58 @@ pub struct DataValue {
 }
 
 #[derive(Clone, Deserialize)]
+pub struct LibraryArtifact {
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub sha1: Option<String>,
+    #[serde(default)]
+    pub size: Option<u64>,
+    #[serde(default)]
+    pub path: Option<String>,
+}
+
+#[derive(Clone, Deserialize)]
+pub struct LibraryDownloads {
+    #[serde(default)]
+    pub artifact: Option<LibraryArtifact>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(untagged)]
+pub enum LibraryRef {
+    Simple(String),
+    Detailed {
+        name: String,
+        #[serde(default)]
+        downloads: Option<LibraryDownloads>,
+    },
+}
+
+impl LibraryRef {
+    pub fn name(&self) -> &str {
+        match self {
+            LibraryRef::Simple(value) => value,
+            LibraryRef::Detailed { name, .. } => name,
+        }
+    }
+
+    pub fn artifact(&self) -> Option<&LibraryArtifact> {
+        match self {
+            LibraryRef::Simple(_) => None,
+            LibraryRef::Detailed { downloads, .. } => {
+                downloads.as_ref().and_then(|value| value.artifact.as_ref())
+            }
+        }
+    }
+}
+
+#[derive(Clone, Deserialize)]
 pub struct InstallProfile {
     #[serde(default)]
     pub json: String,
     #[serde(default)]
-    pub libraries: Vec<String>,
+    pub libraries: Vec<LibraryRef>,
     #[serde(default)]
     pub processors: Vec<Processor>,
     #[serde(default)]
@@ -435,9 +489,24 @@ pub fn download_installer(url: &str, path: &Path, sources: &DownloadSources) -> 
 }
 
 
+fn maven_root(group: &str) -> &'static str {
+    if group.starts_with("net.neoforged") {
+        "https://neoforged.forgecdn.net/releases"
+    } else if group.starts_with("net.minecraftforge") || group.starts_with("cpw.mods") {
+        "https://maven.minecraftforge.net"
+    } else if group.starts_with("net.fabricmc") {
+        "https://maven.fabricmc.net"
+    } else if group.starts_with("org.quiltmc") {
+        "https://maven.quiltmc.org/repository/release"
+    } else {
+        "https://libraries.minecraft.net"
+    }
+}
+
 fn library_url(name: &str) -> Option<String> {
     let relative = maven_path(name)?;
-    Some(format!("https://maven.minecraftforge.net/{relative}"))
+    let group = name.split(':').next().unwrap_or("");
+    Some(format!("{}/{}", maven_root(group), relative))
 }
 
 /// 从安装器地址安装
@@ -506,14 +575,32 @@ pub fn install_from_url(
         .unwrap_or(installer_name)
         .to_string();
 
-    for name in &profile.libraries {
-        let Some(url) = library_url(name) else { continue };
-        let relative = maven_path(name).ok_or_else(|| format!("库坐标无效：{name}"))?;
+    for library in &profile.libraries {
+        let name = library.name();
+        let relative = library
+            .artifact()
+            .and_then(|artifact| artifact.path.clone())
+            .or_else(|| maven_path(name))
+            .ok_or_else(|| format!("库坐标无效：{name}"))?;
         let target = libraries_root.join(&relative);
         if target.is_file() {
             continue;
         }
-        download_installer(&url, &target, sources)?;
+        let declared = library
+            .artifact()
+            .and_then(|artifact| artifact.url.clone())
+            .filter(|url| !url.is_empty())
+            .map(|url| canonical_url(&url));
+        let url = declared
+            .map(|value| crate::download_source::file(&value, sources))
+            .unwrap_or_else(|| crate::download_source::file(&library_url(name).unwrap_or_default(), sources));
+        let task = DownloadTask {
+            urls: url,
+            path: target,
+            sha1: library.artifact().and_then(|artifact| artifact.sha1.clone()),
+            size: library.artifact().and_then(|artifact| artifact.size),
+        };
+        futures_executor::block_on(crate::install::download::download_file(task))?;
     }
 
     let mut data = HashMap::new();

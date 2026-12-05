@@ -4,7 +4,9 @@ use crate::model::DownloadSources;
 use std::path::Path;
 
 const NEO_META: &str = "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml";
-const NEO_OLD_META: &str = "https://maven.neoforged.net/releases/net/neoforged/forge/maven-metadata.xml";
+const NEO_OLD_META: &str = "https://neoforged.forgecdn.net/releases/net/neoforged/forge/maven-metadata.xml";
+const NEO_BACKUP: &str = "https://neoforged.forgecdn.net/releases/net/neoforged/neoforge/maven-metadata.xml";
+const NEO_ROOT: &str = "https://neoforged.forgecdn.net/releases";
 
 fn neo_game_version(value: &str) -> Option<String> {
     let clean = value.split('+').next().unwrap_or(value);
@@ -58,17 +60,18 @@ pub fn install(
     sources: &DownloadSources,
 ) -> Result<String, String> {
     let text = super::installer::fetch_text(NEO_META)
+        .or_else(|_| super::installer::fetch_text(NEO_BACKUP))
         .or_else(|_| super::installer::fetch_text(NEO_OLD_META))
         .map_err(|_| "无法读取 NeoForge 元数据".to_string())?;
     let versions = super::installer::parse_versions(&text)?;
     let version = pick_version(&versions, game_version, requested)?;
     if version.starts_with("47.") {
         let name = format!("forge-1.20.1-{version}-installer.jar");
-        let url = format!("https://maven.neoforged.net/releases/net/neoforged/forge/{version}/{name}");
+        let url = format!("{NEO_ROOT}/net/neoforged/forge/{version}/{name}");
         super::installer::install_from_url(&name, &url, game_version, game_directory, sources)
     } else {
         let name = format!("neoforge-{version}-installer.jar");
-        let url = format!("https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}/{name}");
+        let url = format!("{NEO_ROOT}/net/neoforged/neoforge/{version}/{name}");
         super::installer::install_from_url(&name, &url, game_version, game_directory, sources)
     }
 }
