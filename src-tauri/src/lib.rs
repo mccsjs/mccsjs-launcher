@@ -8,6 +8,7 @@ mod install;
 mod resource;
 mod model;
 mod store;
+mod transfer;
 mod vault;
 
 use commands::LauncherState;

@@ -53,6 +53,7 @@ pub struct LauncherState {
 
 impl LauncherState {
     pub fn new(data_directory: PathBuf, data: LauncherData) -> Self {
+        crate::transfer::init(&data_directory);
         Self {
             data_directory,
             data: Arc::new(Mutex::new(data)),

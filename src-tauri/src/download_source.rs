@@ -2,22 +2,20 @@
 
 use crate::model::DownloadSources;
 use reqwest::{header::HeaderName, header::HeaderValue, Method, Response};
-use std::{
-    collections::HashMap,
-    sync::Mutex,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
-const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
-const MCIM: &str = "https://mod.mcimirror.top";
-const COOLDOWN: Duration = Duration::from_secs(180);
 const RETRIES: [Duration; 3] = [
     Duration::from_millis(100),
     Duration::from_millis(300),
     Duration::from_millis(750),
 ];
 
-static COOLED: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
+const MCIM: &str = "https://mod.mcimirror.top";
+fn replace_prefix(url: &str, official: &str, mirror: &str) -> Option<String> {
+    url.strip_prefix(official)
+        .map(|tail| format!("{mirror}{tail}"))
+}
 
 fn zh_locale() -> bool {
     for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
@@ -34,44 +32,13 @@ fn zh_locale() -> bool {
 fn mirror_first(mode: &str) -> bool {
     match mode {
         "mirror_preferred" => true,
-        "official_preferred" => false,
-        "official_only" => false,
+        "official_preferred" | "official_only" => false,
         _ => zh_locale(),
     }
 }
 
 fn mirror_allowed(mode: &str) -> bool {
     mode != "official_only"
-}
-
-fn authority(url: &str) -> String {
-    url.split('/')
-        .nth(2)
-        .unwrap_or(url)
-        .to_ascii_lowercase()
-}
-
-fn cooled(url: &str) -> bool {
-    let key = authority(url);
-    let Ok(mut guard) = COOLED.lock() else {
-        return false;
-    };
-    let map = guard.get_or_insert_with(HashMap::new);
-    map.retain(|_, at| at.elapsed() < COOLDOWN);
-    map.contains_key(&key)
-}
-
-fn cool_down(url: &str) {
-    if let Ok(mut guard) = COOLED.lock() {
-        guard
-            .get_or_insert_with(HashMap::new)
-            .insert(authority(url), Instant::now());
-    }
-}
-
-fn replace_prefix(url: &str, official: &str, mirror: &str) -> Option<String> {
-    url.strip_prefix(official)
-        .map(|tail| format!("{mirror}{tail}"))
 }
 
 fn mirror_for(url: &str, mode: &str, category: &str) -> Option<String> {
@@ -127,11 +94,13 @@ pub fn candidates(url: &str, mode: &str, category: &str) -> Vec<String> {
     let Some(mirror) = mirror_for(url, mode, category) else {
         return vec![url.to_string()];
     };
-    if mirror_first(mode) {
+    let mut list = if mirror_first(mode) {
         vec![mirror, url.to_string()]
     } else {
         vec![url.to_string(), mirror]
-    }
+    };
+    crate::transfer::rank(&mut list, mirror_first(mode));
+    list
 }
 
 pub fn metadata(url: &str, sources: &DownloadSources) -> Vec<String> {
@@ -169,7 +138,7 @@ pub async fn get(
 ) -> Result<Response, String> {
     let mut last_error = String::new();
     for (index, url) in urls.iter().enumerate() {
-        if is_mirror(url) && cooled(url) {
+        if crate::transfer::cooled(url) {
             continue;
         }
         let mut request = crate::auth::http_client()?.request(Method::GET, url);
@@ -188,18 +157,22 @@ pub async fn get(
             };
             request = request.header(key, value);
         }
+        let started = Instant::now();
         match request.send().await {
-            Ok(response) if response.status().is_success() => return Ok(response),
             Ok(response) => {
-                let status = response.status().as_u16();
-                last_error = format!("请求失败 HTTP {status}");
-                if matches!(status, 401 | 403 | 404 | 410) {
-                    cool_down(url);
+                let ttfb = started.elapsed();
+                let status = response.status();
+                if status.is_success() {
+                    crate::transfer::success(url, ttfb, 0, ttfb);
+                    return Ok(response);
                 }
+                let code = status.as_u16();
+                last_error = format!("请求失败 HTTP {code}");
+                crate::transfer::failure(url, Some(code));
             }
             Err(error) => {
                 last_error = crate::auth::network_error("请求失败", error);
-                cool_down(url);
+                crate::transfer::failure(url, None);
             }
         }
         if index + 1 < urls.len() {
