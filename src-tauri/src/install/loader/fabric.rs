@@ -1,4 +1,4 @@
-//! 加载器安装
+//! Fabric 与 Quilt
 
 use crate::install::download::DownloadTask;
 use crate::install::manifest::VersionDetails;
@@ -8,7 +8,7 @@ use serde::Deserialize;
 use std::path::Path;
 
 #[derive(Clone, Deserialize)]
-struct LoaderEntry {
+pub struct LoaderEntry {
     loader: LoaderInfo,
 }
 
@@ -17,8 +17,6 @@ struct LoaderInfo {
     version: String,
     #[serde(default)]
     stable: bool,
-    #[serde(default)]
-    maven: String,
 }
 
 #[derive(Clone, Deserialize)]
@@ -38,45 +36,12 @@ struct Library {
 struct Profile {
     id: String,
     #[serde(default)]
-    inherits_from: Option<String>,
-    #[serde(default)]
     main_class: Option<String>,
     #[serde(default)]
     libraries: Vec<Library>,
-    #[serde(default)]
-    arguments: Option<serde_json::Value>,
 }
 
-fn maven_path(name: &str) -> Option<String> {
-    let parts: Vec<&str> = name.split(':').collect();
-    if parts.len() < 3 {
-        return None;
-    }
-    let group = parts[0].replace('.', "/");
-    let artifact = parts[1];
-    let version = parts[2];
-    let file = if parts.len() >= 4 {
-        format!("{artifact}-{version}-{}.jar", parts[3])
-    } else {
-        format!("{artifact}-{version}.jar")
-    };
-    Some(format!("{group}/{artifact}/{version}/{file}"))
-}
-
-async fn fetch_json(url: &str) -> Result<serde_json::Value, String> {
-    let response = crate::download_source::get(
-        crate::download_source::candidates(url, "auto", "loader"),
-        &[],
-        &[],
-    )
-    .await?;
-    response
-        .json()
-        .await
-        .map_err(|e| format!("加载器元数据无法解析：{e}"))
-}
-
-fn pick_version(entries: &[LoaderEntry], requested: Option<&str>) -> Result<String, String> {
+pub fn pick_version(entries: &[LoaderEntry], requested: Option<&str>) -> Result<String, String> {
     if let Some(value) = requested.filter(|value| !value.is_empty()) {
         if entries.iter().any(|entry| entry.loader.version == value) {
             return Ok(value.to_string());
@@ -93,7 +58,7 @@ fn pick_version(entries: &[LoaderEntry], requested: Option<&str>) -> Result<Stri
 
 fn library_url(library: &Library) -> Option<String> {
     let base = library.url.as_deref().unwrap_or("https://libraries.minecraft.net/");
-    let relative = maven_path(&library.name)?;
+    let relative = super::installer::maven_path(&library.name)?;
     Some(format!("{}{}", base.trim_end_matches('/'), format!("/{relative}")))
 }
 
@@ -104,7 +69,7 @@ async fn save_libraries(
 ) -> Result<(), String> {
     let mut tasks = Vec::new();
     for library in &profile.libraries {
-        let relative = maven_path(&library.name);
+        let relative = super::installer::maven_path(&library.name);
         let Some(relative) = relative else { continue };
         let Some(url) = library_url(library) else { continue };
         let hash = library
@@ -148,6 +113,7 @@ fn merge_profile(base: &VersionDetails, profile: &Profile) -> Result<VersionDeta
     Ok(merged)
 }
 
+
 /// 安装加载器
 pub async fn install(
     loader: &str,
@@ -167,13 +133,10 @@ pub async fn install(
             format!("https://meta.quiltmc.org/v3/versions/loader/{game_version}"),
             "https://meta.quiltmc.org/v3/versions/loader/{game_version}/{version}/profile/json",
         ),
-        "Forge" | "NeoForge" => {
-            return Err(format!("{loader} 安装还没接入 请暂时选择原版 Fabric 或 Quilt"))
-        }
         _ => return Err("不支持的加载器".to_string()),
     };
 
-    let manifest = fetch_json(&meta).await?;
+    let manifest = super::installer::fetch_json(&meta).await?;
     let entries: Vec<LoaderEntry> = serde_json::from_value(manifest)
         .map_err(|e| format!("加载器清单无法解析：{e}"))?;
     let version = pick_version(&entries, requested)?;
@@ -185,7 +148,7 @@ pub async fn install(
     }
 
     let profile_url = template.replace("{version}", &version);
-    let value = fetch_json(&profile_url).await?;
+    let value = super::installer::fetch_json(&profile_url).await?;
     let profile: Profile = serde_json::from_value(value)
         .map_err(|e| format!("加载器配置无法解析：{e}"))?;
 

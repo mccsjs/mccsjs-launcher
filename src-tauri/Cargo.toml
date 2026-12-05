@@ -39,10 +39,13 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 keyring-core = "1"
 md5 = "0.8"
 uuid = { version = "1", features = ["v4"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
 # 授权码流程需要 PKCE 与本地回调监听
 base64 = "0.22"
 ring = "0.17"
 tokio = { version = "1", features = ["net", "io-util", "time", "macros", "sync", "rt"] }
+quick-xml = { version = "0.42.0", features = ["serialize"] }
+futures-executor = "0.3.34"
 
 [target.'cfg(windows)'.dependencies]
 windows-native-keyring-store = { version = "1", default-features = false }
