@@ -82,6 +82,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::get_skin_url,
             commands::discover_java,
             commands::add_java,
             commands::validate_java,

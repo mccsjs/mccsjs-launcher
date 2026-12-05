@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import Icon from '../lib/Icon.svelte';
+  import PlayerAvatar from '../lib/PlayerAvatar.svelte';
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import ResourcePanel from '../lib/ResourcePanel.svelte';
@@ -416,23 +417,8 @@
     return account.kind === 'microsoft' ? '正版可用' : '可用';
   }
 
-  function accountInitial(account: Account | null) {
-    return account?.name.slice(0, 1).toUpperCase() || '?';
-  }
 
-  function accountTint(account: Account | null) {
-    if (!account) return '#fdf1e5';
-    if (account.kind === 'microsoft') return '#e4ecfa';
-    if (account.kind === 'thirdparty') return '#f9eacc';
-    return '#fdf1e5';
-  }
 
-  function accountInk(account: Account | null) {
-    if (!account) return '#2c2e31';
-    if (account.kind === 'microsoft') return '#184b8c';
-    if (account.kind === 'thirdparty') return '#a44419';
-    return '#2c2e31';
-  }
 
   function shortUuid(account: Account) {
     return `${account.uuid.slice(0, 8)}…${account.uuid.slice(-4)}`;
@@ -715,7 +701,7 @@
           <Icon name="settings" />
         </button>
         <button class="nav-profile" onclick={openAccounts} aria-haspopup="dialog" aria-label="账户与登录">
-          <span class="nav-avatar" style={`--avatar:${accountTint(currentAccount)};--avatar-ink:${accountInk(currentAccount)}`}>{accountInitial(currentAccount)}</span>
+          {#if currentAccount}<PlayerAvatar accountId={currentAccount.id} name={currentAccount.name} size={26} />{:else}<span class="nav-avatar">M</span>{/if}
           <span class="nav-profile-copy">
             <b>{currentAccount?.name ?? '未登录'}</b>
             <small>{currentAccount ? kindLabel[currentAccount.kind] : '添加账户'}</small>
@@ -1043,7 +1029,7 @@
         {#if accountPage === 'switch'}
         {#if currentAccount}
           <div class="current-account">
-            <span class="account-avatar large" style={`--avatar:${accountTint(currentAccount)};--avatar-ink:${accountInk(currentAccount)}`}>{accountInitial(currentAccount)}</span>
+            <PlayerAvatar accountId={currentAccount.id} name={currentAccount.name} large />
             <div class="account-id">
               <b>{currentAccount.name}</b>
               <small>{kindLabel[currentAccount.kind]}{currentAccount.provider ? ` · ${currentAccount.provider}` : ` · ${shortUuid(currentAccount)}`}</small>
@@ -1061,7 +1047,7 @@
             {#each accounts as account (account.id)}
               <div class="account-row" role="listitem">
                 <button class:chosen={account.id === selectedAccountId} class="account-option" onclick={() => chooseAccount(account.id)}>
-                  <span class="account-avatar" style={`--avatar:${accountTint(account)};--avatar-ink:${accountInk(account)}`}>{accountInitial(account)}</span>
+                  <PlayerAvatar accountId={account.id} name={account.name} />
                   <span class="account-id"><b>{account.name}</b><small>{kindLabel[account.kind]}</small></span>
                   {#if account.id === selectedAccountId}<Icon name="check" class="check-icon" />{/if}
                 </button>
@@ -1402,8 +1388,6 @@
 
   .account-dialog { width: min(100%, 462px); max-height: min(88vh, 760px); overflow-y: auto; }
   .current-account { display: flex; align-items: center; gap: 11px; margin: 16px 0 6px; padding: 12px 13px; border: 1px solid #dddddd; border-radius: 9px; background: #f5f5f5; }
-  .account-avatar { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; color: var(--avatar-ink, #2c2e31); background: var(--avatar, #fdf1e5); border-radius: 50%; font-size: 12px; font-weight: 700; }
-  .account-avatar.large { width: 38px; height: 38px; font-size: 15px; }
   .account-id { display: grid; gap: 3px; min-width: 0; }
   .account-id b { overflow: hidden; color: #2c2e31; font-size: 13px; font-weight: 660; text-overflow: ellipsis; white-space: nowrap; }
   .account-id small { overflow: hidden; color: #83868d; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }

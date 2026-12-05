@@ -187,6 +187,70 @@ fn color_for(index: usize) -> &'static str {
 
 // 实例
 
+/// 读取账户皮肤地址
+#[tauri::command]
+pub async fn get_skin_url(id: String, state: State<'_, LauncherState>) -> Result<Option<String>, String> {
+    let account = {
+        let data = state
+            .data
+            .lock()
+            .map_err(|_| "启动器状态不可用".to_string())?;
+        data.accounts
+            .iter()
+            .find(|item| item.id == id)
+            .cloned()
+            .ok_or_else(|| "找不到这个账户".to_string())?
+    };
+
+    if account.kind == crate::model::AccountKind::Offline || account.uuid.len() < 32 {
+        return Ok(None);
+    }
+
+    let url = if account.kind == crate::model::AccountKind::ThirdParty {
+        let root = account
+            .provider
+            .as_deref()
+            .ok_or_else(|| "账户缺少认证服务器地址".to_string())?;
+        format!("{}/sessionserver/session/minecraft/profile/{}", root.trim_end_matches('/'), account.uuid)
+    } else {
+        format!("https://sessionserver.mojang.com/session/minecraft/profile/{}", account.uuid)
+    };
+
+    let client = crate::auth::http_client()?;
+    let response = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("读取皮肤资料失败：{e}"))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let body: serde_json::Value = response
+        .json()
+        .await
+        .map_err(|e| format!("皮肤资料无法解析：{e}"))?;
+    let encoded = body
+        .get("properties")
+        .and_then(|value| value.as_array())
+        .and_then(|list| {
+            list.iter().find(|item| {
+                item.get("name").and_then(|v| v.as_str()) == Some("textures")
+            })
+        })
+        .and_then(|item| item.get("value").and_then(|v| v.as_str()))
+        .ok_or_else(|| "账户没有皮肤信息".to_string())?;
+    let bytes = crate::auth::decode_base64(encoded)?;
+    let textures: serde_json::Value = serde_json::from_slice(&bytes)
+        .map_err(|e| format!("皮肤信息无法解析：{e}"))?;
+    let skin = textures
+        .get("textures")
+        .and_then(|value| value.get("SKIN"))
+        .and_then(|value| value.get("url"))
+        .and_then(|value| value.as_str())
+        .filter(|value| value.starts_with("https://textures.minecraft.net/texture/"));
+    Ok(skin.map(str::to_string))
+}
+
 #[tauri::command]
 pub fn discover_java(deep: bool) -> Vec<crate::java::JavaRuntime> {
     crate::java::discover(deep)

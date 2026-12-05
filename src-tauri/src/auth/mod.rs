@@ -33,3 +33,12 @@ pub fn network_error(context: &str, error: reqwest::Error) -> String {
         format!("{context}失败：{error}")
     }
 }
+
+
+/// 解码 Base64
+pub fn decode_base64(value: &str) -> Result<Vec<u8>, String> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD
+        .decode(value)
+        .map_err(|e| format!("皮肤信息解码失败：{e}"))
+}
