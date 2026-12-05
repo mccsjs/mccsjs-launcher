@@ -120,6 +120,7 @@
   let javaPath = $state('');
   let javaDefaults = $state<Record<string, string>>({});
   let accountOpen = $state(false);
+  let accountPage = $state<'switch' | 'add'>('switch');
   let deleteTarget = $state<Instance | null>(null);
   let newName = $state('');
   let newVersion = $state('1.21.4');
@@ -432,7 +433,13 @@
 
   function openAccounts() {
     authError = '';
+    accountPage = 'switch';
     accountOpen = true;
+  }
+
+  function openAddAccount() {
+    authError = '';
+    accountPage = 'add';
   }
 
   function openLibrary() {
@@ -484,6 +491,7 @@
 
   function closeAccounts() {
     accountOpen = false;
+    accountPage = 'switch';
     cancelMicrosoft();
     authError = '';
   }
@@ -578,6 +586,7 @@
       if (result.state === 'done' && result.snapshot) {
         applySnapshot(result.snapshot);
         cancelMicrosoft();
+        accountPage = 'switch';
         showNotice('微软账户已登录');
         return;
       }
@@ -617,6 +626,7 @@
     authError = '';
     try {
       applySnapshot(await invoke<AppSnapshot>('login_offline', { name: offlineName }));
+      accountPage = 'switch';
       offlineName = '';
       showNotice('离线档案已创建');
     } catch (error) {
@@ -639,6 +649,7 @@
         })
       );
       tpPassword = '';
+      accountPage = 'switch';
       showNotice('第三方账户已登录');
     } catch (error) {
       authError = String(error);
@@ -991,8 +1002,9 @@
       <div class="create-dialog account-dialog" role="dialog" aria-modal="true" aria-labelledby="account-title" tabindex="-1">
         <button class="dialog-close" aria-label="关闭" onclick={closeAccounts}>×</button>
         <p class="eyebrow">账户</p>
-        <h2 id="account-title">身份与登录</h2>
+        <h2 id="account-title">{accountPage === 'switch' ? '切换账户' : '添加账户'}</h2>
 
+        {#if accountPage === 'switch'}
         {#if currentAccount}
           <div class="current-account">
             <span class="account-avatar large" style={`--avatar:${accountTint(currentAccount)};--avatar-ink:${accountInk(currentAccount)}`}>{accountInitial(currentAccount)}</span>
@@ -1009,8 +1021,7 @@
           <p class="dialog-copy">还没有登录，选一种方式添加身份，之后主页左下角会显示当前账户</p>
         {/if}
 
-        {#if accounts.length > 1}
-          <div class="account-list" role="list">
+        <div class="account-list" role="list">
             {#each accounts as account (account.id)}
               <div class="account-row" role="listitem">
                 <button class:chosen={account.id === selectedAccountId} class="account-option" onclick={() => chooseAccount(account.id)}>
@@ -1021,9 +1032,13 @@
                 <button class="account-remove" aria-label={`移除 ${account.name}`} onclick={() => removeAccount(account)}>×</button>
               </div>
             {/each}
-          </div>
-        {/if}
+        </div>
 
+        <div class="account-foot">
+          <button class="dialog-submit wide" onclick={openAddAccount}>添加账号 <span>→</span></button>
+        </div>
+        {:else}
+        <button class="link-button account-back" onclick={() => { authError = ''; accountPage = 'switch'; }}>← 返回账户列表</button>
         <div class="auth-tabs" role="tablist" aria-label="登录方式">
           <button role="tab" aria-selected={authTab === 'microsoft'} class:active={authTab === 'microsoft'} onclick={() => setTab('microsoft')}>微软正版</button>
           <button role="tab" aria-selected={authTab === 'offline'} class:active={authTab === 'offline'} onclick={() => setTab('offline')}>离线档案</button>
@@ -1091,6 +1106,7 @@
         {/if}
 
         {#if authError}<p class="auth-error" role="alert">{authError}</p>{/if}
+        {/if}
       </div>
     </div>
   {/if}
@@ -1313,6 +1329,8 @@
   .java-row button { height: 25px; padding: 0 9px; color: #4d6e58; border: 1px solid #b8cdbb; border-radius: 5px; background: #fff; font-size: 10px; cursor: pointer; }
   .java-row button.active { color: #fff; border-color: #527b63; background: #527b63; }
   .java-path { margin: 4px 0 9px; overflow: hidden; color: #a3aea6; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .account-foot { margin-top: 14px; }
+  .account-back { margin-bottom: 10px; }
   .source-settings { margin-top: 22px; padding-top: 18px; border-top: 1px solid #eef1ed; }
   .source-settings h3 { margin: 0; color: #39483e; font-size: 14px; }
   .source-settings > p { margin: 6px 0 14px; color: #9aa49d; font-size: 11px; }
