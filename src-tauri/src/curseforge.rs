@@ -262,7 +262,7 @@ async fn save_file(directory: &std::path::Path, file: &ModFile) -> Result<String
         .clone()
         .ok_or_else(|| "这个文件不允许通过 API 下载".to_string())?;
     download_file(DownloadTask {
-        urls: vec![url],
+        urls: download_source::cf_file(&url),
         path: directory.join(&file.file_name),
         sha1: sha1_of(file),
         size: Some(file.file_length),

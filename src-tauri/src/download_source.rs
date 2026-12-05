@@ -12,6 +12,19 @@ const RETRIES: [Duration; 3] = [
 
 const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
 const MCIM: &str = "https://mod.mcimirror.top";
+const ALIYUN: &str = "https://maven.aliyun.com/repository/public";
+const CERNET: &str = "https://mirrors.cernet.edu.cn/maven";
+/// 修正退役域名
+pub fn canonical(url: &str) -> String {
+    if let Some(path) = url.strip_prefix("https://cdn-alt.modrinth.com/") {
+        return format!("https://cdn.modrinth.com/{path}");
+    }
+    if let Some(path) = url.strip_prefix("https://bmclapi.bangbang93.com/") {
+        return format!("{BMCLAPI}/{path}");
+    }
+    url.to_string()
+}
+
 fn replace_prefix(url: &str, official: &str, mirror: &str) -> Option<String> {
     url.strip_prefix(official)
         .map(|tail| format!("{mirror}{tail}"))
@@ -47,6 +60,7 @@ fn mirror_for(url: &str, mode: &str, category: &str) -> Option<String> {
     }
     match category {
         "metadata" => replace_prefix(url, "https://piston-meta.mojang.com", BMCLAPI)
+            .or_else(|| replace_prefix(url, "https://launchermeta.mojang.com", BMCLAPI))
             .or_else(|| replace_prefix(url, "https://piston-data.mojang.com", BMCLAPI))
             .or_else(|| replace_prefix(url, "https://launcher.mojang.com", BMCLAPI)),
         "files" => {
@@ -64,6 +78,30 @@ fn mirror_for(url: &str, mode: &str, category: &str) -> Option<String> {
             }
             if let Some(path) = url.strip_prefix("https://resources.download.minecraft.net/") {
                 return Some(format!("{BMCLAPI}/assets/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://repo.maven.apache.org/maven2/") {
+                return Some(format!("{ALIYUN}/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://repo1.maven.org/maven2/") {
+                return Some(format!("{ALIYUN}/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://repo.maven.apache.org/maven2/") {
+                return Some(format!("{CERNET}/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://maven.fabricmc.net/") {
+                return Some(format!("{BMCLAPI}/maven/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://maven.minecraftforge.net/") {
+                return Some(format!("{BMCLAPI}/maven/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://maven.neoforged.net/releases/") {
+                return Some(format!("{BMCLAPI}/maven/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://meta.fabricmc.net/") {
+                return Some(format!("{BMCLAPI}/fabric-meta/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://files.minecraftforge.net/maven/") {
+                return Some(format!("{BMCLAPI}/maven/{path}"));
             }
             None
         }
@@ -85,14 +123,24 @@ fn mirror_for(url: &str, mode: &str, category: &str) -> Option<String> {
             "https://api.curseforge.com/v1/",
             &format!("{MCIM}/curseforge/v1/"),
         ),
+        "cf_file" => {
+            if let Some(path) = url.strip_prefix("https://edge.forgecdn.net/") {
+                return Some(format!("https://mediafilez.forgecdn.net/{path}"));
+            }
+            if let Some(path) = url.strip_prefix("https://media.forgecdn.net/") {
+                return Some(format!("https://edge.forgecdn.net/{path}"));
+            }
+            replace_prefix(url, "https://mediafilez.forgecdn.net/", "https://edge.forgecdn.net/")
+        }
         _ => None,
     }
 }
 
 /// 生成候选地址
 pub fn candidates(url: &str, mode: &str, category: &str) -> Vec<String> {
-    let Some(mirror) = mirror_for(url, mode, category) else {
-        return vec![url.to_string()];
+    let url = canonical(url);
+    let Some(mirror) = mirror_for(&url, mode, category) else {
+        return vec![url];
     };
     let mut list = if mirror_first(mode) {
         vec![mirror, url.to_string()]
@@ -117,6 +165,11 @@ pub fn modrinth(url: &str, sources: &DownloadSources) -> Vec<String> {
 
 pub fn curseforge(url: &str, sources: &DownloadSources) -> Vec<String> {
     candidates(url, &sources.curseforge, "curseforge")
+}
+
+/// CurseForge 文件备用域名
+pub fn cf_file(url: &str) -> Vec<String> {
+    candidates(url, "mirror_preferred", "cf_file")
 }
 
 fn is_mirror(url: &str) -> bool {
