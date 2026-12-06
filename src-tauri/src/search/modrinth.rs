@@ -209,8 +209,6 @@ struct Project {
     #[serde(default)]
     wiki_url: Option<String>,
     #[serde(default)]
-    discord_url: Option<String>,
-    #[serde(default)]
     published: Option<String>,
     #[serde(default)]
     updated: Option<String>,
@@ -284,7 +282,6 @@ pub async fn project_details(state: &AppState, project_id: &str) -> Result<Proje
         ("Report issues", &project.issues_url),
         ("View source", &project.source_url),
         ("Visit wiki", &project.wiki_url),
-        ("Join Discord", &project.discord_url),
     ] {
         if let Some(url) = url.as_ref().filter(|u| !u.is_empty()) {
             links.push(ProjectLink {
