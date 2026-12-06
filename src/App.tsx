@@ -141,7 +141,7 @@ function App() {
           <TitleBar />
           <div className="grid flex-1 place-items-center pt-9">
             <img
-              src="/logo.png"
+              src="/icon.png"
               alt=""
               draggable={false}
               className="size-12 animate-pulse object-contain opacity-60"
