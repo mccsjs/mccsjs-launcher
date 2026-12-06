@@ -30,7 +30,6 @@ export interface LauncherSettings {
   show_suggestions: boolean;
   pack_content_updates: boolean;
   minimize_on_launch: boolean;
-  auto_update_checks: boolean;
   wrapper_command: string;
   pre_launch_command: string;
   post_exit_command: string;
@@ -811,14 +810,7 @@ export interface InstallSource {
   update_hint: string;
 }
 
-export type AppUpdatePhase = "idle" | "available" | "downloading" | "ready";
 
-export interface AppUpdateStatus {
-  phase: AppUpdatePhase;
-  info: UpdateInfo | null;
-  dismissed: boolean;
-  last_checked_at: number | null;
-}
 
 export interface AboutLinks {
   repository: string;

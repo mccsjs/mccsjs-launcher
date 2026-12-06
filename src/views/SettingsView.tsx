@@ -3,7 +3,6 @@ import { motion } from "motion/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "sonner";
 import {
-  ArrowUpCircle,
   Bug,
   Check,
   CircleCheck,
@@ -13,7 +12,6 @@ import {
   Loader2,
   Plus,
   Radio,
-  RefreshCw,
   RotateCcw,
   ScrollText,
   Sparkles,
@@ -45,7 +43,6 @@ import type {
   ServerConsoleLayout,
   ServerShutdown,
   SystemStats,
-  UpdateInfo,
 } from "../lib/types";
 import { StoragePanel } from "../components/storage/StoragePanel";
 import { useStore } from "../store";
@@ -204,9 +201,6 @@ export function SettingsView() {
   const logConfig = useStore((s) => s.logConfig);
   const setLogLevel = useStore((s) => s.setLogLevel);
   const setView = useStore((s) => s.setView);
-  const appUpdateStatus = useStore((s) => s.appUpdateStatus);
-  const downloadAppUpdate = useStore((s) => s.downloadAppUpdate);
-  const installAppUpdate = useStore((s) => s.installAppUpdate);
   const bannerAccent = useStore((s) =>
     s.selectedInstanceId ? (s.media[s.selectedInstanceId]?.accent ?? null) : null,
   );
@@ -222,9 +216,6 @@ export function SettingsView() {
   const [preview, setPreview] = useState<LaunchPreview | null>(null);
   const [tab, setTab] = useState(TABS[0].id);
   const [links, setLinks] = useState<AboutLinks | null>(null);
-  const [update, setUpdate] = useState<UpdateInfo | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [checkFailed, setCheckFailed] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const firstRun = useRef(true);
 
@@ -316,46 +307,8 @@ export function SettingsView() {
     }
   };
 
-  const checkUpdates = async () => {
-    setChecking(true);
-    setCheckFailed(false);
-    try {
-      setUpdate(await api.checkForUpdates());
-    } catch {
-      setCheckFailed(true);
-    } finally {
-      setChecking(false);
-    }
-  };
 
-  const applyUpdate = async () => {
-    const info = appUpdateStatus?.info ?? update;
-    if (!info?.update_available || !info.latest) return;
-    if (appUpdateStatus?.phase === "downloading") return;
-    if (appUpdateStatus?.phase === "ready") {
-      try {
-        await installAppUpdate();
-      } catch (error) {
-        toast.error("Basalt 无法重启以完成更新", {
-          description: String(error),
-        });
-      }
-      return;
-    }
-    if (info.install_source.policy !== "self_managed") {
-      if (info.notes_url) await openUrl(info.notes_url);
-      return;
-    }
-    try {
-      await downloadAppUpdate();
-    } catch (error) {
-      toast.error("更新下载失败", { description: String(error) });
-    }
-  };
 
-  const visibleUpdate = appUpdateStatus?.info ?? update;
-  const updateDownloading = appUpdateStatus?.phase === "downloading";
-  const updateReady = appUpdateStatus?.phase === "ready";
 
   const setEnvVar = (index: number, next: EnvVar) =>
     setDraft({
@@ -470,66 +423,7 @@ export function SettingsView() {
             </div>
 
             <div className="flex shrink-0 flex-col items-start gap-3">
-              {visibleUpdate?.update_available && visibleUpdate.latest ? (
-                <div className="flex max-w-80 flex-col items-start gap-1.5">
-                  <button
-                    onClick={() => void applyUpdate()}
-                    disabled={updateDownloading}
-                    className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold text-black shadow-lg shadow-(color:--accent-glow) transition-all active:scale-[0.98] disabled:cursor-wait disabled:opacity-70 [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))]"
-                  >
-                    {updateDownloading ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <ArrowUpCircle className="size-4" />
-                    )}
-                    {updateDownloading
-                      ? "正在下载中心下载"
-                      : updateReady
-                        ? "重启并更新"
-                        : visibleUpdate.install_source.policy === "self_managed"
-                          ? `Download ${visibleUpdate.latest}`
-                          : `View ${visibleUpdate.latest}`}
-                  </button>
-                  <span className="text-[11px] leading-relaxed text-content-faint">
-                    {updateReady
-                      ? "签名更新已验证，可以安装。"
-                      : visibleUpdate.install_source.update_hint}
-                  </span>
-                </div>
-              ) : (
-                <div className="inline-flex items-center gap-1.5 text-xs text-content-faint">
-                  {checking ? (
-                    <>
-                      <RefreshCw className="size-3.5 animate-spin" />
-                      正在检查更新
-                    </>
-                  ) : checkFailed ? (
-                    <span className="text-warn">无法连接 GitHub</span>
-                  ) : visibleUpdate ? (
-                    <>
-                      <CircleCheck className="size-3.5 text-ok" />
-                      {visibleUpdate.latest
-                        ? "你已是最新版本"
-                        : "尚未发布版本"}
-                    </>
-                  ) : (
-                    "检查是否有新版本"
-                  )}
-                </div>
-              )}
-
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => void checkUpdates()}
-                  disabled={checking}
-                  className={cn(
-                    "inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface-2 px-3.5 text-xs font-medium text-content transition-colors hover:bg-surface-3",
-                    checking && "cursor-not-allowed opacity-50",
-                  )}
-                >
-                  <RefreshCw className={cn("size-3.5", checking && "animate-spin")} />
-                  检查更新
-                </button>
 
                 <div className="flex h-9 items-center overflow-hidden rounded-lg border border-border bg-surface-2">
                   <button
@@ -556,24 +450,6 @@ export function SettingsView() {
         </section>
 
           <div className="grid items-start gap-x-6 lg:grid-cols-2">
-          <div>
-          <Section
-            title="更新"
-            description="选择 Basalt 查找新版启动器的方式。"
-          >
-            <Row
-              label="自动检查更新"
-              hint="在后台定期检查。你仍可通过上方手动检查。"
-            >
-              <Toggle
-                label="自动检查更新"
-                checked={draft.auto_update_checks}
-                onChange={(auto_update_checks) => set({ auto_update_checks })}
-              />
-            </Row>
-          </Section>
-          </div>
-
           <div>
           <Section
             title="迁移"

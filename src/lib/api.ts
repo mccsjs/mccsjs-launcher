@@ -4,7 +4,6 @@ import { log } from "./log";
 import type {
   AboutLinks,
   AccountView,
-  AppUpdateStatus,
   BannerEntry,
   Appearance,
   AppInfo,
@@ -78,7 +77,6 @@ import type {
   DataRoot,
   LocationCandidate,
   Task,
-  UpdateInfo,
   VersionEntry,
   VersionMedia,
   WorldImportInspection,
@@ -487,12 +485,6 @@ export const api = {
   setLogLevel: (level: string) => call<LogConfig>("set_log_level", { level }),
   resetLauncher: (deep: boolean) => call<void>("reset_launcher", { deep }),
   testNetwork: (url?: string) => call<NetworkProbe>("test_network", { url: url ?? null }),
-  checkForUpdates: () => call<UpdateInfo>("check_for_updates"),
-  getAppUpdateStatus: () => call<AppUpdateStatus>("get_app_update_status"),
-  dismissAppUpdate: (version: string) =>
-    call<AppUpdateStatus>("dismiss_app_update", { version }),
-  downloadAppUpdate: () => call<AppUpdateStatus>("download_app_update"),
-  installAppUpdate: () => call<void>("install_app_update"),
   getAboutLinks: () => call<AboutLinks>("get_about_links"),
   scanStorage: (force = false) => call<StorageReport>("scan_storage", { force }),
   reclaimStorage: (targets: string[]) =>

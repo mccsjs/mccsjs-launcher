@@ -62,8 +62,6 @@ pub struct LauncherSettings {
     pub pack_content_updates: bool,
     #[serde(default)]
     pub minimize_on_launch: bool,
-    #[serde(default = "default_true")]
-    pub auto_update_checks: bool,
     #[serde(default)]
     pub wrapper_command: String,
     #[serde(default)]
@@ -173,7 +171,6 @@ impl Default for LauncherSettings {
             show_suggestions: true,
             pack_content_updates: false,
             minimize_on_launch: false,
-            auto_update_checks: true,
             wrapper_command: String::new(),
             pre_launch_command: String::new(),
             post_exit_command: String::new(),

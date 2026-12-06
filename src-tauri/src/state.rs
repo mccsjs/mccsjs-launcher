@@ -14,7 +14,6 @@ use crate::{
     paths::Paths,
     servers::runtime::Registry,
     tasks::Tasks,
-    update::UpdateCoordinator,
 };
 
 pub struct AppState {
@@ -28,7 +27,6 @@ pub struct AppState {
     pub patch_notes: Mutex<Option<PatchNotes>>,
     pub media_cache: Mutex<HashMap<String, Option<VersionMedia>>>,
     pub tasks: std::sync::Arc<Tasks>,
-    pub updates: Arc<UpdateCoordinator>,
 }
 
 impl AppState {
@@ -39,7 +37,6 @@ impl AppState {
             tracing::warn!("the operating system credential store is unavailable");
         }
         let tasks = std::sync::Arc::new(Tasks::new(db.clone()));
-        let updates = Arc::new(UpdateCoordinator::new(db.clone()));
         let network = NetworkManager::new();
         if let Ok(settings) = db.load_runtime_settings(&credentials) {
             if let Err(error) = network.reconfigure(&settings) {
@@ -57,7 +54,6 @@ impl AppState {
             patch_notes: Mutex::new(None),
             media_cache: Mutex::new(HashMap::new()),
             tasks,
-            updates,
         }
     }
 

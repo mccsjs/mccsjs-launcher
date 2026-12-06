@@ -51,16 +51,6 @@ jobs:
           REQUESTED_VERSION: ${{ inputs.version }}
         run: node .github/scripts/set-version.mjs "$REQUESTED_VERSION"
 
-      - name: Require updater signing key
-        if: inputs.upload_release
-        shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "Add TAURI_SIGNING_PRIVATE_KEY as a repository secret before publishing releases."
-            exit 1
-          fi
 
   build:
     name: Windows
@@ -104,14 +94,6 @@ jobs:
           BASALT_CURSEFORGE_API_KEY: ${{ secrets.BASALT_CURSEFORGE_API_KEY }}
         run: bun run tauri build --debug
 
-      - name: Build signed development bundles
-        if: inputs.build_type == 'dev' && inputs.upload_release
-        shell: bash
-        env:
-          BASALT_BUILD_CHANNEL: dev
-          BASALT_CURSEFORGE_API_KEY: ${{ secrets.BASALT_CURSEFORGE_API_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: bun run tauri build --debug --config src-tauri/tauri.updater.conf.json
 
       - name: Build release bundles
         if: inputs.build_type == 'release' && !inputs.upload_release
@@ -121,18 +103,7 @@ jobs:
           BASALT_CURSEFORGE_API_KEY: ${{ secrets.BASALT_CURSEFORGE_API_KEY }}
         run: bun run tauri build
 
-      - name: Build signed release bundles
-        if: inputs.build_type == 'release' && inputs.upload_release
-        shell: bash
-        env:
-          BASALT_BUILD_CHANNEL: release
-          BASALT_CURSEFORGE_API_KEY: ${{ secrets.BASALT_CURSEFORGE_API_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: bun run tauri build --config src-tauri/tauri.updater.conf.json
 
-      - name: Record updater platform
-        shell: bash
-        run: node .github/scripts/write-updater-platform.mjs "${{ inputs.build_type == 'dev' && 'debug' || 'release' }}" "windows-x86_64"
 
       - name: Upload bundles
         uses: actions/upload-artifact@v4
@@ -192,25 +163,20 @@ jobs:
         run: |
           if [ "$BUILD_TYPE" = "dev" ]; then
             tag="v${VERSION}-dev.${RUN_NUMBER}.${RUN_ATTEMPT}"
-            updater_version="${VERSION}-dev.${RUN_NUMBER}.${RUN_ATTEMPT}"
             title="Basalt ${VERSION} dev.${RUN_NUMBER}.${RUN_ATTEMPT}"
             channel_args=(--prerelease)
           else
             tag="v${VERSION}"
-            updater_version="${VERSION}"
             title="Basalt ${VERSION}"
             channel_args=(--latest)
           fi
 
           node .github/scripts/release-notes.mjs "$GITHUB_REPOSITORY" "$tag" > release-notes.md
 
-          node .github/scripts/create-update-manifest.mjs \
-            release-assets "$GITHUB_REPOSITORY" "$tag" "$updater_version" \
-            release-assets/latest.json
 
           mapfile -t files < <(
             find release-assets -type f \
-              \( -name '*.msi' -o -name '*.exe' -o -name '*.sig' -o -name 'latest.json' \)
+              \( -name '*.msi' -o -name '*.exe' \)
           )
           if [ "${#files[@]}" -eq 0 ]; then
             echo "No installable bundles were downloaded."

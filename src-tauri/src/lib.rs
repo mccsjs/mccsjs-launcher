@@ -59,7 +59,6 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             if matches!(&launch_request, Ok(cli::Request::Launch(_) | cli::Request::List)) {
                 if let Some(window) = app.get_webview_window("main") {
@@ -179,7 +178,6 @@ pub fn run() {
             if let Err(e) = servers::runtime::recover(app.handle(), &app.state::<AppState>()) {
                 tracing::warn!(error = %e, "could not recover running servers");
             }
-            update::start_monitor(app.handle().clone());
             servers::usage::start_monitor(app.handle().clone());
             tracing::info!("startup complete");
             match launch_request {
@@ -318,11 +316,6 @@ pub fn run() {
             commands::logging_commands::delete_instance_log,
             commands::app::test_network,
             commands::app::reset_launcher,
-            commands::app::check_for_updates,
-            commands::app::get_app_update_status,
-            commands::app::dismiss_app_update,
-            commands::app::download_app_update,
-            commands::app::install_app_update,
             commands::app::get_about_links,
             commands::app::inspect_paths,
             commands::app::open_folder,

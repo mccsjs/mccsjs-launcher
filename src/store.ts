@@ -16,7 +16,6 @@ import { isInstanceInstalled } from "./lib/loader";
 import { log } from "./lib/log";
 import type {
   AccountView,
-  AppUpdateStatus,
   ConsoleLine,
   ContentKind,
   ContentUpdate,
@@ -202,7 +201,6 @@ interface AppStore {
   interrupted: PendingOperation[];
   tasks: Record<string, Task>;
   taskOrder: string[];
-  appUpdateStatus: AppUpdateStatus | null;
   selectedInstanceId: string | null;
 
   setView: (view: View) => void;
@@ -329,9 +327,6 @@ interface AppStore {
   refreshUpdates: (instanceId: string, force?: boolean) => Promise<void>;
   clearFinishedTasks: () => Promise<void>;
   cancelTask: (taskId: string) => Promise<void>;
-  dismissAppUpdate: (version: string) => Promise<void>;
-  downloadAppUpdate: () => Promise<void>;
-  installAppUpdate: () => Promise<void>;
   beginOptimisticTask: (
     kind: Task["kind"],
     title: string,
@@ -535,7 +530,6 @@ export const useStore = create<AppStore>((set) => ({
   interrupted: [],
   tasks: {},
   taskOrder: [],
-  appUpdateStatus: null,
 
   setView: (view) => set({ view, viewStack: [] }),
 
@@ -715,19 +709,8 @@ export const useStore = create<AppStore>((set) => ({
     await api.cancelTask(taskId);
   },
 
-  dismissAppUpdate: async (version) => {
-    const appUpdateStatus = await api.dismissAppUpdate(version);
-    set({ appUpdateStatus });
-  },
 
-  downloadAppUpdate: async () => {
-    const appUpdateStatus = await api.downloadAppUpdate();
-    set({ appUpdateStatus });
-  },
 
-  installAppUpdate: async () => {
-    await api.installAppUpdate();
-  },
 
   beginOptimisticTask: (kind, title, context = {}) => {
     const id = `optimistic:${crypto.randomUUID()}`;
@@ -849,9 +832,7 @@ export const useStore = create<AppStore>((set) => ({
           set({ auth: { status: "error", message: p.message } });
         }
       }));
-      track(await listen<AppUpdateStatus>("app:update-status", (e) => {
-        set({ appUpdateStatus: e.payload });
-      }));
+
       track(await listen<OfflineLaunchPayload>("launch:offline", (e) => {
         const instance = useStore
           .getState()
@@ -1019,7 +1000,6 @@ export const useStore = create<AppStore>((set) => ({
         tasks,
         interrupted,
         recoveredRuns,
-        appUpdateStatus,
         servers,
         serverSoftware,
         runningServers,
@@ -1032,7 +1012,6 @@ export const useStore = create<AppStore>((set) => ({
         api.listTasks().catch(() => [] as Task[]),
         api.recoverInterrupted().catch(() => [] as PendingOperation[]),
         api.listRunning().catch(() => [] as RunningInfo[]),
-        api.getAppUpdateStatus().catch(() => null),
         api.listServers().catch(() => [] as Server[]),
         api.listServerSoftware().catch(() => [] as ServerSoftware[]),
         api.listRunningServers().catch(() => [] as ServerRunningInfo[]),
@@ -1110,8 +1089,7 @@ export const useStore = create<AppStore>((set) => ({
           running,
           logs,
           activeRunningId,
-          appUpdateStatus,
-        };
+          };
       });
 
       if (instances.some((i) => i.pack_project_id && !i.logo)) {
