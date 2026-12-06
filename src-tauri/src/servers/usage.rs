@@ -17,8 +17,11 @@ pub struct ServerUsage {
 
 pub fn start_monitor(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let mut system = System::new();
-        let cores = system.physical_core_count().unwrap_or(1).max(1) as f32;
+        let Ok(mut system) = System::new() else {
+            tracing::warn!("could not start server usage monitor");
+            return;
+        };
+        let cores = System::physical_core_count().unwrap_or(1).max(1) as f32;
         loop {
             let running = {
                 let state = app.state::<crate::state::AppState>();

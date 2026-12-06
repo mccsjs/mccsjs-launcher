@@ -113,10 +113,10 @@ impl ExpectedHash {
 
     fn actual(&self, bytes: &[u8]) -> String {
         match self {
-            Self::Sha256(_) => format!("{:x}", Sha256::digest(bytes)),
-            Self::Sha512(_) => format!("{:x}", Sha512::digest(bytes)),
+            Self::Sha256(_) => hex::encode(Sha256::digest(bytes)),
+            Self::Sha512(_) => hex::encode(Sha512::digest(bytes)),
             Self::Sha1(_) => crate::download::sha1_hex(bytes),
-            Self::Md5(_) => format!("{:x}", Md5::digest(bytes)),
+            Self::Md5(_) => hex::encode(Md5::digest(bytes)),
             Self::Murmur2(_) => crate::search::identify::curseforge_fingerprint(bytes).to_string(),
         }
     }
@@ -156,13 +156,27 @@ impl ExpectedHash {
             }
             Self::Sha256(_) => {
                 let mut hasher = Sha256::new();
-                std::io::copy(&mut file, &mut hasher)?;
-                format!("{:x}", hasher.finalize())
+                let mut buffer = [0_u8; 64 * 1024];
+                loop {
+                    let read = file.read(&mut buffer)?;
+                    if read == 0 {
+                        break;
+                    }
+                    hasher.update(&buffer[..read]);
+                }
+                hex::encode(hasher.finalize())
             }
             Self::Sha512(_) => {
                 let mut hasher = Sha512::new();
-                std::io::copy(&mut file, &mut hasher)?;
-                format!("{:x}", hasher.finalize())
+                let mut buffer = [0_u8; 64 * 1024];
+                loop {
+                    let read = file.read(&mut buffer)?;
+                    if read == 0 {
+                        break;
+                    }
+                    hasher.update(&buffer[..read]);
+                }
+                hex::encode(hasher.finalize())
             }
             Self::Sha1(_) => {
                 let mut hasher = sha1_smol::Sha1::new();
@@ -178,8 +192,15 @@ impl ExpectedHash {
             }
             Self::Md5(_) => {
                 let mut hasher = Md5::new();
-                std::io::copy(&mut file, &mut hasher)?;
-                format!("{:x}", hasher.finalize())
+                let mut buffer = [0_u8; 64 * 1024];
+                loop {
+                    let read = file.read(&mut buffer)?;
+                    if read == 0 {
+                        break;
+                    }
+                    hasher.update(&buffer[..read]);
+                }
+                hex::encode(hasher.finalize())
             }
         };
         self.verify_actual(actual, &path.display().to_string())
@@ -415,7 +436,7 @@ pub(crate) fn extract_overrides(
             let mut entry = zip
                 .by_index(i)
                 .map_err(|e| Error::other(format!("reading modpack entry: {e}")))?;
-            let name = entry.name().to_string();
+            let name = entry.name()?.to_string();
             let Some(rest) = name.strip_prefix(prefix) else {
                 continue;
             };

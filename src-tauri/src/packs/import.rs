@@ -114,7 +114,7 @@ fn read_archive(files: &FileManager, path: &Path) -> Result<Archive> {
         let Ok(entry) = zip.by_index_raw(index) else {
             continue;
         };
-        let name = entry.name();
+        let name = entry.name()?;
         if name.ends_with('/') {
             continue;
         }

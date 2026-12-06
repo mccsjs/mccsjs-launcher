@@ -175,7 +175,7 @@ fn inspect_archive_handle(archive: &mut zip::ZipArchive<std::fs::File>) -> Resul
         let entry = archive
             .by_index(index)
             .map_err(|error| Error::other(format!("reading ZIP entry: {error}")))?;
-        let path = sanitize_archive_path(entry.name())?;
+        let path = sanitize_archive_path(&entry.name()?)?;
         let key = path.to_string_lossy().to_lowercase();
         if !seen.insert(key) {
             return Err(Error::other(format!(

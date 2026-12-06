@@ -347,7 +347,7 @@ fn archive_overrides(archive_path: &Path) -> Result<Vec<ManagedFile>> {
             let mut entry = archive
                 .by_index(index)
                 .map_err(|error| Error::other(format!("reading modpack entry: {error}")))?;
-            let name = entry.name().to_string();
+            let name = entry.name()?.to_string();
             let Some(relative) = name.strip_prefix(prefix) else {
                 continue;
             };

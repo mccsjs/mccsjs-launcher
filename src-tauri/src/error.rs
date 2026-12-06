@@ -28,6 +28,9 @@ pub enum Error {
     #[error("tauri error: {0}")]
     Tauri(#[from] tauri::Error),
 
+    #[error("zip error: {0}")]
+    Zip(#[from] zip::result::ZipError),
+
     #[error("cancelled")]
     Cancelled,
 

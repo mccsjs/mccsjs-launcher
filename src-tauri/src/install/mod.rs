@@ -133,7 +133,7 @@ fn extract_natives(
             let mut entry = archive
                 .by_index(i)
                 .map_err(|e| Error::other(format!("reading native entry: {e}")))?;
-            let name = entry.name().to_string();
+            let name = entry.name()?.to_string();
             if entry.is_dir() || name.starts_with("META-INF/") {
                 continue;
             }

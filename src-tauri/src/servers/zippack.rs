@@ -42,7 +42,7 @@ pub fn unpack(files: &FileManager, archive: &Path, dir: &Path) -> Result<()> {
         .filter_map(|index| {
             zip.by_index(index)
                 .ok()
-                .map(|entry| entry.name().to_string())
+                .and_then(|entry| entry.name().ok().map(|name| name.to_string()))
         })
         .collect::<Vec<_>>();
     let strip = root_prefix(&names);
@@ -51,7 +51,7 @@ pub fn unpack(files: &FileManager, archive: &Path, dir: &Path) -> Result<()> {
         let mut entry = zip
             .by_index(index)
             .map_err(|error| Error::other(format!("reading the server pack: {error}")))?;
-        let name = entry.name().to_string();
+        let name = entry.name()?.to_string();
         let relative = match &strip {
             Some(prefix) => match name.strip_prefix(&format!("{prefix}/")) {
                 Some(rest) => rest.to_string(),

@@ -45,7 +45,7 @@ impl Db {
                 running_id: row.get(0)?,
                 instance_id: row.get(1)?,
                 pid: row.get(2)?,
-                process_started_at: row.get(3)?,
+                process_started_at: row.get::<_, i64>(3)? as u64,
                 started_at: row.get(4)?,
                 checkpointed_at: row.get(5)?,
             })

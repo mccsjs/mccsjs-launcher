@@ -23,52 +23,53 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 
-tauri = { version = "2", features = ["protocol-asset", "image-png"] }
-tauri-plugin-opener = "2"
-tauri-plugin-dialog = "2.7.1"
+tauri = { version = "2.13.0", features = ["protocol-asset", "image-png"] }
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-dialog = "2.9.0"
 tauri-plugin-single-window = "1.2.0"
-tauri-plugin-updater = "2"
+tauri-plugin-updater = "2.14.1"
 
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "fs", "io-util", "sync", "time"] }
-tokio-util = { version = "0.7.19", features = ["rt"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "form", "query", "stream", "multipart", "socks"] }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
-futures = "0.3"
-cap-std = "4.0.2"
-bytes = "1"
-httpdate = "1"
-cesu8 = "1"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "process", "fs", "io-util", "sync", "time"] }
+tokio-util = { version = "0.7.20", features = ["rt"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "json", "form", "query", "stream", "multipart", "socks"] }
+rustls = { version = "0.23.48", default-features = false, features = ["ring"] }
+futures = "0.3.34"
+cap-std = "4.0.3"
+bytes = "1.12.0"
+httpdate = "1.0.3"
+cesu8 = "1.1.0"
 
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-toml = "0.8"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+toml = "1.2.3"
 
-rusqlite = { version = "0.32", features = ["bundled"] }
-chrono = { version = "0.4", features = ["serde"] }
-uuid = { version = "1", features = ["v3", "v4", "serde"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+chrono = { version = "0.4.45", features = ["serde"] }
+uuid = { version = "1.29.3", features = ["v3", "v4", "serde"] }
 
-zip = { version = "2", default-features = false, features = ["flate2", "deflate-flate2"] }
-flate2 = "1"
-zstd = "0.13"
-tar = "0.4"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
-base64 = "0.22"
-sha1_smol = "1"
-sha2 = "0.10"
-md-5 = "0.10"
-semver = "1"
+zip = { version = "9.9.0", default-features = false, features = ["deflate", "zstd"] }
+flate2 = "1.1.11"
+zstd = "0.14.5"
+tar = "0.4.46"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+base64 = "0.22.1"
+hex = "0.4.3"
+sha1_smol = "1.0.1"
+sha2 = "0.11.3"
+md-5 = "0.11.0"
+semver = "1.0.28"
 
-thiserror = "2"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tracing-appender = "0.2"
-keyring = "4.1.6"
+thiserror = "2.0.21"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tracing-appender = "0.2.5"
+keyring = "4.2.0"
 
-sysinfo = { version = "0.33.1", default-features = false, features = ["system", "disk"] }
-tauri-plugin-clipboard-manager = "2.3.2"
-clap = { version = "4.6.6", features = ["derive"] }
-yaml-rust2 = "0.11.0"
-toml_edit = { version = "0.25.13", features = ["parse"] }
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk"] }
+tauri-plugin-clipboard-manager = "2.5.0"
+clap = { version = "4.6.10", features = ["derive"] }
+yaml-rust2 = "0.13.2"
+toml_edit = { version = "0.25.21", features = ["parse"] }
 
 [profile.release]
 strip = "symbols"

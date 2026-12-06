@@ -36,9 +36,8 @@ pub fn lan_address() -> Option<String> {
 }
 
 pub fn disk_for(path: &std::path::Path) -> Option<DiskInfo> {
-    let disks = Disks::new_with_refreshed_list();
+    let disks = Disks::new_with_refreshed_list().ok()?;
     let disk = disks
-        .list()
         .iter()
         .filter(|disk| path.starts_with(disk.mount_point()))
         .max_by_key(|disk| disk.mount_point().as_os_str().len())?;
@@ -60,7 +59,18 @@ fn free_space_for(paths: &Paths) -> (Option<u64>, Option<u64>) {
 
 #[tracing::instrument(skip_all)]
 pub fn collect(paths: &Paths) -> SystemStats {
-    let mut system = System::new();
+    let Ok(mut system) = System::new() else {
+        return SystemStats {
+            os: std::env::consts::OS.to_string(),
+            kernel: None,
+            cpu: "Unknown CPU".to_string(),
+            cores: 1,
+            total_memory_mb: 0,
+            available_memory_mb: 0,
+            data_dir_free_mb: None,
+            data_dir_total_mb: None,
+        };
+    };
     system.refresh_memory();
     system.refresh_cpu_all();
 
@@ -72,8 +82,8 @@ pub fn collect(paths: &Paths) -> SystemStats {
         .unwrap_or_else(|| "Unknown CPU".to_string());
 
     let os = match (System::name(), System::os_version()) {
-        (Some(name), Some(version)) => format!("{name} {version}"),
-        (Some(name), None) => name,
+        (Ok(name), Ok(version)) => format!("{name} {version}"),
+        (Ok(name), Err(_)) => name,
         _ => std::env::consts::OS.to_string(),
     };
 
@@ -81,11 +91,9 @@ pub fn collect(paths: &Paths) -> SystemStats {
 
     SystemStats {
         os,
-        kernel: System::kernel_version(),
+        kernel: System::kernel_version().ok(),
         cpu,
-        cores: system
-            .physical_core_count()
-            .unwrap_or_else(|| system.cpus().len()),
+        cores: System::physical_core_count().unwrap_or_else(|_| system.cpus().len()),
         total_memory_mb: system.total_memory() / MB,
         available_memory_mb: system.available_memory() / MB,
         data_dir_free_mb,
@@ -103,9 +111,16 @@ pub struct SystemUsage {
 
 #[tracing::instrument(skip_all)]
 pub fn usage(paths: &Paths) -> SystemUsage {
-    let mut system = System::new();
-    system.refresh_memory();
     let (data_dir_free_mb, data_dir_total_mb) = free_space_for(paths);
+    let Ok(mut system) = System::new() else {
+        return SystemUsage {
+            total_memory_mb: 0,
+            available_memory_mb: 0,
+            data_dir_free_mb,
+            data_dir_total_mb,
+        };
+    };
+    system.refresh_memory();
 
     SystemUsage {
         total_memory_mb: system.total_memory() / MB,

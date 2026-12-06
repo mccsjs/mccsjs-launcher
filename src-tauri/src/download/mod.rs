@@ -362,11 +362,10 @@ async fn verify_partial(files: &FileManager, path: &Path, spec: &DownloadSpec) -
             }
         }
         if let Some(expected) = expected_sha256 {
-            let actual = format!(
-                "{:x}",
+            let actual = hex::encode(
                 sha256
                     .expect("SHA-256 hasher exists when expected")
-                    .finalize()
+                    .finalize(),
             );
             if !actual.eq_ignore_ascii_case(&expected) {
                 return Err(Error::Checksum {

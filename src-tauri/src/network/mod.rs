@@ -32,6 +32,7 @@ pub struct NetworkManager {
 }
 
 pub fn build_client(settings: &crate::config::LauncherSettings) -> Result<reqwest::Client> {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let mut builder =
         reqwest::Client::builder()

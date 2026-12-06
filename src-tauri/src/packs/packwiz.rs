@@ -1105,8 +1105,8 @@ hash-format = "sha1"
 hash = "a9993e364706816aba3e25717850c26c9cd0d89d"
 "#;
         std::fs::write(root.join("mods/example.pw.toml"), metafile).unwrap();
-        let direct_hash = format!("{:x}", Sha256::digest(b"setting=true\n"));
-        let metafile_hash = format!("{:x}", Sha256::digest(metafile.as_bytes()));
+        let direct_hash = hex::encode(Sha256::digest(b"setting=true\n"));
+        let metafile_hash = hex::encode(Sha256::digest(metafile.as_bytes()));
         let index = format!(
             r#"hash-format = "sha256"
 
@@ -1128,7 +1128,7 @@ metafile = true
 "#
         );
         std::fs::write(root.join("metadata/index.toml"), &index).unwrap();
-        let index_hash = format!("{:x}", Sha256::digest(index.as_bytes()));
+        let index_hash = hex::encode(Sha256::digest(index.as_bytes()));
         let pack = format!(
             r#"name = "Local example"
 author = "Basalt"

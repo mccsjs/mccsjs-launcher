@@ -55,7 +55,9 @@ fn identity_matches(
 
 pub fn process_matches(pid: u32, process_started_at: u64, identity: &Identity) -> bool {
     let pid = Pid::from_u32(pid);
-    let mut system = System::new();
+    let Ok(mut system) = System::new() else {
+        return false;
+    };
     refresh_process(&mut system, pid);
     system.process(pid).is_some_and(|process| {
         identity_matches(process.start_time(), process, process_started_at, identity)
@@ -64,7 +66,7 @@ pub fn process_matches(pid: u32, process_started_at: u64, identity: &Identity) -
 
 pub fn process_start(pid: u32) -> Option<u64> {
     let pid = Pid::from_u32(pid);
-    let mut system = System::new();
+    let mut system = System::new().ok()?;
     refresh_process(&mut system, pid);
     system.process(pid).map(sysinfo::Process::start_time)
 }
@@ -93,7 +95,7 @@ fn looks_like_server_java(command: &[std::ffi::OsString]) -> bool {
 }
 
 pub fn descendant_server_java(root: u32) -> Option<u32> {
-    let mut system = System::new();
+    let mut system = System::new().ok()?;
     system.refresh_processes_specifics(
         ProcessesToUpdate::All,
         true,
@@ -138,7 +140,9 @@ fn descends_from(system: &System, mut pid: Pid, root: Pid) -> bool {
 
 pub fn kill_tree(root: u32) -> bool {
     let root = Pid::from_u32(root);
-    let mut system = System::new();
+    let Ok(mut system) = System::new() else {
+        return false;
+    };
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     let descendants = system
         .processes()
@@ -156,7 +160,7 @@ pub fn kill_tree(root: u32) -> bool {
 
 pub fn spawned_process_start(pid: u32, identity: &Identity) -> Option<u64> {
     let pid = Pid::from_u32(pid);
-    let mut system = System::new();
+    let mut system = System::new().ok()?;
     refresh_process(&mut system, pid);
     let process = system.process(pid)?;
     is_the_same_process(process, identity).then(|| process.start_time())
@@ -164,7 +168,9 @@ pub fn spawned_process_start(pid: u32, identity: &Identity) -> Option<u64> {
 
 pub fn kill_recovered_process(pid: u32, process_started_at: u64, identity: &Identity) -> bool {
     let pid = Pid::from_u32(pid);
-    let mut system = System::new();
+    let Ok(mut system) = System::new() else {
+        return false;
+    };
     refresh_process(&mut system, pid);
     system.process(pid).is_some_and(|process| {
         process.start_time() == process_started_at

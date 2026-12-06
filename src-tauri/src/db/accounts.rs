@@ -103,7 +103,9 @@ impl Db {
                 [],
             )?;
         }
-        let remaining = tx.query_row("SELECT count(*) FROM accounts", [], |row| row.get(0))?;
+        let remaining = tx.query_row("SELECT count(*) FROM accounts", [], |row| {
+            row.get::<_, i64>(0)
+        })? as usize;
         tx.commit()?;
         Ok(remaining)
     }
@@ -173,9 +175,9 @@ mod tests {
                     "SELECT count(*) FROM pragma_table_info('accounts')
                  WHERE name IN ('mc_access_token', 'refresh_token')",
                     [],
-                    |row| row.get(0),
+                    |row| row.get::<_, i64>(0),
                 )
-                .unwrap();
+                .unwrap() as usize;
         assert_eq!(secret_columns, 0);
         let loaded = db.load_active_account(&credentials).unwrap().unwrap();
         assert_eq!(loaded.refresh_token, "refresh-secret");

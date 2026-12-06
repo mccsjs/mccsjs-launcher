@@ -82,7 +82,7 @@ async fn content_valid(
         }
         if expected_sha512
             .as_deref()
-            .zip(sha512.map(|hasher| format!("{:x}", hasher.finalize())))
+            .zip(sha512.map(|hasher| hex::encode(hasher.finalize())))
             .is_some_and(|(expected, actual)| expected != actual)
         {
             return Ok(false);
