@@ -184,7 +184,7 @@ export function ModpackUpgradeModal({
       {choices.length > 1 && (
         <div className="flex shrink-0 items-center gap-3 border-b border-border-soft px-5 py-3">
           <span className="shrink-0 text-[11px] font-medium text-content-muted">
-            Upgrade to
+            升级到
           </span>
           <div className="w-64">
             <Select
@@ -202,7 +202,7 @@ export function ModpackUpgradeModal({
           {replanning && (
             <span className="inline-flex items-center gap-1.5 text-[11px] text-content-muted">
               <Loader2 className="size-3.5 animate-spin" />
-              Reading that version
+              正在读取该版本
             </span>
           )}
         </div>
@@ -228,12 +228,12 @@ export function ModpackUpgradeModal({
         {(loadingLog || changelog) && (
           <section>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-content-faint">
-              What the author changed
+              作者更改了什么
             </h3>
             {loadingLog ? (
               <div className="flex items-center gap-2 text-xs text-content-muted">
                 <Loader2 className="size-3.5 animate-spin" />
-                Reading the changelog
+                正在读取更新日志
               </div>
             ) : (
               <div className="max-h-56 overflow-y-auto rounded-xl border border-border-soft bg-surface-2/40 px-4 py-3">
@@ -246,7 +246,7 @@ export function ModpackUpgradeModal({
         {rows.length > 0 && (
           <section className="flex min-h-0 flex-col">
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-content-faint">
-              Files
+              文件
             </h3>
             <div className="flex flex-col gap-1">
               {rows.map((row) => {
@@ -307,7 +307,7 @@ export function ModpackUpgradeModal({
             disabled={busy}
             className="h-9 rounded-lg px-3.5 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
           >
-            Cancel
+            取消
           </button>
           <button
             type="button"

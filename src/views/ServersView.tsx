@@ -102,7 +102,7 @@ export function ServersView() {
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus className="size-4" />
-            Add server
+            添加服务器
           </Button>
         }
       />
@@ -121,7 +121,7 @@ export function ServersView() {
           action={
             <Button onClick={() => setCreating(true)}>
               <Plus className="size-4" />
-              Add your first server
+              添加你的第一个服务器
             </Button>
           }
         />
@@ -180,7 +180,7 @@ export function ServersView() {
                     ) : (
                       <>
                         <Play className="size-3.5" />
-                        Start
+                        启动
                       </>
                     )}
                   </button>

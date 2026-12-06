@@ -317,13 +317,13 @@ export function LogsView() {
                 : "border-border bg-surface-2 text-content-muted hover:text-content",
             )}
           >
-            Autoscroll
+            自动滚动
           </button>
         )}
 
         <ToolButton onClick={() => setSharing(true)} title="上传脱敏副本到 mclo.gs">
           <Share2 className="size-3.5" />
-          Share
+          分享
         </ToolButton>
 
         <ToolButton
@@ -343,12 +343,12 @@ export function LogsView() {
             {config && (
               <ToolButton onClick={() => openFolder(config.directory)} title={config.file}>
                 <FolderOpen className="size-3.5" />
-                Folder
+                文件夹
               </ToolButton>
             )}
             <ToolButton onClick={() => void clearLogs()} title="清空日志视图">
               <Trash2 className="size-3.5" />
-              Clear
+              清除
             </ToolButton>
           </>
         )}
@@ -372,7 +372,7 @@ export function LogsView() {
                 title="从此列表移除本次记录"
               >
                 <Trash2 className="size-3.5" />
-                Discard
+                放弃
               </ToolButton>
             )}
           </>
@@ -387,7 +387,7 @@ export function LogsView() {
               title="打开文件夹"
             >
               <FolderOpen className="size-3.5" />
-              Folder
+              文件夹
             </ToolButton>
             {confirmDelete ? (
               <button
@@ -398,12 +398,12 @@ export function LogsView() {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-danger transition-colors hover:bg-danger/20"
               >
                 <TriangleAlert className="size-3.5" />
-                Delete for good
+                永久删除
               </button>
             ) : (
               <ToolButton onClick={() => setConfirmDelete(true)} title="删除此日志文件">
                 <Trash2 className="size-3.5" />
-                Delete
+                删除
               </ToolButton>
             )}
           </>

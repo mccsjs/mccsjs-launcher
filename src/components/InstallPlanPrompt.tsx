@@ -38,7 +38,7 @@ function Row({ file, tone }: { file: PlannedFile; tone: "primary" | "dependency"
           <span className="truncate text-sm font-medium text-content">{file.title}</span>
           {tone === "dependency" && (
             <span className="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-content-faint">
-              dependency
+              依赖
             </span>
           )}
         </div>
@@ -114,7 +114,7 @@ export function InstallPlanPrompt({
               {deps.length > 0 && (
                 <>
                   <div className="mb-1 mt-3 text-[10px] font-semibold uppercase tracking-wider text-content-faint">
-                    Also installing
+                    同时安装
                   </div>
                   {deps.map((file) => (
                     <Row key={file.project_id} file={file} tone="dependency" />
@@ -126,7 +126,7 @@ export function InstallPlanPrompt({
                 <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2">
                   <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-warn">
                     <TriangleAlert className="size-3" />
-                    Replacing what is installed
+                    替换已安装的内容
                   </div>
                   {replacing.map((file) => (
                     <div key={file.project_id} className="py-0.5 text-xs text-warn">
@@ -142,7 +142,7 @@ export function InstallPlanPrompt({
                 <div className="mt-3 rounded-lg bg-surface-2/60 px-3 py-2">
                   <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-content-faint">
                     <Check className="size-3 text-ok" />
-                    Already installed
+                    已安装
                   </div>
                   <div className="text-xs text-content-muted">
                     {present.map((p) => p.title).join(", ")}
@@ -154,7 +154,7 @@ export function InstallPlanPrompt({
                 <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2">
                   <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-warn">
                     <TriangleAlert className="size-3" />
-                    Conflicts
+                    冲突
                   </div>
                   {conflicts.map((c) => (
                     <div key={c.project_id} className="text-xs text-warn">
@@ -168,7 +168,7 @@ export function InstallPlanPrompt({
                 <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2">
                   <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-warn">
                     <TriangleAlert className="size-3" />
-                    Could not resolve
+                    无法解析
                   </div>
                   {skipped.map((s) => (
                     <div key={s.project_id} className="py-0.5 text-xs text-warn">
@@ -214,7 +214,7 @@ export function InstallPlanPrompt({
                 disabled={busy}
                 className="rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content disabled:opacity-40"
               >
-                Cancel
+                取消
               </button>
               {deps.length > 0 && (
                 <button
@@ -222,7 +222,7 @@ export function InstallPlanPrompt({
                   disabled={busy}
                   className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm font-medium text-content transition-colors hover:bg-surface-3 disabled:opacity-40"
                 >
-                  Skip dependencies
+                  跳过依赖
                 </button>
               )}
               <button

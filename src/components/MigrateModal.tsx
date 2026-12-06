@@ -125,7 +125,7 @@ function CandidateRow({
         </span>
         {candidate.imported && (
           <span className="mt-0.5 block text-[11px] text-ok">
-            Already imported into Basalt
+            已导入 Basalt
           </span>
         )}
         {candidate.warnings.map((warning) => (
@@ -254,8 +254,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
             </div>
             <div className="text-sm font-medium text-content-muted">未找到其他启动器</div>
             <p className="max-w-sm text-xs text-content-faint">
-              ATLauncher, Prism Launcher and the Modrinth App are detected in their default
-              data folders. Nothing was found there.
+              会检测 ATLauncher、Prism Launcher 和 Modrinth App 的默认数据文件夹，但那里没有找到内容。
             </p>
           </div>
         )}

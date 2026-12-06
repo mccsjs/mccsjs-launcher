@@ -223,7 +223,7 @@ export function CreateInstanceModal({
 
           <div className="flex items-center gap-3 text-[10px] font-semibold uppercase tracking-wide text-content-faint">
             <span className="h-px flex-1 bg-border-soft" />
-            or use a URL
+            或使用网址
             <span className="h-px flex-1 bg-border-soft" />
           </div>
 
@@ -243,12 +243,12 @@ export function CreateInstanceModal({
                 disabled={!validPackwizUrl}
                 className="rounded-lg bg-(--accent) px-4 py-2.5 text-sm font-semibold text-black transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
               >
-                Continue
+                继续
               </button>
             </div>
             {packwizSource !== "" && !validPackwizUrl && (
               <p className="text-[11px] text-warn">
-                Paste the full address, starting with https://
+                粘贴完整地址，以 https:// 开头
               </p>
             )}
           </div>
@@ -285,7 +285,7 @@ export function CreateInstanceModal({
                       : "border-border bg-surface-2 text-content-muted hover:text-content",
                   )}
                 >
-                  Snapshots
+                  快照
                 </button>
               </div>
 
@@ -300,7 +300,7 @@ export function CreateInstanceModal({
                         : "text-content-faint hover:text-content-muted",
                     )}
                   >
-                    Vanilla
+                    原版
                   </button>
                   {LOADERS.map((l) => (
                     <button
@@ -324,7 +324,7 @@ export function CreateInstanceModal({
                   {loaderLoading ? (
                     <div className="flex items-center gap-2 py-1 text-xs text-content-muted">
                       <Loader2 className="size-3.5 animate-spin" />
-                      Loading loader versions
+                      正在加载加载器版本
                     </div>
                   ) : !selected ? (
                     <div className="py-1 text-xs text-content-faint">
@@ -350,7 +350,7 @@ export function CreateInstanceModal({
               {loading ? (
                 <div className="flex items-center justify-center gap-2 py-10 text-sm text-content-muted">
                   <Loader2 className="size-4 animate-spin" />
-                  Loading versions
+                  正在加载版本
                 </div>
               ) : (
                 filtered.slice(0, 300).map((v) => (
@@ -381,7 +381,7 @@ export function CreateInstanceModal({
                 onClick={onClose}
                 className="rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-content hover:bg-surface-3"
               >
-                Cancel
+                取消
               </button>
               <button
                 onClick={create}

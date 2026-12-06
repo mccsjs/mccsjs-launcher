@@ -68,7 +68,7 @@ export function UpdateNotifications() {
                 }}
                 className={secondaryButton}
               >
-                Dismiss
+                忽略
               </button>
               <button
                 onClick={() => {
@@ -112,7 +112,7 @@ export function UpdateNotifications() {
             </div>
             <div className="mt-3 flex items-center justify-end gap-2">
               <button onClick={() => toast.dismiss(READY_TOAST)} className={secondaryButton}>
-                Later
+                稍后
               </button>
               <button
                 onClick={() => {
@@ -124,7 +124,7 @@ export function UpdateNotifications() {
                 }}
                 className={primaryButton}
               >
-                Restart and update
+                重启并更新
               </button>
             </div>
           </div>

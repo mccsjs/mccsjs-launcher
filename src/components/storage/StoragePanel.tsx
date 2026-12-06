@@ -463,7 +463,7 @@ export function StoragePanel() {
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
         >
           <RefreshCw className={cn("size-3.5", scanning && "animate-spin")} />
-          Rescan
+          重新扫描
         </button>
       </div>
 
@@ -531,7 +531,7 @@ export function StoragePanel() {
                   )}
                 />
                 <span className="text-[13px] font-medium text-content-muted">
-                  Loader versions nothing is on
+                  没有任何加载器版本
                 </span>
                 <span className="flex-1" />
                 <span className="text-[13px] tabular-nums text-content-faint">

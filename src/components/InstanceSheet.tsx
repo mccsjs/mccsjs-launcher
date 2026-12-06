@@ -55,7 +55,7 @@ export function InstanceSheet({
                 className="h-1.5 w-12 rounded-full bg-border transition-colors hover:bg-content-faint"
               />
               <div className="mt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-content-faint">
-                Instances
+                实例
               </div>
             </div>
 

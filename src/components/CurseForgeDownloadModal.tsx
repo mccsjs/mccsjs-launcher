@@ -162,17 +162,17 @@ function Row({
           {waiting ? (
             <>
               <Loader2 className="size-3.5 animate-spin" />
-              Waiting
+              等待中
             </>
           ) : failed ? (
             <>
               <RotateCcw className="size-3.5" />
-              Try again
+              重试
             </>
           ) : (
             <>
               <Download className="size-3.5" />
-              Open CurseForge
+              打开 CurseForge
             </>
           )}
         </button>
@@ -325,7 +325,7 @@ function ManualDownloadDialog({
               : `已验证 ${readyCount}/${total}`}
           </span>
           <span className="text-[11px] text-content-faint">
-            Basalt watches Downloads and checks the name, size and checksum
+            Basalt 会监视下载文件夹并校验名称、大小和校验和
           </span>
         </div>
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3">
@@ -352,7 +352,7 @@ function ManualDownloadDialog({
         {resolving && (
           <div className="flex items-center gap-3 rounded-xl border border-border-soft bg-surface-2/60 px-3.5 py-3 text-xs text-content-muted">
             <Loader2 className="size-4 shrink-0 animate-spin text-(--accent)" />
-            Checking the pack for more restricted files
+            正在检查整合包中是否有限制更多的文件
           </div>
         )}
       </ModalBody>
@@ -367,7 +367,7 @@ function ManualDownloadDialog({
           disabled={resolving}
           className="h-9 rounded-lg px-3.5 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
         >
-          Cancel
+          取消
         </button>
       </ModalFooter>
     </Modal>

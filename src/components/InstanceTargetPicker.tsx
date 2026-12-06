@@ -58,12 +58,12 @@ function InstanceRow({
       </div>
       {installed ? (
         <span className="shrink-0 rounded bg-ok/15 px-1.5 py-0.5 text-[10px] font-medium text-ok">
-          Installed
+          已安装
         </span>
       ) : (
         incompatible && (
           <span className="shrink-0 rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-medium text-warn">
-            Incompatible
+            不兼容
           </span>
         )
       )}
@@ -170,7 +170,7 @@ export function InstanceTargetPicker({
         <div className="flex items-start justify-between gap-3 border-b border-border-soft px-5 py-4">
           <div className="min-w-0">
             <h2 className="font-display text-[1rem] font-semibold text-content">
-              Install to which instance?
+              安装到哪个实例？
             </h2>
             <div className="mt-0.5 truncate text-xs text-content-muted">{modalFor}</div>
           </div>
@@ -261,7 +261,7 @@ export function InstanceTargetPicker({
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-content">仅浏览</div>
                 <div className="truncate text-[11px] text-content-faint">
-                  Pick an instance when you install
+                  安装时请选择实例
                 </div>
               </div>
               {!selected && !selectedServer && (
@@ -293,7 +293,7 @@ export function InstanceTargetPicker({
               <>
                 <div className="my-1 h-px bg-border-soft" />
                 <div className="px-3 pb-1 pt-1.5 font-pixel text-[10px] uppercase tracking-[0.28em] text-content-faint">
-                  Servers
+                  服务器
                 </div>
                 {servers.map((server) => (
                   <ServerRow

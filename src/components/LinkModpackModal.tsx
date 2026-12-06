@@ -169,7 +169,7 @@ export function LinkModpackModal({
           loadingVersions ? (
             <div className="flex flex-1 items-center justify-center gap-2 text-sm text-content-muted">
               <Loader2 className="size-4 animate-spin" />
-              Reading versions
+              正在读取版本
             </div>
           ) : (
             versions.map((version) => (
@@ -198,7 +198,7 @@ export function LinkModpackModal({
         ) : searching ? (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-content-muted">
             <Loader2 className="size-4 animate-spin" />
-            Searching
+            搜索中
           </div>
         ) : hits.length === 0 ? (
           <div className="flex flex-1 items-center justify-center text-sm text-content-faint">
@@ -263,7 +263,7 @@ export function LinkModpackModal({
             disabled={linking !== null}
             className="rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content disabled:opacity-50"
           >
-            Cancel
+            取消
           </button>
         </div>
       </ModalFooter>

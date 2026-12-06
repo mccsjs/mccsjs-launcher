@@ -233,7 +233,7 @@ export function LogSourceTree({
                   className="flex w-full items-center gap-2 py-1.5 pl-9 pr-3 text-left text-xs text-content-faint transition-colors hover:text-content"
                 >
                   <FolderOpen className="size-3.5 shrink-0" />
-                  Open folder
+                  打开文件夹
                 </button>
               </>
             )}

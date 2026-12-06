@@ -214,7 +214,7 @@ export function ImportPackModal({
             disabled={importing}
             className="rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content disabled:opacity-50"
           >
-            Cancel
+            取消
           </button>
           <button
             onClick={submit}

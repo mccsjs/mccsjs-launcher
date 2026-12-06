@@ -355,7 +355,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                   onClick={() => setPreviewId(null)}
                   className="shrink-0 text-xs font-medium text-content-faint hover:text-content"
                 >
-                  Cancel
+                  取消
                 </button>
                 <button
                   onClick={() =>
@@ -419,7 +419,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
               >
                 <RotateCcw className="size-3.5" />
-                Reset
+                重置
               </button>
             </div>
           </div>
@@ -467,8 +467,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
               </div>
             ) : skins.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border px-4 py-6 text-sm text-content-faint">
-Your current skin is saved here automatically. Upload a PNG or pull one in by
-                player name, then click a face to try it on.
+你当前的皮肤会自动保存在这里。上传 PNG，或按玩家名称获取皮肤，然后点击头像试穿。
               </div>
             ) : (
               <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]">

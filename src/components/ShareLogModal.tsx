@@ -104,7 +104,7 @@ export function ShareLogModal({
         {reading ? (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-content-muted">
             <Loader2 className="size-4 animate-spin" />
-            Reading the log
+            正在读取日志
           </div>
         ) : (
           <pre className="selectable h-full overflow-auto whitespace-pre-wrap break-words bg-void px-4 py-3 font-mono text-[11px] leading-relaxed text-content-muted">

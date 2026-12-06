@@ -271,7 +271,7 @@ export function HomeView() {
                 }
                 className="rounded-lg border border-white/15 px-2.5 py-1.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white"
               >
-                Install manually
+                手动安装
               </button>
             </div>
           )}
@@ -312,7 +312,7 @@ export function HomeView() {
                   </span>
                   {selected.pack_project_id && (
                     <span className="rounded-md bg-(--accent-glow) px-2 py-1 font-pixel text-[10px] tracking-wider text-white/80 backdrop-blur">
-                      MODPACK
+                      整合包
                     </span>
                   )}
                 </div>
@@ -323,7 +323,7 @@ export function HomeView() {
                 )}
                 {selected.last_played_at && (
                   <p className="mt-2 text-xs text-white/50">
-                    Last played {relativeTime(selected.last_played_at)}
+                    上次游玩 {relativeTime(selected.last_played_at)}
                     {formatPlaytime(selected.playtime_secs) &&
                       ` · ${formatPlaytime(selected.playtime_secs)}`}
                   </p>
@@ -332,10 +332,10 @@ export function HomeView() {
             ) : (
               <>
                 <h1 className="font-display text-4xl font-bold tracking-tight text-content">
-                  No instance yet
+                  暂无实例
                 </h1>
                 <p className="mt-2 max-w-md text-sm text-content-muted">
-                  Create an instance to pick a Minecraft version and start playing.
+                  创建实例以选择 Minecraft 版本并开始游戏。
                 </p>
               </>
             )}

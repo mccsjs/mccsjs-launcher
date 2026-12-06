@@ -221,7 +221,7 @@ export function UploadModal({
                   disabled={busy}
                   className="text-[11px] font-medium text-content-muted transition-colors hover:text-content disabled:opacity-50"
                 >
-                  Clear
+                  清除
                 </button>
               )}
             </div>
@@ -261,7 +261,7 @@ export function UploadModal({
           disabled={busy}
           className="rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content disabled:opacity-50"
         >
-          Cancel
+          取消
         </button>
         <button
           onClick={() => onConfirm(picked)}

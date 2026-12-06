@@ -239,10 +239,10 @@ function ImportDialog({
               <Loader2 className="size-5 animate-spin text-(--accent)" />
               <div>
                 <div className="text-sm font-medium text-content">
-                  Inspecting the backup
+                  正在检查备份
                 </div>
                 <div className="mt-1 text-xs text-content-faint">
-                  Checking paths, limits, and world metadata
+                  正在检查路径、限制和世界元数据
                 </div>
               </div>
             </div>
@@ -270,7 +270,7 @@ function ImportDialog({
                   }}
                   className="shrink-0 text-xs font-medium text-content-muted transition-colors hover:text-content"
                 >
-                  Choose another
+                  另选一个
                 </button>
               </div>
               <div className="flex flex-col gap-2">
@@ -311,7 +311,7 @@ function ImportDialog({
                 disabled={importing}
                 className="rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content disabled:opacity-50"
               >
-                Cancel
+                取消
               </button>
               <button
                 onClick={submit}
@@ -383,7 +383,7 @@ function WorldCard({
           <span className="truncate text-sm font-semibold text-content">{world.name}</span>
           {world.hardcore && (
             <span className="shrink-0 rounded-md bg-danger/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-danger">
-              Hardcore
+              极限模式
             </span>
           )}
           <StatusBadge status={world.status} />
@@ -543,7 +543,7 @@ export function WorldsPanel({
       ) : loading && worlds.length === 0 ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-content-muted">
           <Loader2 className="size-4 animate-spin" />
-          Loading worlds
+          正在加载世界
         </div>
       ) : worlds.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-20 text-center">
@@ -552,15 +552,14 @@ export function WorldsPanel({
           </div>
           <div className="text-sm font-medium text-content-muted">暂无世界</div>
           <p className="max-w-sm text-xs text-content-faint">
-            Worlds created in-game appear here automatically. You can also import an
-            extracted save or a ZIP backup.
+            游戏中创建的世界会自动显示在这里。你也可以导入解压后的存档或 ZIP 备份。
           </p>
           <button
             onClick={() => onImportOpenChange(true)}
             className="mt-1 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))]"
           >
             <HardDriveUpload className="size-3.5" />
-            Import a world
+            导入世界
           </button>
         </div>
       ) : shownWorlds.length === 0 ? (

@@ -236,7 +236,7 @@ export function VersionBrowser({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-1.75 text-xs font-medium text-content-faint transition-colors hover:text-content"
               >
                 <Boxes className="size-3.5" />
-                Pick an instance to check
+                选择实例以检查
               </button>
             </FilterGroup>
           ))}
@@ -300,7 +300,7 @@ export function VersionBrowser({
                       <span className="truncate text-sm font-medium text-content">{v.name}</span>
                       {isInstalledRow && (
                         <span className="shrink-0 rounded bg-(--accent) px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-black">
-                          Installed
+                          已安装
                         </span>
                       )}
                       {v.dependencies.length > 0 && (
@@ -351,7 +351,7 @@ export function VersionBrowser({
                   {isInstalledRow ? (
                     <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-ok/15 px-3 text-xs font-semibold text-ok">
                       <Check className="size-3.5" />
-                      Current
+                      当前
                     </span>
                   ) : (
                     <button
@@ -375,7 +375,7 @@ export function VersionBrowser({
                       {done ? (
                         <>
                           <Check className="size-3.5" />
-                          Added
+                          已添加
                         </>
                       ) : busy ? (
                         <Loader2 className="size-3.5 animate-spin" />
@@ -415,7 +415,7 @@ export function VersionBrowser({
                   <div className="border-t border-border-soft px-4 py-3">
                     <div className="mb-3">
                       <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-content-faint">
-                        Supports
+                        支持
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {v.game_versions.map((g) => (
@@ -445,7 +445,7 @@ export function VersionBrowser({
                     {v.files.filter((file) => !file.primary).length > 0 && (
                       <div className="mb-3">
                         <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-content-faint">
-                          Additional files
+                          附加文件
                         </div>
                         <div className="flex flex-col gap-1">
                           {v.files
@@ -462,7 +462,7 @@ export function VersionBrowser({
                                   </span>
                                   {isServer && (
                                     <span className="shrink-0 rounded bg-(--accent-glow) px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-content-muted">
-                                      server pack
+                                      服务器包
                                     </span>
                                   )}
                                   <span className="shrink-0 text-[10px] tabular-nums text-content-faint">
@@ -487,7 +487,7 @@ export function VersionBrowser({
                     {v.dependencies.length > 0 && (
                       <div className="mb-3">
                         <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-content-faint">
-                          Dependencies
+                          依赖
                         </div>
                         <div className="flex flex-col gap-1">
                           {v.dependencies.map((dep) => {
@@ -557,7 +557,7 @@ export function VersionBrowser({
                     {changelog === "loading" || !changelog ? (
                       <div className="flex items-center gap-2 py-2 text-xs text-content-muted">
                         <Loader2 className="size-3.5 animate-spin" />
-                        Loading changelog
+                        正在加载更新日志
                       </div>
                     ) : changelog.body.trim() ? (
                       <Markdown
@@ -583,7 +583,7 @@ export function VersionBrowser({
                           }
                           className="ml-auto inline-flex items-center gap-1 text-content-muted hover:text-content"
                         >
-                          Open in browser
+                          在浏览器中打开
                           <ExternalLink className="size-3" />
                         </button>
                       )}

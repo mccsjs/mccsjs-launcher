@@ -88,7 +88,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
     return (
       <div className="flex items-center gap-2 py-4 text-sm text-content-faint">
         <Loader2 className="size-3.5 animate-spin" />
-        Reading folders
+        正在读取文件夹
       </div>
     );
   }
@@ -98,7 +98,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
       {heading && (
         <div className="flex items-baseline gap-3">
           <h3 className="font-display text-base font-semibold text-content">
-            Where the data lives
+            数据存放位置
           </h3>
           {disks.length > 1 && (
             <span className="text-xs text-content-faint">
@@ -119,11 +119,11 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
                 <span className="text-[13px] font-medium text-content">{location.label}</span>
                 {location.custom && (
                   <span className="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-content-muted uppercase">
-                    moved
+                    已移动
                   </span>
                 )}
                 {!location.exists && (
-                  <span className="text-[11px] text-content-faint">not created yet</span>
+                  <span className="text-[11px] text-content-faint">尚未创建</span>
                 )}
               </div>
               <div className="mt-0.5 font-mono text-[11px] break-all text-content-faint">

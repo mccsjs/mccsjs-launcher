@@ -111,7 +111,7 @@ export function ConfigEditor({
         </span>
         {dirty && (
           <span className="shrink-0 rounded-full bg-warn/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-warn">
-            Unsaved
+            未保存
           </span>
         )}
         <button
@@ -126,7 +126,7 @@ export function ConfigEditor({
           onClick={() => void check()}
           className="shrink-0 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
         >
-          Check
+          检查
         </button>
         <button
           onClick={() => void save()}
@@ -156,7 +156,7 @@ export function ConfigEditor({
               onClick={() => jumpTo(problem.line)}
               className="shrink-0 underline underline-offset-2"
             >
-              Go to line
+              跳转到行
             </button>
           )}
         </div>

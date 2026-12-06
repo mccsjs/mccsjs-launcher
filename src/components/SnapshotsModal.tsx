@@ -130,7 +130,7 @@ function SnapshotRow({
         className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:cursor-not-allowed disabled:opacity-30"
       >
         <RotateCcw className="size-3.5" />
-        Restore
+        还原
       </button>
     </div>
   );
@@ -272,12 +272,12 @@ export function SnapshotsModal({
           id="snapshots-title"
           title={
             <span className="flex items-center gap-2">
-              Snapshots
+              快照
               <span
                 title="快照功能仍在开发中。创建和还原已经过测试，但未覆盖所有配置和边缘情况。重要数据请自行备份。"
                 className="cursor-help rounded-md border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warn"
               >
-                Experimental
+                实验性
               </span>
             </span>
           }
@@ -317,8 +317,7 @@ export function SnapshotsModal({
             </button>
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-content-faint">
-            Saves worlds, mods, configs, options and launcher settings. Logs, crash reports and
-            screenshots are skipped.
+            保存世界、模组、配置、选项和启动器设置。日志、崩溃报告和截图不包含在内。
           </p>
 
           {snapshotTask ? (
@@ -389,7 +388,7 @@ export function SnapshotsModal({
           {loading ? (
             <div className="flex flex-1 items-center justify-center gap-2 text-sm text-content-muted">
               <Loader2 className="size-4 animate-spin" />
-              Reading snapshots
+              正在读取快照
             </div>
           ) : snapshots.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
@@ -398,8 +397,7 @@ export function SnapshotsModal({
               </div>
               <div className="text-sm font-medium text-content-muted">暂无还原点</div>
               <p className="max-w-xs text-xs leading-relaxed text-content-faint">
-                Take one before changing loaders, updating a pack, or trying mods you are unsure
-                about.
+                建议在更换加载器、更新整合包或尝试不确定的模组前先创建快照。
               </p>
             </div>
           ) : (
@@ -412,11 +410,11 @@ export function SnapshotsModal({
                 <>
                   <div className="mt-3 flex items-center gap-2.5">
                     <span className="text-[11px] font-medium text-content-muted">
-                      Safety copies
+                      安全副本
                     </span>
                     <span className="h-px flex-1 bg-border-soft" />
                     <span className="text-[11px] text-content-faint">
-                      taken before each restore, newest three kept
+                      每次还原前创建，保留最新三个
                     </span>
                   </div>
                   {automatic.map((snapshot) => (

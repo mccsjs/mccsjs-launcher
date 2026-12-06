@@ -59,7 +59,7 @@ function Row({
         title="打开项目页面"
         className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
       >
-        Details
+        详情
         <ArrowUpRight className="size-3.5" />
       </button>
       <button

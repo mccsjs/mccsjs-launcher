@@ -619,7 +619,7 @@ export function DiscoverView() {
                 <TriangleAlert className="size-6" />
               </div>
               <div className="text-sm font-medium text-content">
-                Mods are unavailable for vanilla instances
+                原版实例无法使用模组
               </div>
               <p className="max-w-sm text-xs text-content-faint">
                 Add Fabric, Forge, NeoForge, or Quilt to {target?.name ?? "this instance"} before
@@ -629,7 +629,7 @@ export function DiscoverView() {
           ) : searching && hits.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-content-muted">
               <Loader2 className="size-4 animate-spin" />
-              Searching
+              搜索中
             </div>
           ) : hits.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center text-sm text-content-faint">
@@ -757,7 +757,7 @@ export function DiscoverView() {
                         className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-ok/15 px-3 text-xs font-semibold text-ok transition-colors hover:bg-ok/25"
                       >
                         <Check className="size-3.5" />
-                        Installed
+                        已安装
                       </button>
                     ) : (
                       <button
@@ -778,7 +778,7 @@ export function DiscoverView() {
                         ) : (
                           <>
                             <Download className="size-3.5" />
-                            Install
+                            安装
                           </>
                         )}
                       </button>
@@ -795,7 +795,7 @@ export function DiscoverView() {
                     className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30"
                   >
                     <ChevronLeft className="size-3.5" />
-                    Previous
+                    上一步
                   </button>
                   <span className="px-2 text-xs tabular-nums text-content-faint">
                     {pageIndex + 1} / {lastPage + 1}

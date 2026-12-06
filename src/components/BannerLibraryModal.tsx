@@ -111,7 +111,7 @@ export function BannerLibraryModal({
           {loading ? (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-content-muted">
               <Loader2 className="size-4 animate-spin" />
-              Reading the library
+              正在读取库
             </div>
           ) : shown.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
@@ -155,7 +155,7 @@ export function BannerLibraryModal({
                         {entry.kind === "video" && (
                           <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white/80 backdrop-blur">
                             <Film className="size-3" />
-                            video
+                            视频
                           </span>
                         )}
                         {busy === entry.id && (
@@ -216,7 +216,7 @@ export function BannerLibraryModal({
               onClick={onClose}
               className="rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content"
             >
-              Cancel
+              取消
             </button>
             <button
               onClick={() => void upload()}

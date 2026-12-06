@@ -145,7 +145,7 @@ export function PlayersPanel({ server, live }: { server: Server; live: boolean }
 
         {live && (
           <span className="ml-auto font-pixel text-[10px] uppercase tracking-[0.22em] text-content-faint">
-            run as console commands
+            作为控制台命令运行
           </span>
         )}
       </div>
@@ -187,7 +187,7 @@ export function PlayersPanel({ server, live }: { server: Server; live: boolean }
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-content-muted">
             <Loader2 className="size-4 animate-spin" />
-            Loading
+            加载中
           </div>
         ) : entries.length === 0 ? (
           <div className="py-16 text-center text-sm text-content-faint">

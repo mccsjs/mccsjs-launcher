@@ -28,7 +28,7 @@ export function SignInModal() {
       {auth.status === "starting" && (
         <div className="flex items-center justify-center gap-2 px-5 py-12 text-sm text-content-muted">
           <Loader2 className="size-4 animate-spin" />
-          Starting sign-in
+          正在启动登录
         </div>
       )}
 
@@ -38,7 +38,7 @@ export function SignInModal() {
           <div className="mt-2 font-display font-semibold text-content">登录失败</div>
           <p className="mt-1 wrap-break-word text-sm text-content-muted">{auth.message}</p>
           <Button variant="ghost" className="mt-5" onClick={resetAuth}>
-            Close
+            关闭
           </Button>
         </div>
       )}
@@ -70,7 +70,7 @@ export function SignInModal() {
               onClick={() => auth.verificationUri && openUrl(auth.verificationUri)}
             >
               <ExternalLink className="size-4" />
-              Open sign-in page
+              打开登录页面
             </Button>
             <Button variant="ghost" onClick={() => copy("link")}>
               {copied === "link" ? (
@@ -84,7 +84,7 @@ export function SignInModal() {
 
           <div className="mt-4 flex items-center justify-center gap-2 text-xs text-content-faint">
             <Loader2 className="size-3 animate-spin" />
-            Waiting for you to finish in the browser
+            等待你在浏览器中完成
           </div>
         </div>
       )}

@@ -169,7 +169,7 @@ export function ProjectHero({
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 text-sm font-medium text-white transition-colors hover:bg-white/20"
             >
               <ServerIcon className="size-4" />
-              Get server
+              获取服务器
             </button>
           )}
 

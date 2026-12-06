@@ -44,7 +44,7 @@ export function RecoveryBanner() {
             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-1.5 text-xs font-semibold text-warn transition-colors hover:bg-warn/20"
           >
             <RotateCcw className="size-3.5" />
-            Reinstall
+            重新安装
           </button>
         )}
 

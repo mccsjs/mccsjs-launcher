@@ -157,7 +157,7 @@ function StatsHeader({
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-soft px-8 py-3.5">
       <div className="flex min-w-0 items-baseline gap-2.5">
         <h1 className="font-display text-base font-semibold tracking-tight text-content">
-          Stats
+          统计
         </h1>
         <span className="text-[11px] text-content-muted">{subtitle}</span>
       </div>
@@ -176,7 +176,7 @@ function SessionRow({ session }: { session: PlaySession }) {
         <span className="truncate font-medium text-content">{session.instance_name}</span>
         {session.crashed && (
           <span className="shrink-0 rounded bg-danger/15 px-1.5 py-0.5 font-pixel text-[9px] tracking-wider text-danger">
-            crashed
+            已崩溃
           </span>
         )}
       </div>
@@ -514,7 +514,7 @@ export function StatsView() {
                           <span className="font-medium text-content">{row.name}</span>
                           {row.deleted && (
                             <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-pixel text-[9px] tracking-wider text-content-faint">
-                              deleted
+                              已删除
                             </span>
                           )}
                         </div>
@@ -587,8 +587,7 @@ export function StatsView() {
 
           {!showDaily && (
             <p className="mt-12 max-w-md text-[13px] text-content-faint">
-              Play on a few more days and the per day, per instance and per hour breakdowns
-              open up here.
+              再游玩几天后，按天、按实例和按小时的细分统计会显示在这里。
             </p>
           )}
         </div>

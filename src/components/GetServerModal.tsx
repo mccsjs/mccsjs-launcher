@@ -126,7 +126,7 @@ export function GetServerModal({
           className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ServerIcon className="size-4" />
-          Create server
+          创建服务器
         </button>
       </div>
     </Modal>

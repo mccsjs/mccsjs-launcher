@@ -180,7 +180,7 @@ export function CreateServerModal({
           }}
           className="text-(--accent) underline underline-offset-2"
         >
-          Minecraft EULA
+          Minecraft 最终用户许可协议
         </button>
         . Basalt writes eula.txt for you once you accept, and a server will not start without it.
       </span>
@@ -253,7 +253,7 @@ export function CreateServerModal({
             />
             {native ? (
               <div className="grid place-items-center rounded-lg border border-border-soft bg-surface-2/50 text-[11px] text-content-faint">
-                Nightly build
+                每夜构建
               </div>
             ) : needsFlavorVersion(software, flavor) ? (
               <Select
@@ -264,7 +264,7 @@ export function CreateServerModal({
               />
             ) : (
               <div className="grid place-items-center rounded-lg border border-border-soft bg-surface-2/50 text-[11px] text-content-faint">
-                No build to pick
+                没有可选构建
               </div>
             )}
           </div>
@@ -305,7 +305,7 @@ export function CreateServerModal({
                     <span>{entry.id}</span>
                     {version === entry.id && (
                       <span className="text-[10px] uppercase tracking-wider text-(--accent)">
-                        Picked
+                        已选择
                       </span>
                     )}
                   </button>

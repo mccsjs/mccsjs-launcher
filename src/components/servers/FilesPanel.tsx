@@ -182,21 +182,21 @@ export function FilesPanel({ server }: { server: Server }) {
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
         >
           <FilePlus className="size-3.5" />
-          New file
+          新建文件
         </button>
         <button
           onClick={() => setCreating("folder")}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
         >
           <FolderPlus className="size-3.5" />
-          New folder
+          新建文件夹
         </button>
         <button
           onClick={() => void upload()}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
         >
           <Upload className="size-3.5" />
-          Upload
+          上传
         </button>
         <button
           onClick={() => void load()}

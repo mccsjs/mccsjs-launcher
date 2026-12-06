@@ -37,7 +37,7 @@ export function DiscordPreview({
       )}
     >
       <div className="font-pixel text-[9px] uppercase tracking-[0.28em] text-content-faint">
-        Playing
+        正在游玩
       </div>
       <div className="mt-2.5 flex gap-3">
         <div

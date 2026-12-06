@@ -266,7 +266,7 @@ export function ServerView() {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-[13px] font-semibold text-content transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RotateCw className="size-3.5" />
-                  Restart
+                  重启
                 </button>
                 <button
                   onClick={() => void run(stopServer(server.id))}
@@ -314,7 +314,7 @@ export function ServerView() {
             disabled={acceptingEula}
             className="shrink-0 rounded-lg border border-warn/40 px-3 py-1.5 text-[11px] font-semibold text-warn transition-colors hover:bg-warn/15"
           >
-            Accept the EULA
+            接受 EULA
           </button>
         </div>
       )}

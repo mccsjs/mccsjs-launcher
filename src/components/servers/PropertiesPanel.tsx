@@ -173,7 +173,7 @@ export function PropertiesPanel({ server, live }: { server: Server; live: boolea
         <div className="ml-auto flex items-center gap-2">
           {changed > 0 && live && (
             <span className="font-pixel text-[10px] uppercase tracking-[0.22em] text-warn">
-              restart to apply
+              重启后生效
             </span>
           )}
           <button
@@ -245,7 +245,7 @@ export function PropertiesPanel({ server, live }: { server: Server; live: boolea
                 {entry.key === "online-mode" &&
                   value(entry.key).trim().toLowerCase() === "false" && (
                     <span className="text-[11px] text-warn">
-                      anyone can join under any name
+                      任何人都可以用任意名称加入
                     </span>
                   )}
 

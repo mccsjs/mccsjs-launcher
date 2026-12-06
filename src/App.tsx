@@ -168,7 +168,7 @@ function App() {
           <div className="grid flex-1 place-items-center px-8 text-center">
             <div>
               <div className="font-display text-lg font-semibold text-danger">
-                Failed to start
+                启动失败
               </div>
               <p className="mt-1 max-w-md text-sm text-content-muted">{error}</p>
             </div>

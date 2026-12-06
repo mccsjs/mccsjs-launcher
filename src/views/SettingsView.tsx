@@ -404,7 +404,7 @@ export function SettingsView() {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between gap-4 border-b border-border-soft px-8 py-3.5">
         <h1 className="font-display text-[1rem] font-semibold tracking-tight text-content">
-          Settings
+          设置
         </h1>
         <span
           className={cn(
@@ -413,7 +413,7 @@ export function SettingsView() {
           )}
         >
           <Check className="size-3.5" />
-          Saved
+          已保存
         </span>
       </div>
 
@@ -518,7 +518,7 @@ export function SettingsView() {
                   {checking ? (
                     <>
                       <RefreshCw className="size-3.5 animate-spin" />
-                      Checking for updates
+                      正在检查更新
                     </>
                   ) : checkFailed ? (
                     <span className="text-warn">无法连接 GitHub</span>
@@ -545,7 +545,7 @@ export function SettingsView() {
                   )}
                 >
                   <RefreshCw className={cn("size-3.5", checking && "animate-spin")} />
-                  Check for updates
+                  检查更新
                 </button>
 
                 <div className="flex h-9 items-center overflow-hidden rounded-lg border border-border bg-surface-2">
@@ -612,7 +612,7 @@ export function SettingsView() {
             >
               <button onClick={() => setMigrateOpen(true)} className={actionCls}>
                 <HardDriveDownload className="size-3.5" />
-                Import
+                导入
               </button>
             </Row>
             {appInfo?.build_channel === "dev" && (
@@ -623,7 +623,7 @@ export function SettingsView() {
               >
                 <button onClick={() => set({ onboarded: false })} className={actionCls}>
                   <Sparkles className="size-3.5" />
-                  Start setup
+                  开始设置
                 </button>
               </Row>
             )}
@@ -632,8 +632,7 @@ export function SettingsView() {
           </div>
 
           <p className="mt-10 border-t border-border-soft pt-5 text-[11px] leading-relaxed text-content-faint">
-            Not an official Minecraft product. Not approved by or associated with Mojang
-            or Microsoft.
+            非 Minecraft 官方产品。未经 Mojang 或 Microsoft 认可，也不与其关联。
           </p>
           </div>
         )}
@@ -738,7 +737,7 @@ export function SettingsView() {
                     disabled={installingJava}
                     className="shrink-0 font-medium text-content-muted transition-colors hover:text-content disabled:opacity-60"
                   >
-                    Install manually
+                    手动安装
                   </button>
                 </div>
               </div>
@@ -753,7 +752,7 @@ export function SettingsView() {
                     onClick={() => set({ jvm_args: appInfo.default_jvm_args })}
                     className="text-[11px] font-medium text-content-faint transition-colors hover:text-content"
                   >
-                    Reset to default
+                    恢复默认
                   </button>
                 ) : undefined
               }
@@ -820,7 +819,7 @@ export function SettingsView() {
                       </span>
                     ))}
                     <span className="block whitespace-pre-wrap py-1 pl-4 text-content-faint/70">
-                      classpath, natives path and main class are added here by Basalt
+                      类路径、原生库路径和主类由 Basalt 在此添加
                     </span>
                     {preview.game.map((arg, i) => (
                       <span key={`game-${i}`} className="block whitespace-pre pl-4 text-content">
@@ -831,7 +830,7 @@ export function SettingsView() {
                   </code>
                 ) : (
                   <span className="font-mono text-[11px] text-content-faint">
-                    building preview
+                    正在生成预览
                   </span>
                 )}
               </div>
@@ -1016,7 +1015,7 @@ export function SettingsView() {
                 className={cn(actionCls, "mt-1 self-start")}
               >
                 <Plus className="size-3.5" />
-                Add variable
+                添加变量
               </button>
             </div>
           </Section>
@@ -1074,8 +1073,7 @@ export function SettingsView() {
               </div>
 
               <div className="mt-4 border-t border-border-soft pt-3 text-[11px] text-content-faint">
-                A server holds this whether anyone is online or not, so leave room for the game
-                you play on the same machine.
+                无论是否有人在线，服务器都会占用这些资源，请为同机上运行的游戏预留空间。
               </div>
             </div>
           </Section>
@@ -1099,7 +1097,7 @@ export function SettingsView() {
                 onClick={() => set({ server_jvm_args: AIKAR_FLAGS })}
                 className={chipCls}
               >
-                Use them
+                使用它们
               </button>
             </Row>
           </Section>
@@ -1189,7 +1187,7 @@ export function SettingsView() {
               <div className="min-w-0 flex-1">
                 <label className="flex items-center justify-between gap-4 pb-3">
                   <span className="text-sm font-medium text-content">
-                    Show what I am playing
+                    显示正在游玩的内容
                   </span>
                   <Toggle
                     label="显示正在游玩的内容"
@@ -1402,7 +1400,7 @@ export function SettingsView() {
                 onChange={(e) => set({ request_timeout_secs: parseNum(e.target.value, 45) })}
                 className={cn(inputCls, numberCls)}
               />
-              <span className="text-xs text-content-faint">sec</span>
+              <span className="text-xs text-content-faint">秒</span>
             </Row>
             <Row label="重试次数" hint="放弃下载前的重试次数">
               <input
@@ -1611,14 +1609,14 @@ export function SettingsView() {
             <Row label="日志文件" hint={logConfig?.file ?? "resolving"} stacked>
               <button onClick={() => setView("logs")} className={actionCls}>
                 <ScrollText className="size-3.5" />
-                View logs
+                查看日志
               </button>
               <button
                 onClick={() => logConfig && openFolder(logConfig.directory)}
                 className={actionCls}
               >
                 <FolderOpen className="size-3.5" />
-                Open folder
+                打开文件夹
               </button>
             </Row>
           </Section>
@@ -1631,7 +1629,7 @@ export function SettingsView() {
             <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-border-soft bg-surface-2/60 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-content-faint">
-                  Data directory
+                  数据目录
                 </p>
                 <p className="selectable mt-0.5 break-all font-mono text-[11px] text-content-muted">
                   {appInfo?.data_dir ?? "resolving"}
@@ -1642,7 +1640,7 @@ export function SettingsView() {
                 className={actionCls}
               >
                 <FolderOpen className="size-3.5" />
-                Open folder
+                打开文件夹
               </button>
               <span className="h-6 w-px shrink-0 bg-border-soft" />
               <button
@@ -1651,7 +1649,7 @@ export function SettingsView() {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-content-faint transition-colors hover:bg-danger/10 hover:text-danger"
               >
                 <TriangleAlert className="size-3.5" />
-                Reset Basalt
+                重置 Basalt
               </button>
             </div>
           </div>
@@ -1687,10 +1685,10 @@ export function SettingsView() {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-medium text-content">
-              Also remove downloaded game files
+              同时删除已下载的游戏文件
             </span>
             <span className="block text-[11px] text-content-faint">
-              Versions, libraries, assets and Java runtimes are fetched again on the next launch
+              版本、库、资源和 Java 运行时将在下次启动时重新下载
             </span>
           </span>
         </button>

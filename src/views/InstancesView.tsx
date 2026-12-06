@@ -543,7 +543,7 @@ export function InstancesView() {
       <div className="flex items-center justify-between gap-4 border-b border-border-soft px-8 py-3.5">
         <div className="flex items-baseline gap-3">
           <h1 className="font-display text-[1rem] font-semibold tracking-tight text-content">
-            Instances
+            实例
           </h1>
           {instances.length > 0 && (
             <span className="text-xs text-content-faint">
@@ -613,7 +613,7 @@ export function InstancesView() {
           </button>
           <Button onClick={() => setModalOpen(true)}>
             <Plus className="size-4" />
-            New instance
+            新建实例
           </Button>
         </div>
       </div>
@@ -632,7 +632,7 @@ export function InstancesView() {
               onClick={() => setPicked(new Set())}
               className="text-xs text-content-muted transition-colors hover:text-content"
             >
-              Clear
+              清除
             </button>
           )}
           <div className="ml-auto flex items-center gap-2">
@@ -648,7 +648,7 @@ export function InstancesView() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Folder className="size-3.5" />
-              Move to
+              移动到
             </button>
             <button
               onClick={() => setRemovingPicked(true)}
@@ -656,7 +656,7 @@ export function InstancesView() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-danger/15 px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/25 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Trash2 className="size-3.5" />
-              Delete
+              删除
             </button>
           </div>
         </div>
@@ -677,7 +677,7 @@ export function InstancesView() {
           action={
             <Button onClick={() => setModalOpen(true)}>
               <Plus className="size-4" />
-              Create your first instance
+              创建你的第一个实例
             </Button>
           }
         />
@@ -688,7 +688,7 @@ export function InstancesView() {
           description={`Nothing matches “${query.trim()}”.`}
           action={
             <Button variant="ghost" onClick={() => setQuery("")}>
-              Clear search
+              清除搜索
             </Button>
           }
         />

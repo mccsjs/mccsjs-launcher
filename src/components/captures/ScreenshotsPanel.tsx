@@ -225,7 +225,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
         action={
           <Button variant="ghost" onClick={() => openFolder(`${instance.dir}/screenshots`)}>
             <FolderOpen className="size-4" />
-            Open the folder
+            打开文件夹
           </Button>
         }
       />
@@ -249,7 +249,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
               onClick={() => setPicked([])}
               className="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-content-muted transition-colors hover:text-content"
             >
-              Clear
+              清除
             </button>
             <button
               onClick={() => setConfirming(true)}
@@ -266,7 +266,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
         >
           <FolderOpen className="size-3.5" />
-          Folder
+          文件夹
         </button>
       </div>
 
@@ -395,7 +395,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-danger transition-colors hover:bg-danger/20"
               >
                 <Trash2 className="size-3.5" />
-                Delete
+                删除
               </button>
               <button
                 onClick={() => setViewing(null)}

@@ -1128,7 +1128,7 @@ export function InstanceView() {
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-content-muted">
             <Loader2 className="size-4 animate-spin" />
-            Loading
+            加载中
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-20 text-center">
@@ -1149,7 +1149,7 @@ export function InstanceView() {
               className="mt-1 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
             >
               <Plus className="size-3.5" />
-              Add content
+              添加内容
             </button>
           </div>
         ) : shownItems.length === 0 ? (
@@ -1175,7 +1175,7 @@ export function InstanceView() {
                   onClick={() => setFilter("")}
                   className="shrink-0 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
                 >
-                  Clear search
+                  清除搜索
                 </button>
               </div>
             ) : (

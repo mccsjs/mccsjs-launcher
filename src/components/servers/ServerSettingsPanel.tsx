@@ -211,12 +211,12 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
       <div className="flex items-center gap-3 px-8 py-2">
         {reinstall && (
           <span className="font-pixel text-[10px] uppercase tracking-[0.22em] text-warn">
-            saving a version change means installing again
+            更改版本后需要重新安装
           </span>
         )}
         {!reinstall && live && (
           <span className="font-pixel text-[10px] uppercase tracking-[0.22em] text-content-faint">
-            applies on the next start
+            下次启动时生效
           </span>
         )}
         <button
@@ -257,7 +257,7 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
               </span>
             ) : native ? (
               <span className="text-[12px] text-content-muted">
-                Nightly, whatever Minecraft version this build targets
+                每夜构建，对应此构建目标 Minecraft 版本
               </span>
             ) : (
               <div className="w-44">
@@ -528,7 +528,7 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
               className={cn(inputCls, "w-24 text-right tabular-nums")}
             />
             <span className="text-xs text-content-faint">
-              seconds for stop to save the world first, empty follows Settings
+              停止前等待保存世界的时间（秒），留空则跟随设置
             </span>
           </Row>
         </div>

@@ -48,7 +48,7 @@ function AccountCard({
           </div>
           {active ? (
             <span className="mt-1.5 inline-block rounded-md border border-(--accent)/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-(--accent-bright)">
-              Active
+              活动中
             </span>
           ) : (
             <div className="mt-1 text-xs text-content-faint">微软账户</div>
@@ -64,7 +64,7 @@ function AccountCard({
             onClick={onActivate}
             className="flex-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content transition-colors hover:bg-surface-3"
           >
-            Make active
+            设为当前
           </button>
         )}
         <button
@@ -95,7 +95,7 @@ export function AccountsView() {
       <div className="flex items-center justify-between gap-4 border-b border-border-soft px-8 py-3.5">
         <div className="flex items-baseline gap-3">
           <h1 className="font-display text-[1rem] font-semibold tracking-tight text-content">
-            Accounts
+            账户
           </h1>
           {accounts.length > 0 && (
             <span className="text-xs text-content-faint">{accounts.length} signed in</span>
@@ -103,7 +103,7 @@ export function AccountsView() {
         </div>
         <Button onClick={addAccount} disabled={busy}>
           <LogIn className="size-4" />
-          Add Microsoft account
+          添加微软账户
         </Button>
       </div>
 
@@ -115,7 +115,7 @@ export function AccountsView() {
           action={
             <Button onClick={addAccount}>
               <LogIn className="size-4" />
-              Add Microsoft account
+              添加微软账户
             </Button>
           }
         />

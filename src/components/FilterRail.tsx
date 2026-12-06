@@ -160,7 +160,7 @@ export function FilterRail({
             className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-content-faint transition-colors hover:bg-surface-2 hover:text-content"
           >
             <RotateCcw className="size-3" />
-            Reset
+            重置
           </button>
         )}
       </div>

@@ -53,7 +53,7 @@ export function PlayButton({
     return (
       <span className={cn(base, "cursor-default bg-surface-3 text-content-muted")}>
         <Loader2 className={cn(glyph, "animate-spin")} />
-        Starting
+        启动中
       </span>
     );
   }
@@ -79,7 +79,7 @@ export function PlayButton({
         className={cn(base, "border border-border bg-surface-3 text-content hover:bg-border")}
       >
         <Download className={glyph} />
-        Install
+        安装
       </button>
     );
   }

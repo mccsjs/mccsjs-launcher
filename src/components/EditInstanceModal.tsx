@@ -495,7 +495,7 @@ export function EditInstanceModal({
               <SettingRow label="实例文件夹" hint={instance.dir} stacked>
                 <button onClick={() => openFolder(instance.dir)} className={chipCls}>
                   <FolderOpen className="size-3.5" />
-                  Open folder
+                  打开文件夹
                 </button>
               </SettingRow>
             </SettingGroup>
@@ -533,12 +533,12 @@ export function EditInstanceModal({
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button onClick={() => setLibrary("banner")} className={chipCls}>
                     <ImagePlus className="size-3.5" />
-                    Choose banner
+                    选择横幅
                   </button>
                   {media?.local && (
                     <button onClick={() => clearBanner(instance.id)} className={chipCls}>
                       <ImageOff className="size-3.5" />
-                      Remove banner
+                      移除横幅
                     </button>
                   )}
                 </div>
@@ -567,7 +567,7 @@ export function EditInstanceModal({
                   {instance.logo && (
                     <button onClick={() => clearLogo(instance.id)} className={chipCls}>
                       <ImageOff className="size-3.5" />
-                      Remove logo
+                      移除图标
                     </button>
                   )}
                 </div>
@@ -590,7 +590,7 @@ export function EditInstanceModal({
                 >
                   <button onClick={() => setLinking(true)} className={chipCls}>
                     <Link2 className="size-3.5" />
-                    Link a modpack
+                    关联整合包
                   </button>
                 </SettingRow>
               </SettingGroup>
@@ -620,7 +620,7 @@ export function EditInstanceModal({
                     title="取消关注此整合包"
                   >
                     <Unlink className="size-3.5" />
-                    Unlink
+                    取消关联
                   </button>
                 </div>
               </SettingGroup>
@@ -682,16 +682,16 @@ export function EditInstanceModal({
                     <Locked value={instance.loader_version ?? "不适用"} />
                   ) : loader === VANILLA ? (
                     <div className="rounded-lg border border-border-soft bg-surface-3 px-3 py-2 text-sm text-content-faint">
-                      Not applicable
+                      不适用
                     </div>
                   ) : loaderLoading ? (
                     <div className="flex items-center gap-2 rounded-lg border border-border-soft bg-surface-3 px-3 py-2 text-sm text-content-muted">
                       <Loader2 className="size-3.5 animate-spin" />
-                      Loading
+                      加载中
                     </div>
                   ) : loaderVersions.length === 0 ? (
                     <div className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-warn">
-                      No builds
+                      没有构建
                     </div>
                   ) : (
                     <Select
@@ -795,7 +795,7 @@ export function EditInstanceModal({
                       }}
                       className="shrink-0 font-medium text-content-muted transition-colors hover:text-content"
                     >
-                      Use defaults
+                      使用默认值
                     </button>
                   )}
                 </div>
@@ -994,7 +994,7 @@ export function EditInstanceModal({
                   className={cn(chipCls, "mt-1 self-start")}
                 >
                   <Plus className="size-3.5" />
-                  Add variable
+                  添加变量
                 </button>
               </div>
             </SettingGroup>
@@ -1015,14 +1015,14 @@ export function EditInstanceModal({
           className="inline-flex items-center gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
         >
           <Trash2 className="size-3.5" />
-          Delete instance
+          删除实例
         </button>
         <div className="flex gap-2">
           <button
             onClick={onClose}
             className="rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-content hover:bg-surface-3"
           >
-            Cancel
+            取消
           </button>
           <button
             onClick={save}

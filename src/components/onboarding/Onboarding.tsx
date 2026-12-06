@@ -354,7 +354,7 @@ export function Onboarding() {
                         onClick={() => setLocationsOpen(true)}
                         className="font-medium text-content-muted underline decoration-border-soft underline-offset-2 transition-colors hover:text-content"
                       >
-                        place each folder yourself
+                        自行设置各文件夹位置
                       </button>
                       . Nothing is locked in either way, Settings, Storage moves any single folder
                       later, files and all.
@@ -375,7 +375,7 @@ export function Onboarding() {
                           onClick={() => setMigrateOpen(true)}
                           className="shrink-0 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-3"
                         >
-                          Import
+                          导入
                         </button>
                       </Card>
                     ))}
@@ -409,7 +409,7 @@ export function Onboarding() {
                         onClick={() => void addAccount()}
                         className="shrink-0 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-3"
                       >
-                        Sign in
+                        登录
                       </button>
                     )}
                   </Card>
@@ -420,8 +420,7 @@ export function Onboarding() {
                     <div className="flex gap-2.5 rounded-2xl border border-warn/25 bg-warn/[0.07] px-4 py-3.5 text-xs text-warn">
                       <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                       <span className="leading-relaxed">
-                        No Java runtime was found. Basalt can keep managed Eclipse Temurin
-                        runtimes inside its own data folder, without changing system Java.
+                        未找到 Java 运行时。Basalt 可以将托管的 Eclipse Temurin 运行时保存在自己的数据文件夹中，不改动系统 Java。
                       </span>
                     </div>
 
@@ -432,11 +431,10 @@ export function Onboarding() {
                         </span>
                         <div>
                           <div className="text-sm font-medium text-content">
-                            Download runtimes for me
+                            为我下载运行时
                           </div>
                           <div className="mt-0.5 text-xs text-content-faint">
-                            Java 17 and 21 cover most current Minecraft versions. Pick others if
-                            you play older or newer releases.
+                            Java 17 和 21 覆盖大多数当前 Minecraft 版本。如果你游玩较旧或较新的版本，请选择其他。
                           </div>
                         </div>
                       </div>
@@ -489,7 +487,7 @@ export function Onboarding() {
                         onClick={() => void openUrl("https://adoptium.net/temurin/releases/")}
                         className="shrink-0 font-medium text-content-muted transition-colors hover:text-content"
                       >
-                        Install manually
+                        手动安装
                       </button>
                     </div>
                   </div>
@@ -527,7 +525,7 @@ export function Onboarding() {
                         onClick={() => setCreateOpen(true)}
                         className="shrink-0 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-3"
                       >
-                        Create
+                        创建
                       </button>
                     </Card>
                     <Card
@@ -542,7 +540,7 @@ export function Onboarding() {
                         }}
                         className="shrink-0 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-3"
                       >
-                        Browse
+                        浏览
                       </button>
                     </Card>
                   </>

@@ -80,13 +80,13 @@ function State({ pack }: { pack: Datapack }) {
         title="文件在此，但此世界已将其关闭"
         className="shrink-0 rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warn"
       >
-        Off in game
+        游戏中已关闭
       </span>
     );
   }
   return (
     <span className="shrink-0 rounded border border-ok/30 bg-ok/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ok">
-      Active
+      活动中
     </span>
   );
 }
@@ -154,7 +154,7 @@ function PackRow({
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1 text-[11px] font-semibold text-warn transition-colors hover:bg-warn/20 disabled:opacity-50"
         >
           <ArrowUpCircle className="size-3.5" />
-          Update
+          更新
         </button>
       )}
 
@@ -342,8 +342,7 @@ export function DatapacksPanel({
 
             {group.loose && open && (
               <p className="mb-1 pl-6 text-[11px] text-warn">
-                These came in with a modpack and sit outside every world, so Minecraft never
-                loads them. Move them into a world folder to use them.
+                这些是随整合包一同导入的，位于所有世界之外，因此 Minecraft 不会加载。请将它们移入世界文件夹后使用。
               </p>
             )}
 
@@ -472,7 +471,7 @@ export function DatapacksPanel({
       {busy && (
         <div className="pointer-events-none fixed bottom-6 right-6 inline-flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-content-muted shadow-lg">
           <Loader2 className="size-3.5 animate-spin" />
-          Working
+          处理中
         </div>
       )}
     </div>

@@ -411,7 +411,7 @@ export function ProjectView() {
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-content-muted">
             <Loader2 className="size-4 animate-spin" />
-            Loading project
+            正在加载项目
           </div>
         ) : tab === "description" && details ? (
           <div className="mx-auto flex max-w-5xl items-start gap-6 px-6 py-6">
@@ -435,7 +435,7 @@ export function ProjectView() {
             {versions === null ? (
               <div className="flex items-center justify-center gap-2 py-12 text-sm text-content-muted">
                 <Loader2 className="size-4 animate-spin" />
-                Loading versions
+                正在加载版本
               </div>
             ) : (
               <VersionBrowser
