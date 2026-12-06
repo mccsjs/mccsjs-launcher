@@ -13,8 +13,6 @@ on:
       - ".github/scripts/create-update-manifest.test.mjs"
       - ".github/scripts/write-updater-platform.mjs"
       - ".github/workflows/packaging.yml"
-      - "flake.nix"
-      - "nix/**"
       - "package.json"
       - "package-lock.json"
       - "src/**"
@@ -57,16 +55,3 @@ jobs:
             '
             diff -u "$package_dir/.SRCINFO" "$package_dir/.SRCINFO.actual"
           done
-
-  nix:
-    name: Nix source build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v31
-
-      - name: Build and check flake
-        run: nix flake check --print-build-logs

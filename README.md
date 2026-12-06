@@ -87,18 +87,6 @@ installers for every supported desktop platform:
 Arch users can install `basalt-launcher-bin` from the AUR for stable releases, or
 `basalt-launcher-dev-bin` for the latest development prerelease.
 
-Nix and NixOS users can build and run Basalt directly from source:
-
-```bash
-nix run github:MegalithOfficial/basalt-launcher
-```
-
-To build the latest development source with development-only features enabled:
-
-```bash
-nix run github:MegalithOfficial/basalt-launcher#dev
-```
-
 ## Launching an instance directly
 
 Use `-l` or `--launch` to start an instance without opening the launcher first:

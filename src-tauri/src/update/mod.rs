@@ -48,7 +48,6 @@ fn linux_install_source(
     appimage: bool,
     flatpak: bool,
     snap: bool,
-    nix_store: bool,
     aur_marker: bool,
     eopkg_marker: bool,
 ) -> InstallSource {
@@ -92,14 +91,6 @@ fn linux_install_source(
             "Updates are installed by eopkg.",
         );
     }
-    if distribution == "nix" || nix_store {
-        return source(
-            "nix",
-            "Nix package",
-            UpdatePolicy::PackageManaged,
-            "Update through your Nix profile, flake, or NixOS configuration.",
-        );
-    }
     if distribution == "apt" {
         return source(
             "apt",
@@ -127,16 +118,11 @@ fn linux_install_source(
 pub fn install_source() -> InstallSource {
     #[cfg(target_os = "linux")]
     {
-        let executable = std::env::current_exe().ok();
-        let nix_store = executable
-            .as_ref()
-            .is_some_and(|path| path.starts_with("/nix/store"));
         linux_install_source(
             crate::build_info::DISTRIBUTION,
             std::env::var_os("APPIMAGE").is_some(),
             std::env::var_os("FLATPAK_ID").is_some(),
             std::env::var_os("SNAP").is_some(),
-            nix_store,
             std::path::Path::new("/usr/share/basalt-launcher/aur-package").is_file(),
             std::path::Path::new("/usr/share/basalt-launcher/eopkg-package").is_file(),
         )
@@ -796,7 +782,7 @@ mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn linux_appimage_is_self_managed() {
-        let source = linux_install_source("linux_bundle", true, false, false, false, false, false);
+        let source = linux_install_source("linux_bundle", true, false, false, false, false);
         assert_eq!(source.id, "appimage");
         assert_eq!(source.policy, UpdatePolicy::SelfManaged);
     }
@@ -804,11 +790,9 @@ mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn linux_packages_take_precedence_over_bundle_fallback() {
-        let aur = linux_install_source("linux_bundle", false, false, false, false, true, false);
-        let nix = linux_install_source("nix", false, false, false, true, false, false);
-        let eopkg = linux_install_source("linux_bundle", false, false, false, false, false, true);
+        let aur = linux_install_source("linux_bundle", false, false, false, true, false);
+        let eopkg = linux_install_source("linux_bundle", false, false, false, false, true);
         assert_eq!(aur.id, "aur");
-        assert_eq!(nix.id, "nix");
         assert_eq!(eopkg.id, "eopkg");
         assert_eq!(aur.policy, UpdatePolicy::PackageManaged);
         assert_eq!(eopkg.policy, UpdatePolicy::PackageManaged);
@@ -817,7 +801,7 @@ mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn linux_bundle_without_appimage_is_a_manual_debian_package() {
-        let source = linux_install_source("linux_bundle", false, false, false, false, false, false);
+        let source = linux_install_source("linux_bundle", false, false, false, false, false);
         assert_eq!(source.id, "deb");
         assert_eq!(source.policy, UpdatePolicy::Manual);
     }
