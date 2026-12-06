@@ -27,7 +27,6 @@ import { MemoryRange } from "../components/MemoryRange";
 import { MigrateModal } from "../components/MigrateModal";
 import { Select } from "../components/Select";
 import { SettingGroup, SettingRow as Row, Toggle } from "../components/ui";
-import { DiscordPreview } from "../components/DiscordPreview";
 import { ACCENT_PRESETS, applyTheme, DEFAULTS, isHex, themeVars } from "../lib/accent";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
@@ -63,12 +62,6 @@ const TABS = [
   { id: "resources", label: "Resources" },
   { id: "storage", label: "Storage" },
 ];
-
-const DISCORD_LINES = [
-  { key: "discord_rpc_show_version", label: "版本和加载器" },
-  { key: "discord_rpc_show_streak", label: "Streak" },
-  { key: "discord_rpc_show_logo", label: "整合包图标" },
-] as const;
 
 const ACCENT_MODES: Array<{ id: AccentMode; label: string; hint: string }> = [
   {
@@ -239,11 +232,8 @@ export function SettingsView() {
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
-  const [reconnecting, setReconnecting] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const firstRun = useRef(true);
-  const discordReady =
-    (draft?.discord_app_id ?? "").trim().length > 0 || appInfo?.bundled_discord_app_id === true;
 
   useEffect(() => setDraft(settings), [settings]);
 
@@ -1172,98 +1162,6 @@ export function SettingsView() {
                 <KeyRound className="size-4" />
               </button>
             </Row>
-          </Section>
-          <Section
-            title="Discord"
-            description="实例运行时在 Discord 状态中显示你正在游玩的内容。Discord 未打开时不会离开本机。"
-          >
-            <div className="flex flex-col gap-6 px-4 py-4 lg:flex-row lg:items-start">
-              <DiscordPreview
-                enabled={draft.discord_rpc && discordReady}
-                showVersion={draft.discord_rpc_show_version}
-                showStreak={draft.discord_rpc_show_streak}
-                showLogo={draft.discord_rpc_show_logo}
-              />
-              <div className="min-w-0 flex-1">
-                <label className="flex items-center justify-between gap-4 pb-3">
-                  <span className="text-sm font-medium text-content">
-                    显示正在游玩的内容
-                  </span>
-                  <Toggle
-                    label="显示正在游玩的内容"
-                    checked={draft.discord_rpc}
-                    onChange={(discord_rpc) => set({ discord_rpc })}
-                  />
-                </label>
-
-                <div
-                  className={cn(
-                    "space-y-2.5 border-t border-border-soft py-3 pl-4 transition-opacity",
-                    !draft.discord_rpc && "opacity-50",
-                  )}
-                >
-                  {DISCORD_LINES.map((line) => (
-                    <label key={line.key} className="flex items-center justify-between gap-4">
-                      <span className="text-[13px] text-content-muted">{line.label}</span>
-                      <Toggle
-                        label={line.label}
-                        checked={draft[line.key]}
-                        onChange={(value) => set({ [line.key]: value })}
-                        disabled={!draft.discord_rpc}
-                      />
-                    </label>
-                  ))}
-                </div>
-
-                <div className="border-t border-border-soft pt-3">
-                  <div className="text-[13px] text-content-muted">应用 ID</div>
-                  <div className="mt-2 flex items-center gap-2">
-                    <input
-                      value={draft.discord_app_id}
-                      onChange={(e) => set({ discord_app_id: e.target.value })}
-                      placeholder="留空则使用本版本内置的版本"
-                      className={cn(inputCls, "min-w-0 flex-1")}
-                    />
-                    <button
-                      onClick={() => openUrl("https://discord.com/developers/applications")}
-                      title="Discord 开发者门户"
-                      className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
-                    >
-                      <KeyRound className="size-4" />
-                    </button>
-                    <button
-                      onClick={async () => {
-                        setReconnecting(true);
-                        try {
-                          await api.reconnectDiscord();
-                          toast.success("已连接 Discord");
-                        } catch (error) {
-                          toast.error("Discord 拒绝连接", {
-                            description: String(error),
-                          });
-                        } finally {
-                          setReconnecting(false);
-                        }
-                      }}
-                      disabled={!draft.discord_rpc || !discordReady || reconnecting}
-                      className={cn(actionCls, "disabled:cursor-not-allowed disabled:opacity-50")}
-                    >
-                      {reconnecting ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="size-3.5" />
-                      )}
-                      Reconnect
-                    </button>
-                  </div>
-                  {!discordReady && (
-                    <p className="mt-2 text-[12px] text-warn">
-                      Discord shows nothing until an application id is set.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
           </Section>
           </div>
         )}

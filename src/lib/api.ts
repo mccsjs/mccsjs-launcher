@@ -112,7 +112,6 @@ export const api = {
     call<string>("get_instance_launch_command", { instanceId }),
   getPlayStats: (days: number | null, page: number | null = null) =>
     call<PlayStats>("get_play_stats", { days, page }),
-  reconnectDiscord: () => call<void>("reconnect_discord"),
   getInstanceOrganization: () =>
     call<InstanceOrganization>("get_instance_organization"),
   createInstanceGroup: (name: string) =>

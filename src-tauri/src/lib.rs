@@ -23,7 +23,6 @@ mod modpack;
 mod network;
 mod packs;
 mod paths;
-mod presence;
 mod search;
 mod servers;
 mod skin;
@@ -173,7 +172,6 @@ pub fn run() {
                 &state.running,
                 &state.files,
                 &state.db,
-                &state.presence,
             ) {
                 tracing::warn!(error = %e, "could not recover running game processes");
             }
@@ -197,7 +195,6 @@ pub fn run() {
             commands::app::get_settings,
             commands::app::update_settings,
             commands::app::get_app_info,
-            commands::app::reconnect_discord,
             commands::app::list_javas,
             commands::app::install_java_runtime,
             commands::instances::list_instances,

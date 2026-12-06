@@ -25,15 +25,6 @@ import { instanceTaskLabel, taskFraction, useInstanceTask } from "../lib/useTask
 import type { PackImportSource } from "../lib/packs";
 import { useStore } from "../store";
 
-const gridStyle: React.CSSProperties = {
-  backgroundImage: `
-    linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px),
-    linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)`,
-  backgroundSize: "32px 32px, 32px 32px, 128px 128px, 128px 128px",
-};
-
 const STAGE_LABEL: Record<string, string> = {
   metadata: "正在读取元数据",
   "assets-index": "正在获取资源索引",
@@ -46,9 +37,13 @@ const STAGE_LABEL: Record<string, string> = {
 
 function GridFallback() {
   return (
-    <div className="absolute inset-0">
-      <div className="absolute inset-0" style={gridStyle} />
-      <div className="pointer-events-none absolute -left-24 -top-24 size-72 rounded-full bg-(--accent-glow) blur-3xl transition-colors duration-500" />
+    <div className="hero-breathe absolute inset-0">
+      <img
+        src="/bg.png"
+        alt=""
+        draggable={false}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
     </div>
   );
 }

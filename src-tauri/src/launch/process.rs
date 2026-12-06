@@ -14,7 +14,6 @@ use crate::{
     db::{ActiveRun, Db},
     error::{Error, Result},
     files::FileManager,
-    presence::Presence,
 };
 
 const MAX_LOG_LINES: usize = 6000;
@@ -205,7 +204,6 @@ pub fn spawn_process(
     registry: &Arc<Mutex<HashMap<String, RunningHandle>>>,
     files: FileManager,
     db: Db,
-    presence: Arc<Presence>,
     launch: ProcessLaunch<'_>,
 ) -> Result<()> {
     let ProcessLaunch {
@@ -338,7 +336,6 @@ pub fn spawn_process(
                 "game exited"
             );
         }
-        presence.clear();
         match db.finalize_active_run(&sup_running_id, ended_at, state == "crashed") {
             Ok(true) => {}
             Ok(false) => tracing::warn!(
@@ -401,7 +398,6 @@ pub fn spawn_process(
 fn monitor_recovered_process(
     app: AppHandle,
     db: Db,
-    presence: Arc<Presence>,
     run: ActiveRun,
     status: Arc<Mutex<RunStatus>>,
 ) {
@@ -423,7 +419,6 @@ fn monitor_recovered_process(
             }
             let ended_at = chrono::Utc::now().timestamp();
             let played_secs = ended_at.saturating_sub(run.started_at);
-            presence.clear();
             if let Err(error) = db.finalize_active_run(&run.running_id, ended_at, false) {
                 tracing::warn!(error = %error, "could not finalize recovered game playtime");
             }
@@ -455,11 +450,8 @@ pub fn recover_processes(
     registry: &Arc<Mutex<HashMap<String, RunningHandle>>>,
     files: &FileManager,
     db: &Db,
-    presence: &Arc<Presence>,
 ) -> Result<usize> {
     let mut recovered = 0;
-    let settings = db.load_settings().ok();
-    let instances = db.list_instances(files).unwrap_or_default();
     for run in db.active_runs()? {
         if !process_matches(
             run.pid,
@@ -514,25 +506,7 @@ pub fn recover_processes(
             logs,
         );
         spawn_playtime_checkpointer(db.clone(), run.running_id.clone(), status.clone());
-        if let Some(settings) = settings.as_ref() {
-            let instance = instances
-                .iter()
-                .find(|candidate| candidate.id == run.instance_id);
-            if let Some(instance) = instance {
-                if let Some(activity) = crate::presence::activity_for(
-                    settings,
-                    &instance.name,
-                    &instance.version_id,
-                    instance.loader.as_deref(),
-                    instance.logo.as_deref(),
-                    super::presence_detail(db, instance),
-                    run.started_at,
-                ) {
-                    presence.set(activity);
-                }
-            }
-        }
-        monitor_recovered_process(app.clone(), db.clone(), presence.clone(), run, status);
+        monitor_recovered_process(app.clone(), db.clone(), run, status);
         recovered += 1;
     }
     if recovered > 0 {

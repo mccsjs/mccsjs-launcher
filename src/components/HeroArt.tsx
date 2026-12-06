@@ -12,21 +12,17 @@ interface HeroImage {
   pixelated: boolean;
 }
 
+const DEFAULT_BACKDROP = "/bg.png";
+
 function GridFallback() {
   return (
-    <div className="absolute inset-0">
-      <div
-        className="absolute inset-0"
-        style={{
-          backgroundImage: `
-            linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px),
-            linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)`,
-          backgroundSize: "32px 32px, 32px 32px, 128px 128px, 128px 128px",
-        }}
+    <div className="hero-breathe absolute inset-0">
+      <img
+        src={DEFAULT_BACKDROP}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 h-full w-full object-cover"
       />
-      <div className="pointer-events-none absolute -left-24 -top-24 size-72 rounded-full bg-(--accent-glow) blur-3xl transition-colors duration-500" />
     </div>
   );
 }
@@ -43,10 +39,11 @@ export function HeroArt({
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
+    const base: HeroImage[] = [{ src: DEFAULT_BACKDROP, pixelated: false }];
     const cover: HeroImage[] = media
       ? [{ src: mediaSrc(media), pixelated: !media.local }]
       : [];
-    setImages(cover);
+    setImages([...base, ...cover]);
     setIndex(0);
     let alive = true;
     void api
@@ -57,7 +54,7 @@ export function HeroArt({
           src: convertFileSrc(shot.thumbnail ?? shot.path),
           pixelated: false,
         }));
-        setImages([...cover, ...extra]);
+        setImages([...base, ...cover, ...extra]);
       })
       .catch(() => undefined);
     return () => {
