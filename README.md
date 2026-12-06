@@ -1,98 +1,70 @@
 <div align="center">
-  <img src="public/logo.png" width="96" alt="Basalt logo">
-  <h1>Basalt</h1>
-  <p>A polished Minecraft launcher that puts form and function on equal footing.</p>
+  <img src="public/logo.png" width="96" alt="Basalt 图标">
+  <h1>Basalt Launcher</h1>
+  <p>一个界面精致、功能完整的 Minecraft 启动器。</p>
 
-  [![Status](https://img.shields.io/badge/status-beta-orange)](#project-status)
-  [![Platform](https://img.shields.io/badge/platform-Windows-0078D6)](#install)
+  [![状态](https://img.shields.io/badge/状态-Beta-orange)](#项目状态)
+  [![平台](https://img.shields.io/badge/平台-Windows-0078D6)](#安装)
   [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/)
+  [![许可](https://img.shields.io/badge/许可-GPL--3.0-blue)](#许可)
 </div>
 
-![Basalt play screen showing a Minecraft world banner](docs/hero.png)
+![Basalt 游戏页面](docs/hero.png)
 
-Basalt combines an artwork-led interface with the practical tools expected from a
-modern Minecraft launcher. It is designed to feel cohesive and visually considered
-without giving up control over instances, loaders, content, accounts, or launch
-settings.
+Basalt 把视觉设计和实用功能放在同等重要的位置。它在保持界面统一、美观的同时，不牺牲对实例、加载器、内容、账户和启动参数的控制。
 
-## Screenshots
+本项目是 Basalt Launcher 的中文分支，仅支持 Windows，界面已全量汉化，并移除了 Discord 相关集成。
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/basalt-14-instances-grid.png" alt="Basalt instance library">
-      <br><sub><b>Instance library</b> — keep every setup separate and easy to find.</sub>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/basalt-15-discover-mods-search.png" alt="Discovering Minecraft mods in Basalt">
-      <br><sub><b>Content discovery</b> — search, filter, and install compatible content.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/basalt-05-onboarding-import-launchers.png" alt="Importing instances from other launchers">
-      <br><sub><b>Launcher imports</b> — bring instances over without modifying the originals.</sub>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/basalt-25-instance-mods-list.png" alt="Managing installed mods in an instance">
-      <br><sub><b>Per-instance content</b> — manage files, updates, and enabled state in one place.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/basalt-29-instance-worlds.png" alt="Managing Minecraft worlds in an instance">
-      <br><sub><b>World management</b> — view and manage worlds alongside their instance.</sub>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/basalt-40-accounts-skin-capes.png" alt="Managing Minecraft accounts, skins, and capes">
-      <br><sub><b>Accounts and appearance</b> — manage profiles, skins, and capes together.</sub>
-    </td>
-  </tr>
-</table>
+## 功能
 
-## Features
+- **实例管理**：每个实例独立保存存档、模组、资源包、光影、设置和启动选项。
+- **加载器支持**：安装并切换 Fabric、Quilt、NeoForge 和 Forge。
+- **内容发现**：浏览 Modrinth 和 CurseForge，支持兼容性筛选、依赖解析、更新日志和更新检查。
+- **整合包安装**：直接从 Modrinth 整合包创建实例。
+- **微软账户**：支持设备码登录、多个账户管理和令牌静默刷新。
+- **皮肤与披风**：导入、预览、保存和应用皮肤，在同一界面管理披风。
+- **Java 检测**：从系统和常见版本管理器中查找兼容运行时，支持全局及单实例覆盖。
+- **后台任务可见**：查看下载和安装进度、取消任务、恢复中断的操作。
+- **诊断工具**：启动器日志与游戏输出分离、日志级别可调、可预览最终启动命令。
+- **动态背景**：首页背景使用封面与游戏截图轮播，带淡入推镜和缓慢呼吸效果。
 
-- **Instance management.** Keep saves, mods, resource packs, shaders, settings, and
-  launch options separate for every instance.
-- **Loader support.** Install and switch between Fabric, Quilt, NeoForge, and Forge.
-- **Content discovery.** Browse Modrinth and CurseForge with compatibility filtering,
-  dependency resolution, changelogs, and update checks.
-- **Modpack installation.** Create an instance directly from a Modrinth modpack.
-- **Microsoft accounts.** Manage multiple accounts with device-code sign-in and
-  silent token refresh.
-- **Skins and capes.** Import, preview, save, and apply skins, then manage capes from
-  the same interface.
-- **Java detection.** Find compatible runtimes from the system and common version
-  managers, with global and per-instance overrides.
-- **Visible background work.** Follow downloads and installs, cancel active tasks,
-  and recover interrupted operations.
-- **Useful diagnostics.** Keep launcher logs separate from game output, change log
-  levels, and preview final launch arguments.
+## 项目状态
 
-## Project status
+本项目仅支持 Windows，目前处于 Beta 阶段。附带复现步骤的问题反馈最有帮助。
 
-Basalt is Windows-only software and is currently in beta. Bug reports with
-reproduction steps are especially useful during this stage.
+## 安装
 
-## Install
+从 [GitHub Releases](https://github.com/mccsjs/mccsjs-launcher/releases) 下载 Windows 安装包（`.exe` / `.msi`）。
 
-[GitHub Releases](https://github.com/MegalithOfficial/basalt-launcher/releases) provide
-`.exe` and `.msi` installers for Windows.
+## 从源码运行
 
-## Launching an instance directly
+先安装 [Rust](https://rustup.rs/)、[Bun](https://bun.sh/) 以及 [Tauri 所需的系统依赖](https://v2.tauri.app/start/prerequisites/)，然后在仓库根目录执行：
 
-Use `-l` or `--launch` to start an instance without opening the launcher first:
+```bash
+bun install
+bun run dev
+```
+
+开发模式下 Windows 应由你在自己的终端启动，不要通过 AI 助手的后台任务链路启动，否则 WebView2 可能初始化失败导致窗口空白。
+
+构建发布版本：
+
+```bash
+bun run build
+```
+
+## 直接启动实例
+
+使用 `-l` 或 `--launch` 可以跳过启动器窗口直接启动实例：
 
 ```bash
 basalt-launcher -l 4f9c2a81
-basalt-launcher --launch "My instance"
+basalt-launcher --launch "我的实例"
 ```
 
-Names work when they are unique. ID prefixes are unambiguous and must be at least
-eight characters; Basalt accepts the full instance ID too.
+名称唯一时可以直接用名称。ID 前缀至少 8 位且无歧义，也接受完整 ID。
 
-`-L` or `--list` prints every instance next to the selector that launches it, then
-exits without opening a window:
+`-L` 或 `--list` 会列出所有实例及对应的启动选择器，然后退出，不打开窗口：
 
 ```bash
 $ basalt-launcher --list
@@ -100,53 +72,31 @@ d241539f	Fabulously Optimized 1.21.11
 36e80ff1	Just Create SMP
 ```
 
-To skip the lookup entirely, open an instance's menu and choose
-**Copy launch argument**. Paste it into a desktop shortcut, a Steam launch
-option, or anything else that runs a command.
-
-## Running from source
-
-To run it locally, install [Rust](https://rustup.rs/), [Bun](https://bun.sh/), and the
-[native dependencies required by Tauri](https://v2.tauri.app/start/prerequisites/).
-Then, from the repository root:
-
-```bash
-bun install
-bun run tauri dev
-```
+也可以打开实例菜单选择**复制启动参数**，把结果粘贴到桌面快捷方式、Steam 启动项或其他可以执行命令的地方。
 
 ## CurseForge
 
-Modrinth works without additional configuration. Release builds ship with a
-CurseForge key, so CurseForge search and modpack installs work out of the box.
+Modrinth 无需额外配置即可使用。发布版内置 CurseForge 密钥，因此 CurseForge 搜索和整合包安装开箱即用。
 
-Building from source is the case that needs your own key, because the key is
-compiled in from `BASALT_CURSEFORGE_API_KEY` at build time. Set that variable
-before building, or paste a key under **Settings → Integrations**, which takes
-precedence over the compiled one.
+从源码构建时需要自己的密钥：密钥在构建时由 `BASALT_CURSEFORGE_API_KEY` 环境变量编译进程序。也可以在**设置 → 集成**中填写密钥，该值优先于内置密钥。
 
-Getting a key takes longer than the console suggests. Sign in at
-[console.curseforge.com](https://console.curseforge.com/) and open the
-**API KEYS** tab, but the key shown there answers `403` until CurseForge approves
-an application request for it, which is a manual review on their side.
+申请密钥需要人工审核，耗时可能比预期长。在 [console.curseforge.com](https://console.curseforge.com/) 登录后打开 **API KEYS** 页面，但那里显示的密钥在 CurseForge 批准申请前会返回 `403`。
 
-Never commit an API key or include one in a bug report.
+请勿提交 API 密钥，也不要在问题反馈中包含密钥。
 
-## Contributing
+## 项目结构
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. It covers the
-project architecture, code expectations, validation commands, and review process.
+- `src-tauri/src/` — Rust 后端，负责数据、命令和启动逻辑
+- `src/` — React 前端界面
+- `docs/` — 截图和文档
+- `scripts/` — 构建与发布脚本
 
-## Disclaimer
+## 许可
 
-NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR
-MICROSOFT.
+本项目基于 Basalt Launcher 修改，遵循 [GPL-3.0-only](LICENSE) 许可证。对外分发修改版时必须提供完整源码、保留版权声明并标注修改者。
 
-Basalt downloads game files from Mojang's own servers and never redistributes
-them. Minecraft is a trademark of Mojang AB.
+## 免责声明
 
-## Support
+非 Minecraft 官方产品。未经 Mojang 或 Microsoft 认可，也不与其关联。
 
-Use [GitHub Issues](https://github.com/MegalithOfficial/basalt-launcher/issues) to
-report a reproducible bug or propose a feature. Include the launcher logs, operating
-system, Minecraft version, and loader when relevant.
+Basalt 从 Mojang 官方服务器下载游戏文件，不重新分发这些文件。Minecraft 是 Mojang AB 的商标。
