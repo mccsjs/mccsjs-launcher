@@ -45,7 +45,7 @@ export function UpdateNotifications() {
                 </div>
                 <div className="mt-0.5 text-[11px] leading-relaxed text-content-muted">
                   {selfManaged
-                    ? "Download it in the background and restart when you are ready."
+                    ? "将在后台下载，准备好后重启即可。"
                     : info.install_source.update_hint}
                 </div>
               </div>
@@ -54,7 +54,7 @@ export function UpdateNotifications() {
                   toast.dismiss(AVAILABLE_TOAST);
                   void dismissUpdate(info.latest!);
                 }}
-                aria-label="Dismiss this update"
+                aria-label="忽略此更新"
                 className="grid size-7 place-items-center rounded-md text-content-faint hover:bg-surface-2 hover:text-content"
               >
                 <X className="size-3.5" />
@@ -75,7 +75,7 @@ export function UpdateNotifications() {
                   if (selfManaged) {
                     toast.dismiss(AVAILABLE_TOAST);
                     void downloadUpdate().catch((error) =>
-                      toast.error("Update download failed", {
+                      toast.error("更新下载失败", {
                         description: String(error),
                       }),
                     );
@@ -85,7 +85,7 @@ export function UpdateNotifications() {
                 }}
                 className={primaryButton}
               >
-                {selfManaged ? "Update" : "View update"}
+                {selfManaged ? "Update" : "查看更新"}
               </button>
             </div>
           </div>
@@ -104,7 +104,7 @@ export function UpdateNotifications() {
                 <RefreshCw className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-semibold text-content">Update ready</div>
+                <div className="text-[13px] font-semibold text-content">更新就绪</div>
                 <div className="mt-0.5 text-[11px] leading-relaxed text-content-muted">
                   Restart Basalt to install {readyVersion}.
                 </div>
@@ -117,7 +117,7 @@ export function UpdateNotifications() {
               <button
                 onClick={() => {
                   void installUpdate().catch((error) =>
-                    toast.error("Basalt could not restart for the update", {
+                    toast.error("Basalt 无法重启以完成更新", {
                       description: String(error),
                     }),
                   );

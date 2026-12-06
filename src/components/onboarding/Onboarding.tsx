@@ -50,33 +50,33 @@ const BULK_SLOTS: DataRoot[] = [
 
 const TITLES: Record<StepId, { title: string; blurb: string }> = {
   welcome: {
-    title: "Welcome to Basalt",
+    title: "欢迎使用 Basalt",
     blurb: "A fast, native Minecraft launcher. Four short steps and you are playing.",
   },
   storage: {
-    title: "Where should the files go",
+    title: "文件存放在哪里",
     blurb:
-      "Modpacks and worlds run to tens of gigabytes. Put them on a roomier drive now and Basalt will not have to move them later.",
+      "整合包和世界可能占用数十 GB。现在放到空间更大的磁盘，之后就不必再迁移。",
   },
   import: {
-    title: "Bring your instances over",
-    blurb: "Basalt found another launcher on this machine. Copying leaves the original untouched.",
+    title: "迁移你的实例",
+    blurb: "Basalt 在此电脑上发现了其他启动器。复制不会影响原启动器。",
   },
   account: {
-    title: "Sign in with Microsoft",
-    blurb: "Needed to launch the game. You can browse mods and packs without it.",
+    title: "使用微软账户登录",
+    blurb: "启动游戏所必需。没有它仍可浏览模组和整合包。",
   },
   java: {
     title: "Java",
     blurb: "Minecraft runs on Java. Basalt uses what it finds unless you point it somewhere else.",
   },
   memory: {
-    title: "How much memory",
-    blurb: "The ceiling every instance inherits. Modpacks want more than vanilla does.",
+    title: "内存大小",
+    blurb: "所有实例继承的内存上限。整合包通常比原版需要更多内存。",
   },
   done: {
-    title: "You are set",
-    blurb: "Make an instance of your own, or browse the modpacks people have already built.",
+    title: "设置完成",
+    blurb: "创建你自己的实例，或浏览他人制作的整合包。",
   },
 };
 
@@ -195,7 +195,7 @@ export function Onboarding() {
   const chooseDataFolder = async () => {
     const chosen = await openFolderDialog({
       directory: true,
-      title: "Pick a folder for the Basalt game files",
+      title: "选择 Basalt 游戏文件的存放文件夹",
     });
     if (typeof chosen !== "string" || !locations) return;
     setMovingData(true);
@@ -303,13 +303,13 @@ export function Onboarding() {
                   <>
                     <Card
                       icon={<Boxes className="size-5" />}
-                      title="Instances stay separate"
-                      hint="Each instance keeps its own mods, worlds, settings, and Java setup."
+                      title="实例保持独立"
+                      hint="每个实例独立保存模组、世界、设置和 Java 配置。"
                     />
                     <Card
                       icon={<Compass className="size-5" />}
-                      title="Mods without the busywork"
-                      hint="Browse Modrinth and CurseForge, install dependencies, and manage updates in one place."
+                      title="轻松管理模组"
+                      hint="浏览 Modrinth 和 CurseForge，安装依赖，集中管理更新。"
                     />
                   </>
                 )}
@@ -323,12 +323,12 @@ export function Onboarding() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="font-mono text-[11px] leading-relaxed break-all text-content">
-                            {dataBase ?? "Reading the current folder"}
+                            {dataBase ?? "正在读取当前文件夹"}
                           </div>
                           <div className="mt-1 text-xs text-content-faint">
                             {dataDisk
                               ? `${diskLabel(dataDisk)} · ${Math.round(dataDisk.free_mb / 1024)} GB free of ${Math.round(dataDisk.total_mb / 1024)} GB`
-                              : "Free space is unknown on this drive"}
+                              : "无法获取此磁盘的可用空间"}
                           </div>
                         </div>
                         <button
@@ -336,7 +336,7 @@ export function Onboarding() {
                           disabled={movingData}
                           className="shrink-0 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-3 disabled:opacity-50"
                         >
-                          {movingData ? <Loader2 className="size-3.5 animate-spin" /> : "Another drive"}
+                          {movingData ? <Loader2 className="size-3.5 animate-spin" /> : "其他磁盘"}
                         </button>
                       </div>
                     </div>
@@ -397,11 +397,11 @@ export function Onboarding() {
                         <UserCircle2 className="size-5" />
                       )
                     }
-                    title={account ? account.name : "No account yet"}
+                    title={account ? account.name : "暂无账户"}
                     hint={
                       account
-                        ? "Signed in and ready to launch"
-                        : "Opens the Microsoft device code page"
+                        ? "已登录，可以启动"
+                        : "打开微软设备代码页面"
                     }
                   >
                     {!account && (
@@ -476,14 +476,14 @@ export function Onboarding() {
                           ) : (
                             <HardDriveDownload className="size-3.5" />
                           )}
-                          {installingJava ? "Downloading" : "Download selected"}
+                          {installingJava ? "Downloading" : "下载所选"}
                         </button>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-3 px-1 text-xs">
                       <span className={javaError ? "text-danger" : "text-content-faint"}>
-                        {javaError ?? "You can also install Java yourself and continue setup."}
+                        {javaError ?? "你也可以自行安装 Java 并继续设置。"}
                       </span>
                       <button
                         onClick={() => void openUrl("https://adoptium.net/temurin/releases/")}
@@ -520,8 +520,8 @@ export function Onboarding() {
                   <>
                     <Card
                       icon={<Boxes className="size-5" />}
-                      title="Create an instance"
-                      hint="Pick a version and a loader"
+                      title="创建实例"
+                      hint="选择版本和加载器"
                     >
                       <button
                         onClick={() => setCreateOpen(true)}
@@ -532,8 +532,8 @@ export function Onboarding() {
                     </Card>
                     <Card
                       icon={<Compass className="size-5" />}
-                      title="Browse modpacks"
-                      hint="Install a ready made pack in one step"
+                      title="浏览整合包"
+                      hint="一步安装现成的整合包"
                     >
                       <button
                         onClick={async () => {
@@ -587,7 +587,7 @@ export function Onboarding() {
             className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-black shadow-lg shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:opacity-60"
           >
             {finishing && <Loader2 className="size-4 animate-spin" />}
-            {last ? "Start playing" : "Continue"}
+            {last ? "开始游戏" : "继续"}
             {!last && <ArrowRight className="size-4" />}
           </button>
         </div>

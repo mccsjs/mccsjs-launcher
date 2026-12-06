@@ -36,7 +36,7 @@ export function ModalHeader({
       {onBack && (
         <button
           onClick={onBack}
-          aria-label="Back"
+          aria-label="返回"
           className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
         >
           <ArrowLeft className="size-4" />
@@ -52,7 +52,7 @@ export function ModalHeader({
       {onClose && (
         <button
           onClick={onClose}
-          aria-label="Close"
+          aria-label="关闭"
           className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
         >
           <X className="size-4" />

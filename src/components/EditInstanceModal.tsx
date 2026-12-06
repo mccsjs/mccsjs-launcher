@@ -36,10 +36,10 @@ import { useStore } from "../store";
 
 const VANILLA = "vanilla";
 const JAVA_AUTO = "Auto-detect";
-const JAVA_CUSTOM = "Custom path";
+const JAVA_CUSTOM = "自定义路径";
 
-const APPEND = "Append to defaults";
-const REPLACE = "Replace defaults";
+const APPEND = "追加到默认参数";
+const REPLACE = "替换默认参数";
 const MODES = [APPEND, REPLACE];
 
 function parseEnv(text: string | null): EnvVar[] {
@@ -65,7 +65,7 @@ function serializeEnv(entries: EnvVar[]): string {
 function Locked({ value }: { value: string }) {
   return (
     <div
-      title="The modpack decides this"
+      title="由整合包决定"
       className="flex items-center gap-2 rounded-lg border border-border-soft bg-surface-3 px-3 py-2 text-sm text-content-muted"
     >
       <Lock className="size-3.5 shrink-0 text-content-faint" />
@@ -136,14 +136,14 @@ function loaderWarning(
     return {
       tone: "info",
       message:
-        "The loader will be set up on the next install. Press Install after saving to download it.",
+        "加载器将在下次安装时配置。保存后点击安装即可下载。",
     };
   }
   if (oldLoader && !newLoader) {
     return {
       tone: "danger",
       message:
-        "Switching to Vanilla means your installed mods will stop working. They stay in the mods folder but will not load.",
+        "切换到原版意味着已安装的模组将停止工作。它们仍留在 mods 文件夹中，但不会加载。",
     };
   }
   if (oldLoader && newLoader && oldLoader !== newLoader) {
@@ -155,7 +155,7 @@ function loaderWarning(
   return {
     tone: "warn",
     message:
-      "Changing the loader version may require mod updates. Some mods pin a specific loader version.",
+      "更改加载器版本可能需要更新模组。某些模组锁定特定加载器版本。",
   };
 }
 
@@ -299,9 +299,9 @@ export function EditInstanceModal({
     draft.groupId !== null
       ? draft.groupId
       : (organization.placements.find((p) => p.instance_id === instance.id)?.group_id ?? "");
-  const groupLabels = ["No group", ...organization.groups.map((group) => group.name)];
+  const groupLabels = ["无分组", ...organization.groups.map((group) => group.name)];
   const groupLabel =
-    organization.groups.find((group) => group.id === placedIn)?.name ?? "No group";
+    organization.groups.find((group) => group.id === placedIn)?.name ?? "无分组";
   const packLocked = !!instance.pack_project_id;
   const media = mediaMap[instance.id] ?? null;
   const logo = logoSrc(instance.logo);
@@ -430,7 +430,7 @@ export function EditInstanceModal({
 
         <button
           onClick={onClose}
-          aria-label="Close"
+          aria-label="关闭"
           className="absolute right-3 top-3 grid size-8 place-items-center rounded-lg bg-black/40 text-white/80 backdrop-blur transition-colors hover:bg-black/70 hover:text-white"
         >
           <X className="size-4" />
@@ -439,7 +439,7 @@ export function EditInstanceModal({
 
       <div
         role="tablist"
-        aria-label="Instance settings"
+        aria-label="实例设置"
         className="flex shrink-0 items-center gap-6 border-b border-border-soft px-5"
       >
         {TABS.map((entry) => (
@@ -471,14 +471,14 @@ export function EditInstanceModal({
         {tab === "general" && (
           <>
             <SettingGroup>
-              <SettingRow label="Name" hint="Shown across the launcher">
+              <SettingRow label="名称" hint="在整个启动器中显示">
                 <input
                   value={name}
                   onChange={(e) => set({ name: e.target.value })}
                   className={cn(inputCls, "w-64")}
                 />
               </SettingRow>
-              <SettingRow label="Group" hint="Where this instance sits on the instances page">
+              <SettingRow label="分组" hint="此实例在实例页中的位置">
                 <div className="w-64">
                   <Select
                     value={groupLabel}
@@ -492,7 +492,7 @@ export function EditInstanceModal({
                   />
                 </div>
               </SettingRow>
-              <SettingRow label="Instance folder" hint={instance.dir} stacked>
+              <SettingRow label="实例文件夹" hint={instance.dir} stacked>
                 <button onClick={() => openFolder(instance.dir)} className={chipCls}>
                   <FolderOpen className="size-3.5" />
                   Open folder
@@ -501,15 +501,15 @@ export function EditInstanceModal({
             </SettingGroup>
 
             <SettingGroup
-              title="Notes"
-              description="Only you see this. Server addresses, what the world is for, what not to update."
+              title="备注"
+              description="仅你可见。服务器地址、世界用途、不更新的内容。"
             >
               <div className="p-4">
                 <textarea
                   value={notes}
                   onChange={(e) => set({ notes: e.target.value })}
                   rows={6}
-                  placeholder="Nothing noted yet"
+                  placeholder="暂无备注"
                   className="selectable w-full resize-y rounded-lg border border-border bg-void px-3 py-2 text-sm leading-relaxed text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent)"
                 />
               </div>
@@ -519,7 +519,7 @@ export function EditInstanceModal({
 
         {tab === "appearance" && (
           <>
-            <SettingGroup title="Banner" description="Fills the hero on the play and instance pages.">
+            <SettingGroup title="横幅" description="用于游戏页和实例页的主视觉图。">
               <div className="p-4">
                 <div className="h-32 overflow-hidden rounded-xl border border-border-soft">
                   {media ? (
@@ -545,7 +545,7 @@ export function EditInstanceModal({
               </div>
             </SettingGroup>
 
-            <SettingGroup title="Logo" description="Used in the sidebar dock and lists.">
+            <SettingGroup title="图标" description="用于侧栏固定区和列表。">
               <div className="flex items-center gap-4 p-4">
                 {logo ? (
                   <img
@@ -562,7 +562,7 @@ export function EditInstanceModal({
                 <div className="flex flex-wrap gap-2">
                   <button onClick={() => setLibrary("logo")} className={chipCls}>
                     <ImagePlus className="size-3.5" />
-                    {instance.logo ? "Change logo" : "Add logo"}
+                    {instance.logo ? "更换图标" : "添加图标"}
                   </button>
                   {instance.logo && (
                     <button onClick={() => clearLogo(instance.id)} className={chipCls}>
@@ -580,12 +580,12 @@ export function EditInstanceModal({
           <>
             {!instance.pack_project_id && (
               <SettingGroup
-                title="Modpack"
-                description="Follow a pack so this instance can receive its updates."
+                title="整合包"
+                description="关注某个整合包，让此实例接收其更新。"
               >
                 <SettingRow
-                  label="Not following a modpack"
-                  hint="Link one if this instance came from a pack, and Basalt will offer its updates"
+                  label="未关注整合包"
+                  hint="若此实例来自整合包，请关联它，Basalt 将提供其更新"
                   stacked
                 >
                   <button onClick={() => setLinking(true)} className={chipCls}>
@@ -598,8 +598,8 @@ export function EditInstanceModal({
 
             {instance.pack_project_id && (
               <SettingGroup
-                title="Modpack"
-                description="Where this instance came from and what it follows for updates."
+                title="整合包"
+                description="此实例的来源及其更新来源。"
               >
                 <div className="flex items-center gap-3 p-4">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-3 text-content-faint">
@@ -607,7 +607,7 @@ export function EditInstanceModal({
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium text-content">
-                      {pack?.title ?? "Reading the pack"}
+                      {pack?.title ?? "正在读取整合包"}
                     </div>
                     <div className="truncate text-[11px] text-content-faint">
                       {instance.pack_provider === "modrinth" ? "Modrinth" : "CurseForge"}
@@ -617,7 +617,7 @@ export function EditInstanceModal({
                   <button
                     onClick={() => setUnlinking(true)}
                     className={chipCls}
-                    title="Stop following this modpack"
+                    title="取消关注此整合包"
                   >
                     <Unlink className="size-3.5" />
                     Unlink
@@ -627,14 +627,14 @@ export function EditInstanceModal({
             )}
 
             <SettingGroup
-              title="Version and loader"
+              title="版本和加载器"
               description={
                 packLocked
-                  ? "The modpack decides these. Unlink it above to set them yourself."
-                  : "Changing either one needs a reinstall before the next launch."
+                  ? "这些由整合包决定。请在上方取消关联后自行设置。"
+                  : "更改任一项都需要重新安装后才能下次启动。"
               }
             >
-              <SettingRow label="Game version">
+              <SettingRow label="游戏版本">
                 <div className="w-56">
                   {packLocked ? (
                     <Locked value={instance.version_id} />
@@ -643,12 +643,12 @@ export function EditInstanceModal({
                       value={gameVersion || null}
                       options={gameVersions.length > 0 ? gameVersions : [instance.version_id]}
                       onChange={(value) => set({ gameVersion: value })}
-                      placeholder="Pick a version"
+                      placeholder="选择版本"
                     />
                   )}
                 </div>
               </SettingRow>
-              <SettingRow label="Loader">
+              <SettingRow label="加载器">
                 <div className="w-56">
                   {packLocked ? (
                     <Locked
@@ -676,10 +676,10 @@ export function EditInstanceModal({
                   )}
                 </div>
               </SettingRow>
-              <SettingRow label="Loader version">
+              <SettingRow label="加载器版本">
                 <div className="w-56">
                   {packLocked ? (
-                    <Locked value={instance.loader_version ?? "Not applicable"} />
+                    <Locked value={instance.loader_version ?? "不适用"} />
                   ) : loader === VANILLA ? (
                     <div className="rounded-lg border border-border-soft bg-surface-3 px-3 py-2 text-sm text-content-faint">
                       Not applicable
@@ -698,7 +698,7 @@ export function EditInstanceModal({
                       value={loaderVersion}
                       options={loaderVersions.slice(0, 100)}
                       onChange={(value) => set({ loaderVersion: value })}
-                      placeholder="Pick a version"
+                      placeholder="选择版本"
                     />
                   )}
                 </div>
@@ -726,19 +726,19 @@ export function EditInstanceModal({
         {tab === "java" && (
           <>
             <SettingGroup
-              title="Memory"
-              description="Leave both empty to follow the launcher defaults."
+              title="内存"
+              description="两项都留空则使用启动器默认值。"
             >
               <div className="px-5 py-5">
                 <div className="mb-2 flex items-end justify-between gap-4">
                   <div>
-                    <div className="text-[11px] font-medium text-content-muted">Minimum</div>
+                    <div className="text-[11px] font-medium text-content-muted">最小值</div>
                     <div className="mt-1 flex items-center gap-1.5">
                       <input
                         type="number"
                         value={minMem}
                         onChange={(e) => set({ minMem: e.target.value })}
-                        placeholder="default"
+                        placeholder="默认"
                         className={cn(inputCls, "w-24 text-right tabular-nums")}
                       />
                       <span className="text-xs text-content-faint">MB</span>
@@ -746,13 +746,13 @@ export function EditInstanceModal({
                   </div>
 
                   <div className="text-right">
-                    <div className="text-[11px] font-medium text-content-muted">Maximum</div>
+                    <div className="text-[11px] font-medium text-content-muted">最大值</div>
                     <div className="mt-1 flex items-center gap-1.5">
                       <input
                         type="number"
                         value={maxMem}
                         onChange={(e) => set({ maxMem: e.target.value })}
-                        placeholder="default"
+                        placeholder="默认"
                         className={cn(inputCls, "w-24 text-right tabular-nums")}
                       />
                       <span className="text-xs text-content-faint">MB</span>
@@ -782,10 +782,10 @@ export function EditInstanceModal({
                     )}
                   >
                     {usingDefaults
-                      ? "Following the launcher defaults"
+                      ? "跟随启动器默认设置"
                       : stats && sliderMax > stats.available_memory_mb
                         ? `More than the ${(stats.available_memory_mb / 1024).toFixed(1)} GB free right now`
-                        : `Starts at ${(sliderMin / 1024).toFixed(1)} GB, never above ${(sliderMax / 1024).toFixed(1)} GB`}
+                        : `起始 ${(sliderMin / 1024).toFixed(1)} GB，不超过 ${(sliderMax / 1024).toFixed(1)} GB`}
                   </span>
                   {!usingDefaults && (
                     <button
@@ -803,7 +803,7 @@ export function EditInstanceModal({
             </SettingGroup>
 
             <SettingGroup title="Java">
-              <SettingRow label="Runtime" hint={`${javas.length} detected on this system`}>
+              <SettingRow label="运行时" hint={`在此系统上检测到 ${javas.length} 个`}>
                 <div className="w-64">
                   <Select
                     value={
@@ -840,7 +840,7 @@ export function EditInstanceModal({
                 </div>
               </SettingRow>
               {(javaCustom || (!!javaPath && !javas.some((j) => j.path === javaPath))) && (
-                <SettingRow label="Custom path" hint="path to a java executable" stacked>
+                <SettingRow label="自定义路径" hint="Java 可执行文件的路径" stacked>
                   <input
                     value={javaPath}
                     onChange={(e) => set({ javaPath: e.target.value })}
@@ -851,13 +851,13 @@ export function EditInstanceModal({
               )}
             </SettingGroup>
 
-            <SettingGroup title="Java arguments">
+            <SettingGroup title="Java 参数">
               <SettingRow
-                label="Arguments"
+                label="参数"
                 hint={
                   jvmArgsMode === "replace"
-                    ? "Used on their own, ignoring the launcher defaults"
-                    : "Added after the launcher defaults"
+                    ? "单独使用，忽略启动器默认值"
+                    : "追加到启动器默认参数之后"
                 }
                 stacked
                 action={
@@ -885,52 +885,52 @@ export function EditInstanceModal({
             </SettingGroup>
 
             <SettingGroup
-              title="Around the launch"
-              description="Leave a box empty to follow the launcher setting."
+              title="启动前后"
+              description="留空则跟随启动器设置。"
             >
-              <SettingRow label="Wrapper command" hint="mangohud, gamemoderun, and the like" stacked>
+              <SettingRow label="包装命令" hint="mangohud、gamemoderun 等" stacked>
                 <input
                   value={draft.wrapper}
                   onChange={(e) => set({ wrapper: e.target.value })}
                   spellCheck={false}
-                  placeholder="follows the launcher setting"
+                  placeholder="跟随启动器设置"
                   className={cn(inputCls, "w-full font-mono text-xs")}
                 />
               </SettingRow>
               <SettingRow
-                label="Before launching"
-                hint="the launch stops if this fails"
+                label="启动前"
+                hint="失败则停止启动"
                 stacked
               >
                 <input
                   value={draft.preLaunch}
                   onChange={(e) => set({ preLaunch: e.target.value })}
                   spellCheck={false}
-                  placeholder="follows the launcher setting"
+                  placeholder="跟随启动器设置"
                   className={cn(inputCls, "w-full font-mono text-xs")}
                 />
               </SettingRow>
-              <SettingRow label="After the game exits" hint="failures only reach the log" stacked>
+              <SettingRow label="游戏退出后" hint="失败仅记录到日志" stacked>
                 <input
                   value={draft.postExit}
                   onChange={(e) => set({ postExit: e.target.value })}
                   spellCheck={false}
-                  placeholder="follows the launcher setting"
+                  placeholder="跟随启动器设置"
                   className={cn(inputCls, "w-full font-mono text-xs")}
                 />
               </SettingRow>
             </SettingGroup>
 
             <SettingGroup
-              title="Environment variables"
-              description="Set on the game process only. Useful for driver and GPU switches."
+              title="环境变量"
+              description="仅应用于游戏进程。适用于切换驱动或显卡。"
             >
               <SettingRow
-                label="When launching"
+                label="启动时"
                 hint={
                   envVarsMode === "replace"
-                    ? "Only these are set, the launcher defaults are ignored"
-                    : "Merged over the launcher defaults, matching names win"
+                    ? "仅使用这些设置，忽略启动器默认值"
+                    : "与启动器默认设置合并，同名项优先"
                 }
               >
                 <div className="w-48">
@@ -947,7 +947,7 @@ export function EditInstanceModal({
 
               <div className="flex flex-col gap-2 px-5 py-4">
                 {envVars.length === 0 && (
-                  <p className="text-xs text-content-faint">Nothing set for this instance.</p>
+                  <p className="text-xs text-content-faint">此实例未设置。</p>
                 )}
                 {envVars.map((entry, index) => (
                   <div key={index} className="flex items-center gap-2">
@@ -1057,17 +1057,17 @@ export function EditInstanceModal({
         nested
         tone="warn"
         title={`Stop following ${pack?.title ?? "this modpack"}?`}
-        description="Its mods and configs stay exactly where they are, but they become yours to manage. Basalt will no longer offer pack updates for this instance."
-        confirmLabel="Unlink"
+        description="模组和配置保持原样，但改由你管理。Basalt 将不再为此实例提供整合包更新。"
+        confirmLabel="取消关联"
         onConfirm={async () => {
           try {
             await api.unlinkModpack(instance.id);
             await useStore.getState().refreshInstances();
             toast.success(`${instance.name} is no longer following a pack`, {
-              description: "Its content now updates like any other instance.",
+              description: "其内容现在像普通实例一样更新。",
             });
           } catch (error) {
-            toast.error("Could not unlink the modpack", { description: String(error) });
+            toast.error("无法取消关联整合包", { description: String(error) });
           }
           setUnlinking(false);
         }}
@@ -1078,9 +1078,9 @@ export function EditInstanceModal({
         open={confirmRemove}
         nested
         title={`Delete ${instance.name}?`}
-        confirmLabel="Delete instance"
+        confirmLabel="删除实例"
         requireText={instance.name}
-        description="The whole instance folder is removed from disk, including its worlds, mods, configs and screenshots. This cannot be undone."
+        description="整个实例文件夹将从磁盘移除，包括世界、模组、配置和截图。此操作无法撤销。"
         onConfirm={remove}
         onCancel={() => setConfirmRemove(false)}
       />

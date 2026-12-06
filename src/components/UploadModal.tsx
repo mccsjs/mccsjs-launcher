@@ -28,7 +28,7 @@ export function UploadModal({
   filterName,
   multiple = false,
   allowDirectories = false,
-  directoryLabel = "Select folder",
+  directoryLabel = "选择文件夹",
   confirmLabel = "Add",
   nested = false,
   busy = false,
@@ -71,7 +71,7 @@ export function UploadModal({
           .inspectPaths(rest)
           .then((seen) => seen.filter((entry) => entry.directory).map((entry) => entry.path))
           .catch((cause) => {
-            log.warn("upload", `could not read the dropped paths: ${String(cause)}`);
+            log.warn("upload", `无法读取拖入的路径：${String(cause)}`);
             return [] as string[];
           });
         kept = paths.filter((path) => kept.includes(path) || folders.includes(path));
@@ -107,7 +107,7 @@ export function UploadModal({
         if (live) stop = unlisten;
         else unlisten();
       })
-      .catch((cause) => log.warn("upload", `no drag and drop: ${String(cause)}`));
+      .catch((cause) => log.warn("upload", `不支持拖放：${String(cause)}`));
 
     return () => {
       live = false;
@@ -169,10 +169,10 @@ export function UploadModal({
           />
           <span className="text-sm font-medium text-content">
             {hovering
-              ? "Drop to add"
+              ? "拖放以添加"
               : multiple
-                ? "Drop files here"
-                : "Drop a file here"}
+                ? "拖放文件到此处"
+                : "拖放文件到此处"}
           </span>
           <span className="text-[11px] text-content-faint">
             or click to browse · {extensions.map((value) => `.${value}`).join(" ")}
@@ -202,7 +202,7 @@ export function UploadModal({
           <div className="mt-3 flex items-start gap-2 text-[11px] text-warn">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              {rejected} {rejected === 1 ? "item was" : "items were"} skipped. Only{" "}
+              {rejected} {rejected === 1 ? "个项目已" : "个项目已"} skipped. Only{" "}
               {extensions.map((value) => `.${value}`).join(", ")}
               {allowDirectories ? " files and folders" : " files"} can go here.
             </span>

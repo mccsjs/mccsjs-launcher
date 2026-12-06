@@ -97,8 +97,8 @@ export function BannerLibraryModal({
       >
         <ModalHeader
           id="banner-library-title"
-          title={mode === "logo" ? "Choose a logo" : "Choose a banner"}
-          subtitle="Everything you have uploaded stays here, so you never have to find the file twice."
+          title={mode === "logo" ? "选择图标" : "选择横幅"}
+          subtitle="你上传的所有内容都保存在这里，无需重复查找文件。"
           icon={
             <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
               <Images className="size-4" />
@@ -118,7 +118,7 @@ export function BannerLibraryModal({
               <div className="grid size-12 place-items-center rounded-2xl border border-border-soft bg-surface-2 text-content-faint">
                 <Images className="size-6" />
               </div>
-              <div className="text-sm font-medium text-content-muted">Nothing uploaded yet</div>
+              <div className="text-sm font-medium text-content-muted">暂无上传内容</div>
               <p className="max-w-sm text-xs text-content-faint">
                 Add an image or video and it stays in the library for every instance.
               </p>
@@ -185,8 +185,8 @@ export function BannerLibraryModal({
 
                     <button
                       onClick={() => setRemoving(entry)}
-                      aria-label="Delete from the library"
-                      title="Delete from the library"
+                      aria-label="从库中删除"
+                      title="从库中删除"
                       className="absolute right-1.5 bottom-11 grid size-7 place-items-center rounded-lg bg-black/60 text-white/70 opacity-0 backdrop-blur transition-opacity hover:bg-danger hover:text-white group-hover:opacity-100"
                     >
                       <Trash2 className="size-3.5" />
@@ -208,8 +208,8 @@ export function BannerLibraryModal({
         <ModalFooter className="justify-between">
           <span className="text-[11px] text-content-faint">
             {mode === "logo"
-              ? "Images only. Videos cannot be used as a logo."
-              : "Images and videos up to 100 MB."}
+              ? "仅图片。视频不能用作图标。"
+              : "图片和视频，最大 100 MB。"}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -238,16 +238,16 @@ export function BannerLibraryModal({
         open={!!removing}
         nested
         tone="danger"
-        title={`Delete ${removing?.original_name ?? "this image"}?`}
+        title={`删除 ${removing?.original_name ?? "此图片"}？`}
         description={
           removing && removing.in_use_by.length > 0
             ? `${removing.in_use_by.join(", ")} ${
                 removing.in_use_by.length === 1 ? "uses" : "use"
               } it and will fall back to the version artwork.`
-            : "It leaves the library and the file is removed from disk."
+            : "将从库中移除，文件也会从磁盘删除。"
         }
-        confirmLabel="Delete"
-        cancelLabel="Keep it"
+        confirmLabel="删除"
+        cancelLabel="保留"
         onConfirm={remove}
         onCancel={() => setRemoving(null)}
       />

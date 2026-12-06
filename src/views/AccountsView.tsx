@@ -51,14 +51,14 @@ function AccountCard({
               Active
             </span>
           ) : (
-            <div className="mt-1 text-xs text-content-faint">Microsoft account</div>
+            <div className="mt-1 text-xs text-content-faint">微软账户</div>
           )}
         </div>
       </div>
 
       <div className="mt-auto flex items-center gap-2">
         {active ? (
-          <span className="flex-1 text-xs text-content-faint">Used for every launch</span>
+          <span className="flex-1 text-xs text-content-faint">用于每次启动</span>
         ) : (
           <button
             onClick={onActivate}
@@ -110,8 +110,8 @@ export function AccountsView() {
       {accounts.length === 0 ? (
         <EmptyState
           icon={<UserCircle2 className="size-6" />}
-          title="No accounts"
-          description="Add your Microsoft account to launch Minecraft online."
+          title="暂无账户"
+          description="添加微软账户以在线启动 Minecraft。"
           action={
             <Button onClick={addAccount}>
               <LogIn className="size-4" />
@@ -145,8 +145,8 @@ export function AccountsView() {
       <ConfirmDialog
         open={!!removing}
         title={removing ? `Sign out ${removing.name}?` : ""}
-        description="The account is removed from Basalt. Nothing on the Mojang side changes, and you can sign back in at any time."
-        confirmLabel="Sign out"
+        description="账户将从 Basalt 移除。Mojang 侧不受影响，你可随时重新登录。"
+        confirmLabel="退出登录"
         onConfirm={async () => {
           if (removing) await removeAccount(removing.id);
           setRemoving(null);

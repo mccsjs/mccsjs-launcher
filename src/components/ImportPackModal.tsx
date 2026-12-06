@@ -99,7 +99,7 @@ export function ImportPackModal({
     >
       <ModalHeader
         id="import-pack-title"
-        title="Import a modpack"
+        title="导入整合包"
         subtitle={source ? (source.kind === "url" ? source.value : baseName(source.value)) : undefined}
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
@@ -113,7 +113,7 @@ export function ImportPackModal({
         {reading && (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <Loader2 className="size-5 animate-spin text-(--accent)" />
-            <div className="text-sm font-medium text-content">Reading the pack</div>
+            <div className="text-sm font-medium text-content">正在读取整合包</div>
           </div>
         )}
 
@@ -127,7 +127,7 @@ export function ImportPackModal({
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-display text-[15px] font-semibold text-content">
-                      {preview.name || "Untitled pack"}
+                      {preview.name || "未命名整合包"}
                     </span>
                     <span className="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-content-faint">
                       {preview.format === "mrpack"
@@ -138,7 +138,7 @@ export function ImportPackModal({
                     </span>
                   </div>
                   <div className="mt-0.5 truncate text-[11px] text-content-faint">
-                    {preview.version ? `Version ${preview.version}` : "No version listed"}
+                    {preview.version ? `Version ${preview.version}` : "未列出版本"}
                     {preview.author ? ` · by ${preview.author}` : ""}
                   </div>
                 </div>
@@ -147,16 +147,16 @@ export function ImportPackModal({
               <div className="mt-4 grid grid-cols-4 gap-3">
                 <Detail label="Minecraft" value={preview.game_version || "unknown"} />
                 <Detail
-                  label="Loader"
+                  label="加载器"
                   value={
                     preview.loader_version
                       ? `${loaderLabel} ${preview.loader_version}`
                       : loaderLabel
                   }
                 />
-                <Detail label="Downloads" value={`${preview.declared_files} files`} />
+                <Detail label="下载" value={`${preview.declared_files} files`} />
                 <Detail
-                  label="Bundled"
+                  label="内置"
                   value={
                     preview.override_files > 0
                       ? `${preview.override_files} files · ${formatBytes(preview.override_bytes)}`
@@ -167,7 +167,7 @@ export function ImportPackModal({
             </div>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-content-muted">Instance name</span>
+              <span className="text-[11px] font-medium text-content-muted">实例名称</span>
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -204,8 +204,8 @@ export function ImportPackModal({
         <span className="text-xs text-content-faint">
           {preview
             ? preview.format === "packwiz"
-              ? "Every file is verified against the hashes declared by the pack."
-              : "Mods download on import, the rest is copied out of the file."
+              ? "每个文件都会根据整合包声明的哈希值进行校验。"
+              : "模组在导入时下载，其余内容从文件中复制。"
             : ""}
         </span>
         <div className="flex items-center gap-2">

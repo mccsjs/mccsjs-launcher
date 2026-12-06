@@ -88,20 +88,20 @@ export function InstallPlanPrompt({
             <div className="flex items-start justify-between gap-3 border-b border-border-soft px-5 py-4">
               <div className="min-w-0">
                 <h2 className="truncate font-display text-[1rem] font-semibold text-content">
-                  {replacing.length > 0 ? "Replace" : "Install"}{" "}
+                  {replacing.length > 0 ? "Replace" : "安装"}{" "}
                   {plan.primary?.title ?? "content"}
                 </h2>
                 <div className="mt-0.5 text-xs text-content-muted">
                   {total} {total === 1 ? "file" : "files"}
                   {plan.total_bytes > 0 && ` · ${formatBytes(plan.total_bytes)}`}
                   {deps.length > 0 &&
-                    ` · ${deps.length} ${deps.length === 1 ? "dependency" : "dependencies"}`}
+                    ` · ${deps.length} 个依赖`}
                 </div>
               </div>
               <button
                 onClick={onCancel}
                 disabled={busy}
-                aria-label="Cancel"
+                aria-label="取消"
                 className="grid size-7 shrink-0 place-items-center rounded-md text-content-faint transition-colors hover:bg-surface-2 hover:text-content disabled:opacity-40"
               >
                 <X className="size-4" />
@@ -239,7 +239,7 @@ export function InstallPlanPrompt({
                   ? `Install ${total} files`
                   : replacing.length > 0
                     ? "Replace"
-                    : "Install"}
+                    : "安装"}
               </button>
             </div>
         </>

@@ -43,7 +43,7 @@ function Shimmer({ className }: { className?: string }) {
 
 function DatapacksSkeleton() {
   return (
-    <div className="px-6 py-4" aria-busy="true" aria-label="Reading the worlds">
+    <div className="px-6 py-4" aria-busy="true" aria-label="正在读取世界">
       {["w-40", "w-32"].map((width) => (
         <div key={width} className="mb-6">
           <div className="flex items-center gap-2.5 py-2">
@@ -77,7 +77,7 @@ function State({ pack }: { pack: Datapack }) {
   if (pack.off_in_game) {
     return (
       <span
-        title="The file is here, but this world has it switched off"
+        title="文件在此，但此世界已将其关闭"
         className="shrink-0 rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warn"
       >
         Off in game
@@ -136,7 +136,7 @@ function PackRow({
             <>
               <span>·</span>
               <span
-                title="Minecraft marks a datapack outside its format range as incompatible"
+                title="Minecraft 将格式范围外的数据包标记为不兼容"
                 className="inline-flex items-center gap-1 text-warn"
               >
                 <TriangleAlert className="size-3" />
@@ -163,7 +163,7 @@ function PackRow({
         disabled={busy}
         className="shrink-0 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-content-muted opacity-0 transition-colors hover:bg-surface-3 hover:text-content focus-visible:opacity-100 disabled:opacity-50 group-hover/row:opacity-100"
       >
-        {pack.enabled ? "Turn off" : "Turn on"}
+        {pack.enabled ? "关闭" : "开启"}
       </button>
       <button
         onClick={onDelete}
@@ -240,13 +240,13 @@ export function DatapacksPanel({
       event,
       [
         {
-          label: "Browse datapacks",
+          label: "浏览数据包",
           icon: Compass,
           onSelect: () => openDiscover("datapacks", instance.id, group.world || null),
           disabled: group.loose,
         },
         {
-          label: "Add files from disk",
+          label: "从磁盘添加文件",
           icon: FileUp,
           onSelect: () => setAdding(group),
         },
@@ -262,7 +262,7 @@ export function DatapacksPanel({
       await work();
       await refresh();
     } catch (cause) {
-      toast.error("That did not work", { description: String(cause) });
+      toast.error("操作失败", { description: String(cause) });
     } finally {
       setBusy(false);
     }
@@ -274,8 +274,8 @@ export function DatapacksPanel({
     return (
       <EmptyState
         icon={<Package className="size-6" />}
-        title="No datapacks yet"
-        description="Datapacks belong to a single world. Open a world here once it has one, or browse for a pack and pick where it goes."
+        title="暂无数据包"
+        description="数据包属于单个世界。先在此打开一个世界，或浏览数据包并选择应用位置。"
       />
     );
   }
@@ -325,7 +325,7 @@ export function DatapacksPanel({
                       : `${instance.dir}/saves/${group.world}/datapacks`,
                   )
                 }
-                aria-label="Open the folder"
+                aria-label="打开文件夹"
                 className="grid size-7 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
               >
                 <FolderOpen className="size-3.5" />
@@ -381,7 +381,7 @@ export function DatapacksPanel({
           open
           onClose={() => setAdding(null)}
           title={`Add datapacks to ${adding.display_name}`}
-          subtitle="Zip packs, copied straight into that world"
+          subtitle="zip 数据包，直接复制到该世界"
           extensions={["zip"]}
           filterName="Datapack"
           multiple
@@ -397,7 +397,7 @@ export function DatapacksPanel({
       <ConfirmDialog
         open={!!removing}
         title={`Delete ${removing?.pack.title ?? removing?.pack.file_name}?`}
-        description="The pack is removed from that world's folder. This cannot be undone."
+        description="整合包将从该世界的文件夹中移除。此操作无法撤销。"
         confirmIcon={<Trash2 className="size-3.5" />}
         onConfirm={() => {
           const target = removing;
@@ -424,8 +424,8 @@ export function DatapacksPanel({
         >
           <ModalHeader
             id="pick-world-title"
-            title="Which world?"
-            subtitle="A datapack belongs to one world, not the whole instance"
+            title="选择哪个世界？"
+            subtitle="数据包属于单个世界，而非整个实例"
             onClose={() => {
               setChoosingWorld(false);
               onAddHandled();

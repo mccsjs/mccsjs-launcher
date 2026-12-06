@@ -110,7 +110,7 @@ export function FilesPanel({ server }: { server: Server }) {
 
   const entryMenu = (entry: ServerEntry): MenuItem[] => [
     {
-      label: "Rename",
+      label: "重命名",
       icon: Pencil,
       onSelect: () => {
         setRenaming(entry);
@@ -118,7 +118,7 @@ export function FilesPanel({ server }: { server: Server }) {
       },
     },
     {
-      label: "Delete",
+      label: "删除",
       icon: Trash2,
       danger: true,
       onSelect: () => setRemoving(entry),
@@ -200,14 +200,14 @@ export function FilesPanel({ server }: { server: Server }) {
         </button>
         <button
           onClick={() => void load()}
-          title="Reload this folder"
+          title="重新加载此文件夹"
           className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
         >
           <RefreshCw className="size-3.5" />
         </button>
         <button
           onClick={() => openFolder(server.dir)}
-          title="Open in the file manager"
+          title="在文件管理器中打开"
           className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
         >
           <FolderOpen className="size-3.5" />
@@ -272,7 +272,7 @@ export function FilesPanel({ server }: { server: Server }) {
                     event.stopPropagation();
                     openMenu(event, entryMenu(entry), entry.name, { fromElement: true });
                   }}
-                  aria-label={`Actions for ${entry.name}`}
+                  aria-label={`${entry.name} 的操作`}
                   className="grid size-6 shrink-0 place-items-center rounded-md text-content-faint opacity-0 transition-colors hover:bg-surface-3 hover:text-content focus-visible:opacity-100 group-hover/row:opacity-100"
                 >
                   <EllipsisVertical className="size-3.5" />
@@ -286,8 +286,8 @@ export function FilesPanel({ server }: { server: Server }) {
       <ConfirmDialog
         open={creating !== null}
         tone="warn"
-        title={creating === "file" ? "New file" : "New folder"}
-        confirmLabel="Create"
+        title={creating === "file" ? "新建文件" : "新建文件夹"}
+        confirmLabel="创建"
         onCancel={() => {
           setCreating(null);
           setNewName("");
@@ -325,8 +325,8 @@ export function FilesPanel({ server }: { server: Server }) {
       <ConfirmDialog
         open={bulk}
         title={`Delete ${picked.length} item${picked.length === 1 ? "" : "s"}?`}
-        description="Anything selected is deleted, folders with everything inside them. This cannot be undone."
-        confirmLabel="Delete"
+        description="所选内容都会被删除，包括文件夹及其中的全部内容。此操作无法撤销。"
+        confirmLabel="删除"
         onCancel={() => setBulk(false)}
         onConfirm={async () => {
           for (const target of picked) {
@@ -345,7 +345,7 @@ export function FilesPanel({ server }: { server: Server }) {
         open={!!renaming}
         tone="warn"
         title={`Rename ${renaming?.name ?? ""}`}
-        confirmLabel="Rename"
+        confirmLabel="重命名"
         onCancel={() => setRenaming(null)}
         onConfirm={async () => {
           if (!renaming) return;
@@ -370,8 +370,8 @@ export function FilesPanel({ server }: { server: Server }) {
         title={`Delete ${removing?.name ?? ""}?`}
         description={
           removing?.directory
-            ? "This folder and everything inside it is deleted. This cannot be undone."
-            : "This file is deleted. This cannot be undone."
+            ? "此文件夹及其中的所有内容都将被删除。此操作无法撤销。"
+            : "此文件将被删除。此操作无法撤销。"
         }
         requireText={removing?.directory ? removing.name : undefined}
         onCancel={() => setRemoving(null)}

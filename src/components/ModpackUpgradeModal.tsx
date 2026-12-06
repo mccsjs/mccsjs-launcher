@@ -210,7 +210,7 @@ export function ModpackUpgradeModal({
 
       <div className="flex shrink-0 items-center gap-3 border-b border-border-soft px-5 py-3 text-xs">
         <span className="font-medium text-content">
-          {summary.length > 0 ? summary.join(" · ") : "No file changes"}
+          {summary.length > 0 ? summary.join(" · ") : "没有文件变更"}
         </span>
         {changes.unchanged > 0 && (
           <span className="text-content-faint">{changes.unchanged} untouched</span>
@@ -219,7 +219,7 @@ export function ModpackUpgradeModal({
           <span className="ml-auto inline-flex items-center gap-1.5 text-ok">
             <ShieldCheck className="size-3.5" />
             {changes.preserved.length} edited{" "}
-            {changes.preserved.length === 1 ? "file stays" : "files stay"} as yours
+            {changes.preserved.length === 1 ? "个文件保留" : "个文件保留"} as yours
           </span>
         )}
       </div>
@@ -291,10 +291,10 @@ export function ModpackUpgradeModal({
             checked={snapshotFirst}
             onChange={setSnapshotFirst}
             disabled={busy}
-            label="Take a snapshot first"
+            label="先创建快照"
           />
           <span className="text-[11px] leading-tight text-content-muted">
-            <span className="block font-medium text-content">Snapshot first</span>
+            <span className="block font-medium text-content">先创建快照</span>
             {snapshotFirst
               ? "Slower, but you can roll the upgrade back"
               : "Faster, but this cannot be undone"}

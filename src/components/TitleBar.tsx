@@ -68,8 +68,8 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
         {canGoBack && (
           <button
             onClick={goBack}
-            aria-label="Back"
-            title="Back"
+            aria-label="返回"
+            title="返回"
             className={cn(
               "ml-1.5 grid size-8 place-items-center rounded-lg transition-colors",
               immersive
@@ -98,13 +98,13 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
       <div data-tauri-drag-region className="relative flex shrink-0 items-center">
         <RunningPill immersive={immersive} />
         <ActivityCenter immersive={immersive} />
-        <Control label="Minimize" immersive={immersive} onClick={() => win.minimize()}>
+        <Control label="最小化" immersive={immersive} onClick={() => win.minimize()}>
           <Minus className="size-3.5" />
         </Control>
-        <Control label="Maximize" immersive={immersive} onClick={() => win.toggleMaximize()}>
+        <Control label="最大化" immersive={immersive} onClick={() => win.toggleMaximize()}>
           <Square className="size-3" />
         </Control>
-        <Control label="Close" danger immersive={immersive} onClick={() => win.close()}>
+        <Control label="关闭" danger immersive={immersive} onClick={() => win.close()}>
           <X className="size-3.5" />
         </Control>
       </div>

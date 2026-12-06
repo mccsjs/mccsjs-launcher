@@ -58,7 +58,7 @@ export function ExportPackModal({
     >
       <ModalHeader
         id="export-pack-title"
-        title="Export as a modpack"
+        title="导出为整合包"
         subtitle={instance ? instance.name : undefined}
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
@@ -80,9 +80,9 @@ export function ExportPackModal({
               <Check className="size-8" strokeWidth={2.5} />
             </motion.span>
             <div>
-              <div className="font-display text-xl font-semibold text-content">Pack written</div>
+              <div className="font-display text-xl font-semibold text-content">整合包作者</div>
               <p className="mt-1 text-xs text-content-muted">
-                {result.linked} {result.linked === 1 ? "mod listed" : "mods listed"} by link ·{" "}
+                {result.linked} {result.linked === 1 ? "个模组已列出" : "个模组已列出"} by link ·{" "}
                 {result.bundled} {result.bundled === 1 ? "file" : "files"} bundled ·{" "}
                 {formatBytes(result.bytes)}
               </p>

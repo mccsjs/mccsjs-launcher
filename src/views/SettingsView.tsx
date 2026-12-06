@@ -56,28 +56,28 @@ const TABS = [
   { id: "general", label: "General" },
   { id: "java", label: "Java" },
   { id: "game", label: "Game" },
-  { id: "servers", label: "Servers" },
-  { id: "integrations", label: "Integrations" },
+  { id: "servers", label: "服务器" },
+  { id: "integrations", label: "集成" },
   { id: "network", label: "Network" },
-  { id: "appearance", label: "Look and feel" },
+  { id: "appearance", label: "外观" },
   { id: "resources", label: "Resources" },
   { id: "storage", label: "Storage" },
 ];
 
 const DISCORD_LINES = [
-  { key: "discord_rpc_show_version", label: "Version and loader" },
+  { key: "discord_rpc_show_version", label: "版本和加载器" },
   { key: "discord_rpc_show_streak", label: "Streak" },
-  { key: "discord_rpc_show_logo", label: "Pack logo" },
+  { key: "discord_rpc_show_logo", label: "整合包图标" },
 ] as const;
 
 const ACCENT_MODES: Array<{ id: AccentMode; label: string; hint: string }> = [
   {
     id: "banner",
-    label: "From the banner",
-    hint: "Picks up the dominant colour of the instance you have selected",
+    label: "取自横幅",
+    hint: "取自你所选中实例的主色调",
   },
-  { id: "custom", label: "Custom", hint: "One colour of your choosing, everywhere" },
-  { id: "default", label: "Basalt orange", hint: "The colour Basalt ships with" },
+  { id: "custom", label: "Custom", hint: "统一使用你选择的颜色" },
+  { id: "default", label: "Basalt 橙色", hint: "Basalt 自带颜色" },
 ];
 
 function ColorField({
@@ -99,7 +99,7 @@ function ColorField({
       <label
         className="relative size-9 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-border"
         style={{ background: valid ? value : fallback }}
-        title="Pick a colour"
+        title="选择颜色"
       >
         <input
           type="color"
@@ -122,7 +122,7 @@ function ColorField({
       {value.toLowerCase() !== fallback.toLowerCase() && (
         <button
           onClick={() => onChange(fallback)}
-          title="Back to the default"
+          title="恢复默认"
           className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
         >
           <RotateCcw className="size-3.5" />
@@ -137,15 +137,15 @@ function Section(props: React.ComponentProps<typeof SettingGroup>) {
 }
 
 const PROXY_LABELS: Record<ProxyMode, string> = {
-  system: "Use system settings",
+  system: "使用系统设置",
   none: "Direct, no proxy",
-  http: "HTTP proxy",
-  socks5: "SOCKS5 proxy",
+  http: "HTTP 代理",
+  socks5: "SOCKS5 代理",
 };
 
-const SHUTDOWN_ASK = "Ask before closing";
-const SHUTDOWN_STOP = "Stop them and close";
-const SHUTDOWN_LEAVE = "Leave them running";
+const SHUTDOWN_ASK = "关闭前询问";
+const SHUTDOWN_STOP = "停止并关闭";
+const SHUTDOWN_LEAVE = "保持运行";
 const SHUTDOWN_LABELS: Record<ServerShutdown, string> = {
   ask: SHUTDOWN_ASK,
   stop: SHUTDOWN_STOP,
@@ -162,13 +162,13 @@ const CONSOLE_LAYOUTS: Record<ServerConsoleLayout, { label: string; hint: string
     hint: "Memory, CPU and players sit under the console as wide panels",
   },
   header: {
-    label: "In the header",
-    hint: "One quiet strip in the header row, the console gets the whole page",
+    label: "在标题栏",
+    hint: "标题栏中显示一条简洁信息，控制台占满整页",
   },
 };
 
 const AUTO_DETECT = "Auto-detect";
-const CUSTOM_PATH = "Custom path";
+const CUSTOM_PATH = "自定义路径";
 
 const inputCls =
   "rounded-lg border border-border bg-void px-3 py-2 text-sm text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent)";
@@ -290,7 +290,7 @@ export function SettingsView() {
         setSaved(true);
         setTimeout(() => setSaved(false), 1600);
       } catch (error) {
-        toast.error("Could not save settings", {
+        toast.error("无法保存设置", {
           id: "settings-save-error",
           description: String(error),
         });
@@ -353,7 +353,7 @@ export function SettingsView() {
       try {
         await installAppUpdate();
       } catch (error) {
-        toast.error("Basalt could not restart for the update", {
+        toast.error("Basalt 无法重启以完成更新", {
           description: String(error),
         });
       }
@@ -366,7 +366,7 @@ export function SettingsView() {
     try {
       await downloadAppUpdate();
     } catch (error) {
-      toast.error("Update download failed", { description: String(error) });
+      toast.error("更新下载失败", { description: String(error) });
     }
   };
 
@@ -393,7 +393,7 @@ export function SettingsView() {
       ? `more memory than this system has (${formatMegabytes(installedMb)})`
       : availableMb > 0 && draft.max_memory_mb > availableMb
         ? `more than is free right now (${formatMegabytes(availableMb)})`
-        : "JVM heap ceiling";
+        : "JVM 堆内存上限";
 
   const parseNum = (value: string, fallback: number) => {
     const n = Number(value);
@@ -420,7 +420,7 @@ export function SettingsView() {
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
         <div
           role="tablist"
-          aria-label="Settings sections"
+          aria-label="设置分区"
           className="mb-6 flex flex-wrap items-center gap-6 border-b border-border-soft"
         >
           {TABS.map((entry) => (
@@ -478,8 +478,8 @@ export function SettingsView() {
                   {appInfo && (
                     <span className={chipCls}>
                       {appInfo.build_channel === "release"
-                        ? "Release build"
-                        : "Development build"}
+                        ? "正式版本"
+                        : "开发版本"}
                     </span>
                   )}
                 </div>
@@ -500,16 +500,16 @@ export function SettingsView() {
                       <ArrowUpCircle className="size-4" />
                     )}
                     {updateDownloading
-                      ? "Downloading in Activity Center"
+                      ? "正在下载中心下载"
                       : updateReady
-                        ? "Restart and update"
+                        ? "重启并更新"
                         : visibleUpdate.install_source.policy === "self_managed"
                           ? `Download ${visibleUpdate.latest}`
                           : `View ${visibleUpdate.latest}`}
                   </button>
                   <span className="text-[11px] leading-relaxed text-content-faint">
                     {updateReady
-                      ? "The signed update is verified and ready to install."
+                      ? "签名更新已验证，可以安装。"
                       : visibleUpdate.install_source.update_hint}
                   </span>
                 </div>
@@ -521,16 +521,16 @@ export function SettingsView() {
                       Checking for updates
                     </>
                   ) : checkFailed ? (
-                    <span className="text-warn">Could not reach GitHub</span>
+                    <span className="text-warn">无法连接 GitHub</span>
                   ) : visibleUpdate ? (
                     <>
                       <CircleCheck className="size-3.5 text-ok" />
                       {visibleUpdate.latest
-                        ? "You are on the latest version"
-                        : "No releases published yet"}
+                        ? "你已是最新版本"
+                        : "尚未发布版本"}
                     </>
                   ) : (
-                    "Check whether a newer build is out"
+                    "检查是否有新版本"
                   )}
                 </div>
               )}
@@ -551,8 +551,8 @@ export function SettingsView() {
                 <div className="flex h-9 items-center overflow-hidden rounded-lg border border-border bg-surface-2">
                   <button
                     onClick={() => links && openUrl(links.repository)}
-                    aria-label="Open the repository"
-                    title="Open the repository"
+                    aria-label="打开代码仓库"
+                    title="打开代码仓库"
                     className="grid h-full w-10 place-items-center text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
                   >
                     <GithubMark className="size-4" />
@@ -560,8 +560,8 @@ export function SettingsView() {
                   <span className="h-5 w-px bg-border" />
                   <button
                     onClick={() => links && openUrl(links.issues)}
-                    aria-label="Report an issue"
-                    title="Report an issue"
+                    aria-label="报告问题"
+                    title="报告问题"
                     className="grid h-full w-10 place-items-center text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
                   >
                     <Bug className="size-4" />
@@ -569,8 +569,8 @@ export function SettingsView() {
                   <span className="h-5 w-px bg-border" />
                   <button
                     onClick={() => links && openUrl(links.discord)}
-                    aria-label="Join the Discord server"
-                    title="Join the Discord server"
+                    aria-label="加入 Discord 服务器"
+                    title="加入 Discord 服务器"
                     className="grid h-full w-10 place-items-center text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
                   >
                     <DiscordMark className="size-4" />
@@ -584,15 +584,15 @@ export function SettingsView() {
           <div className="grid items-start gap-x-6 lg:grid-cols-2">
           <div>
           <Section
-            title="Updates"
-            description="Choose how Basalt looks for new launcher versions."
+            title="更新"
+            description="选择 Basalt 查找新版启动器的方式。"
           >
             <Row
-              label="Automatically check for updates"
-              hint="Checks periodically in the background. You can still check manually above."
+              label="自动检查更新"
+              hint="在后台定期检查。你仍可通过上方手动检查。"
             >
               <Toggle
-                label="Automatically check for updates"
+                label="自动检查更新"
                 checked={draft.auto_update_checks}
                 onChange={(auto_update_checks) => set({ auto_update_checks })}
               />
@@ -602,12 +602,12 @@ export function SettingsView() {
 
           <div>
           <Section
-            title="Migration"
-            description="Bring instances over from another launcher."
+            title="迁移"
+            description="从其他启动器迁移实例。"
           >
             <Row
-              label="Import instances"
-              hint="Copies from ATLauncher, Prism or the Modrinth App, leaving them untouched"
+              label="导入实例"
+              hint="从 ATLauncher、Prism 或 Modrinth App 复制，原启动器不受影响"
               stacked
             >
               <button onClick={() => setMigrateOpen(true)} className={actionCls}>
@@ -617,8 +617,8 @@ export function SettingsView() {
             </Row>
             {appInfo?.build_channel === "dev" && (
               <Row
-                label="Run setup again"
-                hint="Walks through the first launch steps from the start"
+                label="重新运行设置"
+                hint="从一开始就引导完成首次启动步骤"
                 stacked
               >
                 <button onClick={() => set({ onboarded: false })} className={actionCls}>
@@ -643,14 +643,14 @@ export function SettingsView() {
           <div className="min-w-[24rem] flex-1">
           <Section
             title="Java"
-            description="Basalt picks a matching runtime per version automatically. Pin one here to override everywhere."
+            description="Basalt 会按版本自动匹配运行时。在此固定一个可全局覆盖。"
           >
             <Row
-              label="Runtime"
+              label="运行时"
               hint={
                 javas.length > 0
                   ? `${javas.length} detected on this system`
-                  : "no runtimes detected"
+                  : "未检测到运行时"
               }
               stacked
             >
@@ -668,7 +668,7 @@ export function SettingsView() {
               </div>
             </Row>
             {javaMode === CUSTOM_PATH && (
-              <Row label="Custom path" hint="path to a java executable" stacked>
+              <Row label="自定义路径" hint="Java 可执行文件的路径" stacked>
                 <input
                   value={draft.java_path ?? ""}
                   onChange={(e) => set({ java_path: e.target.value || null })}
@@ -678,8 +678,8 @@ export function SettingsView() {
               </Row>
             )}
             <Row
-              label="Managed runtimes"
-              hint="Download Eclipse Temurin into Basalt without changing system Java"
+              label="托管运行时"
+              hint="将 Eclipse Temurin 下载到 Basalt，不改动系统 Java"
               stacked
             >
               <div className="w-full space-y-3">
@@ -729,7 +729,7 @@ export function SettingsView() {
                     {javaInstallError ??
                       (installedJava
                         ? `Java ${installedJava.major} is ready and available above.`
-                        : "Downloads are verified and can resume after an interruption.")}
+                        : "下载会经过校验，中断后可续传。")}
                   </span>
                   <button
                     onClick={() =>
@@ -744,8 +744,8 @@ export function SettingsView() {
               </div>
             </Row>
             <Row
-              label="Java parameters"
-              hint="the full JVM command line. Placeholders are filled in at launch."
+              label="Java 参数"
+              hint="完整的 JVM 命令行。占位符会在启动时替换。"
               stacked
               action={
                 appInfo && draft.jvm_args !== appInfo.default_jvm_args ? (
@@ -769,7 +769,7 @@ export function SettingsView() {
                 />
                 {(appInfo?.jvm_placeholders ?? []).length > 0 && (
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                    <span className="mr-1 text-[11px] text-content-faint">Insert</span>
+                    <span className="mr-1 text-[11px] text-content-faint">插入</span>
                     {(appInfo?.jvm_placeholders ?? []).map((name) => (
                       <button
                         key={name}
@@ -787,11 +787,11 @@ export function SettingsView() {
               </div>
             </Row>
             <Row
-              label="Ignore Java checks on launch"
-              hint="start anyway when the runtime is older than the version asks for"
+              label="启动时忽略 Java 检查"
+              hint="运行时版本低于所需版本时仍启动"
             >
               <Toggle
-                label="Ignore Java checks on launch"
+                label="启动时忽略 Java 检查"
                 checked={draft.ignore_java_checks}
                 onChange={(ignore_java_checks) => set({ ignore_java_checks })}
               />
@@ -801,11 +801,11 @@ export function SettingsView() {
 
           <div className="min-w-[24rem] flex-1 lg:sticky lg:top-2">
             <Section
-              title="Resulting command"
+              title="生成的命令"
               description={
                 preview?.pinned
-                  ? "What Basalt will run. The pinned runtime above is used as is."
-                  : "What Basalt will run. With auto-detect, the runtime is chosen per version."
+                  ? "Basalt 将使用的内容。上方固定的运行时会原样使用。"
+                  : "Basalt 将使用的内容。自动检测时按版本选择运行时。"
               }
             >
               <div className="overflow-x-auto p-4">
@@ -843,13 +843,13 @@ export function SettingsView() {
         {tab === "game" && (
           <div className="gap-6 [column-fill:balance] lg:columns-2">
           <Section
-            title="Memory"
-            description="Applied to every launch unless an instance overrides it."
+            title="内存"
+            description="除非实例单独覆盖，否则每次启动都会应用。"
           >
             <div className="px-5 py-5">
               <div className="mb-2 flex items-end justify-between gap-4">
                 <div>
-                  <div className="text-[11px] font-medium text-content-muted">Minimum</div>
+                  <div className="text-[11px] font-medium text-content-muted">最小值</div>
                   <div className="mt-1 flex items-center gap-1.5">
                     <input
                       type="number"
@@ -861,7 +861,7 @@ export function SettingsView() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[11px] font-medium text-content-muted">Maximum</div>
+                  <div className="text-[11px] font-medium text-content-muted">最大值</div>
                   <div className="mt-1 flex items-center gap-1.5">
                     <input
                       type="number"
@@ -892,10 +892,10 @@ export function SettingsView() {
             </div>
           </Section>
           <Section
-            title="Game window"
-            description="How Minecraft opens. Instances inherit these unless the pack overrides them."
+            title="游戏窗口"
+            description="Minecraft 的打开方式。除非整合包覆盖，实例会继承这些设置。"
           >
-            <Row label="Window size" hint="width and height in pixels">
+            <Row label="窗口大小" hint="宽高（像素）">
               <input
                 type="number"
                 value={draft.window_width}
@@ -912,16 +912,16 @@ export function SettingsView() {
                 className={cn(inputCls, numberCls, "disabled:opacity-40")}
               />
             </Row>
-            <Row label="Start fullscreen" hint="ignores the window size above">
+            <Row label="全屏启动" hint="忽略上方窗口大小设置">
               <Toggle
-                label="Start fullscreen"
+                label="全屏启动"
                 checked={draft.fullscreen}
                 onChange={(fullscreen) => set({ fullscreen })}
               />
             </Row>
             <Row
-              label="Extra game arguments"
-              hint="passed to Minecraft after the launcher's own arguments"
+              label="附加游戏参数"
+              hint="在启动器参数之后传给 Minecraft"
               stacked
             >
               <input
@@ -934,12 +934,12 @@ export function SettingsView() {
             </Row>
           </Section>
           <Section
-            title="Around the launch"
+            title="启动前后"
             description="Commands Basalt runs for you. Placeholders like {{instance_name}} and {{game_dir}} work here."
           >
             <Row
-              label="Wrapper command"
-              hint="runs the game through this, for example mangohud or gamemoderun"
+              label="包装命令"
+              hint="通过此命令运行游戏，例如 mangohud 或 gamemoderun"
               stacked
             >
               <input
@@ -951,8 +951,8 @@ export function SettingsView() {
               />
             </Row>
             <Row
-              label="Before launching"
-              hint="the launch stops if this fails, and its output is shown"
+              label="启动前"
+              hint="失败则停止启动并显示输出"
               stacked
             >
               <input
@@ -964,8 +964,8 @@ export function SettingsView() {
               />
             </Row>
             <Row
-              label="After the game exits"
-              hint="failures are written to the log and nothing else"
+              label="游戏退出后"
+              hint="失败仅写入日志，不做其他处理"
               stacked
             >
               <input
@@ -978,12 +978,12 @@ export function SettingsView() {
             </Row>
           </Section>
           <Section
-            title="Environment variables"
-            description="Set on the game process only. Useful for driver and GPU switches."
+            title="环境变量"
+            description="仅应用于游戏进程。适用于切换驱动或显卡。"
           >
             <div className="flex flex-col gap-2 px-5 py-4">
               {draft.env_vars.length === 0 && (
-                <p className="text-xs text-content-faint">Nothing set.</p>
+                <p className="text-xs text-content-faint">未设置。</p>
               )}
               {draft.env_vars.map((entry, index) => (
                 <div key={index} className="flex items-center gap-2">
@@ -1026,13 +1026,13 @@ export function SettingsView() {
         {tab === "servers" && (
           <div className="gap-6 [column-fill:balance] lg:columns-2">
           <Section
-            title="Memory"
-            description="Applied to every server unless it sets its own."
+            title="内存"
+            description="除非服务器单独设置，否则对所有服务器生效。"
           >
             <div className="px-5 py-5">
               <div className="mb-2 flex items-end justify-between gap-4">
                 <div>
-                  <div className="text-[11px] font-medium text-content-muted">Minimum</div>
+                  <div className="text-[11px] font-medium text-content-muted">最小值</div>
                   <div className="mt-1 flex items-center gap-1.5">
                     <input
                       type="number"
@@ -1046,7 +1046,7 @@ export function SettingsView() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[11px] font-medium text-content-muted">Maximum</div>
+                  <div className="text-[11px] font-medium text-content-muted">最大值</div>
                   <div className="mt-1 flex items-center gap-1.5">
                     <input
                       type="number"
@@ -1081,10 +1081,10 @@ export function SettingsView() {
           </Section>
 
           <Section
-            title="Java arguments"
-            description="The base every server starts from. Instance arguments never apply to servers."
+            title="Java 参数"
+            description="所有服务器的基础参数。实例参数不会应用于服务器。"
           >
-            <Row label="Arguments" hint="{{min_ram}} and {{max_ram}} are filled in" stacked>
+            <Row label="参数" hint="{{min_ram}} and {{max_ram}} are filled in" stacked>
               <textarea
                 value={draft.server_jvm_args}
                 onChange={(e) => set({ server_jvm_args: e.target.value })}
@@ -1094,7 +1094,7 @@ export function SettingsView() {
                 className={cn(inputCls, "w-full resize-y font-mono text-xs")}
               />
             </Row>
-            <Row label="Aikar's flags" hint="the usual tuning for a public server" stacked>
+            <Row label="Aikar 参数" hint="公开服务器的常用调优" stacked>
               <button
                 onClick={() => set({ server_jvm_args: AIKAR_FLAGS })}
                 className={chipCls}
@@ -1104,8 +1104,8 @@ export function SettingsView() {
             </Row>
           </Section>
 
-          <Section title="Shutting down" description="What happens to a running server.">
-            <Row label="When Basalt closes" stacked>
+          <Section title="关闭中" description="运行中的服务器如何处理。">
+            <Row label="Basalt 关闭时" stacked>
               <div className="w-full">
                 <Select
                   value={SHUTDOWN_LABELS[draft.server_shutdown]}
@@ -1124,8 +1124,8 @@ export function SettingsView() {
               </div>
             </Row>
             <Row
-              label="Wait before killing"
-              hint="seconds a server gets to save the world after stop"
+              label="强制结束前等待"
+              hint="停止后服务器保存世界的时间（秒）"
             >
               <input
                 type="number"
@@ -1138,8 +1138,8 @@ export function SettingsView() {
             </Row>
             {draft.server_shutdown === "leave" && (
               <Row
-                label="Left running"
-                hint="Basalt reattaches on the next start, but the console cannot take commands until you restart the server from Basalt"
+                label="保持运行"
+                hint="Basalt 会在下次启动时重新连接，但在此之前控制台无法接受命令，需从 Basalt 重启服务器"
                 stacked
               />
             )}
@@ -1150,11 +1150,11 @@ export function SettingsView() {
         {tab === "integrations" && (
           <div>
           <Section
-            title="Integrations"
-            description="Modrinth works out of the box. CurseForge requires a personal key because their API is keyed per application."
+            title="集成"
+            description="Modrinth 开箱即用。CurseForge 的 API 按应用分配密钥，因此需要个人密钥。"
           >
             <Row
-              label="CurseForge API key"
+              label="CurseForge API 密钥"
               hint={draft.curseforge_api_key ? "key set" : "not set, CurseForge search disabled"}
               stacked
             >
@@ -1163,12 +1163,12 @@ export function SettingsView() {
                 value={draft.curseforge_api_key ?? ""}
                 onFocus={(event) => event.currentTarget.select()}
                 onChange={(e) => set({ curseforge_api_key: e.target.value || null })}
-                placeholder="paste your key"
+                placeholder="粘贴你的密钥"
                 className={cn(inputCls, "min-w-0 flex-1")}
               />
               <button
                 onClick={() => openUrl("https://console.curseforge.com/")}
-                title="Get a key"
+                title="获取密钥"
                 className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
               >
                 <KeyRound className="size-4" />
@@ -1177,7 +1177,7 @@ export function SettingsView() {
           </Section>
           <Section
             title="Discord"
-            description="Shows what you are playing on your Discord profile while an instance is running. Nothing leaves your machine when Discord is not open."
+            description="实例运行时在 Discord 状态中显示你正在游玩的内容。Discord 未打开时不会离开本机。"
           >
             <div className="flex flex-col gap-6 px-4 py-4 lg:flex-row lg:items-start">
               <DiscordPreview
@@ -1192,7 +1192,7 @@ export function SettingsView() {
                     Show what I am playing
                   </span>
                   <Toggle
-                    label="Show what I am playing"
+                    label="显示正在游玩的内容"
                     checked={draft.discord_rpc}
                     onChange={(discord_rpc) => set({ discord_rpc })}
                   />
@@ -1218,17 +1218,17 @@ export function SettingsView() {
                 </div>
 
                 <div className="border-t border-border-soft pt-3">
-                  <div className="text-[13px] text-content-muted">Application id</div>
+                  <div className="text-[13px] text-content-muted">应用 ID</div>
                   <div className="mt-2 flex items-center gap-2">
                     <input
                       value={draft.discord_app_id}
                       onChange={(e) => set({ discord_app_id: e.target.value })}
-                      placeholder="leave empty to use the one this build ships with"
+                      placeholder="留空则使用本版本内置的版本"
                       className={cn(inputCls, "min-w-0 flex-1")}
                     />
                     <button
                       onClick={() => openUrl("https://discord.com/developers/applications")}
-                      title="Discord developer portal"
+                      title="Discord 开发者门户"
                       className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
                     >
                       <KeyRound className="size-4" />
@@ -1238,9 +1238,9 @@ export function SettingsView() {
                         setReconnecting(true);
                         try {
                           await api.reconnectDiscord();
-                          toast.success("Connected to Discord");
+                          toast.success("已连接 Discord");
                         } catch (error) {
-                          toast.error("Discord refused the connection", {
+                          toast.error("Discord 拒绝连接", {
                             description: String(error),
                           });
                         } finally {
@@ -1273,10 +1273,10 @@ export function SettingsView() {
         {tab === "network" && (
           <div className="gap-6 [column-fill:balance] lg:columns-2">
           <Section
-            title="Proxy"
-            description="Routes every request Basalt makes. The game itself is not affected."
+            title="代理"
+            description="代理 Basalt 发出的所有请求。游戏本身不受影响。"
           >
-            <Row label="Mode" hint="System follows the environment variables">
+            <Row label="模式" hint="系统跟随环境变量">
               <div className="w-44">
                 <Select
                   compact
@@ -1294,7 +1294,7 @@ export function SettingsView() {
             </Row>
             {(draft.proxy_mode === "http" || draft.proxy_mode === "socks5") && (
               <>
-                <Row label="Address" hint="host name or address of the proxy">
+                <Row label="地址" hint="代理的主机名或地址">
                   <input
                     value={draft.proxy_host}
                     onChange={(e) => set({ proxy_host: e.target.value })}
@@ -1303,7 +1303,7 @@ export function SettingsView() {
                     className={cn(inputCls, "w-56 font-mono text-xs")}
                   />
                 </Row>
-                <Row label="Port" hint={draft.proxy_mode === "socks5" ? "1080 by default" : "8080 by default"}>
+                <Row label="端口" hint={draft.proxy_mode === "socks5" ? "1080 by default" : "8080 by default"}>
                   <input
                     type="number"
                     value={draft.proxy_port || ""}
@@ -1312,7 +1312,7 @@ export function SettingsView() {
                     className={cn(inputCls, numberCls)}
                   />
                 </Row>
-                <Row label="Username" hint="leave empty if the proxy is open">
+                <Row label="用户名" hint="代理无需认证时留空">
                   <input
                     value={draft.proxy_username}
                     onChange={(e) => set({ proxy_username: e.target.value })}
@@ -1320,7 +1320,7 @@ export function SettingsView() {
                     className={cn(inputCls, "w-56")}
                   />
                 </Row>
-                <Row label="Password">
+                <Row label="密码">
                   <input
                     type="password"
                     value={draft.proxy_password}
@@ -1332,13 +1332,13 @@ export function SettingsView() {
               </>
             )}
             <Row
-              label="Test the connection"
+              label="测试连接"
               hint={
                 probe
                   ? probe.ok
                     ? `Reached Modrinth in ${probe.millis} ms${probe.via_proxy ? " through the proxy" : ""}`
-                    : (probe.error ?? "The request failed")
-                  : "Saves first, then asks Modrinth for a small response"
+                    : (probe.error ?? "请求失败")
+                  : "先保存，再向 Modrinth 请求少量数据"
               }
               stacked
               action={
@@ -1354,7 +1354,7 @@ export function SettingsView() {
                     ) : (
                       <TriangleAlert className="size-3.5" />
                     )}
-                    {probe.ok ? "Reachable" : "No answer"}
+                    {probe.ok ? "Reachable" : "无响应"}
                   </span>
                 )
               }
@@ -1392,10 +1392,10 @@ export function SettingsView() {
           </Section>
 
           <Section
-            title="Requests"
-            description="How patient Basalt is with slow or flaky servers."
+            title="请求"
+            description="Basalt 对缓慢或不稳定的服务器的容忍度。"
           >
-            <Row label="Timeout" hint="how long a single request may take">
+            <Row label="超时" hint="单个请求的最长耗时">
               <input
                 type="number"
                 value={draft.request_timeout_secs}
@@ -1404,7 +1404,7 @@ export function SettingsView() {
               />
               <span className="text-xs text-content-faint">sec</span>
             </Row>
-            <Row label="Retries" hint="attempts before a download is given up on">
+            <Row label="重试次数" hint="放弃下载前的重试次数">
               <input
                 type="number"
                 value={draft.max_retries}
@@ -1413,11 +1413,11 @@ export function SettingsView() {
               />
             </Row>
             <Row
-              label="Accept invalid certificates"
-              hint="Only for a proxy that inspects traffic with its own certificate. Leave off otherwise."
+              label="接受无效证书"
+              hint="仅适用于使用自有证书检查流量的代理。其他情况请保持关闭。"
             >
               <Toggle
-                label="Accept invalid certificates"
+                label="接受无效证书"
                 checked={draft.allow_insecure_tls}
                 onChange={(v) => set({ allow_insecure_tls: v })}
               />
@@ -1429,10 +1429,10 @@ export function SettingsView() {
         {tab === "appearance" && (
           <div className="gap-6 [column-fill:balance] lg:columns-2">
           <Section
-            title="Server console"
-            description="Where a running server reports how it is doing."
+            title="服务器控制台"
+            description="运行中的服务器在此报告状态。"
           >
-            <Row label="Layout" hint={CONSOLE_LAYOUTS[draft.server_console_layout].hint} stacked>
+            <Row label="布局" hint={CONSOLE_LAYOUTS[draft.server_console_layout].hint} stacked>
               <div className="flex w-full gap-1.5">
                 {(Object.keys(CONSOLE_LAYOUTS) as ServerConsoleLayout[]).map((id) => (
                   <button
@@ -1453,8 +1453,8 @@ export function SettingsView() {
             </Row>
           </Section>
           <Section
-            title="Accent colour"
-            description="The colour Basalt uses for buttons, highlights and progress."
+            title="强调色"
+            description="Basalt 用于按钮、高亮和进度的颜色。"
           >
             {ACCENT_MODES.map((mode) => (
               <Row key={mode.id} label={mode.label} hint={mode.hint}>
@@ -1475,7 +1475,7 @@ export function SettingsView() {
 
             {draft.accent_mode === "custom" && (
               <>
-                <Row label="Presets" hint="A starting point you can fine tune below" stacked>
+                <Row label="预设" hint="下面是一个起点，你可以在下方微调" stacked>
                   <div className="flex flex-wrap gap-2">
                     {ACCENT_PRESETS.map((preset) => (
                       <button
@@ -1499,8 +1499,8 @@ export function SettingsView() {
                   </div>
                 </Row>
                 <ColorField
-                  label="Accent"
-                  hint="Used for the play button, links, progress and focus rings"
+                  label="强调色"
+                  hint="用于开始按钮、链接、进度和焦点框"
                   value={draft.accent_color}
                   fallback={DEFAULTS.accent}
                   onChange={(accent_color) => set({ accent_color })}
@@ -1510,59 +1510,59 @@ export function SettingsView() {
           </Section>
 
           <Section
-            title="Status colours"
-            description="What Basalt uses to say something went well, needs attention, or failed."
+            title="状态颜色"
+            description="Basalt 用于表示成功、需要注意或失败的颜色。"
           >
             <ColorField
-              label="Success"
-              hint="Verified downloads, a running instance, finished tasks"
+              label="成功"
+              hint="已验证的下载、运行中的实例、已完成的任务"
               value={draft.ok_color}
               fallback={DEFAULTS.ok}
               onChange={(ok_color) => set({ ok_color })}
             />
             <ColorField
-              label="Warning"
-              hint="Available updates, loader changes, recovered worlds"
+              label="警告"
+              hint="可用更新、加载器变更、已恢复的世界"
               value={draft.warn_color}
               fallback={DEFAULTS.warn}
               onChange={(warn_color) => set({ warn_color })}
             />
             <ColorField
-              label="Danger"
-              hint="Deletions, failed tasks, the reset button"
+              label="危险操作"
+              hint="删除、失败任务与重置按钮"
               value={draft.danger_color}
               fallback={DEFAULTS.danger}
               onChange={(danger_color) => set({ danger_color })}
             />
           </Section>
 
-          <Section title="Behaviour" description="How Basalt acts while you use it.">
+          <Section title="行为" description="Basalt 在使用过程中的行为。">
             <Row
-              label="Suggest content while searching"
-              hint="When an instance search finds nothing installed, look for matches on Modrinth and CurseForge"
+              label="搜索时推荐内容"
+              hint="当实例搜索未找到已安装内容时，在 Modrinth 和 CurseForge 中查找匹配项"
             >
               <Toggle
-                label="Suggest content while searching"
+                label="搜索时推荐内容"
                 checked={draft.show_suggestions}
                 onChange={(show_suggestions) => set({ show_suggestions })}
               />
             </Row>
             <Row
-              label="Update pack content too"
-              hint="Modpack instances normally only offer updates for content you added yourself, since the pack replaces its own files on the next upgrade"
+              label="同时更新整合包内容"
+              hint="整合包实例通常仅为手动添加的内容提供更新，因为下次升级时整合包会替换自身文件"
             >
               <Toggle
-                label="Update pack content too"
+                label="同时更新整合包内容"
                 checked={draft.pack_content_updates}
                 onChange={(pack_content_updates) => set({ pack_content_updates })}
               />
             </Row>
             <Row
-              label="Minimize while the game runs"
-              hint="Gets Basalt out of the way on launch and brings it back when the last instance closes"
+              label="游戏运行时最小化"
+              hint="启动时隐藏 Basalt，最后一个实例关闭后恢复显示"
             >
               <Toggle
-                label="Minimize while the game runs"
+                label="游戏运行时最小化"
                 checked={draft.minimize_on_launch}
                 onChange={(minimize_on_launch) => set({ minimize_on_launch })}
               />
@@ -1574,10 +1574,10 @@ export function SettingsView() {
         {tab === "resources" && (
           <div>
           <Section
-            title="Downloads"
-            description="How hard Basalt pulls while installing."
+            title="下载"
+            description="Basalt 安装时的下载强度。"
           >
-            <Row label="Concurrent downloads" hint="parallel files during installs">
+            <Row label="并发下载数" hint="安装时并行下载的文件数">
               <input
                 type="number"
                 value={draft.concurrent_downloads}
@@ -1589,15 +1589,15 @@ export function SettingsView() {
             </Row>
           </Section>
           <Section
-            title="Diagnostics"
-            description="Logs are written to disk and kept for seven days. Raise the level before reproducing a problem."
+            title="诊断"
+            description="日志写入磁盘并保留七天。复现问题前请提高日志级别。"
           >
             <Row
-              label="Capture level"
+              label="截图级别"
               hint={
                 logConfig?.env_override
                   ? `overridden by BASALT_LOG=${logConfig.env_override}`
-                  : "how much detail reaches the log file"
+                  : "写入日志文件的详细程度"
               }
             >
               <div className="w-32">
@@ -1608,7 +1608,7 @@ export function SettingsView() {
                 />
               </div>
             </Row>
-            <Row label="Log file" hint={logConfig?.file ?? "resolving"} stacked>
+            <Row label="日志文件" hint={logConfig?.file ?? "resolving"} stacked>
               <button onClick={() => setView("logs")} className={actionCls}>
                 <ScrollText className="size-3.5" />
                 View logs
@@ -1647,7 +1647,7 @@ export function SettingsView() {
               <span className="h-6 w-px shrink-0 bg-border-soft" />
               <button
                 onClick={() => setResetting(true)}
-                title="Removes every instance with its worlds, the accounts, the skins and all settings, then restarts into setup"
+                title="删除所有实例及其世界、账户、皮肤和全部设置，然后重启进入设置"
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-content-faint transition-colors hover:bg-danger/10 hover:text-danger"
               >
                 <TriangleAlert className="size-3.5" />
@@ -1661,9 +1661,9 @@ export function SettingsView() {
 
       <ConfirmDialog
         open={resetting}
-        title="Reset Basalt?"
-        description="Every instance goes, with its worlds, mods and configs. Accounts, skins and settings go with them. Basalt restarts into first time setup."
-        confirmLabel="Reset and restart"
+        title="重置 Basalt？"
+        description="所有实例及其世界、模组和配置都会清除，账户、皮肤和设置也会一并删除。Basalt 将重启并进入初次设置。"
+        confirmLabel="重置并重启"
         requireText="reset"
         onConfirm={async () => {
           await api.resetLauncher(deepReset);

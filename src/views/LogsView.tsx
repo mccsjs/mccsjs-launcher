@@ -34,26 +34,26 @@ import { useStore } from "../store";
 const MAX_ROWS = 1500;
 
 const LEVEL_LABELS: Record<LogLevel | "all", string> = {
-  all: "All",
-  error: "Error",
-  warn: "Warn",
-  info: "Info",
-  debug: "Debug",
-  trace: "Trace",
+  all: "全部",
+  error: "错误",
+  warn: "警告",
+  info: "信息",
+  debug: "调试",
+  trace: "跟踪",
 };
 
 const SOURCE_LABELS: Record<LogSource | "all", string> = {
-  all: "All",
-  backend: "Backend",
-  frontend: "Frontend",
+  all: "全部",
+  backend: "后端",
+  frontend: "前端",
 };
 
 const LINE_LEVEL_LABELS: Record<LineLevel | "all", string> = {
-  all: "All",
-  error: "Error",
-  warn: "Warn",
-  info: "Info",
-  debug: "Debug",
+  all: "全部",
+  error: "错误",
+  warn: "警告",
+  info: "信息",
+  debug: "调试",
 };
 
 function keyOf<T extends string>(labels: Record<T, string>, label: string, fallback: T): T {
@@ -201,8 +201,8 @@ export function LogsView() {
     selection.kind === "file"
       ? selection.name
       : selection.kind === "run"
-        ? `${runInstance?.name ?? "This run"} output`
-        : "The launcher log";
+        ? `${runInstance?.name ?? "本次运行"} output`
+        : "启动器日志";
 
   const loadShareText = useCallback(() => {
     if (selection.kind === "file")
@@ -264,7 +264,7 @@ export function LogsView() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter lines"
+            placeholder="筛选日志行"
             className="w-full rounded-lg border border-border bg-void py-1.5 pl-8 pr-2.5 text-xs text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent)"
           />
         </div>
@@ -274,7 +274,7 @@ export function LogsView() {
             <div className="w-36 shrink-0">
               <Select
                 compact
-                label="Level"
+                label="等级"
                 value={LEVEL_LABELS[minLevel]}
                 options={Object.values(LEVEL_LABELS)}
                 onChange={(label) => setMinLevel(keyOf(LEVEL_LABELS, label, "all"))}
@@ -284,7 +284,7 @@ export function LogsView() {
             <div className="w-40 shrink-0">
               <Select
                 compact
-                label="Source"
+                label="来源"
                 value={SOURCE_LABELS[source]}
                 options={Object.values(SOURCE_LABELS)}
                 onChange={(label) => setSource(keyOf(SOURCE_LABELS, label, "all"))}
@@ -297,7 +297,7 @@ export function LogsView() {
           <div className="w-36 shrink-0">
             <Select
               compact
-              label="Level"
+              label="等级"
               value={LINE_LEVEL_LABELS[lineLevel]}
               options={Object.values(LINE_LEVEL_LABELS)}
               onChange={(label) => setLineLevel(keyOf(LINE_LEVEL_LABELS, label, "all"))}
@@ -321,7 +321,7 @@ export function LogsView() {
           </button>
         )}
 
-        <ToolButton onClick={() => setSharing(true)} title="Upload a redacted copy to mclo.gs">
+        <ToolButton onClick={() => setSharing(true)} title="上传脱敏副本到 mclo.gs">
           <Share2 className="size-3.5" />
           Share
         </ToolButton>
@@ -335,7 +335,7 @@ export function LogsView() {
           }
         >
           {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
-          {copied ? "Copied" : narrowed ? `Copy ${copyCount}` : "Copy all"}
+          {copied ? "Copied" : narrowed ? `Copy ${copyCount}` : "全部复制"}
         </ToolButton>
 
         {selection.kind === "launcher" && (
@@ -346,7 +346,7 @@ export function LogsView() {
                 Folder
               </ToolButton>
             )}
-            <ToolButton onClick={() => void clearLogs()} title="Clear the log view">
+            <ToolButton onClick={() => void clearLogs()} title="清空日志视图">
               <Trash2 className="size-3.5" />
               Clear
             </ToolButton>
@@ -369,7 +369,7 @@ export function LogsView() {
                   void closeRunning(run.running_id);
                   select({ kind: "launcher" });
                 }}
-                title="Drop this run from the list"
+                title="从此列表移除本次记录"
               >
                 <Trash2 className="size-3.5" />
                 Discard
@@ -384,7 +384,7 @@ export function LogsView() {
               onClick={() =>
                 openFolder(`${fileInstance.dir}/${selection.crash ? "crash-reports" : "logs"}`)
               }
-              title="Open the folder"
+              title="打开文件夹"
             >
               <FolderOpen className="size-3.5" />
               Folder
@@ -394,14 +394,14 @@ export function LogsView() {
                 onClick={() => void removeFile()}
                 onBlur={() => setConfirmDelete(false)}
                 autoFocus
-                title="This cannot be undone"
+                title="此操作无法撤销"
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-danger transition-colors hover:bg-danger/20"
               >
                 <TriangleAlert className="size-3.5" />
                 Delete for good
               </button>
             ) : (
-              <ToolButton onClick={() => setConfirmDelete(true)} title="Delete this log file">
+              <ToolButton onClick={() => setConfirmDelete(true)} title="删除此日志文件">
                 <Trash2 className="size-3.5" />
                 Delete
               </ToolButton>

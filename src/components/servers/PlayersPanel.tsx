@@ -18,21 +18,21 @@ const LISTS: Array<{
     label: "Operators",
     icon: ShieldCheck,
     file: "ops.json",
-    empty: "Nobody can run commands yet.",
+    empty: "目前无人可以执行命令。",
   },
   {
     id: "whitelist",
     label: "Whitelist",
     icon: UserCheck,
     file: "whitelist.json",
-    empty: "Nobody is whitelisted. Turn white-list on in Properties to enforce it.",
+    empty: "暂无白名单玩家。在属性中启用白名单即可生效。",
   },
   {
     id: "banned",
     label: "Banned",
     icon: ShieldBan,
     file: "banned-players.json",
-    empty: "Nobody is banned.",
+    empty: "暂无封禁玩家。",
   },
 ];
 
@@ -100,7 +100,7 @@ export function PlayersPanel({ server, live }: { server: Server; live: boolean }
       <div className="flex flex-wrap items-center gap-3 px-6 pb-1 pt-4">
         <div
           role="group"
-          aria-label="Player list"
+          aria-label="玩家列表"
           className="flex shrink-0 items-center gap-0.5 rounded-lg border border-border-soft bg-surface-2/60 p-0.5"
         >
           {LISTS.map((option) => (
@@ -127,7 +127,7 @@ export function PlayersPanel({ server, live }: { server: Server; live: boolean }
         {list === "whitelist" && enforced !== null && (
           <div className="flex items-center gap-2">
             <Toggle
-              label="Enforce the whitelist"
+              label="启用白名单"
               checked={enforced}
               disabled={busy}
               onChange={(next) => void run(() => api.setServerWhitelist(server.id, next))}
@@ -155,7 +155,7 @@ export function PlayersPanel({ server, live }: { server: Server; live: boolean }
           value={name}
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && void add()}
-          placeholder="Player name"
+          placeholder="玩家名称"
           className="w-56 rounded-lg border border-border bg-void px-3 py-2 text-sm text-content outline-none transition-colors focus:border-(--accent)"
         />
         {list === "banned" && (
@@ -163,7 +163,7 @@ export function PlayersPanel({ server, live }: { server: Server; live: boolean }
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && void add()}
-            placeholder="Reason, optional"
+            placeholder="原因（可选）"
             className="w-72 rounded-lg border border-border bg-void px-3 py-2 text-sm text-content outline-none transition-colors focus:border-(--accent)"
           />
         )}

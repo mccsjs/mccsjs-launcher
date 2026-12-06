@@ -156,7 +156,7 @@ export function LauncherLogPanel({
     >
       {visible.length === 0 ? (
         <div className="py-16 text-center text-content-faint">
-          {empty ? "Nothing logged yet." : "No lines match this filter."}
+          {empty ? "暂无日志记录。" : "没有符合筛选条件的日志行。"}
         </div>
       ) : (
         <>

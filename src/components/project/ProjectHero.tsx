@@ -159,7 +159,7 @@ export function ProjectHero({
               ) : (
                 <Download className="size-4" />
               )}
-              {isPack ? (installedNote ? "Install again" : "Install pack") : "Install"}
+              {isPack ? (installedNote ? "再次安装" : "安装整合包") : "安装"}
             </button>
           )}
 

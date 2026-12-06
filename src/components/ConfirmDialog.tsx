@@ -50,8 +50,8 @@ export function ConfirmDialog({
   tone = "danger",
   presentation = "modal",
   nested,
-  confirmLabel = "Delete",
-  cancelLabel = "Cancel",
+  confirmLabel = "删除",
+  cancelLabel = "取消",
   confirmIcon,
   requireText,
   onConfirm,
@@ -162,7 +162,7 @@ export function ConfirmDialog({
       {requireText && (
         <div className="border-b border-border-soft px-5 py-4">
           <label className="block text-xs text-content-faint">
-            Type <span className="font-medium text-content">{requireText}</span> to confirm
+            输入 <span className="font-medium text-content">{requireText}</span> 以确认
           </label>
           <input
             value={typed}

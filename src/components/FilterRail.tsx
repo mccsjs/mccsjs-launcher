@@ -153,7 +153,7 @@ export function FilterRail({
   return (
     <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-border-soft px-4 pb-6">
       <div className="sticky top-0 z-10 flex items-center justify-between bg-void py-3">
-        <span className="text-xs font-semibold text-content">Filters</span>
+        <span className="text-xs font-semibold text-content">筛选</span>
         {active > 0 && (
           <button
             onClick={() => onChange(emptyFilters)}
@@ -166,7 +166,7 @@ export function FilterRail({
       </div>
 
       {showLoaders && (taxonomy?.loaders.length ?? 0) > 0 && (
-        <Section title="Loaders" count={filters.loaders.length}>
+        <Section title="加载器" count={filters.loaders.length}>
           {taxonomy?.loaders.map((loader) => (
             <Check
               key={loader.id}
@@ -181,13 +181,13 @@ export function FilterRail({
       )}
 
       {(taxonomy?.game_versions.length ?? 0) > 0 && (
-        <Section title="Game versions" count={filters.gameVersions.length}>
+        <Section title="游戏版本" count={filters.gameVersions.length}>
           <div className="relative mb-1">
             <Search className="absolute left-2 top-1/2 size-3 -translate-y-1/2 text-content-faint" />
             <input
               value={versionQuery}
               onChange={(e) => setVersionQuery(e.target.value)}
-              placeholder="Filter"
+              placeholder="筛选"
               className="w-full rounded-md border border-border bg-void py-1 pl-6 pr-2 text-[11px] text-content outline-none focus:border-(--accent)"
             />
           </div>
@@ -207,15 +207,15 @@ export function FilterRail({
               className="mt-0.5 px-2 py-1 text-left text-[11px] font-medium text-(--accent) hover:underline"
             >
               {showAllVersions
-                ? "Show fewer"
-                : `Show all ${taxonomy?.game_versions.length}`}
+                ? "收起"
+                : `显示全部 ${taxonomy?.game_versions.length} 个`}
             </button>
           )}
         </Section>
       )}
 
       {showEnvironment && (
-        <Section title="Environment" count={filters.environment ? 1 : 0} defaultOpen={false}>
+        <Section title="环境" count={filters.environment ? 1 : 0} defaultOpen={false}>
           {(["client", "server"] as const).map((env) => (
             <Check
               key={env}
@@ -230,7 +230,7 @@ export function FilterRail({
             />
           ))}
           <Check
-            label="Open source"
+            label="开源"
             checked={filters.openSourceOnly}
             onClick={() => onChange({ ...filters, openSourceOnly: !filters.openSourceOnly })}
           />

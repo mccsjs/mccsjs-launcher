@@ -59,15 +59,15 @@ export function UsageMeter({
         fill={live && latest ? Math.min(1, latest.cpu_percent_normalized / 100) : undefined}
       />
       <Stat
-        label="Memory"
+        label="内存"
         value={live && latest ? `${latest.memory_mb} MB` : "idle"}
         detail={ceiling > 0 ? `of ${ceiling}` : undefined}
         fill={live && latest && ceiling > 0 ? Math.min(1, latest.memory_mb / ceiling) : undefined}
       />
       <Stat
-        label="Disk"
+        label="磁盘"
         value={diskBytes === null ? "reading" : formatBytes(diskBytes)}
-        detail={diskBytes === null ? undefined : "on this machine"}
+        detail={diskBytes === null ? undefined : "在此电脑上"}
       />
     </div>
   );

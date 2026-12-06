@@ -57,7 +57,7 @@ export function Breadcrumbs({ immersive }: { immersive?: boolean }) {
 
   return (
     <nav
-      aria-label="Breadcrumb"
+      aria-label="导航路径"
       data-tauri-drag-region
       className="flex min-w-0 items-center gap-0.5 pl-1 pr-2"
     >

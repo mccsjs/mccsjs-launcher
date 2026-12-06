@@ -39,10 +39,10 @@ const TILE_GAP = 8;
 const DOCK_HEADING = 25;
 
 const NAV: Array<{ id: View; label: string; icon: typeof Play }> = [
-  { id: "home", label: "Play", icon: Play },
-  { id: "instances", label: "Instances", icon: Boxes },
-  { id: "servers", label: "Servers", icon: Server },
-  { id: "discover", label: "Discover", icon: Compass },
+  { id: "home", label: "开始游戏", icon: Play },
+  { id: "instances", label: "实例", icon: Boxes },
+  { id: "servers", label: "服务器", icon: Server },
+  { id: "discover", label: "发现", icon: Compass },
 ];
 
 function RailLabel({ children }: { children: React.ReactNode }) {
@@ -258,61 +258,61 @@ export function Sidebar() {
     return [
       installed
         ? {
-            label: isRunning ? "Running" : "Play",
+            label: isRunning ? "运行中" : "启动",
             icon: Play,
             disabled: isRunning,
             onSelect: () => {
               launchInstance(instance.id).catch((e) =>
-                toast.error(`Could not launch ${instance.name}`, { description: String(e) }),
+                toast.error(`无法启动 ${instance.name}`, { description: String(e) }),
               );
             },
           }
         : {
-            label: "Install",
+            label: "安装",
             icon: Download,
             onSelect: () => {
               installInstance(instance.id).catch((e) =>
-                toast.error(`Could not install ${instance.name}`, { description: String(e) }),
+                toast.error(`无法安装 ${instance.name}`, { description: String(e) }),
               );
             },
           },
       ...(run
         ? [
             {
-              label: "Stop",
+              label: "停止",
               icon: CircleStop,
               onSelect: () => {
                 killInstance(run.running_id).catch((e) =>
-                  toast.error(`Could not stop ${instance.name}`, { description: String(e) }),
+                  toast.error(`无法停止 ${instance.name}`, { description: String(e) }),
                 );
               },
             },
             {
-              label: "Live logs",
+              label: "实时日志",
               icon: SquareChartGantt,
               onSelect: () => openConsole(run.running_id),
             },
           ]
         : []),
       {
-        label: "Open instance",
+        label: "打开实例",
         icon: Boxes,
         separated: true,
         onSelect: () => openInstance(instance.id),
       },
       {
-        label: instance.loader ? "Find mods" : "Find mods (requires loader)",
+        label: instance.loader ? "查找模组" : "查找模组（需要加载器）",
         icon: Compass,
         disabled: !instance.loader,
         onSelect: () => openDiscover("mods", instance.id),
       },
       {
-        label: "Open folder",
+        label: "打开文件夹",
         icon: FolderOpen,
         onSelect: () => openFolder(instance.dir),
       },
       {
-        label: "Repair and verify",
+        label: "修复并校验",
         icon: Wrench,
         disabled: isRunning,
         onSelect: () => {
@@ -320,21 +320,21 @@ export function Sidebar() {
             .then((report) => {
               if (report.unresolved.length > 0) {
                 toast.warning(
-                  `Repair finished with ${report.unresolved.length} unresolved ${report.unresolved.length === 1 ? "file" : "files"}`,
+                  `修复完成，仍有 ${report.unresolved.length} 个未解决的${report.unresolved.length === 1 ? "文件" : "文件"}`,
                   { description: report.unresolved.slice(0, 3).join(" · ") },
                 );
               } else {
-                toast.success(`${instance.name} is healthy`, {
+                toast.success(`${instance.name} 状态正常`, {
                   description:
                     report.repaired_content > 0
-                      ? `Repaired ${report.repaired_content} tracked ${report.repaired_content === 1 ? "file" : "files"}.`
-                      : "Game and tracked content files passed verification.",
+                      ? `已修复 ${report.repaired_content} 个受跟踪文件。`
+                      : "游戏与受跟踪内容文件校验通过。",
                 });
               }
             })
             .catch((error) => {
               if (!/cancelled/i.test(String(error))) {
-                toast.error(`Could not repair ${instance.name}`, {
+                toast.error(`无法修复 ${instance.name}`, {
                   description: String(error),
                 });
               }
@@ -342,35 +342,35 @@ export function Sidebar() {
         },
       },
       {
-        label: "Export as pack",
+        label: "导出为整合包",
         icon: Share,
         onSelect: () => setExporting(instance),
       },
       {
-        label: "Duplicate instance",
+        label: "复制实例",
         icon: Copy,
         disabled: isRunning,
         onSelect: () => {
           duplicateInstance(instance.id).catch((error) =>
-            toast.error(`Could not duplicate ${instance.name}`, {
+            toast.error(`无法复制 ${instance.name}`, {
               description: String(error),
             }),
           );
         },
       },
       {
-        label: "Settings",
+        label: "设置",
         icon: Settings,
         separated: true,
         onSelect: () => setEditing(instance),
       },
       {
-        label: pinned ? "Unpin from sidebar" : "Pin to sidebar",
+        label: pinned ? "从侧栏取消固定" : "固定到侧栏",
         icon: pinned ? PinOff : Pin,
         onSelect: () => togglePin(instance.id),
       },
       {
-        label: "Delete instance",
+        label: "删除实例",
         icon: Trash2,
         danger: true,
         separated: true,
@@ -424,11 +424,11 @@ export function Sidebar() {
           <div className="relative flex w-full justify-center">
             <button
               onClick={startInstanceCreate}
-              aria-label="New instance"
+              aria-label="新建实例"
               className="group relative grid size-11 place-items-center rounded-xl border border-dashed border-border text-content-faint outline-none transition-colors hover:border-(--accent)/50 hover:bg-surface-2 hover:text-content focus-visible:ring-2 focus-visible:ring-(--accent)"
             >
               <Plus className="size-4.5" />
-              <RailLabel>New instance</RailLabel>
+              <RailLabel>新建实例</RailLabel>
             </button>
           </div>
         </div>
@@ -438,7 +438,7 @@ export function Sidebar() {
 
       <div className="flex w-full flex-col items-center gap-2">
         <RailButton
-          label={anyRunning ? "Logs (running)" : "Logs"}
+          label={anyRunning ? "日志（运行中）" : "日志"}
           active={view === "logs"}
           onClick={() => setView("logs")}
         >
@@ -451,7 +451,7 @@ export function Sidebar() {
         </RailButton>
 
         <RailButton
-          label="Stats"
+          label="统计"
           active={view === "stats"}
           onClick={() => setView("stats")}
         >
@@ -459,7 +459,7 @@ export function Sidebar() {
         </RailButton>
 
         <RailButton
-          label="Settings"
+          label="设置"
           active={view === "settings"}
           onClick={() => setView("settings")}
         >
@@ -467,7 +467,7 @@ export function Sidebar() {
         </RailButton>
 
         <RailButton
-          label={activeAccount ? activeAccount.name : "Sign in"}
+          label={activeAccount ? activeAccount.name : "登录"}
           active={view === "accounts"}
           onClick={() => setView("accounts")}
         >
@@ -486,9 +486,9 @@ export function Sidebar() {
 
       <ConfirmDialog
         open={!!removing}
-        title={removing ? `Delete ${removing.name}?` : ""}
-        description="The whole instance folder is removed from disk, including its worlds, mods, configs and screenshots. This cannot be undone."
-        confirmLabel="Delete instance"
+        title={removing ? `删除 ${removing.name}？` : ""}
+        description="整个实例文件夹将从磁盘移除，包括世界、模组、配置和截图。此操作无法撤销。"
+        confirmLabel="删除实例"
         requireText={removing?.name}
         onConfirm={async () => {
           if (removing) await deleteInstance(removing.id);

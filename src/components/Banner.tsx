@@ -30,7 +30,7 @@ export function Banner({
         disablePictureInPicture
         onError={() => {
           setFailed(true);
-          log.warn("media", `the webview could not play ${src}`);
+          log.warn("media", `网页视图无法播放 ${src}`);
         }}
         className={cn("object-cover", className)}
       />

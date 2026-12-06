@@ -87,7 +87,7 @@ export function GetServerModal({
     <Modal open onClose={onClose}>
       {browserDownloads.modal}
       <div className="border-b border-border-soft px-5 py-4">
-        <h2 className="font-display text-[1rem] font-semibold text-content">Get the server</h2>
+        <h2 className="font-display text-[1rem] font-semibold text-content">获取服务器</h2>
         <div className="mt-0.5 truncate text-xs text-content-muted">
           {title} {version.version_number}
         </div>
@@ -114,8 +114,8 @@ export function GetServerModal({
 
         <p className="text-[11px] leading-relaxed text-content-muted">
           {file.url
-            ? "Basalt unpacks this pack into a new server folder and reads what it finds to work out the software and version."
-            : "This author does not allow Basalt to download the file, so it opens in your browser and Basalt picks it up from your downloads folder."}
+            ? "Basalt 会将此整合包解压到新的服务器文件夹，并读取内容以确定服务端软件和版本。"
+            : "作者不允许 Basalt 下载此文件，因此会在浏览器中打开，Basalt 会从下载文件夹获取。"}
         </p>
 
         {error && <p className="wrap-break-word text-[11px] text-danger">{error}</p>}

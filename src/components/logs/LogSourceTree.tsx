@@ -81,7 +81,7 @@ export function LogSourceTree({
       setFiles((current) => ({ ...current, [instanceId]: listing }));
       return listing;
     } catch (e) {
-      log.warn("logs", `could not list instance logs: ${String(e)}`);
+      log.warn("logs", `无法列出实例日志：${String(e)}`);
       setFiles((current) => ({ ...current, [instanceId]: [] }));
       return [];
     }
@@ -115,10 +115,10 @@ export function LogSourceTree({
 
   return (
     <div className="flex w-64 shrink-0 flex-col overflow-y-auto border-r border-border-soft">
-      <Section label="Launcher" />
+      <Section label="启动器" />
       <Row active={selection.kind === "launcher"} onClick={() => onSelect({ kind: "launcher" })}>
         <ScrollText className="size-3.5 shrink-0 text-content-faint" />
-        <span className="min-w-0 flex-1 truncate font-medium">Launcher</span>
+        <span className="min-w-0 flex-1 truncate font-medium">启动器</span>
         {issues > 0 && (
           <span className="shrink-0 rounded bg-danger/15 px-1.5 text-[10px] font-semibold text-danger">
             {issues}
@@ -128,7 +128,7 @@ export function LogSourceTree({
 
       {runs.length > 0 && (
         <>
-          <Section label="This session" />
+          <Section label="本次游玩" />
           {runs.map((run) => {
             const name =
               instances.find((i) => i.id === run.instance_id)?.name ?? "Instance";
@@ -158,9 +158,9 @@ export function LogSourceTree({
         </>
       )}
 
-      <Section label="Logs and crash reports" />
+      <Section label="日志与崩溃报告" />
       {instances.length === 0 && (
-        <div className="px-3 py-2 text-xs text-content-faint">No instances yet.</div>
+        <div className="px-3 py-2 text-xs text-content-faint">暂无实例。</div>
       )}
       {instances.map((instance) => {
         const open = expanded.includes(instance.id);

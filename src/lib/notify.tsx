@@ -39,7 +39,7 @@ function Thumb({ task, tone }: { task: Task; tone: "success" | "error" }) {
 
 export function notifyTaskFinished(task: Task) {
   const success = task.state === "succeeded";
-  const description = success ? (task.subtitle ?? "Installed") : task.error;
+  const description = success ? (task.subtitle ?? "已安装") : task.error;
 
   toast.custom(
     (id) => (

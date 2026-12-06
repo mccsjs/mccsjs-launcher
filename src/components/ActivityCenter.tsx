@@ -90,7 +90,7 @@ function Row({ task, onCancel }: { task: Task; onCancel: (id: string) => void })
               <button
                 onClick={() => onCancel(task.id)}
                 aria-label={`Cancel ${task.title}`}
-                title="Cancel"
+                title="取消"
                 className="grid size-5 place-items-center rounded text-content-faint transition-colors hover:bg-danger/15 hover:text-danger"
               >
                 <X className="size-3" />
@@ -126,8 +126,8 @@ function Row({ task, onCancel }: { task: Task; onCancel: (id: string) => void })
               {task.retries > 0 && !task.retry_note && (
                 <span className="text-warn">
                   {" "}
-                  · retried {task.retries}
-                  {task.retries === 1 ? " time" : " times"}
+                  · 已重试 {task.retries}
+                  {task.retries === 1 ? " 次" : " 次"}
                 </span>
               )}
             </>
@@ -182,8 +182,8 @@ export function ActivityCenter({ immersive }: { immersive: boolean }) {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label={active.length > 0 ? `${active.length} active downloads` : "Downloads"}
-        title={active.length > 0 ? `${active.length} active` : "Downloads"}
+        aria-label={active.length > 0 ? `${active.length} 个下载任务进行中` : "Downloads"}
+        title={active.length > 0 ? `${active.length} 个进行中` : "下载"}
         className={cn(
           "relative grid h-8 w-11 place-items-center transition-colors",
           immersive
@@ -217,13 +217,13 @@ export function ActivityCenter({ immersive }: { immersive: boolean }) {
             className="absolute right-0 top-full z-60 mt-1 flex max-h-[70vh] w-96 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-border-soft px-3 py-2">
-              <span className="text-[13px] font-semibold text-content">Downloads</span>
+              <span className="text-[13px] font-semibold text-content">下载</span>
               {finished.length > 0 && (
                 <button
                   onClick={() => clearFinished()}
                   className="rounded-md px-1.5 py-0.5 text-[11px] text-content-faint transition-colors hover:bg-surface-2 hover:text-content"
                 >
-                  Clear finished
+                  清除已完成
                 </button>
               )}
             </div>
@@ -231,9 +231,9 @@ export function ActivityCenter({ immersive }: { immersive: boolean }) {
             <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
               {active.length === 0 && finished.length === 0 && (
                 <div className="px-3 py-8 text-center text-xs text-content-faint">
-                  Nothing downloading.
+                  暂无下载任务。
                   <div className="mt-1 text-[11px] opacity-70">
-                    Installs and updates show up here.
+                    安装和更新会显示在这里。
                   </div>
                 </div>
               )}
@@ -241,7 +241,7 @@ export function ActivityCenter({ immersive }: { immersive: boolean }) {
               {active.length > 0 && (
                 <>
                   <div className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-content-faint">
-                    Active
+                    进行中
                   </div>
                   {active.map((task) => (
                     <Row key={task.id} task={task} onCancel={cancelTask} />
@@ -252,7 +252,7 @@ export function ActivityCenter({ immersive }: { immersive: boolean }) {
               {finished.length > 0 && (
                 <>
                   <div className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-content-faint">
-                    Recent
+                    最近完成
                   </div>
                   {finished.slice(0, 20).map((task) => (
                     <Row key={task.id} task={task} onCancel={cancelTask} />

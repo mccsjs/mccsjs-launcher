@@ -12,9 +12,9 @@ import { Toggle } from "../ui";
 import { useStore } from "../../store";
 
 const JAVA_AUTO = "Auto-detect";
-const JAVA_CUSTOM = "Custom path";
-const APPEND = "Append to defaults";
-const REPLACE = "Replace defaults";
+const JAVA_CUSTOM = "自定义路径";
+const APPEND = "追加到默认参数";
+const REPLACE = "替换默认参数";
 const MODES = [APPEND, REPLACE];
 
 const CEILING_FALLBACK = 16384;
@@ -143,10 +143,10 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
     try {
       await api.applyServerScriptMemory(server.id);
       setScriptMemory(await api.getServerScriptMemory(server.id));
-      toast.success(`Added memory limits to ${JVM_ARGS_FILE}`);
+      toast.success(`已向 ${JVM_ARGS_FILE} 添加内存限制`);
     } catch (cause) {
       setError(String(cause));
-      toast.error(`Could not update ${JVM_ARGS_FILE}`, { description: String(cause) });
+      toast.error(`无法更新 ${JVM_ARGS_FILE}`, { description: String(cause) });
     } finally {
       setApplying(false);
     }
@@ -166,10 +166,10 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
   const origin = packLocked
     ? `${server.pack_provider === "modrinth" ? "Modrinth" : "CurseForge"} modpack`
     : server.import_source === "folder"
-      ? "Imported folder"
+      ? "导入的文件夹"
       : server.import_source === "zip"
-        ? "Imported zip"
-        : "Manual setup";
+        ? "导入的 zip"
+        : "手动设置";
 
   const save = async () => {
     setSaving(true);
@@ -222,7 +222,7 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
         <button
           onClick={() => void save()}
           disabled={saving || (live && reinstall)}
-          title={live && reinstall ? "Stop the server before changing its version" : undefined}
+          title={live && reinstall ? "更改版本前请先停止服务器" : undefined}
           className="ml-auto inline-flex items-center gap-2 rounded-lg bg-(--accent) px-3.5 py-1.5 text-[12px] font-semibold text-black transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
         >
           {saving && <Loader2 className="size-3.5 animate-spin" />}
@@ -237,16 +237,16 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
-        <SectionLabel>Server</SectionLabel>
+        <SectionLabel>服务器</SectionLabel>
         <div className="mb-8 mt-1">
-          <Row label="Name">
+          <Row label="名称">
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
               className={cn(inputCls, "w-full max-w-md")}
             />
           </Row>
-          <Row label="Version">
+          <Row label="版本">
             {packLocked ? (
               <span className="text-[12px] text-content-muted">
                 {server.version_id || "unknown"}
@@ -283,9 +283,9 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
                   value={flavorVersion}
                   placeholder={
                     buildsLoading
-                      ? "Loading builds"
+                      ? "正在加载构建版本"
                       : builds.length === 0
-                        ? "Nothing published"
+                        ? "未发布任何内容"
                         : `Pick a ${flavorLabel(software, server.flavor)} build`
                   }
                   options={builds.slice(0, 80)}
@@ -294,15 +294,15 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
               </div>
             )}
           </Row>
-          <Row label="Origin">
+          <Row label="来源">
             <span className="text-[12px] text-content-muted">{origin}</span>
           </Row>
-          <Row label="Folder">
+          <Row label="文件夹">
             <span className="wrap-break-word font-mono text-[11px] text-content-faint">
               {server.dir}
             </span>
           </Row>
-          <Row label="Notes">
+          <Row label="备注">
             <textarea
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
@@ -314,30 +314,30 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
 
         {!native && (
           <>
-          <SectionLabel>Memory</SectionLabel>
+          <SectionLabel>内存</SectionLabel>
           <div className="mb-8 mt-3 max-w-2xl">
             <div className="mb-2 flex items-end justify-between gap-4">
               <div>
-                <div className="text-[11px] font-medium text-content-muted">Minimum</div>
+                <div className="text-[11px] font-medium text-content-muted">最小值</div>
                 <div className="mt-1 flex items-center gap-1.5">
                   <input
                     type="number"
                     value={minMem}
                     onChange={(event) => setMinMem(event.target.value)}
-                    placeholder="default"
+                    placeholder="默认"
                     className={cn(inputCls, "w-24 text-right tabular-nums")}
                   />
                   <span className="text-xs text-content-faint">MB</span>
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[11px] font-medium text-content-muted">Maximum</div>
+                <div className="text-[11px] font-medium text-content-muted">最大值</div>
                 <div className="mt-1 flex items-center gap-1.5">
                   <input
                     type="number"
                     value={maxMem}
                     onChange={(event) => setMaxMem(event.target.value)}
-                    placeholder="default"
+                    placeholder="默认"
                     className={cn(inputCls, "w-24 text-right tabular-nums")}
                   />
                   <span className="text-xs text-content-faint">MB</span>
@@ -369,7 +369,7 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
                 <span className="text-[11px] text-content-muted">
                   {scriptMemory?.[0] || scriptMemory?.[1]
                     ? `${JVM_ARGS_FILE} asks for ${scriptMemory[0] ?? "no minimum"} to ${scriptMemory[1] ?? "no maximum"}`
-                    : `${JVM_ARGS_FILE} does not declare memory limits`}
+                    : `${JVM_ARGS_FILE} 未声明内存限制`}
                 </span>
                 <button
                   onClick={() => void applyScriptMemory()}
@@ -385,7 +385,7 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
 
           <SectionLabel>Java</SectionLabel>
           <div className="mb-8 mt-1">
-            <Row label="Runtime">
+            <Row label="运行时">
               <div className="w-full max-w-md">
                 <Select
                   compact
@@ -425,7 +425,7 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
               </div>
             </Row>
             {(javaCustom || (!!javaPath && !javas.some((entry) => entry.path === javaPath))) && (
-              <Row label="Custom path">
+              <Row label="自定义路径">
                 <input
                   value={javaPath}
                   onChange={(event) => setJavaPath(event.target.value)}
@@ -434,7 +434,7 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
                 />
               </Row>
             )}
-            <Row label="Arguments">
+            <Row label="参数">
               <textarea
                 value={jvmArgs}
                 onChange={(event) => setJvmArgs(event.target.value)}
@@ -458,11 +458,11 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
 
         {server.launch_script && (
           <>
-            <SectionLabel>Start script</SectionLabel>
+            <SectionLabel>启动脚本</SectionLabel>
             <div className="mb-8 mt-1">
               <Row label={server.launch_script}>
                 <Toggle
-                  label="Use the script this server ships"
+                  label="使用服务器附带的脚本"
                   checked={!server.skip_launch_script}
                   disabled={!server.skip_launch_script && !canRunWithoutScript}
                   onChange={(next) =>
@@ -474,10 +474,10 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
                 />
                 <span className="text-[12px] text-content-muted">
                   {server.skip_launch_script
-                    ? "Bootstrap complete, Basalt runs its own command"
+                    ? "引导完成，Basalt 运行自己的命令"
                     : canRunWithoutScript
                       ? "On, Basalt runs this instead of its own command"
-                      : "Required until the script installs the loader"}
+                      : "在脚本安装加载器前必需"}
                 </span>
               </Row>
               <p className="mt-2 max-w-2xl text-[11px] leading-relaxed text-content-faint">
@@ -490,7 +490,7 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
           </>
         )}
 
-        <SectionLabel>Launch command</SectionLabel>
+        <SectionLabel>启动命令</SectionLabel>
         <div className="mb-8 mt-3 max-w-4xl">
           {command ? (
             <div className="flex items-start gap-2">
@@ -499,7 +499,7 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
               </code>
               <button
                 onClick={() => void copyCommand()}
-                title="Copy the command"
+                title="复制命令"
                 className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
               >
                 {copied ? <Check className="size-3.5 text-ok" /> : <ClipboardCopy className="size-3.5" />}
@@ -515,9 +515,9 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
           </p>
         </div>
 
-        <SectionLabel>Stopping</SectionLabel>
+        <SectionLabel>停止中</SectionLabel>
         <div className="mt-1">
-          <Row label="Wait before killing">
+          <Row label="强制结束前等待">
             <input
               type="number"
               min={5}

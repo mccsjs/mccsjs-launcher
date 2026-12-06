@@ -12,8 +12,8 @@ import type { DataLocation, DiskInfo, LocationCandidate } from "../../lib/types"
 import { ConfirmDialog } from "../ConfirmDialog";
 
 function freeSpace(disk: DiskInfo | null) {
-  if (!disk) return "free space unknown";
-  return `${formatMegabytes(disk.free_mb)} free of ${formatMegabytes(disk.total_mb)}`;
+  if (!disk) return "可用空间未知";
+  return `${formatMegabytes(disk.total_mb)} 中可用 ${formatMegabytes(disk.free_mb)}`;
 }
 
 function diskName(disk: DiskInfo | null) {
@@ -34,7 +34,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
     try {
       setLocations(await api.getDataLocations());
     } catch (cause) {
-      log.warn("storage", `could not read the data locations: ${String(cause)}`);
+      log.warn("storage", `无法读取数据位置：${String(cause)}`);
       setError(String(cause));
     }
   }, []);
@@ -52,18 +52,18 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
   }, [locations]);
 
   const pick = async (location: DataLocation) => {
-    const chosen = await openFolderDialog({ directory: true, title: `Where should ${location.label.toLowerCase()} live?` });
+    const chosen = await openFolderDialog({ directory: true, title: `${location.label} 应放在哪里？` });
     if (typeof chosen !== "string") return;
     setBusy(location.slot);
     try {
       const candidate = await api.inspectDataLocation(location.slot, chosen);
       if (!candidate.usable) {
-        toast.error("Basalt cannot use that folder", { description: candidate.problem ?? undefined });
+        toast.error("Basalt 无法使用该文件夹", { description: candidate.problem ?? undefined });
         return;
       }
       setPending({ location, candidate });
     } catch (cause) {
-      toast.error("Could not check that folder", { description: String(cause) });
+      toast.error("无法检查该文件夹", { description: String(cause) });
     } finally {
       setBusy(null);
     }
@@ -151,7 +151,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
               {location.custom && (
                 <button
                   onClick={() => void apply(location, null, true)}
-                  title="Move back to the default folder"
+                  title="移回默认文件夹"
                   aria-label={`Move ${location.label} back to the default folder`}
                   disabled={busy != null}
                   className="grid size-7 place-items-center rounded-md text-content-faint transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-40"
@@ -181,7 +181,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
         open={pending != null}
         tone="warn"
         title={pending ? `Move ${pending.location.label.toLowerCase()}?` : ""}
-        confirmLabel="Move"
+        confirmLabel="移动"
         description={
           pending && (
             <span className="block space-y-2">
@@ -192,8 +192,8 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
               </span>
               <span className="block">
                 {pending.location.exists
-                  ? "Everything in the old folder moves across. Nothing is left behind."
-                  : "Nothing has been written there yet, so this only changes where Basalt will look."}
+                  ? "旧文件夹中的所有内容都会迁移，不会遗留。"
+                  : "该位置尚无数据，因此只会改变 Basalt 的查找位置。"}
               </span>
               {pending.candidate.occupied && (
                 <span className="block text-warn">

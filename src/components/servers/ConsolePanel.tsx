@@ -103,7 +103,7 @@ export function ConsolePanel({
         >
           {lines.length === 0 ? (
             <div className="text-content-faint">
-              {live ? "Waiting for the server to say something." : "The console is quiet."}
+              {live ? "等待服务器输出。" : "控制台暂无输出。"}
             </div>
           ) : (
             visible.map((entry, index) => {
@@ -153,7 +153,7 @@ export function ConsolePanel({
             className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-surface-3 px-3 py-1.5 text-[11px] font-medium text-content"
           >
             <ArrowDown className="size-3.5" />
-            {unseen > 0 ? `Jump to latest (${unseen} new)` : "Jump to latest"}
+            {unseen > 0 ? `跳到最新（${unseen} 条新消息）` : "跳到最新"}
           </button>
         )}
       </div>
@@ -170,10 +170,10 @@ export function ConsolePanel({
           disabled={!live || !attached}
           placeholder={
             !live
-              ? "Start the server to send commands"
+              ? "启动服务器后才能发送命令"
               : attached
-                ? "Type a command, for example say hello"
-                : "Basalt restarted while this server was running, so commands cannot reach it"
+                ? "输入命令，例如 say hello"
+                : "服务器运行期间 Basalt 重启了，因此无法向其发送命令"
           }
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {

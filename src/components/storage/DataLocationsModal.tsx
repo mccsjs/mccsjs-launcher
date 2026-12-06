@@ -8,8 +8,8 @@ export function DataLocationsModal({ open, onClose }: { open: boolean; onClose: 
     <Modal open={open} onClose={onClose} size="full" labelledBy="data-locations-title">
       <ModalHeader
         id="data-locations-title"
-        title="Place each folder"
-        subtitle="Point any of these at another drive. Basalt moves what is already there."
+        title="设置各文件夹位置"
+        subtitle="将任意一项指向其他磁盘。Basalt 会迁移已有内容。"
         icon={<HardDrive className="size-5 text-(--accent)" />}
         onClose={onClose}
       />

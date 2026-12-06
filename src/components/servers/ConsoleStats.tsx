@@ -49,7 +49,7 @@ export function ConsoleStats({
   return (
     <div className="flex shrink-0 gap-3 border-t border-border-soft px-8 py-3">
       <Panel
-        label="Memory"
+        label="内存"
         value={
           latest ? (
             <>
@@ -84,11 +84,11 @@ export function ConsoleStats({
         />
       </Panel>
 
-      <Panel label="Players" value={live ? players.length : "idle"}>
+      <Panel label="玩家" value={live ? players.length : "idle"}>
         <div className="overflow-y-auto" style={{ height: CHART_HEIGHT }}>
           {players.length === 0 ? (
             <p className="text-[11px] text-content-faint">
-              {live ? "Nobody is online." : "Start the server to see who joins."}
+              {live ? "当前无人在线。" : "启动服务器以查看玩家加入情况。"}
             </p>
           ) : (
             <div className="flex flex-wrap gap-1.5">

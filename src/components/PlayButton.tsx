@@ -61,7 +61,7 @@ export function PlayButton({
     return (
       <button
         onClick={() => openConsole(run.running_id)}
-        title="Running. Open its logs."
+        title="运行中。查看日志。"
         className={cn(base, "border border-ok/40 bg-ok/10 text-ok hover:bg-ok/20")}
       >
         <span className="relative flex size-1.5 shrink-0">

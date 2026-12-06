@@ -73,8 +73,8 @@ export function StatsSidebar({
   return (
     <aside className="flex w-60 shrink-0 flex-col gap-5 border-l border-border-soft px-4 py-3">
       <div>
-        <Address label="here" value={serverAddress(server)} />
-        {lanHost && <Address label="lan" value={lanHost} />}
+        <Address label="此处" value={serverAddress(server)} />
+        {lanHost && <Address label="局域网" value={lanHost} />}
         <div className="mt-1 font-mono text-[11px] tabular-nums text-content-faint">
           {live ? `up ${uptime}` : "not running"}
         </div>
@@ -98,7 +98,7 @@ export function StatsSidebar({
 
       <div>
         <Heading
-          label="Memory"
+          label="内存"
           value={
             latest ? (
               <>
@@ -123,16 +123,16 @@ export function StatsSidebar({
       </div>
 
       <Heading
-        label="Disk"
+        label="磁盘"
         value={diskBytes === null ? "reading" : formatBytes(diskBytes)}
       />
 
       <div className="flex min-h-0 flex-1 flex-col">
-        <Heading label="Players" value={live ? players.length : "idle"} />
+        <Heading label="玩家" value={live ? players.length : "idle"} />
         <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
           {players.length === 0 ? (
             <p className="text-[11px] text-content-faint">
-              {live ? "Nobody is online." : "Start the server to see who joins."}
+              {live ? "当前无人在线。" : "启动服务器以查看玩家加入情况。"}
             </p>
           ) : (
             players.map((name) => (

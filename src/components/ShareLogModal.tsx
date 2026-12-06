@@ -59,7 +59,7 @@ export function ShareLogModal({
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch (cause) {
-      log.warn("logs", `could not copy the link: ${String(cause)}`);
+      log.warn("logs", `无法复制链接：${String(cause)}`);
     }
   };
 
@@ -76,8 +76,8 @@ export function ShareLogModal({
     >
       <ModalHeader
         id="share-log-title"
-        title="Share this log"
-        subtitle={`${title} goes to mclo.gs, where anyone with the link can read it`}
+        title="分享此日志"
+        subtitle={`${title} 将上传至 mclo.gs，任何持有链接的人都可查看`}
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
             <Upload className="size-4" />
@@ -93,7 +93,7 @@ export function ShareLogModal({
           anything leaves this machine.{" "}
           {removed > 0 && (
             <span className="text-content">
-              {removed} {removed === 1 ? "value was" : "values were"} removed below.
+              {removed} {removed === 1 ? "个值已" : "个值已"} removed below.
             </span>
           )}{" "}
           What you see here is exactly what gets uploaded, so read it first.
@@ -108,7 +108,7 @@ export function ShareLogModal({
           </div>
         ) : (
           <pre className="selectable h-full overflow-auto whitespace-pre-wrap break-words bg-void px-4 py-3 font-mono text-[11px] leading-relaxed text-content-muted">
-            {text || "This log is empty."}
+            {text || "此日志为空。"}
           </pre>
         )}
       </div>
@@ -153,7 +153,7 @@ export function ShareLogModal({
               className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-              {copied ? "Copied" : "Copy link"}
+              {copied ? "Copied" : "复制链接"}
             </button>
           ) : (
             <button
@@ -166,7 +166,7 @@ export function ShareLogModal({
               ) : (
                 <Upload className="size-3.5" />
               )}
-              {uploading ? "Uploading" : "Upload to mclo.gs"}
+              {uploading ? "Uploading" : "上传到 mclo.gs"}
             </button>
           )}
         </div>

@@ -51,21 +51,21 @@ import { useStore } from "../store";
 
 type ViewMode = "list" | "grid";
 
-const SORTS = ["Last played", "Most played", "Name", "Recently added"] as const;
+const SORTS = ["上次游玩", "游玩最多", "名称", "最近添加"] as const;
 type SortMode = (typeof SORTS)[number];
 
 function sortInstances(list: Instance[], mode: SortMode): Instance[] {
   const sorted = [...list];
   switch (mode) {
-    case "Name":
+    case "名称":
       return sorted.sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
       );
-    case "Recently added":
+    case "最近添加":
       return sorted.sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
       );
-    case "Most played":
+    case "游玩最多":
       return sorted.sort((a, b) => b.playtime_secs - a.playtime_secs);
     default:
       return sorted.sort((a, b) => (b.last_played_at ?? 0) - (a.last_played_at ?? 0));
@@ -104,7 +104,7 @@ function ProgressStrip({ task }: { task: Task }) {
 function StatusLine({ instance, task }: { instance: Instance; task?: Task }) {
   if (task) {
     return task.retry_note ? (
-      <span className="text-warn">Retrying</span>
+      <span className="text-warn">重试中</span>
     ) : (
       <span className="capitalize text-(--accent)">{instanceTaskLabel(task)}</span>
     );
@@ -118,7 +118,7 @@ function StatusLine({ instance, task }: { instance: Instance; task?: Task }) {
       </span>
     );
   }
-  return <span>Never played</span>;
+  return <span>从未游玩</span>;
 }
 
 function RowActions({
@@ -138,10 +138,10 @@ function RowActions({
   );
   return (
     <>
-      <button onClick={onEdit} aria-label="Edit instance" title="Edit instance" className={base}>
+      <button onClick={onEdit} aria-label="编辑实例" title="编辑实例" className={base}>
         <Pencil className="size-4" />
       </button>
-      <button onClick={onMenu} aria-label="More actions" title="More actions" className={base}>
+      <button onClick={onMenu} aria-label="更多操作" title="更多操作" className={base}>
         <MoreVertical className="size-4" />
       </button>
     </>
@@ -223,7 +223,7 @@ export function InstancesView() {
   );
   const [sort, setSort] = useState<SortMode>(() => {
     const stored = localStorage.getItem("instances-sort") as SortMode | null;
-    return stored && SORTS.includes(stored) ? stored : "Last played";
+    return stored && SORTS.includes(stored) ? stored : "上次游玩";
   });
 
   const placements = useMemo(
@@ -322,28 +322,28 @@ export function InstancesView() {
 
   const toolbarMenu = (): MenuItem[] => [
     {
-      label: selecting ? "Exit selection" : "Select instances",
+      label: selecting ? "退出选择" : "选择实例",
       icon: ListChecks,
       disabled: instances.length === 0,
       onSelect: () => (selecting ? leaveSelecting() : setSelecting(true)),
     },
     {
-      label: "New group",
+      label: "新建分组",
       icon: FolderPlus,
       onSelect: () => setCreatingGroup(true),
     },
     {
-      label: "Import from file",
+      label: "从文件导入",
       icon: FileArchive,
       separated: true,
       onSelect: choosePack,
     },
     {
-      label: "Refresh instances",
+      label: "刷新实例",
       icon: RotateCw,
       onSelect: () =>
         void refreshInstances().catch((error) =>
-          toast.error("Could not refresh instances", { description: String(error) }),
+          toast.error("无法刷新实例", { description: String(error) }),
         ),
     },
   ];
@@ -366,31 +366,31 @@ export function InstancesView() {
     return [
       { label: "Open", icon: Boxes, onSelect: () => openInstance(instance.id) },
       {
-        label: "Open folder",
+        label: "打开文件夹",
         icon: FolderOpen,
         onSelect: () => openFolder(instance.dir),
       },
       { label: "Edit", icon: Pencil, onSelect: () => setEditing(instance) },
       { label: "Duplicate", icon: Copy, onSelect: () => void duplicate(instance) },
       {
-        label: "Copy launch command",
+        label: "复制启动命令",
         icon: ClipboardCopy,
         onSelect: () => {
           api
             .getInstanceLaunchCommand(instance.id)
             .then(async (option) => {
               await navigator.clipboard.writeText(option);
-              toast.success("Copied launch command", { description: option });
+              toast.success("已复制启动命令", { description: option });
             })
             .catch((error) =>
-              toast.error("Could not copy the launch command", { description: String(error) }),
+              toast.error("无法复制启动命令", { description: String(error) }),
             );
         },
       },
       ...(groups.length > 0
         ? [
             {
-              label: "Move to Ungrouped",
+              label: "移到未分组",
               icon: Folder,
               separated: true,
               disabled: current === null,
@@ -405,7 +405,7 @@ export function InstancesView() {
           ]
         : []),
       {
-        label: "Delete instance",
+        label: "删除实例",
         icon: Trash2,
         danger: true,
         separated: true,
@@ -416,7 +416,7 @@ export function InstancesView() {
 
   const groupMenu = (group: InstanceGroup, index: number): MenuItem[] => [
     {
-      label: "Rename",
+      label: "重命名",
       icon: Pencil,
       onSelect: () => {
         setEditingGroupId(group.id);
@@ -424,19 +424,19 @@ export function InstancesView() {
       },
     },
     {
-      label: "Move up",
+      label: "上移",
       icon: ArrowUp,
       disabled: index === 0,
       onSelect: () => void shiftGroup(group.id, -1),
     },
     {
-      label: "Move down",
+      label: "下移",
       icon: ArrowDown,
       disabled: index === groups.length - 1,
       onSelect: () => void shiftGroup(group.id, 1),
     },
     {
-      label: "Delete group",
+      label: "删除分组",
       icon: Trash2,
       danger: true,
       separated: true,
@@ -469,7 +469,7 @@ export function InstancesView() {
       setGroupName("");
       setCreatingGroup(false);
     } catch (error) {
-      toast.error("Could not create group", { description: String(error) });
+      toast.error("无法创建分组", { description: String(error) });
     }
   };
 
@@ -480,7 +480,7 @@ export function InstancesView() {
       await renameInstanceGroup(group.id, name);
       setEditingGroupId(null);
     } catch (error) {
-      toast.error("Could not rename group", { description: String(error) });
+      toast.error("无法重命名分组", { description: String(error) });
     }
   };
 
@@ -498,7 +498,7 @@ export function InstancesView() {
     try {
       await reorderInstanceGroups(ids);
     } catch (error) {
-      toast.error("Could not reorder groups", { description: String(error) });
+      toast.error("无法调整分组顺序", { description: String(error) });
     }
   };
 
@@ -549,7 +549,7 @@ export function InstancesView() {
             <span className="text-xs text-content-faint">
               {query.trim()
                 ? `${filtered.length} of ${instances.length} instances`
-                : `${instances.length} ${instances.length === 1 ? "instance" : "instances"}`}
+                : `${instances.length} 个实例`}
             </span>
           )}
         </div>
@@ -560,8 +560,8 @@ export function InstancesView() {
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search instances"
-                aria-label="Search instances"
+                placeholder="搜索实例"
+                aria-label="搜索实例"
                 className="h-9 w-full rounded-lg border border-border-soft bg-surface-2/60 pl-9 pr-3 text-xs text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent)"
               />
             </div>
@@ -600,8 +600,8 @@ export function InstancesView() {
           </div>
           <button
             onClick={(event) => openMenu(event, toolbarMenu(), undefined, { below: true })}
-            aria-label="More actions"
-            title="More actions"
+            aria-label="更多操作"
+            title="更多操作"
             className={cn(
               "grid size-8 place-items-center rounded-lg border transition-colors",
               selecting || creatingGroup
@@ -643,7 +643,7 @@ export function InstancesView() {
               Done
             </button>
             <button
-              onClick={(event) => openMenu(event, moveMenu(), "Move to", { below: true })}
+              onClick={(event) => openMenu(event, moveMenu(), "移动到", { below: true })}
               disabled={picked.size === 0 || groups.length === 0}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -672,8 +672,8 @@ export function InstancesView() {
       {instances.length === 0 ? (
         <EmptyState
           icon={<Boxes className="size-6" />}
-          title="No instances yet"
-          description="Create an instance to choose a Minecraft version and start playing."
+          title="暂无实例"
+          description="创建实例以选择 Minecraft 版本并开始游戏。"
           action={
             <Button onClick={() => setModalOpen(true)}>
               <Plus className="size-4" />
@@ -684,7 +684,7 @@ export function InstancesView() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<SearchX className="size-6" />}
-          title="No matching instances"
+          title="没有匹配的实例"
           description={`Nothing matches “${query.trim()}”.`}
           action={
             <Button variant="ghost" onClick={() => setQuery("")}>
@@ -788,7 +788,7 @@ export function InstancesView() {
                         setGroupName("");
                       }
                     }}
-                    placeholder="Group name"
+                    placeholder="分组名称"
                     maxLength={64}
                     className="h-8 w-40 rounded-lg border border-(--accent)/50 bg-surface-2 px-2.5 text-xs font-medium text-content outline-none placeholder:text-content-faint"
                   />
@@ -797,8 +797,8 @@ export function InstancesView() {
                 <button
                   onClick={() => setCreatingGroup(true)}
                   className="grid size-8 shrink-0 place-items-center rounded-lg border border-dashed border-border text-content-faint transition-colors hover:border-(--accent)/50 hover:text-content"
-                  aria-label="New group"
-                  title="New group"
+                  aria-label="新建分组"
+                  title="新建分组"
                 >
                   <Plus className="size-3.5" />
                 </button>
@@ -935,7 +935,7 @@ export function InstancesView() {
                   className="group flex min-h-52 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border text-content-faint transition-colors hover:border-(--accent)/50 hover:bg-surface-2/40 hover:text-content"
                 >
                   <span className="grid size-11 place-items-center rounded-full border border-border-soft bg-surface-2 transition-colors group-hover:border-(--accent)/40"><Plus className="size-5" /></span>
-                  <span className="text-xs font-medium">New instance</span>
+                  <span className="text-xs font-medium">新建实例</span>
                 </button>
               </div>
             )}
@@ -961,11 +961,11 @@ export function InstancesView() {
       <UploadModal
         open={picking}
         onClose={() => setPicking(false)}
-        title="Import a modpack"
-        subtitle="An .mrpack, CurseForge zip, or local pack.toml"
+        title="导入整合包"
+        subtitle=".mrpack、CurseForge zip 或本地 pack.toml"
         extensions={["mrpack", "zip", "toml"]}
         filterName="Modpack"
-        confirmLabel="Import"
+        confirmLabel="导入"
         onConfirm={(paths) => {
           setPicking(false);
           setPackSource({ kind: "file", value: paths[0] });
@@ -981,14 +981,14 @@ export function InstancesView() {
       <ConfirmDialog
         open={!!removingGroup}
         title={removingGroup ? `Delete ${removingGroup.name}?` : ""}
-        description="The instances in this group will move to Ungrouped. No instance files will be deleted."
-        confirmLabel="Delete group"
+        description="此分组中的实例将移回未分组。实例文件不会被删除。"
+        confirmLabel="删除分组"
         onConfirm={async () => {
           if (!removingGroup) return;
           try {
             await deleteInstanceGroup(removingGroup.id);
           } catch (error) {
-            toast.error("Could not delete group", { description: String(error) });
+            toast.error("无法删除分组", { description: String(error) });
           }
           setRemovingGroup(null);
         }}
@@ -998,7 +998,7 @@ export function InstancesView() {
       <ConfirmDialog
         open={removingPicked}
         title={`Delete ${picked.size} ${picked.size === 1 ? "instance" : "instances"}?`}
-        description="Every selected instance folder is removed from disk, including its worlds, mods, configs and screenshots. This cannot be undone."
+        description="所选实例文件夹将从磁盘移除，包括世界、模组、配置和截图。此操作无法撤销。"
         confirmLabel={`Delete ${picked.size}`}
         requireText="delete"
         onConfirm={removePicked}
@@ -1016,8 +1016,8 @@ export function InstancesView() {
       <ConfirmDialog
         open={!!removing}
         title={removing ? `Delete ${removing.name}?` : ""}
-        description="The whole instance folder is removed from disk, including its worlds, mods, configs and screenshots. This cannot be undone."
-        confirmLabel="Delete instance"
+        description="整个实例文件夹将从磁盘移除，包括世界、模组、配置和截图。此操作无法撤销。"
+        confirmLabel="删除实例"
         requireText={removing?.name}
         onConfirm={async () => {
           if (removing) await deleteInstance(removing.id);

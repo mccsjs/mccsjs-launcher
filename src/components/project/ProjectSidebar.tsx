@@ -39,7 +39,7 @@ function environmentLabel(clientSide: string | null, serverSide: string | null):
   if (!clientSide && !serverSide) return null;
   if (clientSide === "required" && serverSide === "unsupported") return "Client-side";
   if (serverSide === "required" && clientSide === "unsupported") return "Server-side";
-  return "Client and server";
+  return "客户端与服务端";
 }
 
 export function ProjectSidebar({
@@ -58,7 +58,7 @@ export function ProjectSidebar({
   return (
     <aside className="flex w-64 shrink-0 flex-col gap-3">
       {(versions.length > 0 || details.loaders.length > 0) && (
-        <SideCard title="Compatibility">
+        <SideCard title="兼容性">
           {versions.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {versions.map((v) => (
@@ -71,7 +71,7 @@ export function ProjectSidebar({
           )}
           {details.loaders.length > 0 && (
             <>
-              <div className="mb-1.5 mt-3 text-xs text-content-faint">Platforms</div>
+              <div className="mb-1.5 mt-3 text-xs text-content-faint">平台</div>
               <div className="flex flex-wrap gap-1.5">
                 {details.loaders.map((l) => (
                   <Chip key={l} tone={l === instanceLoader ? "ok" : "accent"}>
@@ -83,7 +83,7 @@ export function ProjectSidebar({
           )}
           {environment && (
             <>
-              <div className="mb-1.5 mt-3 text-xs text-content-faint">Environment</div>
+              <div className="mb-1.5 mt-3 text-xs text-content-faint">环境</div>
               <Chip>{environment}</Chip>
             </>
           )}
@@ -91,7 +91,7 @@ export function ProjectSidebar({
       )}
 
       {details.links.length > 0 && (
-        <SideCard title="Links">
+        <SideCard title="链接">
           <div className="flex flex-col gap-1">
             {details.links.map((link) => (
               <button
@@ -107,7 +107,7 @@ export function ProjectSidebar({
         </SideCard>
       )}
 
-      <SideCard title="Details">
+      <SideCard title="详情">
         <div className="flex flex-col gap-1.5 text-xs text-content-muted">
           {details.license && <div>Licensed {details.license}</div>}
           {details.published && (

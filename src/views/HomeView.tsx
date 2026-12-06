@@ -36,12 +36,12 @@ const gridStyle: React.CSSProperties = {
 };
 
 const STAGE_LABEL: Record<string, string> = {
-  metadata: "Reading metadata",
-  "assets-index": "Fetching asset index",
+  metadata: "正在读取元数据",
+  "assets-index": "正在获取资源索引",
   downloading: "Downloading",
-  natives: "Extracting natives",
-  "loader-profile": "Fetching loader",
-  "loader-installer": "Setting up loader",
+  natives: "正在解压原生库",
+  "loader-profile": "正在获取加载器",
+  "loader-installer": "正在配置加载器",
   done: "Ready",
 };
 
@@ -191,7 +191,7 @@ export function HomeView() {
   let actionLabel = "INSTALL";
   let actionIcon = <Download className="size-4" />;
   if (!hasInstance) {
-    actionLabel = "CREATE INSTANCE";
+    actionLabel = "创建实例";
     actionIcon = <Plus className="size-4" />;
   } else if (installing) {
     const taskLabel =
@@ -225,7 +225,7 @@ export function HomeView() {
       </span>
     );
   } else if (installed && !account) {
-    actionLabel = "SIGN IN";
+    actionLabel = "登录";
     actionIcon = <Play className="size-4 fill-black" />;
   } else if (installed) {
     actionLabel = "PLAY";
@@ -261,7 +261,7 @@ export function HomeView() {
                 ) : (
                   <Download className="size-3.5" />
                 )}
-                {installingJava ? "Downloading" : "Download Java"}
+                {installingJava ? "Downloading" : "下载 Java"}
               </button>
               <button
                 onClick={() =>
@@ -278,7 +278,7 @@ export function HomeView() {
           {hasInstance && (
             <button
               onClick={() => openInstance(selected.id)}
-              aria-label="Manage instance"
+              aria-label="管理实例"
               className="grid size-9 place-items-center rounded-full border border-white/10 bg-black/50 text-white/70 backdrop-blur transition-colors hover:bg-black/70 hover:text-white"
             >
               <Pencil className="size-4" />
@@ -345,7 +345,7 @@ export function HomeView() {
             {activeRun && (
               <button
                 onClick={() => killInstance(activeRun.running_id)}
-                title="Stop the game"
+                title="停止游戏"
                 className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-black/50 text-white/80 backdrop-blur transition-colors hover:border-danger/50 hover:bg-danger/20 hover:text-danger"
               >
                 <Square className="size-4 fill-current" />
@@ -395,11 +395,11 @@ export function HomeView() {
       <UploadModal
         open={picking}
         onClose={() => setPicking(false)}
-        title="Import a modpack"
-        subtitle="An .mrpack, CurseForge zip, or local pack.toml"
+        title="导入整合包"
+        subtitle=".mrpack、CurseForge zip 或本地 pack.toml"
         extensions={["mrpack", "zip", "toml"]}
         filterName="Modpack"
-        confirmLabel="Import"
+        confirmLabel="导入"
         onConfirm={(paths) => {
           setPicking(false);
           setPackSource({ kind: "file", value: paths[0] });

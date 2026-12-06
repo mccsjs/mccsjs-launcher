@@ -190,7 +190,7 @@ export function CreateServerModal({
   return (
     <Modal open={open} onClose={onClose} size="lg">
       <ModalHeader
-        title={mode === "import" ? "Import a server" : mode === "new" ? "New server" : "Add a server"}
+        title={mode === "import" ? "导入服务器" : mode === "new" ? "新建服务器" : "添加服务器"}
         onClose={onClose}
         onBack={mode ? () => setMode(null) : undefined}
       />
@@ -199,14 +199,14 @@ export function CreateServerModal({
         <div className="flex flex-col gap-2.5 px-5 py-5">
           <Choice
             icon={ServerIcon}
-            title="Create a new server"
-            description="Pick a version and a flavour, Basalt downloads and sets it up."
+            title="创建新服务器"
+            description="选择版本和加载器，Basalt 会下载并配置。"
             onClick={() => setMode("new")}
           />
           <Choice
             icon={FolderInput}
-            title="Import an existing folder"
-            description="Keep the folder where it is and manage it from Basalt."
+            title="导入已有文件夹"
+            description="保留文件夹原位置，由 Basalt 管理。"
             onClick={() => setMode("import")}
           />
         </div>
@@ -224,12 +224,12 @@ export function CreateServerModal({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-content">
-                  {folder ? folder.path : "Choose the server folder"}
+                  {folder ? folder.path : "选择服务器文件夹"}
                 </span>
                 <span className="mt-0.5 block text-[11px] text-content-muted">
                   {folder
-                    ? "Basalt reads this folder in place and never moves it."
-                    : "The folder that holds server.properties and the server jar."}
+                    ? "Basalt 直接读取此文件夹，不会移动它。"
+                    : "包含 server.properties 和服务器 jar 的文件夹。"}
                 </span>
               </span>
             </button>
@@ -238,7 +238,7 @@ export function CreateServerModal({
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Server name"
+            placeholder="服务器名称"
             className="w-full rounded-lg border border-border bg-void px-3 py-2.5 text-sm text-content outline-none focus:border-(--accent)"
           />
 
@@ -260,7 +260,7 @@ export function CreateServerModal({
                 value={build}
                 onChange={(value) => setBuild(value)}
                 options={builds.slice(0, 60)}
-                placeholder={buildsLoading ? "Loading" : "Nothing published"}
+                placeholder={buildsLoading ? "Loading" : "未发布任何内容"}
               />
             ) : (
               <div className="grid place-items-center rounded-lg border border-border-soft bg-surface-2/50 text-[11px] text-content-faint">
@@ -286,7 +286,7 @@ export function CreateServerModal({
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search versions"
+                  placeholder="搜索版本"
                   className="w-full rounded-lg border border-border bg-void py-2.5 pl-9 pr-3 text-sm text-content outline-none focus:border-(--accent)"
                 />
               </div>
@@ -316,7 +316,7 @@ export function CreateServerModal({
             <input
               value={version ?? ""}
               onChange={(event) => setVersion(event.target.value || null)}
-              placeholder="Minecraft version, for example 1.21.8"
+              placeholder="Minecraft 版本，例如 1.21.8"
               className="w-full rounded-lg border border-border bg-void px-3 py-2.5 text-sm text-content outline-none focus:border-(--accent)"
             />
           )}
@@ -333,7 +333,7 @@ export function CreateServerModal({
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-(--accent) px-4 py-2.5 text-sm font-semibold text-black transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
           >
             {busy && <Loader2 className="size-4 animate-spin" />}
-            {mode === "import" ? "Import server" : "Create server"}
+            {mode === "import" ? "导入服务器" : "创建服务器"}
           </button>
         </div>
       )}

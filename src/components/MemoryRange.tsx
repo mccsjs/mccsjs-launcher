@@ -94,7 +94,7 @@ export function MemoryRange({
     <div
       role="slider"
       tabIndex={0}
-      aria-label={which === "min" ? "Minimum memory" : "Maximum memory"}
+      aria-label={which === "min" ? "最小内存" : "最大内存"}
       aria-valuemin={FLOOR}
       aria-valuemax={ceiling}
       aria-valuenow={value}

@@ -93,9 +93,9 @@ export function taskFraction(task: Task): number | null {
 export function instanceTaskLabel(task: Task): string {
   if (task.kind === "instance_repair") return "Repairing";
   if (task.kind === "instance_duplicate") return "Duplicating";
-  if (task.kind === "modpack_upgrade") return "Upgrading modpack";
-  if (task.kind === "snapshot_create") return "Creating snapshot";
-  if (task.kind === "snapshot_restore") return "Restoring snapshot";
+  if (task.kind === "modpack_upgrade") return "正在升级整合包";
+  if (task.kind === "snapshot_create") return "正在创建快照";
+  if (task.kind === "snapshot_restore") return "正在还原快照";
   return task.stage.replace(/-/g, " ");
 }
 

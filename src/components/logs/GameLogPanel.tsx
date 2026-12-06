@@ -53,9 +53,9 @@ export function GameLogPanel({
       className="selectable min-h-0 flex-1 overflow-auto bg-void px-4 py-2.5 font-mono text-xs leading-relaxed"
     >
       {logs.length === 0 ? (
-        <div className="py-10 text-center text-content-faint">Waiting for output</div>
+        <div className="py-10 text-center text-content-faint">等待输出</div>
       ) : visible.length === 0 ? (
-        <div className="py-10 text-center text-content-faint">No lines match this filter.</div>
+        <div className="py-10 text-center text-content-faint">没有符合筛选条件的日志行。</div>
       ) : (
         <>
           {hidden > 0 && (

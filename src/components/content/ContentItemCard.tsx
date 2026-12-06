@@ -119,7 +119,7 @@ export function ContentItemCard({
           {source?.origin === "pack" && <Tag tone="accent">pack</Tag>}
           {source?.origin === "dependency" && <Tag>dependency</Tag>}
           {!linked && source?.mod_id && (
-            <Tag title="Identified from the file itself, not linked to a provider">local</Tag>
+            <Tag title="根据文件本身识别，未关联任何平台">local</Tag>
           )}
         </div>
         <div className="truncate text-[11px] text-content-faint">
@@ -150,7 +150,7 @@ export function ContentItemCard({
       <button
         onClick={onRemove}
         disabled={disabled}
-        aria-label="Delete file"
+        aria-label="删除文件"
         title={disabledReason}
         className="grid size-8 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-content-faint"
       >

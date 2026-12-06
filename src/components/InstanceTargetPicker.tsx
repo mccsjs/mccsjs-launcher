@@ -176,7 +176,7 @@ export function InstanceTargetPicker({
           </div>
           <button
             onClick={close}
-            aria-label="Cancel"
+            aria-label="取消"
             className="grid size-7 shrink-0 place-items-center rounded-md text-content-faint transition-colors hover:bg-surface-2 hover:text-content"
           >
             <X className="size-4" />
@@ -227,7 +227,7 @@ export function InstanceTargetPicker({
           <Compass className="size-3.5" />
         )}
         <span className="max-w-56 truncate">
-          {selectedServer ? selectedServer.name : selected ? selected.name : "Browsing only"}
+          {selectedServer ? selectedServer.name : selected ? selected.name : "仅浏览"}
         </span>
         <ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} />
       </button>
@@ -259,7 +259,7 @@ export function InstanceTargetPicker({
                 <Compass className="size-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium text-content">Browsing only</div>
+                <div className="truncate text-sm font-medium text-content">仅浏览</div>
                 <div className="truncate text-[11px] text-content-faint">
                   Pick an instance when you install
                 </div>

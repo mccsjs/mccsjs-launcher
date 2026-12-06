@@ -161,7 +161,7 @@ export function PropertiesPanel({ server, live }: { server: Server; live: boolea
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter keys"
+            placeholder="筛选键名"
             className="w-full rounded-lg border border-border bg-void py-1.5 pl-8 pr-3 text-[12px] text-content outline-none focus:border-(--accent)"
           />
         </div>
@@ -178,7 +178,7 @@ export function PropertiesPanel({ server, live }: { server: Server; live: boolea
           )}
           <button
             onClick={() => void load()}
-            title="Reload from disk"
+            title="从磁盘重新加载"
             className="grid size-8 place-items-center rounded-lg border border-border bg-surface-2 text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
           >
             <RotateCw className="size-3.5" />
@@ -258,7 +258,7 @@ export function PropertiesPanel({ server, live }: { server: Server; live: boolea
                       return next;
                     });
                   }}
-                  title="Remove this key"
+                  title="移除此密钥"
                   className="ml-auto grid size-7 shrink-0 place-items-center rounded-md text-content-faint opacity-0 transition-colors hover:text-danger focus-visible:opacity-100 group-hover/row:opacity-100"
                 >
                   <Trash2 className="size-3.5" />
@@ -274,7 +274,7 @@ export function PropertiesPanel({ server, live }: { server: Server; live: boolea
             value={newKey}
             onChange={(event) => setNewKey(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && addKey()}
-            placeholder="new-property"
+            placeholder="新属性"
             className="w-72 rounded-md border border-border bg-void px-2 py-1 font-mono text-[12px] text-content outline-none focus:border-(--accent)"
           />
           <button

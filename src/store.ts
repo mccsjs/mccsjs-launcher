@@ -856,8 +856,8 @@ export const useStore = create<AppStore>((set) => ({
         const instance = useStore
           .getState()
           .instances.find((candidate) => candidate.id === e.payload.instance_id);
-        toast.warning("Started in offline mode", {
-          description: `Microsoft services could not be reached. ${instance?.name ?? "Minecraft"} is using the cached ${e.payload.account_name} profile; online servers and account services may be unavailable.`,
+        toast.warning("已以离线模式启动", {
+          description: `无法连接微软服务。${instance?.name ?? "Minecraft"} 正在使用缓存的 ${e.payload.account_name} 账户配置；在线服务器和账户服务可能不可用。`,
           duration: 8_000,
         });
       }));
@@ -933,18 +933,18 @@ export const useStore = create<AppStore>((set) => ({
       }));
       track(await listen<ServerScriptMemoryPrompt>("server:script-memory-missing", (e) => {
         const prompt = e.payload;
-        toast.warning(`${prompt.server_name} has no script memory limits`, {
+        toast.warning(`${prompt.server_name} 未设置脚本内存限制`, {
           id: `server-script-memory:${prompt.server_id}`,
-          description: `Add -Xms${prompt.min_memory_mb}M and -Xmx${prompt.max_memory_mb}M to user_jvm_args.txt?`,
+          description: `是否在 user_jvm_args.txt 中添加 -Xms${prompt.min_memory_mb}M 和 -Xmx${prompt.max_memory_mb}M？`,
           duration: 12_000,
           action: {
-            label: "Add them",
+            label: "添加",
             onClick: () => {
               void api
                 .applyServerScriptMemory(prompt.server_id)
-                .then(() => toast.success("Memory limits added to user_jvm_args.txt"))
+                .then(() => toast.success("已向 user_jvm_args.txt 添加内存限制"))
                 .catch((cause) =>
-                  toast.error("Could not add the memory limits", {
+                  toast.error("无法添加内存限制", {
                     description: String(cause),
                   }),
                 );
@@ -1218,7 +1218,7 @@ export const useStore = create<AppStore>((set) => ({
   removeAccount: async (id) => {
     const name = useStore.getState().accounts.find((a) => a.id === id)?.name;
     await api.removeAccount(id);
-    notifyRemoved(name ? `Signed out ${name}` : "Account removed");
+    notifyRemoved(name ? `Signed out ${name}` : "账户已移除");
     await useStore.getState().refreshAccounts();
   },
 
@@ -1601,7 +1601,7 @@ export const useStore = create<AppStore>((set) => ({
   deleteInstance: async (id) => {
     const name = useStore.getState().instances.find((i) => i.id === id)?.name;
     await api.deleteInstance(id);
-    notifyRemoved(name ? `Deleted ${name}` : "Instance deleted", "Its files are gone from disk");
+    notifyRemoved(name ? `Deleted ${name}` : "实例已删除", "其文件已从磁盘删除");
     set(pruneInstances([id]));
   },
 
@@ -1621,7 +1621,7 @@ export const useStore = create<AppStore>((set) => ({
     if (removed.length > 0) {
       notifyRemoved(
         `Deleted ${removed.length} ${removed.length === 1 ? "instance" : "instances"}`,
-        "Their files are gone from disk",
+        "其文件已从磁盘删除",
       );
     }
     return failures;
@@ -1654,7 +1654,7 @@ export const useStore = create<AppStore>((set) => ({
       const message = String(e);
       if (/cancelled/i.test(message)) return;
       const name = useStore.getState().instances.find((i) => i.id === id)?.name;
-      toast.error(name ? `Could not install ${name}` : "Install failed", {
+      toast.error(name ? `无法安装 ${name}` : "安装失败", {
         description: message,
       });
     }

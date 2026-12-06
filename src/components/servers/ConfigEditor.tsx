@@ -117,7 +117,7 @@ export function ConfigEditor({
         <button
           onClick={() => void reload()}
           disabled={dirty || saving}
-          title={dirty ? "Save or discard your changes before reloading" : "Reload from disk"}
+          title={dirty ? "重新加载前请保存或放弃更改" : "从磁盘重新加载"}
           className="grid size-7 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-surface-3 hover:text-content disabled:cursor-not-allowed disabled:opacity-40"
         >
           <RefreshCw className="size-3.5" />
@@ -138,7 +138,7 @@ export function ConfigEditor({
         </button>
         <button
           onClick={onClose}
-          title="Close the editor"
+          title="关闭编辑器"
           className="grid size-7 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
         >
           <X className="size-4" />

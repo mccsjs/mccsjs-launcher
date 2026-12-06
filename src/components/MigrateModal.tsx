@@ -109,7 +109,7 @@ function CandidateRow({
           <span className="truncate text-sm font-medium text-content">{candidate.name}</span>
           {candidate.pack && (
             <span className="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-content-faint">
-              {candidate.pack === "modrinth" ? "Modrinth pack" : "CurseForge pack"}
+              {candidate.pack === "modrinth" ? "Modrinth 整合包" : "CurseForge 整合包"}
             </span>
           )}
         </span>
@@ -229,8 +229,8 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
     >
       <ModalHeader
         id="migrate-title"
-        title="Import from another launcher"
-        subtitle="Instances are copied, so the other launcher keeps its own."
+        title="从其他启动器导入"
+        subtitle="实例会被复制，原启动器仍保留自己的实例。"
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
             <HardDriveDownload className="size-4" />
@@ -243,7 +243,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
         {scanning && (
           <div className="flex flex-col items-center gap-3 py-14 text-center">
             <Loader2 className="size-5 animate-spin text-(--accent)" />
-            <div className="text-sm font-medium text-content">Looking for launchers</div>
+            <div className="text-sm font-medium text-content">正在查找启动器</div>
           </div>
         )}
 
@@ -252,7 +252,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
             <div className="grid size-12 place-items-center rounded-2xl border border-border-soft bg-surface-2 text-content-faint">
               <Boxes className="size-6" />
             </div>
-            <div className="text-sm font-medium text-content-muted">No other launcher found</div>
+            <div className="text-sm font-medium text-content-muted">未找到其他启动器</div>
             <p className="max-w-sm text-xs text-content-faint">
               ATLauncher, Prism Launcher and the Modrinth App are detected in their default
               data folders. Nothing was found there.
@@ -294,7 +294,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
                 }
                 className="shrink-0 text-[11px] font-medium text-content-muted transition-colors hover:text-content"
               >
-                {selected.size > 0 ? "Clear" : "Select all"}
+                {selected.size > 0 ? "Clear" : "全选"}
               </button>
             </div>
             <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
@@ -327,7 +327,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
               <div className="font-display text-xl font-semibold text-content">
                 {outcome.imported.length === 1
                   ? "1 instance imported"
-                  : `${outcome.imported.length} instances imported`}
+                  : `已导入 ${outcome.imported.length} 个实例`}
               </div>
               <p className="mt-1 text-xs text-content-muted">
                 They are ready to play. Minecraft downloads on the first launch.

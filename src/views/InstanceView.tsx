@@ -71,7 +71,7 @@ type InstanceTab = ContentKind | "worlds" | "screenshots";
 
 const TABS: Array<{ kind: ContentKind; label: string; extensions: string[] }> = [
   { kind: "mods", label: "Mods", extensions: ["jar"] },
-  { kind: "resourcepacks", label: "Resource Packs", extensions: ["zip"] },
+  { kind: "resourcepacks", label: "资源包", extensions: ["zip"] },
   { kind: "shaderpacks", label: "Shaders", extensions: ["zip"] },
 ];
 
@@ -128,19 +128,19 @@ type ContentView = "all" | "enabled" | "disabled" | "updates" | "unlinked";
 type ContentSort = "name" | "recent" | "size" | "updates" | "disabled";
 
 const VIEWS: Array<{ id: ContentView; label: string }> = [
-  { id: "all", label: "All" },
+  { id: "all", label: "全部" },
   { id: "enabled", label: "Enabled" },
   { id: "disabled", label: "Disabled" },
-  { id: "updates", label: "Updates" },
+  { id: "updates", label: "更新" },
   { id: "unlinked", label: "Unlinked" },
 ];
 
 const SORT_LABELS: Record<ContentSort, string> = {
-  name: "Name",
-  recent: "Recently added",
+  name: "名称",
+  recent: "最近添加",
   size: "Largest",
-  updates: "Updates first",
-  disabled: "Disabled first",
+  updates: "优先更新",
+  disabled: "优先禁用",
 };
 
 function displayName(item: ContentItem) {
@@ -437,7 +437,7 @@ export function InstanceView() {
           onSelect: () => openSearch(tab),
         },
         {
-          label: "Add files from disk",
+          label: "从磁盘添加文件",
           icon: FileUp,
           onSelect: () => setAddingFiles(true),
         },
@@ -500,7 +500,7 @@ export function InstanceView() {
     notifyRemoved(
       `Removed ${item.source?.title ?? item.file_name}`,
       extra > 0
-        ? `and ${extra} unused ${extra === 1 ? "dependency" : "dependencies"} from ${instance.name}`
+        ? `以及 ${instance.name} 中 ${extra} 个未使用的依赖`
         : `from ${instance.name}`,
     );
     await refresh();
@@ -589,8 +589,8 @@ export function InstanceView() {
           projectId: item?.source?.project_id ?? null,
         },
       );
-      toast.info("Browser download verified", {
-        description: "Installing the update.",
+      toast.info("浏览器下载已验证", {
+        description: "正在安装更新。",
       });
     }
     try {
@@ -655,7 +655,7 @@ export function InstanceView() {
         if (localStorage.getItem(key) === update.target_version_id) return;
         localStorage.setItem(key, update.target_version_id);
         toast.info(`Modpack update ${update.version_number} is out`, {
-          description: "Open it from the instance to see what changed before applying.",
+          description: "从实例中打开以查看更改后再应用。",
         });
       })
       .catch(() => live && setPackUpgrade(null));
@@ -671,8 +671,8 @@ export function InstanceView() {
             label: packUpgrade
               ? `Upgrade to ${packUpgrade.version_number}`
               : checkingPackUpgrade
-                ? "Checking for pack update"
-                : "Check for pack update",
+                ? "正在检查整合包更新"
+                : "检查整合包更新",
             icon: checkingPackUpgrade ? Loader2 : ArrowUpCircle,
             disabled: checkingPackUpgrade || busyWithTask || gameRunning,
             onSelect: () =>
@@ -683,34 +683,34 @@ export function InstanceView() {
         ]
       : []),
     {
-      label: instance.loader ? "Find mods" : "Find mods (requires loader)",
+      label: instance.loader ? "查找模组" : "查找模组（需要加载器）",
       icon: Compass,
       disabled: !instance.loader,
       onSelect: () => openDiscover("mods", instance.id),
     },
     {
-      label: "Open folder",
+      label: "打开文件夹",
       icon: FolderOpen,
       onSelect: () => openFolder(instance.dir),
     },
     {
-      label: "Snapshots and restore (experimental)",
+      label: "快照与还原（实验性）",
       icon: DatabaseBackup,
       onSelect: () => setDialog({ kind: "snapshots" }),
     },
     {
-      label: "Repair and verify",
+      label: "修复并校验",
       icon: Wrench,
       disabled: repairing || busyWithTask || gameRunning,
       onSelect: () => void repair(),
     },
     {
-      label: "Export as pack",
+      label: "导出为整合包",
       icon: Share,
       onSelect: () => setDialog({ kind: "export" }),
     },
     {
-      label: "Duplicate instance",
+      label: "复制实例",
       icon: Copy,
       disabled: gameRunning || busyWithTask,
       onSelect: () => {
@@ -720,17 +720,17 @@ export function InstanceView() {
       },
     },
     {
-      label: "Copy launch command",
+      label: "复制启动命令",
       icon: ClipboardCopy,
       onSelect: () => {
         api
           .getInstanceLaunchCommand(instance.id)
           .then(async (option) => {
             await navigator.clipboard.writeText(option);
-            toast.success("Copied launch command", { description: option });
+            toast.success("已复制启动命令", { description: option });
           })
           .catch((error) =>
-            toast.error("Could not copy the launch command", { description: String(error) }),
+            toast.error("无法复制启动命令", { description: String(error) }),
           );
       },
     },
@@ -741,12 +741,12 @@ export function InstanceView() {
       onSelect: () => setDialog({ kind: "edit" }),
     },
     {
-      label: pinned ? "Unpin from sidebar" : "Pin to sidebar",
+      label: pinned ? "从侧栏取消固定" : "固定到侧栏",
       icon: pinned ? PinOff : Pin,
       onSelect: () => togglePin(instance.id),
     },
     {
-      label: "Delete instance",
+      label: "删除实例",
       icon: Trash2,
       danger: true,
       separated: true,
@@ -767,7 +767,7 @@ export function InstanceView() {
       }
       setDialog({ kind: "packUpgrade", plan, sources });
     } catch (error) {
-      toast.error("Could not read the update", { description: String(error) });
+      toast.error("无法读取更新", { description: String(error) });
     } finally {
       setCheckingPackUpgrade(false);
     }
@@ -779,14 +779,14 @@ export function InstanceView() {
       const update = await api.checkModpackUpgrade(instance.id);
       setPackUpgrade(update);
       if (!update) {
-        toast.success("Modpack is up to date", {
-          description: "The latest available pack version is already installed.",
+        toast.success("整合包已是最新", {
+          description: "已安装最新的整合包版本。",
         });
         return;
       }
       await openPackUpgrade(update.target_version_id);
     } catch (error) {
-      toast.error("Could not check the modpack", { description: String(error) });
+      toast.error("无法检查整合包", { description: String(error) });
     } finally {
       setCheckingPackUpgrade(false);
     }
@@ -799,8 +799,8 @@ export function InstanceView() {
     setDialog(null);
     toast.info(`Upgrading to ${plan.update.version_number}`, {
       description: snapshotFirst
-        ? "Taking a snapshot first, then applying the pack."
-        : "Applying the pack without a snapshot.",
+        ? "将先创建快照，再应用整合包。"
+        : "将直接应用整合包，不创建快照。",
     });
     const optimistic = beginOptimisticTask("modpack_upgrade", `Upgrade ${instance.name}`, {
       subtitle: `Preparing ${plan.update.version_number}`,
@@ -842,7 +842,7 @@ export function InstanceView() {
           { description: report.unresolved.slice(0, 3).join(" · ") },
         );
       } else {
-        toast.success("Instance verified", {
+        toast.success("实例已校验", {
           description:
             report.repaired_content > 0
               ? `Repaired ${report.repaired_content} tracked ${report.repaired_content === 1 ? "file" : "files"}.`
@@ -902,8 +902,8 @@ export function InstanceView() {
           <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={(event) => openMenu(event, heroMenu(), instance.name)}
-              aria-label="Instance actions"
-              title="Instance actions"
+              aria-label="实例操作"
+              title="实例操作"
               className="grid size-10 place-items-center rounded-full border border-white/10 bg-black/50 text-white/70 backdrop-blur transition-colors hover:bg-black/70 hover:text-white"
             >
               {repairing ? (
@@ -977,7 +977,7 @@ export function InstanceView() {
                 <button
                   onClick={updateAll}
                   disabled={updatingAll || busyWithTask}
-                  title={busyWithTask ? "Wait for the current download to finish" : undefined}
+                  title={busyWithTask ? "请等待当前下载完成" : undefined}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs font-semibold text-warn transition-colors hover:bg-warn/20 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {updatingAll ? (
@@ -997,8 +997,8 @@ export function InstanceView() {
                   isContentTab(tab) ? void checkUpdates() : setWorldRefresh((v) => v + 1)
                 }
                 disabled={isContentTab(tab) ? checkingUpdates || busyWithTask : worldsLoading}
-                title={isContentTab(tab) ? "Check for updates" : "Refresh"}
-                aria-label={isContentTab(tab) ? "Check for updates" : "Refresh"}
+                title={isContentTab(tab) ? "检查更新" : "刷新"}
+                aria-label={isContentTab(tab) ? "检查更新" : "刷新"}
                 className="grid size-9 place-items-center rounded-lg border border-border bg-surface-2 text-content-faint transition-colors hover:bg-surface-3 hover:text-content disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <RefreshCw
@@ -1013,7 +1013,7 @@ export function InstanceView() {
                   tab === "worlds" ? setDialog({ kind: "worldImport" }) : addContent(event)
                 }
                 disabled={busyWithTask}
-                title={busyWithTask ? "Wait for the current download to finish" : undefined}
+                title={busyWithTask ? "请等待当前下载完成" : undefined}
                 className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
               >
                 {tab === "worlds" ? (
@@ -1021,7 +1021,7 @@ export function InstanceView() {
                 ) : (
                   <Plus className="size-3.5" />
                 )}
-                {tab === "worlds" ? "Import world" : "Add content"}
+                {tab === "worlds" ? "导入世界" : "添加内容"}
                 {tab !== "worlds" && tab !== "schematics" && (
                   <ChevronDown className="size-3.5 opacity-70" />
                 )}
@@ -1066,7 +1066,7 @@ export function InstanceView() {
 
             <div
               role="group"
-              aria-label="Show"
+              aria-label="显示"
               className="flex shrink-0 items-center gap-0.5 rounded-lg border border-border-soft bg-surface-2/60 p-0.5"
             >
               {VIEWS.map((option) => {
@@ -1102,7 +1102,7 @@ export function InstanceView() {
             <div className="w-44 shrink-0">
               <Select
                 compact
-                label="Sort"
+                label="排序"
                 value={SORT_LABELS[sort]}
                 options={Object.values(SORT_LABELS)}
                 onChange={(label) => {
@@ -1140,8 +1140,8 @@ export function InstanceView() {
             </div>
             <p className="max-w-sm text-xs text-content-faint">
               {busyWithTask
-                ? "Installed files will appear here as the current task progresses."
-                : "Browse Modrinth and CurseForge with Add content, or drop in your own files."}
+                ? "已安装的文件会随着当前任务进度显示在此处。"
+                : "使用“添加内容”浏览 Modrinth 和 CurseForge，或直接拖入自己的文件。"}
             </p>
             <button
               onClick={addContent}
@@ -1211,7 +1211,7 @@ export function InstanceView() {
                   busy={busy}
                   disabled={busyWithTask}
                   disabledReason={
-                    busyWithTask ? "Wait for the current download to finish" : undefined
+                    busyWithTask ? "请等待当前下载完成" : undefined
                   }
                   onOpenProject={(provider, projectId, title) =>
                     openProject(provider, projectId, tab, title)
@@ -1248,18 +1248,18 @@ export function InstanceView() {
                 Removing it will likely break the game.
               </>
             ) : removal.plan.from_pack ? (
-              "This file came from a modpack. Removing it may break the pack."
+              "此文件来自整合包。移除它可能破坏整合包。"
             ) : (
-              "This file brought other mods in with it."
+              "此文件带入了其他模组。"
             )
           ) : null
         }
-        cancelLabel="Keep it"
+        cancelLabel="保留"
         confirmLabel={
           removal && removal.orphans.length > 0
             ? `Remove ${removal.orphans.length + 1} files`
             : removal && removal.plan.dependents.length > 0
-              ? "Remove anyway"
+              ? "仍要移除"
               : "Remove"
         }
         onConfirm={async () => {
@@ -1271,7 +1271,7 @@ export function InstanceView() {
           <>
             <div className="text-xs font-medium text-content">
               {removal.plan.orphans.length === 1
-                ? "It installed one dependency that nothing else needs"
+                ? "安装了一个没有其他内容需要的依赖"
                 : `It installed ${removal.plan.orphans.length} dependencies that nothing else needs`}
             </div>
             <div className="mt-2.5 flex flex-col gap-1">
@@ -1361,8 +1361,8 @@ export function InstanceView() {
       <ConfirmDialog
         open={dialog?.kind === "delete"}
         title={`Delete ${instance.name}?`}
-        description="The whole instance folder is removed from disk, including its worlds, mods, configs, screenshots and every snapshot taken of it. This cannot be undone."
-        confirmLabel="Delete instance"
+        description="整个实例文件夹将从磁盘移除，包括世界、模组、配置、截图及其所有快照。此操作无法撤销。"
+        confirmLabel="删除实例"
         requireText={instance.name}
         onConfirm={async () => {
           close();

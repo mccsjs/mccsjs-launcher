@@ -51,7 +51,7 @@ export function InstanceSheet({
             <div className="sticky top-0 z-10 flex flex-col items-center bg-linear-to-b from-surface to-transparent pb-2 pt-3">
               <button
                 onClick={onClose}
-                aria-label="Close"
+                aria-label="关闭"
                 className="h-1.5 w-12 rounded-full bg-border transition-colors hover:bg-content-faint"
               />
               <div className="mt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-content-faint">
@@ -112,7 +112,7 @@ export function InstanceSheet({
                 className="flex aspect-16/10 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-content-faint transition-colors hover:border-(--accent) hover:text-content-muted"
               >
                 <Plus className="size-6" />
-                <span className="text-sm font-medium">New instance</span>
+                <span className="text-sm font-medium">新建实例</span>
               </button>
             </div>
           </motion.div>

@@ -38,7 +38,7 @@ function Shimmer({ className }: { className?: string }) {
 
 function ScreenshotsSkeleton() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" aria-label="Reading the folder">
+    <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" aria-label="正在读取文件夹">
       <div className="flex items-center gap-2 px-6 py-3">
         <Shimmer className="h-3.5 w-28" />
         <span className="flex-1" />
@@ -82,7 +82,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
         ),
       );
     } catch (cause) {
-      log.warn("screenshots", `could not list screenshots: ${String(cause)}`);
+      log.warn("screenshots", `无法列出截图：${String(cause)}`);
       setShots([]);
     } finally {
       setLoading(false);
@@ -163,7 +163,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
           ),
         }));
       })
-      .catch((cause) => log.warn("screenshots", `no previews: ${String(cause)}`));
+      .catch((cause) => log.warn("screenshots", `无法生成预览：${String(cause)}`));
   }, [wanted, instance.id]);
 
   const open = viewing != null ? shots[viewing] : null;
@@ -188,9 +188,9 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
   const copy = async (shot: Screenshot) => {
     try {
       await api.copyScreenshot(instance.id, shot.name);
-      toast.success("Copied to the clipboard", { description: shot.name });
+      toast.success("已复制到剪贴板", { description: shot.name });
     } catch (cause) {
-      toast.error("Could not copy that", { description: String(cause) });
+      toast.error("无法复制", { description: String(cause) });
     }
   };
 
@@ -200,7 +200,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
     try {
       await api.deleteScreenshots(instance.id, names);
       notifyRemoved(
-        names.length === 1 ? `Deleted ${names[0]}` : `Deleted ${names.length} screenshots`,
+        names.length === 1 ? `Deleted ${names[0]}` : `已删除 ${names.length} 张截图`,
         instance.name,
       );
       setPicked([]);
@@ -208,7 +208,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
       setConfirming(false);
       await refresh();
     } catch (cause) {
-      toast.error("Could not delete that", { description: String(cause) });
+      toast.error("无法删除", { description: String(cause) });
     }
   };
 
@@ -220,8 +220,8 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
     return (
       <EmptyState
         icon={<Camera className="size-6" />}
-        title="No screenshots yet"
-        description="Press F2 in game and every shot lands here, ready to copy, open or delete."
+        title="暂无截图"
+        description="游戏中按 F2，截图会保存在此，可复制、打开或删除。"
         action={
           <Button variant="ghost" onClick={() => openFolder(`${instance.dir}/screenshots`)}>
             <FolderOpen className="size-4" />
@@ -238,7 +238,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
         <span className="text-xs text-content-muted">
           {picked.length > 0
             ? `${picked.length} of ${shots.length} selected`
-            : `${shots.length} ${shots.length === 1 ? "screenshot" : "screenshots"}`}
+            : `${shots.length} 张截图`}
         </span>
 
         <span className="flex-1" />
@@ -329,14 +329,14 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
                     <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                       <button
                         onClick={() => void copy(shot)}
-                        title="Copy the image"
+                        title="复制图片"
                         className="grid size-6 place-items-center rounded-md border border-border bg-void/80 text-content-muted transition-colors hover:text-content"
                       >
                         <Copy className="size-3.5" />
                       </button>
                       <button
                         onClick={() => openFile(shot.path)}
-                        title="Open outside Basalt"
+                        title="在 Basalt 外部打开"
                         className="grid size-6 place-items-center rounded-md border border-border bg-void/80 text-content-muted transition-colors hover:text-content"
                       >
                         <ExternalLink className="size-3.5" />
@@ -444,9 +444,9 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
         open={confirming}
         nested
         title={
-          picked.length > 1 ? `Delete ${picked.length} screenshots?` : "Delete this screenshot?"
+          picked.length > 1 ? `Delete ${picked.length} screenshots?` : "删除此截图？"
         }
-        description="The file is removed from disk. This cannot be undone."
+        description="文件将从磁盘移除。此操作无法撤销。"
         confirmIcon={<Trash2 className="size-3.5" />}
         onConfirm={() => void remove()}
         onCancel={() => setConfirming(false)}

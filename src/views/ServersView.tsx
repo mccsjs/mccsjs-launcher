@@ -62,27 +62,27 @@ export function ServersView() {
             onSelect: () => void run(startServer(server.id)),
           },
       {
-        label: "Open folder",
+        label: "打开文件夹",
         icon: FolderOpen,
         onSelect: () => openFolder(server.dir),
       },
       {
-        label: "Copy launch command",
+        label: "复制启动命令",
         icon: ClipboardCopy,
         onSelect: () => {
           api
             .getServerLaunchCommand(server.id)
             .then(async (line) => {
               await navigator.clipboard.writeText(line);
-              toast.success("Copied launch command", { description: line });
+              toast.success("已复制启动命令", { description: line });
             })
             .catch((cause) =>
-              toast.error("Could not copy the launch command", { description: String(cause) }),
+              toast.error("无法复制启动命令", { description: String(cause) }),
             );
         },
       },
       {
-        label: "Remove",
+        label: "移除",
         icon: Trash2,
         danger: true,
         onSelect: () => setRemoving(server),
@@ -93,7 +93,7 @@ export function ServersView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Servers"
+        title="服务器"
         subtitle={
           servers.length > 0
             ? `${servers.length} ${servers.length === 1 ? "server" : "servers"}`
@@ -116,8 +116,8 @@ export function ServersView() {
       {servers.length === 0 ? (
         <EmptyState
           icon={<ServerIcon className="size-6" />}
-          title="No servers yet"
-          description="Create one from a Minecraft version, or import a folder you already run."
+          title="暂无服务器"
+          description="从 Minecraft 版本创建，或导入你已在使用的文件夹。"
           action={
             <Button onClick={() => setCreating(true)}>
               <Plus className="size-4" />
@@ -169,7 +169,7 @@ export function ServersView() {
                       void run(isLive(info) ? stopServer(server.id) : startServer(server.id));
                     }}
                     disabled={!server.available || !server.installed_at}
-                    title={server.installed_at ? undefined : "Install this server first"}
+                    title={server.installed_at ? undefined : "请先安装此服务器"}
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isLive(info) ? (
@@ -202,10 +202,10 @@ export function ServersView() {
         title={`Remove ${removing?.name ?? "this server"}?`}
         description={
           removing?.managed
-            ? "Basalt deletes this server folder, including its worlds. This cannot be undone."
-            : "Basalt forgets this server. The folder and everything in it stays where it is."
+            ? "Basalt 将删除此服务器文件夹，包括其中的世界。此操作无法撤销。"
+            : "Basalt 将移除此服务器记录。文件夹及其中的所有内容会保留在原处。"
         }
-        confirmLabel="Remove"
+        confirmLabel="移除"
         requireText={removing?.managed ? removing.name : undefined}
         onCancel={() => setRemoving(null)}
         onConfirm={async () => {

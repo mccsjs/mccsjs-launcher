@@ -45,7 +45,7 @@ export function WorldTargetPicker({
   }, [open]);
 
   const chosen = worlds.find((world) => world.folder_name === selected);
-  const label = selected ? (chosen?.name ?? selected) : "Ask each time";
+  const label = selected ? (chosen?.name ?? selected) : "每次询问";
 
   const choose = (world: string | null) => {
     onSelect(world);
@@ -60,7 +60,7 @@ export function WorldTargetPicker({
           if (!open && triggerRef.current) setRect(triggerRef.current.getBoundingClientRect());
           setOpen((value) => !value);
         }}
-        title="Where datapacks go"
+        title="数据包位置"
         className={cn(
           "inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors",
           selected
@@ -88,7 +88,7 @@ export function WorldTargetPicker({
               onClick={() => choose(null)}
               className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-content-muted transition-colors hover:bg-surface-2 hover:text-content"
             >
-              <span className="min-w-0 flex-1">Ask each time</span>
+              <span className="min-w-0 flex-1">每次询问</span>
               {!selected && <Check className="size-3.5 shrink-0 text-(--accent)" />}
             </button>
 

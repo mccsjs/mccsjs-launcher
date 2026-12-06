@@ -264,7 +264,7 @@ function Group({
           onClick={() => onAll(ids, all)}
           className="text-[11px] font-medium text-(--accent) transition-opacity hover:opacity-80"
         >
-          {all ? "Clear selection" : "Select all"}
+          {all ? "清除选择" : "全选"}
         </button>
         <span className="flex-1" />
         <span className="text-[13px] tabular-nums text-content-faint">{formatBytes(bytes)}</span>
@@ -298,7 +298,7 @@ const SKELETON_ROWS = [
 
 function StorageSkeleton() {
   return (
-    <div className="pb-6" aria-busy="true" aria-label="Measuring storage">
+    <div className="pb-6" aria-busy="true" aria-label="正在统计存储">
       <div className="mb-4 flex items-end gap-3">
         <div className="flex-1">
           <Shimmer className="h-6 w-40" />
@@ -426,7 +426,7 @@ export function StoragePanel() {
       setConfirming(false);
       await load(true);
     } catch (cause) {
-      toast.error("Nothing was removed", { description: String(cause) });
+      toast.error("未删除任何内容", { description: String(cause) });
     } finally {
       setClearing(false);
     }
@@ -454,7 +454,7 @@ export function StoragePanel() {
           <p className="mt-0.5 text-xs text-content-muted">
             {report.free_bytes != null
               ? `${formatBytes(report.free_bytes)} free on this drive`
-              : "Free space is unknown on this drive"}
+              : "无法获取此磁盘的可用空间"}
           </p>
         </div>
         <button
@@ -491,27 +491,27 @@ export function StoragePanel() {
       </div>
 
       <div className="flex items-baseline gap-3">
-        <h3 className="font-display text-base font-semibold text-content">Reclaim space</h3>
+        <h3 className="font-display text-base font-semibold text-content">释放空间</h3>
         <span className="text-xs text-content-faint">
           {formatBytes(offeredBytes)} available
         </span>
       </div>
 
       {offered.length === 0 ? (
-        <p className="mt-3 text-sm text-content-faint">There is nothing to clear right now.</p>
+        <p className="mt-3 text-sm text-content-faint">当前没有需要清除的内容。</p>
       ) : (
         <>
           <Group
-            title="Caches"
-            description="Basalt downloads or rebuilds these the moment it needs them again."
+            title="缓存"
+            description="Basalt 会在需要时重新下载或重建这些文件。"
             entries={caches}
             chosen={chosen}
             onToggle={toggle}
             onAll={selectGroup}
           />
           <Group
-            title="Unused game files"
-            description="No instance on your list can reach these. Repair fetches back anything you turn out to need."
+            title="未使用的游戏文件"
+            description="列表中没有实例需要这些文件。修复会重新下载你所需要的内容。"
             entries={unused}
             chosen={chosen}
             onToggle={toggle}
@@ -569,7 +569,7 @@ export function StoragePanel() {
           className="inline-flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {clearing ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-          {picked.length === 0 ? "Nothing selected" : `Free ${formatBytes(selectedBytes)}`}
+          {picked.length === 0 ? "未选择任何项" : `Free ${formatBytes(selectedBytes)}`}
         </button>
         {!report.shared_dedupe && (
           <span className="inline-flex items-center gap-1.5 text-[11px] text-content-faint">
@@ -582,8 +582,8 @@ export function StoragePanel() {
       <ConfirmDialog
         open={confirming}
         title={`Free ${formatBytes(selectedBytes)}?`}
-        description="The files below are removed from disk. Basalt fetches them again when something needs them."
-        confirmLabel="Free space"
+        description="以下文件将从磁盘移除。Basalt 会在需要时重新下载。"
+        confirmLabel="可用空间"
         confirmIcon={<Trash2 className="size-3.5" />}
         onConfirm={() => void reclaim()}
         onCancel={() => setConfirming(false)}

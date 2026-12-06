@@ -31,8 +31,8 @@ import { formatBytes } from "../../lib/format";
 
 function versionLabel(versionName: string | null, dataVersion: number | null): string {
   if (versionName) return versionName;
-  if (dataVersion != null) return `Data version ${dataVersion}`;
-  return "Legacy version";
+  if (dataVersion != null) return `数据版本 ${dataVersion}`;
+  return "旧版";
 }
 
 function difficultyLabel(difficulty: number | null): string | null {
@@ -51,8 +51,8 @@ function difficultyLabel(difficulty: number | null): string | null {
 }
 
 function statusLabel(status: WorldStatus): string | null {
-  if (status === "recovered") return "Recovered metadata";
-  if (status === "damaged") return "Damaged metadata";
+  if (status === "recovered") return "已恢复的元数据";
+  if (status === "damaged") return "元数据损坏";
   return null;
 }
 
@@ -114,7 +114,7 @@ function CandidateRow({
           <StatusBadge status={candidate.status} />
         </span>
         <span className="mt-0.5 block truncate text-[11px] text-content-faint">
-          {candidate.archive_root || "Selected folder"} ·{" "}
+          {candidate.archive_root || "所选文件夹"} ·{" "}
           {versionLabel(candidate.version_name, candidate.data_version)} ·{" "}
           {candidate.file_count.toLocaleString()} files · {formatBytes(candidate.total_bytes)}
         </span>
@@ -200,13 +200,13 @@ function ImportDialog({
         nested
         error={error}
         onClose={onClose}
-        title="Import worlds"
-        subtitle={`A save folder with level.dat in it, or a zip holding one or more worlds. Basalt copies them straight into ${instance.name}.`}
+        title="导入世界"
+        subtitle={`包含 level.dat 的存档文件夹，或含有一个或多个世界的 zip。Basalt 会直接复制到 ${instance.name}.`}
         extensions={["zip"]}
-        filterName="World backup"
+        filterName="世界备份"
         allowDirectories
-        directoryLabel="Select a world folder"
-        confirmLabel="Inspect"
+        directoryLabel="选择世界文件夹"
+        confirmLabel="查看"
         onConfirm={(paths) => void choose(paths[0])}
       />
     );
@@ -223,8 +223,8 @@ function ImportDialog({
     >
       <ModalHeader
         id="world-import-title"
-        title="Import worlds"
-        subtitle={`Basalt copies worlds directly into ${instance.name}. Your files never pass through the webview.`}
+        title="导入世界"
+        subtitle={`Basalt 将世界直接复制到 ${instance.name}。文件不会经过网页视图。`}
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
             <HardDriveUpload className="size-4" />
@@ -255,7 +255,7 @@ function ImportDialog({
                   <div className="text-sm font-medium text-content">
                     {inspection.candidates.length === 1
                       ? "1 world found"
-                      : `${inspection.candidates.length} worlds found`}
+                      : `找到 ${inspection.candidates.length} 个世界`}
                   </div>
                   <div className="text-[11px] text-content-faint">
                     Select the worlds to copy. Existing saves will not be overwritten.
@@ -402,7 +402,7 @@ function WorldCard({
             <>
               {world.last_played_ms != null
                 ? `Played ${relativeTime(Math.floor(world.last_played_ms / 1000))}`
-                : "Never played"}
+                : "从未游玩"}
               {" · "}
               <span className="font-mono">{world.folder_name}</span>
             </>
@@ -413,8 +413,8 @@ function WorldCard({
       <div className="absolute right-2.5 top-2.5 flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
         <button
           onClick={onOpenFolder}
-          title="Open the world folder"
-          aria-label="Open the world folder"
+          title="打开世界文件夹"
+          aria-label="打开世界文件夹"
           className="grid size-8 place-items-center rounded-lg bg-surface-3/90 text-content-faint backdrop-blur transition-colors hover:bg-surface-3 hover:text-content"
         >
           <FolderOpen className="size-3.5" />
@@ -422,8 +422,8 @@ function WorldCard({
         <button
           onClick={() => setConfirming(true)}
           disabled={running}
-          title={running ? "Stop the game before deleting a world" : "Delete this world"}
-          aria-label="Delete this world"
+          title={running ? "删除世界前请先停止游戏" : "删除此世界"}
+          aria-label="删除此世界"
           className={cn(
             "grid size-8 place-items-center rounded-lg bg-surface-3/90 backdrop-blur transition-colors",
             running
@@ -439,7 +439,7 @@ function WorldCard({
         open={confirming}
         presentation="inline"
         title={`Delete ${world.name}?`}
-        description="The save folder is removed from disk. This cannot be undone."
+        description="存档文件夹将从磁盘移除。此操作无法撤销。"
         confirmIcon={<Trash2 className="size-3.5" />}
         onConfirm={onDelete}
         onCancel={() => setConfirming(false)}
@@ -519,7 +519,7 @@ export function WorldsPanel({
             <input
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
-              placeholder="Filter worlds"
+              placeholder="筛选世界"
               className="w-full rounded-lg border border-border bg-void py-2 pl-9 pr-3 text-sm text-content outline-none transition-colors focus:border-(--accent)"
             />
           </div>
@@ -529,7 +529,7 @@ export function WorldsPanel({
             <span className="mr-1 text-xs tabular-nums text-content-faint">
               {shownWorlds.length === worlds.length
                 ? `${worlds.length} ${worlds.length === 1 ? "world" : "worlds"}`
-                : `${shownWorlds.length} of ${worlds.length}`}
+                : `${shownWorlds.length}/${worlds.length}`}
             </span>
           )}
         </div>
@@ -550,7 +550,7 @@ export function WorldsPanel({
           <div className="grid size-12 place-items-center rounded-2xl border border-border-soft bg-surface-2 text-content-faint">
             <Globe2 className="size-6" />
           </div>
-          <div className="text-sm font-medium text-content-muted">No worlds yet</div>
+          <div className="text-sm font-medium text-content-muted">暂无世界</div>
           <p className="max-w-sm text-xs text-content-faint">
             Worlds created in-game appear here automatically. You can also import an
             extracted save or a ZIP backup.

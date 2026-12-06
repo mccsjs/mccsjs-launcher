@@ -137,7 +137,7 @@ function Row({
           {failed
             ? state?.error
             : done
-              ? "verified and ready"
+              ? "已验证，准备就绪"
               : waiting
                 ? "watching your Downloads folder"
                 : active
@@ -307,8 +307,8 @@ function ManualDownloadDialog({
     >
       <ModalHeader
         id="curseforge-download-title"
-        title="A few files need a manual download"
-        subtitle="CurseForge lets authors block automatic downloads. Fetch these in your browser and Basalt takes it from there."
+        title="有几个文件需要手动下载"
+        subtitle="CurseForge 允许作者禁止自动下载。请在浏览器中下载这些文件，之后由 Basalt 接管。"
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-warn/25 bg-warn/10 text-warn">
             <ExternalLink className="size-4" />
@@ -321,8 +321,8 @@ function ManualDownloadDialog({
         <div className="flex items-baseline justify-between gap-4">
           <span className="text-xs font-medium text-content">
             {readyCount === total && total > 0
-              ? "All files verified"
-              : `${readyCount} of ${total} verified`}
+              ? "全部文件已验证"
+              : `已验证 ${readyCount}/${total}`}
           </span>
           <span className="text-[11px] text-content-faint">
             Basalt watches Downloads and checks the name, size and checksum
@@ -407,8 +407,8 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
           );
           if (!collected) return null;
           sources = collected;
-          toast.info("Browser downloads verified", {
-            description: "Installing the pack.",
+          toast.info("浏览器下载已验证", {
+            description: "正在安装整合包。",
           });
         }
       }
@@ -445,14 +445,14 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
     ) => {
       setInstallingVersionId(versionId);
       const taskId = beginOptimisticTask("modpack_install", title, {
-        subtitle: "Preparing the pack",
+        subtitle: "正在准备整合包",
         iconUrl,
         projectId,
       });
       try {
         return await runInstall(provider, projectId, versionId);
       } catch (error) {
-        toast.error(`Could not install ${title}`, { description: String(error) });
+        toast.error(`无法安装 ${title}`, { description: String(error) });
         throw error;
       } finally {
         endOptimisticTask(taskId);
@@ -470,7 +470,7 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
       iconUrl: string | null = null,
     ) => {
       const taskId = beginOptimisticTask("modpack_install", title, {
-        subtitle: "Finding a compatible version",
+        subtitle: "正在查找兼容版本",
         iconUrl,
         projectId,
       });
@@ -485,12 +485,12 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
         const preferred =
           versions.find((version) => version.channel === "release") ?? versions[0];
         if (!preferred) {
-          throw new Error("This pack has no installable versions.");
+          throw new Error("此整合包没有可安装的版本。");
         }
         setInstallingVersionId(preferred.id);
         return await runInstall(provider, projectId, preferred.id);
       } catch (error) {
-        toast.error(`Could not install ${title}`, { description: String(error) });
+        toast.error(`无法安装 ${title}`, { description: String(error) });
         throw error;
       } finally {
         endOptimisticTask(taskId);
@@ -506,7 +506,7 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
         "content_install",
         options.title ?? "Content",
         {
-          subtitle: "Planning install",
+          subtitle: "正在规划安装",
           iconUrl: options.iconUrl,
           instanceId: options.instanceId,
           projectId: options.projectId,
@@ -556,7 +556,7 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
           withDependencies,
         });
       } catch (error) {
-        toast.error(`Could not install ${options.title ?? "content"}`, {
+        toast.error(`无法安装 ${options.title ?? "内容"}`, {
           description: String(error),
         });
         throw error;
@@ -661,7 +661,7 @@ export function useCurseforgeDownloads() {
         onClose={() => finish(null)}
         onReady={(sources) => finish(sources)}
         onError={(error) => {
-          toast.error("Could not verify the browser download", { description: error });
+          toast.error("无法验证浏览器下载", { description: error });
         }}
       />
     ) : null,

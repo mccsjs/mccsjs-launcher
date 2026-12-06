@@ -130,7 +130,7 @@ export function ServerContentPanel({
   const addFiles = async () => {
     const picked = await openFileDialog({
       multiple: true,
-      filters: [{ name: "Jar files", extensions: ["jar"] }],
+      filters: [{ name: "Jar 文件", extensions: ["jar"] }],
     });
     const sources = Array.isArray(picked) ? picked : picked ? [picked] : [];
     if (sources.length === 0) return;
@@ -165,7 +165,7 @@ export function ServerContentPanel({
           onSelect: () => openServerDiscover(server.id),
         },
         {
-          label: "Add files from disk",
+          label: "从磁盘添加文件",
           icon: FileUp,
           onSelect: () => void addFiles(),
         },
@@ -180,7 +180,7 @@ export function ServerContentPanel({
     const entries: MenuItem[] = [];
     if (source?.provider && source.project_id) {
       entries.push({
-        label: "Open project page",
+        label: "打开项目页面",
         icon: Compass,
         onSelect: () =>
           openProject(
@@ -198,12 +198,12 @@ export function ServerContentPanel({
         void run(item.file_name, () => api.toggleServerContent(server.id, item.file_name)),
     });
     entries.push({
-      label: "Show in folder",
+      label: "在文件夹中显示",
       icon: FolderOpen,
       onSelect: () => void openFolder(`${server.dir}/${label.toLowerCase()}`),
     });
     entries.push({
-      label: "Delete",
+      label: "删除",
       icon: Trash2,
       danger: true,
       onSelect: () => void askRemove(item),
@@ -231,8 +231,8 @@ export function ServerContentPanel({
 
         <span className="font-pixel text-[10px] uppercase tracking-[0.28em] text-content-faint">
           {items.length} {label.toLowerCase()}
-          {disabledCount > 0 && ` · ${disabledCount} disabled`}
-          {outdated > 0 && ` · ${outdated} to update`}
+          {disabledCount > 0 && ` · ${disabledCount} 个已禁用`}
+          {outdated > 0 && ` · ${outdated} 个待更新`}
         </span>
 
         <div className="ml-auto flex items-center gap-2">
@@ -244,8 +244,8 @@ export function ServerContentPanel({
           <button
             onClick={() => void checkUpdates()}
             disabled={checking}
-            title="Check for updates"
-            aria-label="Check for updates"
+            title="检查更新"
+            aria-label="检查更新"
             className="grid size-9 place-items-center rounded-lg border border-border bg-surface-2 text-content-faint transition-colors hover:bg-surface-3 hover:text-content disabled:cursor-not-allowed disabled:opacity-40"
           >
             <RefreshCw className={cn("size-3.5", checking && "animate-spin")} />
@@ -352,16 +352,16 @@ export function ServerContentPanel({
                 Removing it will likely break the server.
               </>
             ) : (
-              "This file brought others in with it."
+              "此文件带入了其他依赖。"
             )
           ) : null
         }
-        cancelLabel="Keep it"
+        cancelLabel="保留"
         confirmLabel={
           removal && removal.orphans.length > 0
             ? `Remove ${removal.orphans.length + 1} files`
             : removal && removal.plan.dependents.length > 0
-              ? "Remove anyway"
+              ? "仍要移除"
               : "Remove"
         }
         onCancel={() => setRemoval(null)}
@@ -375,7 +375,7 @@ export function ServerContentPanel({
           <>
             <div className="text-xs font-medium text-content">
               {removal.plan.orphans.length === 1
-                ? "It installed one dependency that nothing else needs"
+                ? "安装了一个没有其他内容需要的依赖"
                 : `It installed ${removal.plan.orphans.length} dependencies that nothing else needs`}
             </div>
             <div className="mt-2.5 flex flex-col gap-1">

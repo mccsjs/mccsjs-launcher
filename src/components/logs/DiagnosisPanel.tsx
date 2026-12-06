@@ -10,9 +10,9 @@ import type { Diagnosis, DiagnosisFix, Instance } from "../../lib/types";
 import { useStore } from "../../store";
 
 function fixLabel(fix: DiagnosisFix) {
-  if (fix === "open_mods_folder") return { label: "Open mods folder", icon: FolderOpen };
+  if (fix === "open_mods_folder") return { label: "打开模组文件夹", icon: FolderOpen };
   if (typeof fix === "object" && "install_java" in fix)
-    return { label: `Install Java ${fix.install_java.major}`, icon: Download };
+    return { label: `安装 Java ${fix.install_java.major}`, icon: Download };
   if (typeof fix === "object" && "find_content" in fix)
     return { label: `Find ${fix.find_content.query}`, icon: Search };
   if (typeof fix === "object" && "raise_memory" in fix)
@@ -88,7 +88,7 @@ export function DiagnosisPanel({
       await refreshInstances();
     } catch (cause) {
       log.warn("diagnose", `could not apply the fix: ${String(cause)}`);
-      toast.error("That did not work", { description: String(cause) });
+      toast.error("操作失败", { description: String(cause) });
     } finally {
       setBusy(false);
     }
@@ -104,7 +104,7 @@ export function DiagnosisPanel({
       >
         <Stethoscope className="size-3.5 shrink-0 text-warn" />
         <span className="text-[11px] font-semibold uppercase tracking-wide text-warn">
-          {found.length === 1 ? "Likely cause" : `${found.length} likely causes`}
+          {found.length === 1 ? "可能原因" : `${found.length} likely causes`}
         </span>
         <span className="min-w-0 flex-1 truncate text-[11px] text-content-faint">
           {open ? "" : found.map((entry) => entry.title).join(" · ")}

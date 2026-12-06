@@ -166,29 +166,29 @@ export function VersionBrowser({
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end gap-x-5 gap-y-3">
-        <FilterGroup label="Game version">
+        <FilterGroup label="游戏版本">
           <div className="w-48">
             <Select
-              value={gvFilter === "all" ? "All game versions" : gvFilter}
-              options={["All game versions", ...gvOptions]}
-              onChange={(v) => setGvFilter(v === "All game versions" ? "all" : v)}
+              value={gvFilter === "all" ? "全部游戏版本" : gvFilter}
+              options={["全部游戏版本", ...gvOptions]}
+              onChange={(v) => setGvFilter(v === "全部游戏版本" ? "全部" : v)}
             />
           </div>
         </FilterGroup>
 
         {kind === "mods" && loaderOptions.length > 1 && (
-          <FilterGroup label="Loader">
+          <FilterGroup label="加载器">
             <div className="w-40">
               <Select
-                value={loaderFilter === "all" ? "All loaders" : loaderFilter}
-                options={["All loaders", ...loaderOptions]}
-                onChange={(v) => setLoaderFilter(v === "All loaders" ? "all" : v)}
+                value={loaderFilter === "all" ? "全部加载器" : loaderFilter}
+                options={["全部加载器", ...loaderOptions]}
+                onChange={(v) => setLoaderFilter(v === "全部加载器" ? "全部" : v)}
               />
             </div>
           </FilterGroup>
         )}
 
-        <FilterGroup label="Channel">
+        <FilterGroup label="渠道">
           <Segmented
             value={channel}
             onChange={setChannel}
@@ -201,7 +201,7 @@ export function VersionBrowser({
           />
         </FilterGroup>
 
-        <FilterGroup label="Sort">
+        <FilterGroup label="排序">
           <Segmented
             value={sortBy}
             onChange={setSortBy}
@@ -214,7 +214,7 @@ export function VersionBrowser({
 
         {!isPack &&
           (hasInstance ? (
-            <FilterGroup label="Compatibility">
+            <FilterGroup label="兼容性">
               <button
                 onClick={() => setCompatibleOnly((v) => !v)}
                 className={cn(
@@ -230,7 +230,7 @@ export function VersionBrowser({
               </button>
             </FilterGroup>
           ) : (
-            <FilterGroup label="Compatibility">
+            <FilterGroup label="兼容性">
               <button
                 onClick={onChooseInstance}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-1.75 text-xs font-medium text-content-faint transition-colors hover:text-content"
@@ -243,7 +243,7 @@ export function VersionBrowser({
 
         <div className="ml-auto self-end pb-1.5 text-xs text-content-faint">
           {shown.length} of {sorted.length} shown
-          {hasInstance && !isPack && ` · ${compatibleCount} compatible`} · {versions.length} total
+          {hasInstance && !isPack && ` · ${compatibleCount} 个兼容`} · {versions.length} total
         </div>
       </div>
 
@@ -360,7 +360,7 @@ export function VersionBrowser({
                         onInstall(v.id);
                       }}
                       disabled={busy || done || installingKey !== null || !usable}
-                      title={usable ? undefined : "Not compatible with this instance"}
+                      title={usable ? undefined : "与此实例不兼容"}
                       className={cn(
                         "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all",
                         done
@@ -382,7 +382,7 @@ export function VersionBrowser({
                       ) : (
                         <>
                           <Download className="size-3.5" />
-                          {isUpdate ? "Update" : "Install"}
+                          {isUpdate ? "Update" : "安装"}
                         </>
                       )}
                     </button>
@@ -394,8 +394,8 @@ export function VersionBrowser({
                         e.stopPropagation();
                         onGetServer(v);
                       }}
-                      aria-label="Get the server pack"
-                      title="Install the server pack this version ships"
+                      aria-label="获取服务器包"
+                      title="安装此版本附带的服务器包"
                       className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
                     >
                       <ServerIcon className="size-4" />
@@ -471,7 +471,7 @@ export function VersionBrowser({
                                   {file.url && (
                                     <button
                                       onClick={() => void openUrl(file.url!)}
-                                      title="Download in your browser"
+                                      title="在浏览器中下载"
                                       className="grid size-6 shrink-0 place-items-center rounded text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
                                     >
                                       <Download className="size-3.5" />
@@ -543,7 +543,7 @@ export function VersionBrowser({
                                       ) : depBusy ? (
                                         <Loader2 className="size-3 animate-spin" />
                                       ) : (
-                                        "Install"
+                                        "安装"
                                       )}
                                     </button>
                                   )}
@@ -566,7 +566,7 @@ export function VersionBrowser({
                         className="text-xs"
                       />
                     ) : (
-                      <div className="text-xs text-content-faint">No changelog provided.</div>
+                      <div className="text-xs text-content-faint">未提供更新日志。</div>
                     )}
 
                     <div className="mt-3 flex items-center gap-3 border-t border-border-soft pt-2 text-[10px] text-content-faint">

@@ -10,7 +10,7 @@ export function Select({
   value,
   options,
   onChange,
-  placeholder = "Select",
+  placeholder = "请选择",
   label,
   compact,
 }: {

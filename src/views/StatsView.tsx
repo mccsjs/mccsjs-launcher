@@ -337,10 +337,10 @@ export function StatsView() {
   if (error) {
     return (
       <>
-        <StatsHeader subtitle="Could not read your session history" />
+        <StatsHeader subtitle="无法读取游玩记录" />
         <EmptyState
           icon={<TriangleAlert className="size-6" />}
-          title="Could not load stats"
+          title="无法加载统计"
           description={error}
         />
       </>
@@ -350,7 +350,7 @@ export function StatsView() {
   if (!stats && loading) {
     return (
       <>
-        <StatsHeader subtitle="Loading" />
+        <StatsHeader subtitle="加载中" />
         <div className="flex-1" />
       </>
     );
@@ -361,14 +361,14 @@ export function StatsView() {
   if (stats.tracked_since === null) {
     return (
       <>
-        <StatsHeader subtitle="Session history starts with your next launch" />
+        <StatsHeader subtitle="游玩记录从下次启动开始" />
         <EmptyState
           icon={<ChartNoAxesColumn className="size-6" />}
-          title={stats.lifetime_secs > 0 ? "No session history yet" : "No playtime yet"}
+          title={stats.lifetime_secs > 0 ? "暂无游玩记录" : "暂无游玩时长"}
           description={
             stats.lifetime_secs > 0
               ? `Basalt has ${formatDuration(stats.lifetime_secs)} of playtime on record from before it tracked individual sessions. The breakdowns start filling in with your next launch.`
-              : "Launch an instance and your sessions will start showing up here."
+              : "启动实例后，游玩记录将显示在此处。"
           }
         />
       </>
@@ -471,7 +471,7 @@ export function StatsView() {
 
           {showDaily && (
             <section className="mt-12">
-              <SectionLabel>Per day</SectionLabel>
+              <SectionLabel>每日</SectionLabel>
               <div className="mt-4">
                 <PlaytimeChart
                   data={stats.daily as unknown as Array<Record<string, unknown>>}
@@ -492,11 +492,11 @@ export function StatsView() {
               <table className="mt-4 w-full text-left text-[13px]">
                 <thead className="sr-only">
                   <tr>
-                    <th>Instance</th>
-                    {showShare && <th>Share of playtime</th>}
-                    <th>Played all time</th>
-                    <th>Played in range</th>
-                    <th>Last played</th>
+                    <th>实例</th>
+                    {showShare && <th>游玩时长占比</th>}
+                    <th>累计游玩</th>
+                    <th>区间内游玩</th>
+                    <th>上次游玩</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -551,7 +551,7 @@ export function StatsView() {
 
           {showRhythm && (
             <section className="mt-12">
-              <SectionLabel>When you play</SectionLabel>
+              <SectionLabel>游玩时</SectionLabel>
               <div className="mt-4 grid grid-cols-1 gap-8 lg:grid-cols-2">
                 <PlaytimeChart
                   data={hourly}
@@ -575,7 +575,7 @@ export function StatsView() {
 
           {sessions.length > 0 && (
             <section className="mt-12">
-              <SectionLabel>Recent sessions</SectionLabel>
+              <SectionLabel>最近游玩</SectionLabel>
               <RecentSessions
                 sessions={sessions}
                 total={stats.recent_total}

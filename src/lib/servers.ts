@@ -68,7 +68,7 @@ export function stateLabel(state: ServerState | undefined, server: Server): stri
     case "crashed":
       return "Crashed";
     default:
-      return server.installed_at ? "Stopped" : "Not installed";
+      return server.installed_at ? "Stopped" : "未安装";
   }
 }
 

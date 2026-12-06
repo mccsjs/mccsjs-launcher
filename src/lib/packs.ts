@@ -16,13 +16,13 @@ export const PACK_FORMATS: Array<{
     id: "mrpack",
     label: "Modrinth",
     extension: "mrpack",
-    note: "Modrinth mods are listed by download link, everything else travels inside the file.",
+    note: "Modrinth 模组按下载链接列出，其余内容包含在文件中。",
   },
   {
     id: "curseforge",
     label: "CurseForge",
     extension: "zip",
-    note: "CurseForge mods are listed by project, everything else travels inside the file.",
+    note: "CurseForge 模组按项目列出，其余内容包含在文件中。",
   },
 ];
 
@@ -30,7 +30,7 @@ export async function pickPackFile(): Promise<string | null> {
   const chosen = await openFileDialog({
     multiple: false,
     directory: false,
-    title: "Choose a modpack file",
+    title: "选择整合包文件",
     filters: [{ name: "Modpack", extensions: ["mrpack", "zip", "toml"] }],
   });
   return typeof chosen === "string" ? chosen : null;
@@ -40,7 +40,7 @@ export async function pickPackwizFile(): Promise<string | null> {
   const chosen = await openFileDialog({
     multiple: false,
     directory: false,
-    title: "Choose pack.toml",
+    title: "选择 pack.toml",
     filters: [{ name: "packwiz pack", extensions: ["toml"] }],
   });
   return typeof chosen === "string" ? chosen : null;
@@ -54,8 +54,8 @@ export async function pickBannerFile(mode: "banner" | "logo"): Promise<string | 
   const chosen = await openFileDialog({
     multiple: false,
     directory: false,
-    title: mode === "logo" ? "Choose a logo" : "Choose a banner",
-    filters: [{ name: mode === "logo" ? "Images" : "Images and video", extensions }],
+    title: mode === "logo" ? "选择图标" : "选择横幅",
+    filters: [{ name: mode === "logo" ? "Images" : "图片和视频", extensions }],
   });
   return typeof chosen === "string" ? chosen : null;
 }
@@ -66,7 +66,7 @@ export async function pickPackDestination(
 ): Promise<string | null> {
   const extension = PACK_FORMATS.find((entry) => entry.id === format)?.extension ?? "zip";
   const chosen = await saveFileDialog({
-    title: "Export modpack",
+    title: "导出整合包",
     defaultPath: suggested,
     filters: [{ name: "Modpack", extensions: [extension] }],
   });

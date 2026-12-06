@@ -23,7 +23,7 @@ export function SignInModal() {
 
   return (
     <Modal open={open} onClose={resetAuth} labelledBy="sign-in-title">
-      <ModalHeader id="sign-in-title" title="Sign in with Microsoft" onClose={resetAuth} />
+      <ModalHeader id="sign-in-title" title="使用微软账户登录" onClose={resetAuth} />
 
       {auth.status === "starting" && (
         <div className="flex items-center justify-center gap-2 px-5 py-12 text-sm text-content-muted">
@@ -35,7 +35,7 @@ export function SignInModal() {
       {auth.status === "error" && (
         <div className="px-5 py-6 text-center">
           <TriangleAlert className="mx-auto size-6 text-danger" />
-          <div className="mt-2 font-display font-semibold text-content">Sign-in failed</div>
+          <div className="mt-2 font-display font-semibold text-content">登录失败</div>
           <p className="mt-1 wrap-break-word text-sm text-content-muted">{auth.message}</p>
           <Button variant="ghost" className="mt-5" onClick={resetAuth}>
             Close
@@ -51,7 +51,7 @@ export function SignInModal() {
 
           <button
             onClick={() => copy("code")}
-            title="Copy the code"
+            title="复制代码"
             className="group mt-4 flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-void px-5 py-4 transition-colors hover:border-(--accent)"
           >
             <span className="font-mono text-2xl font-bold tracking-[0.25em] text-content">
@@ -78,7 +78,7 @@ export function SignInModal() {
               ) : (
                 <Link className="size-4" />
               )}
-              {copied === "link" ? "Copied" : "Copy link"}
+              {copied === "link" ? "Copied" : "复制链接"}
             </Button>
           </div>
 

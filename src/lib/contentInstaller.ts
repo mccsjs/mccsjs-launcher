@@ -45,7 +45,7 @@ export interface ContentInstaller {
 }
 
 const unavailable = async (): Promise<never> => {
-  throw new Error("The content installer is reloading. Try again.");
+  throw new Error("内容安装器正在重新加载，请重试。");
 };
 
 export const ContentInstallerContext = createContext<ContentInstaller>({

@@ -197,7 +197,7 @@ function App() {
       <ConfirmDialog
         open={closing}
         tone="warn"
-        title="Servers are still running"
+        title="服务器仍在运行"
         description={Object.values(serverRunning)
           .filter(isLive)
           .map(
@@ -205,8 +205,8 @@ function App() {
               servers.find((server) => server.id === info.server_id)?.name ?? info.server_id,
           )
           .join(", ")}
-        confirmLabel="Stop them and close"
-        cancelLabel="Keep playing"
+        confirmLabel="停止并关闭"
+        cancelLabel="继续游戏"
         onCancel={() => setClosing(false)}
         onConfirm={stopServersAndClose}
       />

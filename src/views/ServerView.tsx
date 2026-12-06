@@ -46,7 +46,7 @@ const DISK_POLL_MS = 30000;
 const TABS = [
   { id: "console", label: "Console" },
   { id: "content", label: "Content" },
-  { id: "players", label: "Players" },
+  { id: "players", label: "玩家" },
   { id: "files", label: "Files" },
   { id: "properties", label: "Properties" },
   { id: "settings", label: "Settings" },
@@ -114,8 +114,8 @@ export function ServerView() {
     return (
       <EmptyState
         icon={<ServerIcon className="size-6" />}
-        title="No server open"
-        description="Pick a server from the list."
+        title="未打开服务器"
+        description="请从列表中选择服务器。"
       />
     );
   }
@@ -205,11 +205,11 @@ export function ServerView() {
                             ]
                           : []),
                       ],
-                      "Copy an address",
+                      "复制地址",
                       { below: true },
                     )
                   }
-                  title="Show the addresses"
+                  title="显示地址"
                   className="font-mono text-content-muted underline decoration-dotted underline-offset-2 hover:text-content"
                 >
                   {serverAddress(server)}
@@ -238,7 +238,7 @@ export function ServerView() {
             <button
               onClick={() => openFolder(server.dir)}
               disabled={!server.available}
-              title="Open the folder"
+              title="打开文件夹"
               className="grid size-8 place-items-center rounded-lg border border-border bg-surface-2 text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:cursor-not-allowed disabled:opacity-50"
             >
               <FolderOpen className="size-3.5" />
@@ -262,7 +262,7 @@ export function ServerView() {
                 <button
                   onClick={() => void run(restartServer(server.id))}
                   disabled={busy || info?.state === "stopping"}
-                  title="Stop it and start it again"
+                  title="停止并重新启动"
                   className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-[13px] font-semibold text-content transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RotateCw className="size-3.5" />
@@ -278,7 +278,7 @@ export function ServerView() {
                 </button>
                 <button
                   onClick={() => setForcing(true)}
-                  title="Kill the process without letting it save"
+                  title="强制结束进程，不予保存"
                   className="grid size-8 place-items-center rounded-lg border border-danger/40 bg-danger/10 text-danger transition-colors hover:bg-danger/20"
                 >
                   <Zap className="size-3.5" />
@@ -392,9 +392,9 @@ export function ServerView() {
       <ConfirmDialog
         open={forcing}
         tone="warn"
-        title="Kill this server?"
-        description="The process is stopped immediately, so anything the world has not saved is lost. Use this only when a graceful stop is stuck."
-        confirmLabel="Kill it"
+        title="强制结束此服务器？"
+        description="进程将立即终止，世界未保存的内容会丢失。仅在正常停止卡住时使用。"
+        confirmLabel="强制结束"
         onCancel={() => setForcing(false)}
         onConfirm={async () => {
           await run(forceStopServer(server.id));

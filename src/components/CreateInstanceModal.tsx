@@ -148,13 +148,13 @@ export function CreateInstanceModal({
     <Modal open={open} onClose={onClose} size="lg" labelledBy="new-instance-title">
       <ModalHeader
         id="new-instance-title"
-        title="New instance"
+        title="新建实例"
         subtitle={
           mode === "blank"
-            ? "Pick a game version and a loader"
+            ? "选择游戏版本和加载器"
             : mode === "packwiz"
-              ? "Choose a local pack or enter its hosted URL"
-              : "Where should it come from?"
+              ? "选择本地整合包或输入其在线地址"
+              : "内容来自哪里？"
         }
         onBack={mode === null ? undefined : () => setMode(null)}
         onClose={onClose}
@@ -164,8 +164,8 @@ export function CreateInstanceModal({
         <div className="flex flex-col gap-2.5 px-5 py-5">
           <Choice
             icon={Package}
-            title="Browse modpacks"
-            description="Search Modrinth and CurseForge, then install a pack with everything set up."
+            title="浏览整合包"
+            description="搜索 Modrinth 和 CurseForge，一键安装整合包及全部依赖。"
             onClick={() => {
               onClose();
               useStore.getState().openDiscover("modpacks", null);
@@ -174,8 +174,8 @@ export function CreateInstanceModal({
           {onImportFile && (
             <Choice
               icon={FileArchive}
-              title="Import a pack file"
-              description="Open an .mrpack, CurseForge zip, or local pack.toml."
+              title="导入整合包文件"
+              description="打开 .mrpack、CurseForge zip 或本地 pack.toml。"
               onClick={() => {
                 onClose();
                 onImportFile();
@@ -185,15 +185,15 @@ export function CreateInstanceModal({
           {onImportPackwiz && (
             <Choice
               icon={Link2}
-              title="Install from packwiz"
-              description="Use a hosted pack.toml URL or choose a local packwiz pack."
+              title="从 packwiz 安装"
+              description="使用在线 pack.toml 地址，或选择本地 packwiz 整合包。"
               onClick={() => setMode("packwiz")}
             />
           )}
           <Choice
             icon={Wrench}
-            title="Start from nothing"
-            description="Choose a Minecraft version and a mod loader, then add content yourself."
+            title="从零开始"
+            description="选择 Minecraft 版本和模组加载器，然后自行添加内容。"
             onClick={() => setMode("blank")}
           />
         </div>
@@ -214,7 +214,7 @@ export function CreateInstanceModal({
               <FileArchive className="size-4.5" />
             </span>
             <span>
-              <span className="block text-sm font-medium text-content">Choose local pack.toml</span>
+              <span className="block text-sm font-medium text-content">选择本地 pack.toml</span>
               <span className="mt-0.5 block text-[11px] text-content-muted">
                 Basalt resolves the index and bundled files from the same folder.
               </span>
@@ -262,7 +262,7 @@ export function CreateInstanceModal({
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Instance name (optional)"
+                placeholder="实例名称（可选）"
                 className="w-full rounded-lg border border-border bg-void px-3 py-2.5 text-sm text-content outline-none focus:border-lava"
               />
 
@@ -272,7 +272,7 @@ export function CreateInstanceModal({
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search versions"
+                    placeholder="搜索版本"
                     className="w-full rounded-lg border border-border bg-void py-2.5 pl-9 pr-3 text-sm text-content outline-none focus:border-lava"
                   />
                 </div>
@@ -339,7 +339,7 @@ export function CreateInstanceModal({
                       value={loaderVersion}
                       options={loaderVersions.slice(0, 100)}
                       onChange={setLoaderVersion}
-                      placeholder="Loader version"
+                      placeholder="加载器版本"
                     />
                   )}
                 </div>

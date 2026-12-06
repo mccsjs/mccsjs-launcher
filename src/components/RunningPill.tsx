@@ -29,7 +29,7 @@ function LivePill({
   return (
     <button
       onClick={() => onOpen(first.id)}
-      title={`${first.name} is running. ${server ? "Open the server." : "Open its logs."}`}
+      title={`${first.name} 正在运行。${server ? "打开服务器。" : "查看日志。"}`}
       className={cn(
         "mr-1 flex h-6 max-w-56 items-center gap-2 rounded-full border px-2.5 text-[11px] font-medium transition-colors",
         server
@@ -91,14 +91,14 @@ export function RunningPill({ immersive }: { immersive?: boolean }) {
       <LivePill
         first={liveInstances[0]}
         count={liveInstances.length}
-        label="running"
+        label="运行中"
         immersive={immersive}
         onOpen={openConsole}
       />
       <LivePill
         first={liveServers[0]}
         count={liveServers.length}
-        label="servers"
+        label="服务器"
         server
         immersive={immersive}
         onOpen={openServer}

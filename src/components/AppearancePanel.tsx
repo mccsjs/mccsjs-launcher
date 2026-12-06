@@ -291,7 +291,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
   const removeSkin = async (id: string) => {
     try {
       await api.deleteSkin(id);
-      notifyRemoved("Deleted skin");
+      notifyRemoved("皮肤已删除");
       if (previewId === id) setPreviewId(null);
       await refreshSkins();
     } catch (e) {
@@ -377,8 +377,8 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                 className="flex items-center gap-0.5 rounded-lg border border-border-soft bg-surface-2/60 p-0.5"
                 title={
                   wornId
-                    ? "Changes the arm model on your account right away"
-                    : "Used for the next skin you upload"
+                    ? "立即更改你账户上的手臂模型"
+                    : "用于你下次上传的皮肤"
                 }
               >
                 {VARIANTS.map((option) => (
@@ -415,7 +415,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
               <button
                 onClick={() => void run(() => api.resetSkin())}
                 disabled={busy || loading}
-                title="Go back to the default skin"
+                title="恢复默认皮肤"
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
               >
                 <RotateCcw className="size-3.5" />
@@ -428,7 +428,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
         <div className="flex min-w-88 flex-1 flex-col gap-6">
           <section>
             <SectionLabel
-              title="Skin library"
+              title="皮肤库"
               aside={
                 <span className="shrink-0 text-[11px] text-content-faint">
                   {skins.length} saved
@@ -443,7 +443,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                   value={player}
                   onChange={(e) => setPlayer(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && void importPlayer()}
-                  placeholder="Player name, UUID, texture link, NameMC link or a /give command"
+                  placeholder="玩家名称、UUID、材质链接、NameMC 链接或 /give 命令"
                   className="w-full rounded-lg border border-border bg-void py-2 pl-9 pr-3 text-sm text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent)"
                 />
               </div>
@@ -488,7 +488,7 @@ Your current skin is saved here automatically. Upload a PNG or pull one in by
           </section>
 
           <section>
-            <SectionLabel title="Capes" />
+            <SectionLabel title="披风" />
             {loading ? (
               <div className="flex flex-wrap gap-2">
                 {Array.from({ length: 4 }).map((_, i) => (
@@ -516,7 +516,7 @@ Your current skin is saved here automatically. Upload a PNG or pull one in by
                   <span className="grid h-14 w-[2.2rem] place-items-center rounded bg-void/50 text-content-faint">
                     <UserRoundX className="size-4" />
                   </span>
-                  <span className="text-[10px] text-content-muted">None</span>
+                  <span className="text-[10px] text-content-muted">无</span>
                 </button>
                 {appearance.capes.map((cape) => (
                   <button
@@ -554,8 +554,8 @@ Your current skin is saved here automatically. Upload a PNG or pull one in by
       <ConfirmDialog
         open={!!removingSkin}
         title={removingSkin ? `Delete ${removingSkin.name}?` : ""}
-        description="The skin file is removed from the library. Anyone currently wearing it keeps it until they change."
-        confirmLabel="Delete skin"
+        description="皮肤文件将从库中移除。当前正在使用该皮肤的人会保留到更换为止。"
+        confirmLabel="删除皮肤"
         onConfirm={async () => {
           if (removingSkin) await removeSkin(removingSkin.id);
           setRemovingSkin(null);

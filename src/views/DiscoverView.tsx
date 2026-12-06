@@ -52,7 +52,7 @@ import { useStore } from "../store";
 const KINDS: Array<{ id: ContentKind; label: string }> = [
   { id: "mods", label: "Mods" },
   { id: "modpacks", label: "Modpacks" },
-  { id: "resourcepacks", label: "Resource Packs" },
+  { id: "resourcepacks", label: "资源包" },
   { id: "shaderpacks", label: "Shaders" },
   { id: "datapacks", label: "Datapacks" },
 ];
@@ -64,10 +64,10 @@ const PROVIDERS: Array<{ id: SearchProvider; label: string }> = [
 
 const SORTS: Array<{ id: SortOrder; label: string }> = [
   { id: "relevance", label: "Relevance" },
-  { id: "downloads", label: "Downloads" },
+  { id: "downloads", label: "下载" },
   { id: "follows", label: "Follows" },
   { id: "newest", label: "Newest" },
-  { id: "updated", label: "Recently updated" },
+  { id: "updated", label: "最近更新" },
 ];
 
 const PAGE_SIZE = 40;
@@ -328,7 +328,7 @@ export function DiscoverView() {
       try {
         const versions = await api.listProjectVersions(provider, project.id, "modpacks", "", null);
         const newest = versions[0];
-        if (!newest) throw new Error("This pack has no versions to install.");
+        if (!newest) throw new Error("此整合包没有可安装的版本。");
         const created = await contentInstaller.installServerPack(provider, project.id, newest.id);
         if (!created) return;
         await refreshServers();
@@ -420,7 +420,7 @@ export function DiscoverView() {
       setNotice(
         files.length > 1
           ? `Installed ${project.title} and ${files.length - 1} more into ${destination.name}`
-          : `Installed ${project.title} into ${destination.name}`,
+          : `已将 ${project.title} 安装到 ${destination.name}`,
       );
     } catch (e) {
       setError(String(e));
@@ -460,7 +460,7 @@ export function DiscoverView() {
     setError(null);
     try {
       await api.installDatapack(provider, request.project.id, request.destination.id, world);
-      setNotice(`Installed ${request.project.title} into ${world}`);
+      setNotice(`已将 ${request.project.title} 安装到 ${world}`);
     } catch (e) {
       setError(String(e));
     }
@@ -483,7 +483,7 @@ export function DiscoverView() {
                 key={k.id}
                 onClick={() => setKind(k.id)}
                 disabled={disabled}
-                title={disabled ? "Add a mod loader to this instance first" : undefined}
+                title={disabled ? "请先为此实例添加模组加载器" : undefined}
                 className={cn(
                   "relative px-3.5 py-2.5 text-sm font-medium transition-colors",
                   kind === k.id
@@ -526,7 +526,7 @@ export function DiscoverView() {
       <div className="flex items-center gap-2 px-6 py-3">
         <button
           onClick={() => setShowFilters((v) => !v)}
-          aria-label="Toggle filters"
+          aria-label="切换筛选"
           className={cn(
             "relative grid size-9 shrink-0 place-items-center rounded-lg border transition-colors",
             showFilters
@@ -550,7 +550,7 @@ export function DiscoverView() {
                 key={p.id}
                 onClick={() => !disabled && setProvider(p.id)}
                 disabled={disabled}
-                title={disabled ? "Add a CurseForge API key in Settings" : undefined}
+                title={disabled ? "请在设置中添加 CurseForge API 密钥" : undefined}
                 className={cn(
                   "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                   provider === p.id
@@ -674,8 +674,8 @@ export function DiscoverView() {
                     <button
                       onClick={() => goToOffset(0)}
                       disabled={pageIndex === 0}
-                      title="First page"
-                      aria-label="First page"
+                      title="首页"
+                      aria-label="首页"
                       className="grid size-7 place-items-center rounded-md text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                       <ChevronsLeft className="size-4" />
@@ -683,8 +683,8 @@ export function DiscoverView() {
                     <button
                       onClick={() => goToOffset(Math.max(0, offset - PAGE_SIZE))}
                       disabled={pageIndex === 0}
-                      title="Previous page"
-                      aria-label="Previous page"
+                      title="上一页"
+                      aria-label="上一页"
                       className="grid size-7 place-items-center rounded-md text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                       <ChevronLeft className="size-4" />
@@ -692,8 +692,8 @@ export function DiscoverView() {
                     <button
                       onClick={() => goToOffset(offset + PAGE_SIZE)}
                       disabled={pageIndex >= lastPage}
-                      title="Next page"
-                      aria-label="Next page"
+                      title="下一页"
+                      aria-label="下一页"
                       className="grid size-7 place-items-center rounded-md text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                       <ChevronRight className="size-4" />
@@ -701,8 +701,8 @@ export function DiscoverView() {
                     <button
                       onClick={() => goToOffset(lastPage * PAGE_SIZE)}
                       disabled={pageIndex >= lastPage}
-                      title="Last page"
-                      aria-label="Last page"
+                      title="末页"
+                      aria-label="末页"
                       className="grid size-7 place-items-center rounded-md text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                       <ChevronsRight className="size-4" />
@@ -743,7 +743,7 @@ export function DiscoverView() {
                         : installedFile
                           ? `Installed · ${installedFile}`
                           : alsoIn.length > 0
-                            ? `Installed in ${alsoIn.map((i) => i.name).join(", ")}`
+                            ? `已安装到 ${alsoIn.map((i) => i.name).join("、")}`
                             : undefined,
                     onOpen: () => openProject(provider, project.id, kind, project.title),
                     action: done ? (
@@ -842,7 +842,7 @@ export function DiscoverView() {
         >
           <ModalHeader
             id="datapack-world-title"
-            title="Which world?"
+            title="选择哪个世界？"
             subtitle={`${pickingWorld.project.title} goes into one world, not the whole instance`}
             onClose={() => setPickingWorld(null)}
           />
@@ -854,7 +854,7 @@ export function DiscoverView() {
                   autoFocus
                   value={worldFilter}
                   onChange={(event) => setWorldFilter(event.target.value)}
-                  placeholder="Filter worlds"
+                  placeholder="筛选世界"
                   className="h-9 w-full rounded-lg border border-border bg-void pl-9 pr-3 text-sm text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent)"
                 />
               </div>
@@ -862,7 +862,7 @@ export function DiscoverView() {
           )}
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 py-4">
             {matchingWorlds.length === 0 && (
-              <p className="py-6 text-sm text-content-faint">Nothing matches that.</p>
+              <p className="py-6 text-sm text-content-faint">没有匹配项。</p>
             )}
             {matchingWorlds.map((world) => (
               <button

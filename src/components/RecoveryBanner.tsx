@@ -29,7 +29,7 @@ export function RecoveryBanner() {
           <div className="mt-0.5 text-xs text-warn/80">
             Partial files were removed.
             {packs.length > 0 &&
-              ` ${packs.length === 1 ? "The pack instance was" : "Those pack instances were"} deleted: ${packs
+              ` ${packs.length === 1 ? "整合包实例已" : "这些整合包实例已"}删除：${packs
                 .map((p) => p.title)
                 .join(", ")}.`}
           </div>
@@ -50,7 +50,7 @@ export function RecoveryBanner() {
 
         <button
           onClick={dismiss}
-          aria-label="Dismiss"
+          aria-label="忽略"
           className="grid size-7 shrink-0 place-items-center rounded-md text-warn/70 transition-colors hover:bg-warn/15 hover:text-warn"
         >
           <X className="size-3.5" />

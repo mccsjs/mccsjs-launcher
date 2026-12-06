@@ -206,7 +206,7 @@ export function ProjectView() {
           details?.title ?? projectRef.title ?? "Modpack",
           details?.icon_url ?? null,
         );
-        if (created) setNotice(`Created instance ${created.name}`);
+        if (created) setNotice(`已创建实例 ${created.name}`);
         return;
       }
       const created = await contentInstaller.installPack(
@@ -216,7 +216,7 @@ export function ProjectView() {
         details?.title ?? projectRef.title ?? "Modpack",
         details?.icon_url ?? null,
       );
-      if (created) setNotice(`Created instance ${created.name}`);
+      if (created) setNotice(`已创建实例 ${created.name}`);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -273,7 +273,7 @@ export function ProjectView() {
           ? await api.getServerPackFile(projectRef.id, version.server_pack_file_id, version.id)
           : null;
       if (!file) {
-        setError("This version does not publish a server pack.");
+        setError("此版本未提供服务器包。");
         return;
       }
       setServerPack({ version, file, fileId: version.server_pack_file_id });

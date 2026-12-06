@@ -90,8 +90,8 @@ export function LinkModpackModal({
     try {
       await api.linkModpack(instance.id, provider, picked.id, version.id);
       await refreshInstances();
-      toast.success(`${instance.name} now follows ${picked.title}`, {
-        description: `Tracking ${version.version_number}. Pack updates will show on the instance.`,
+      toast.success(`${instance.name} 现已关注 ${picked.title}`, {
+        description: `正在跟踪 ${version.version_number}。整合包更新将显示在实例上。`,
       });
       onClose();
     } catch (cause) {
@@ -113,11 +113,11 @@ export function LinkModpackModal({
     >
       <ModalHeader
         id="link-pack-title"
-        title={picked ? `Which version of ${picked.title}?` : "Link a modpack"}
+        title={picked ? `选择 ${picked.title} 的哪个版本？` : "关联整合包"}
         subtitle={
           picked
-            ? "Pick the version this instance already matches, not the newest one."
-            : `Follow a pack so ${instance.name} can receive its updates`
+            ? "请选择与此实例匹配的版本，而非最新版本。"
+            : `关注整合包，让 ${instance.name} 接收更新`
         }
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
@@ -137,7 +137,7 @@ export function LinkModpackModal({
                 disabled={entry.id === "curseforge" && !hasCfKey}
                 title={
                   entry.id === "curseforge" && !hasCfKey
-                    ? "Add a CurseForge API key in Settings"
+                    ? "请在设置中添加 CurseForge API 密钥"
                     : undefined
                 }
                 className={cn(
@@ -157,7 +157,7 @@ export function LinkModpackModal({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search modpacks"
+              placeholder="搜索整合包"
               className="h-9 w-full rounded-lg border border-border bg-void pl-9 pr-3 text-sm text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent)"
             />
           </div>

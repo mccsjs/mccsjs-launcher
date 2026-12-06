@@ -76,7 +76,7 @@ function SnapshotRow({
             />
             <button
               type="submit"
-              aria-label="Save name"
+              aria-label="存档名称"
               className="grid size-7 place-items-center text-ok"
             >
               <Check className="size-3.5" />
@@ -84,7 +84,7 @@ function SnapshotRow({
             <button
               type="button"
               onClick={onCancelEdit}
-              aria-label="Cancel"
+              aria-label="取消"
               className="grid size-7 place-items-center text-content-faint hover:text-content"
             >
               <X className="size-3.5" />
@@ -96,10 +96,10 @@ function SnapshotRow({
         <div className="mt-0.5 truncate text-[11px] text-content-faint">
           {relativeTime(snapshot.created_at)} ·{" "}
           {snapshot.new_size_bytes == null
-            ? "Storage contribution unavailable"
+            ? "无法获取存储占用"
             : snapshot.new_size_bytes > 0
             ? `Added ${formatBytes(snapshot.new_size_bytes)}`
-            : "No additional storage"} ·{" "}
+            : "没有额外存储"} ·{" "}
           {snapshot.file_count} {snapshot.file_count === 1 ? "file" : "files"}
         </div>
       </div>
@@ -107,8 +107,8 @@ function SnapshotRow({
       <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
         <button
           onClick={onStartEdit}
-          aria-label="Rename"
-          title="Rename"
+          aria-label="重命名"
+          title="重命名"
           className="grid size-8 place-items-center rounded-lg text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
         >
           <Pencil className="size-3.5" />
@@ -116,8 +116,8 @@ function SnapshotRow({
         <button
           onClick={onDelete}
           disabled={disabled}
-          aria-label="Delete"
-          title="Delete"
+          aria-label="删除"
+          title="删除"
           className="grid size-8 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger disabled:opacity-30"
         >
           <Trash2 className="size-3.5" />
@@ -192,7 +192,7 @@ export function SnapshotsModal({
       setSnapshots(await api.listInstanceSnapshots(instance.id));
       refreshUsage();
     } catch (error) {
-      toast.error("Could not load snapshots", { description: String(error) });
+      toast.error("无法加载快照", { description: String(error) });
     } finally {
       setLoading(false);
     }
@@ -215,15 +215,15 @@ export function SnapshotsModal({
       setSnapshots((current) => [snapshot, ...current]);
       setName("");
       refreshUsage();
-      toast.success("Snapshot created", {
+      toast.success("快照已创建", {
         description:
           snapshot.new_size_bytes != null && snapshot.new_size_bytes > 0
-            ? `Added ${formatBytes(snapshot.new_size_bytes)} for ${snapshot.file_count} ${snapshot.file_count === 1 ? "file" : "files"}.`
-            : `Reused existing data for all ${snapshot.file_count} ${snapshot.file_count === 1 ? "file" : "files"}.`,
+            ? `新增 ${formatBytes(snapshot.new_size_bytes)}，涉及 ${snapshot.file_count} 个文件.`
+            : `已为全部 ${snapshot.file_count} 个文件复用现有数据。`,
       });
     } catch (error) {
       if (!/cancelled/i.test(String(error))) {
-        toast.error("Could not create snapshot", { description: String(error) });
+        toast.error("无法创建快照", { description: String(error) });
       }
     } finally {
       setCreating(false);
@@ -238,7 +238,7 @@ export function SnapshotsModal({
       setSnapshots((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setEditingId(null);
     } catch (error) {
-      toast.error("Could not rename snapshot", { description: String(error) });
+      toast.error("无法重命名快照", { description: String(error) });
     }
   };
 
@@ -274,14 +274,14 @@ export function SnapshotsModal({
             <span className="flex items-center gap-2">
               Snapshots
               <span
-                title="Snapshots are still under development. Creating and restoring them has been tested, but not on every setup or every edge case. Keep your own copy of anything you cannot afford to lose."
+                title="快照功能仍在开发中。创建和还原已经过测试，但未覆盖所有配置和边缘情况。重要数据请自行备份。"
                 className="cursor-help rounded-md border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warn"
               >
                 Experimental
               </span>
             </span>
           }
-          subtitle={`Restore points for ${instance.name}`}
+          subtitle={`${instance.name} 的还原点`}
           icon={
             <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
               <ArchiveRestore className="size-4" />
@@ -300,7 +300,7 @@ export function SnapshotsModal({
               }}
               disabled={unavailable}
               maxLength={80}
-              placeholder="Name this restore point (optional)"
+              placeholder="为此还原点命名（可选）"
               className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-void px-3 text-sm text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent) disabled:opacity-40"
             />
             <button
@@ -326,12 +326,12 @@ export function SnapshotsModal({
               <div className="flex items-baseline justify-between gap-3 text-[11px]">
                 <span className="font-medium text-content">
                   {snapshotTask.kind === "snapshot_create"
-                    ? "Indexing and compressing files"
-                    : "Verifying and restoring files"}
+                    ? "正在索引和压缩文件"
+                    : "正在校验和还原文件"}
                 </span>
                 <span className="tabular-nums text-content-faint">
                   {snapshotTask.total > 0
-                    ? `${snapshotTask.completed} of ${snapshotTask.total} files`
+                    ? `${snapshotTask.completed}/${snapshotTask.total} 个文件`
                     : snapshotTask.stage}
                 </span>
               </div>
@@ -355,8 +355,8 @@ export function SnapshotsModal({
             blocked && (
               <div className="mt-3 rounded-lg border border-warn/25 bg-warn/10 px-3 py-2 text-[11px] text-warn">
                 {running
-                  ? "Stop the game before taking or restoring a snapshot."
-                  : "Wait for the current instance operation to finish."}
+                  ? "创建或还原快照前请先停止游戏。"
+                  : "请等待当前实例操作完成。"}
               </div>
             )
           )}
@@ -368,7 +368,7 @@ export function SnapshotsModal({
               <>
                 <span>
                   {snapshots.length}{" "}
-                  {snapshots.length === 1 ? "restore point" : "restore points"}
+                  {snapshots.length === 1 ? "个还原点" : "个还原点"}
                 </span>
                 {usedBytes != null && (
                   <>
@@ -396,7 +396,7 @@ export function SnapshotsModal({
               <div className="grid size-12 place-items-center rounded-2xl border border-border-soft bg-surface-2 text-content-faint">
                 <DatabaseBackup className="size-6" />
               </div>
-              <div className="text-sm font-medium text-content-muted">No restore points yet</div>
+              <div className="text-sm font-medium text-content-muted">暂无还原点</div>
               <p className="max-w-xs text-xs leading-relaxed text-content-faint">
                 Take one before changing loaders, updating a pack, or trying mods you are unsure
                 about.
@@ -433,9 +433,9 @@ export function SnapshotsModal({
         open={!!restoring}
         nested
         tone="warn"
-        title={restoring ? `Restore ${restoring.name}?` : "Restore snapshot?"}
-        description="Every file in this instance goes back to how it was. Basalt saves the current state as a safety copy first, so you can undo it."
-        confirmLabel="Restore"
+        title={restoring ? `Restore ${restoring.name}?` : "还原快照？"}
+        description="此实例中的所有文件都会恢复到原状。Basalt 会先将当前状态保存为安全副本，方便撤销。"
+        confirmLabel="还原"
         confirmIcon={<ArchiveRestore className="size-3.5" />}
         onConfirm={() => {
           const target = restoring;
@@ -448,11 +448,11 @@ export function SnapshotsModal({
               await onRestored();
               await load();
               toast.success(`Restored ${restored.name}`, {
-                description: "The previous state was saved as a safety copy.",
+                description: "之前的状态已保存为安全副本。",
               });
             } catch (error) {
               if (!/cancelled/i.test(String(error))) {
-                toast.error(`Could not restore ${target.name}`, {
+                toast.error(`无法还原 ${target.name}`, {
                   description: String(error),
                 });
               }
@@ -467,9 +467,9 @@ export function SnapshotsModal({
       <ConfirmDialog
         open={!!removing}
         nested
-        title={removing ? `Delete ${removing.name}?` : "Delete snapshot?"}
-        description="This restore point is removed. Data still used by another snapshot is kept, and unreferenced data is cleaned up. The instance itself is untouched."
-        confirmLabel="Delete snapshot"
+        title={removing ? `Delete ${removing.name}?` : "删除快照？"}
+        description="此还原点将被移除。仍被其他快照使用的数据会保留，无引用的数据会被清理。实例本身不受影响。"
+        confirmLabel="删除快照"
         onConfirm={async () => {
           if (!removing) return;
           await api.deleteInstanceSnapshot(instance.id, removing.id);

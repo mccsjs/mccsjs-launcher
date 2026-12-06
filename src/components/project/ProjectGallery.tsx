@@ -48,7 +48,7 @@ export function ProjectGallery({ images }: { images: GalleryImage[] }) {
           <>
             <button
               onClick={() => setActive(null)}
-              aria-label="Close"
+              aria-label="关闭"
               className="absolute right-6 top-6 grid size-9 place-items-center rounded-full border border-white/10 bg-black/50 text-white/70 transition-colors hover:bg-black/70 hover:text-white"
             >
               <X className="size-4" />
