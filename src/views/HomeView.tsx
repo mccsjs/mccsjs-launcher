@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ChevronDown,
@@ -13,12 +12,12 @@ import {
 } from "lucide-react";
 
 import { api } from "../lib/api";
-import { mediaSrc } from "../lib/media";
 import { loaderLabel } from "../lib/loader";
 import { formatPlaytime, relativeTime } from "../lib/time";
 import { useUptime } from "../lib/useUptime";
-import type { JavaStatus, VersionMedia } from "../lib/types";
+import type { JavaStatus } from "../lib/types";
 import { CreateInstanceModal } from "../components/CreateInstanceModal";
+import { HeroArt } from "../components/HeroArt";
 import { UploadModal } from "../components/UploadModal";
 import { ImportPackModal } from "../components/ImportPackModal";
 import { InstanceSheet } from "../components/InstanceSheet";
@@ -51,34 +50,6 @@ function GridFallback() {
       <div className="absolute inset-0" style={gridStyle} />
       <div className="pointer-events-none absolute -left-24 -top-24 size-72 rounded-full bg-(--accent-glow) blur-3xl transition-colors duration-500" />
     </div>
-  );
-}
-
-function HeroArt({ media, id }: { media: VersionMedia | null; id: string }) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => setFailed(false), [media?.image_url]);
-
-  if (!media || failed) return <GridFallback />;
-
-  return (
-    <AnimatePresence mode="popLayout">
-      <motion.img
-        key={id + media.image_url}
-        src={mediaSrc(media)}
-        onError={() => setFailed(true)}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.4 }}
-        className={
-          media.local
-            ? "absolute inset-0 h-full w-full object-cover"
-            : "absolute inset-0 h-full w-full object-cover [image-rendering:pixelated]"
-        }
-        draggable={false}
-      />
-    </AnimatePresence>
   );
 }
 
@@ -236,7 +207,7 @@ export function HomeView() {
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-5">
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-border bg-surface">
         {hasInstance ? (
-          <HeroArt media={media} id={selected.id} />
+          <HeroArt media={media} instanceId={selected.id} />
         ) : (
           <GridFallback />
         )}
