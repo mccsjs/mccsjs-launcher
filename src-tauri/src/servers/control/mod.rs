@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn the_control_file_round_trips() {
-        let dir = std::env::temp_dir().join(format!("basalt-control-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("mccsjs-control-{}", uuid::Uuid::new_v4()));
         let path = control_path(&dir, "s1");
         let control = Control {
             port: 40404,

@@ -44,8 +44,6 @@ pub struct LauncherSettings {
     pub max_retries: u32,
     #[serde(default)]
     pub allow_insecure_tls: bool,
-    #[serde(default)]
-    pub onboarded: bool,
     #[serde(default = "default_accent_mode")]
     pub accent_mode: String,
     #[serde(default = "default_accent_color")]
@@ -162,7 +160,6 @@ impl Default for LauncherSettings {
             request_timeout_secs: default_timeout_secs(),
             max_retries: default_max_retries(),
             allow_insecure_tls: false,
-            onboarded: false,
             accent_mode: default_accent_mode(),
             accent_color: default_accent_color(),
             ok_color: default_ok_color(),

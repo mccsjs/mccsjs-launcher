@@ -72,12 +72,12 @@ impl DataRoot {
             DataRoot::Instances => {
                 "Worlds, mods, configs and screenshots. The largest folder by far."
             }
-            DataRoot::Servers => "Worlds, plugins and configs for the servers Basalt hosts.",
-            DataRoot::Versions => "The client jars Basalt downloads for each Minecraft version.",
+            DataRoot::Servers => "Worlds, plugins and configs for the servers mccsjs hosts.",
+            DataRoot::Versions => "The client jars mccsjs downloads for each Minecraft version.",
             DataRoot::Libraries => "Shared jars every instance links against.",
             DataRoot::Assets => "Sounds, languages and textures, shared across every version.",
             DataRoot::Natives => "Platform binaries unpacked next to each version.",
-            DataRoot::Runtimes => "Java builds Basalt installed for you.",
+            DataRoot::Runtimes => "Java builds mccsjs installed for you.",
             DataRoot::Snapshots => "Compressed instance backups.",
             DataRoot::Cache => "Rebuildable downloads and metadata. Safe to lose.",
         }
@@ -413,7 +413,7 @@ mod tests {
     use super::Paths;
 
     fn paths() -> Paths {
-        Paths::plain(std::env::temp_dir().join("basalt-paths-test"))
+        Paths::plain(std::env::temp_dir().join("mccsjs-paths-test"))
     }
 
     #[test]
@@ -454,7 +454,7 @@ mod tests {
     #[test]
     fn extra_roots_drop_anything_already_covered() {
         let p = paths();
-        let external = std::env::temp_dir().join("basalt-external-root");
+        let external = std::env::temp_dir().join("mccsjs-external-root");
         p.adopt_extras(vec![
             p.root.join("servers").join("inside"),
             external.clone(),
@@ -469,7 +469,7 @@ mod tests {
     #[test]
     fn an_extra_root_replaces_the_nested_ones_it_covers() {
         let p = paths();
-        let external = std::env::temp_dir().join("basalt-external-root");
+        let external = std::env::temp_dir().join("mccsjs-external-root");
         p.adopt_extras(vec![external.join("world"), external.clone()]);
         assert_eq!(p.extra_roots(), vec![external]);
     }

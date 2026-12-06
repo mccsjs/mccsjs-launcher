@@ -9,7 +9,7 @@ export function DetachedNotice({ serverId, busy }: { serverId: string; busy?: bo
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-warn/30 bg-warn/8 px-6 py-2.5">
       <span className="min-w-0 flex-1 text-[12px] text-warn">
-        此服务器在 Basalt 重启前就已运行。控制台已丢失，无法向其发送命令。
+        此服务器在 mccsjs 重启前就已运行。控制台已丢失，无法向其发送命令。
       </span>
       <button
         onClick={() => void restartServer(serverId)}

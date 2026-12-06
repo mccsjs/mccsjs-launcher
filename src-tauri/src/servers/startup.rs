@@ -60,7 +60,7 @@ mod tests {
     use super::*;
 
     fn sandbox(files: &[&str]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("basalt-startup-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("mccsjs-startup-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         for name in files {
             std::fs::write(dir.join(name), b"start").unwrap();

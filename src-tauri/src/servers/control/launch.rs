@@ -107,7 +107,7 @@ pub async fn start(
             crate::launch::identity::kill_tree(child.id());
             reap(child);
             return Err(Error::other(
-                "Basalt could not reach the server it just started. Force stop it and try again.",
+                "mccsjs could not reach the server it just started. Force stop it and try again.",
             ));
         }
         tokio::time::sleep(POLL).await;

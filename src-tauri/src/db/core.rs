@@ -36,7 +36,7 @@ fn compact(conn: &Connection) {
 impl Db {
     pub fn open(files: &FileManager) -> Result<Self> {
         let paths = files.paths();
-        let path = paths.root.join("basalt.db");
+        let path = paths.root.join("mccsjs.db");
         tracing::info!(path = %path.display(), schema_version = SCHEMA_VERSION, "opening database");
         let conn = Connection::open(&path)?;
         let _ = conn.pragma_update(None, "journal_mode", "WAL");

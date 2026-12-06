@@ -216,7 +216,7 @@ export function CreateInstanceModal({
             <span>
               <span className="block text-sm font-medium text-content">选择本地 pack.toml</span>
               <span className="mt-0.5 block text-[11px] text-content-muted">
-                Basalt resolves the index and bundled files from the same folder.
+                mccsjs resolves the index and bundled files from the same folder.
               </span>
             </span>
           </button>

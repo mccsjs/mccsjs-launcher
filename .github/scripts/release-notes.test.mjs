@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { buildNotes, parseCommit } from "./release-notes.mjs";
 
-const REPO = "MegalithOfficial/basalt-launcher";
+const REPO = "mccsjs/mccsjs-Launcher";
 
 test("reads the type, scope and summary out of a conventional subject", () => {
   assert.deepEqual(parseCommit("abc1234567 feat(instances): organize instances into groups"), {

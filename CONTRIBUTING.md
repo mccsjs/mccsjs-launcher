@@ -1,6 +1,6 @@
-# Contributing to Basalt
+# Contributing to mccsjs
 
-Basalt is a desktop launcher. Changes can touch account credentials, existing
+mccsjs is a desktop launcher. Changes can touch account credentials, existing
 instances, downloaded code, game files, or child processes. A pull request must be
 based on the code that is here, not on how a typical Tauri application might work.
 
@@ -26,7 +26,7 @@ Windows is the only supported platform.
 
 ## Rust owns application behavior
 
-**Rust is the source of truth for Basalt's data and behavior.** Put database access,
+**Rust is the source of truth for mccsjs's data and behavior.** Put database access,
 aggregation, compatibility rules, provider normalization, install planning,
 validation, path decisions, filesystem work, networking, credentials, and process
 management in `src-tauri`.
@@ -204,7 +204,7 @@ An AI tool may help investigate code, suggest a focused implementation, explain 
 API, or review work the contributor is actively directing. It must not replace the
 contributor's understanding or judgment. Do not hand an entire issue to a tool,
 repeatedly prompt it until the project compiles, and submit the result without doing
-the engineering work yourself. Passing CI does not prove that a change fits Basalt,
+the engineering work yourself. Passing CI does not prove that a change fits mccsjs,
 preserves user data, or handles failure outside the happy path.
 
 The contributor must inspect the relevant code, choose the approach, review every
@@ -221,7 +221,7 @@ response. Repeated vibecoded submissions may be blocked.
 ## Reporting bugs
 
 Search existing issues, then use the
-[bug report form](https://github.com/MegalithOfficial/basalt-launcher/issues/new?template=bug_report.yml).
+[bug report form](https://github.com/mccsjs/mccsjs-launcher/issues/new?template=bug_report.yml).
 A useful report gives someone else enough information to reproduce the failure
 without guessing.
 
@@ -229,7 +229,7 @@ Include:
 
 - what you did, what happened, and what should have happened instead;
 - the shortest sequence that reproduces it consistently;
-- the Basalt version from Settings, or the commit when running from source;
+- the mccsjs version from Settings, or the commit when running from source;
 - the operating system and installation format;
 - the Minecraft version, loader and loader version, and selected Java runtime when
   they affect the problem;
@@ -237,17 +237,17 @@ Include:
 
 Attach the relevant launcher log or game-output section when the problem involves a
 failed operation, crash, download, install, or launch. Do not attach an entire data
-directory or an unrelated full log. Logs are available from Basalt's Logs view. On
+directory or an unrelated full log. Logs are available from mccsjs's Logs view. On
 Windows, the files are stored under:
 
 ```text
-%APPDATA%\com.megalithofficial.basalt-launcher\
+%APPDATA%\com.mccsjs.launcher\
 ```
 
 When the normal log does not show enough, run a source build with additional detail:
 
 ```bash
-BASALT_LOG=debug bun run tauri dev
+MCL_LOG=debug bun run tauri dev
 ```
 
 **The in-app Share Log flow redacts and previews logs before upload, but review the
@@ -256,7 +256,7 @@ Remove access tokens, API keys, account identifiers, usernames, private paths,
 server addresses, and anything else you do not want posted publicly.
 
 If the problem only occurs with a particular mod, modpack, world, or provider file,
-include its exact name and version. Explain why the failure appears to be in Basalt
+include its exact name and version. Explain why the failure appears to be in mccsjs
 rather than in the content or Minecraft itself.
 
 **Never report a security vulnerability in a public issue.** Follow

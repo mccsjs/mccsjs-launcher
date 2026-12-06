@@ -95,7 +95,7 @@ mod tests {
 
     #[test]
     fn a_disabled_plugin_is_listed_as_disabled_under_its_real_name() {
-        let root = std::env::temp_dir().join(format!("basalt-sc-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-sc-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
         let dir = root.join("servers").join("s1");

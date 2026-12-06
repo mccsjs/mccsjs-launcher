@@ -37,9 +37,9 @@ use crate::{
 const RING_CAPACITY: usize = 5000;
 const EVENT_CHANNEL_CAPACITY: usize = 1024;
 const LOG_FILE_RETENTION: usize = 7;
-const FILE_PREFIX: &str = "basalt";
+const FILE_PREFIX: &str = "mccsjs";
 const FILE_SUFFIX: &str = "log";
-const ENV_VAR: &str = "BASALT_LOG";
+const ENV_VAR: &str = "MCL_LOG";
 pub const DEFAULT_LEVEL: &str = "info";
 pub const LEVELS: [&str; 5] = ["error", "warn", "info", "debug", "trace"];
 
@@ -282,7 +282,7 @@ pub fn set_level(level: &str) -> Result<()> {
     *level_slot().lock().unwrap() = level.to_string();
 
     if env_override().is_some() {
-        tracing::warn!(level, "log level not applied, BASALT_LOG is set");
+        tracing::warn!(level, "log level not applied, MCL_LOG is set");
         return Ok(());
     }
 

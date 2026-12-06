@@ -399,7 +399,7 @@ mod tests {
 
     #[test]
     fn extracts_windows_zip_layout() {
-        let root = std::env::temp_dir().join(format!("basalt-java-zip-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-java-zip-{}", uuid::Uuid::new_v4()));
         let files = files(&root);
         let archive_path = root.join("runtime.zip");
         let staging = root.join("staging");
@@ -424,7 +424,7 @@ mod tests {
 
     #[test]
     fn extracts_unix_tar_gz_layout() {
-        let root = std::env::temp_dir().join(format!("basalt-java-tar-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-java-tar-{}", uuid::Uuid::new_v4()));
         let files = files(&root);
         let archive_path = root.join("runtime.tar.gz");
         let staging = root.join("staging");

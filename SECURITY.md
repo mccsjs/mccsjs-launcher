@@ -1,25 +1,25 @@
 # Security Policy
 
-Basalt handles Microsoft and Minecraft credentials, downloads third-party content,
+mccsjs handles Microsoft and Minecraft credentials, downloads third-party content,
 writes to game directories, starts Java processes, and installs signed application
 updates. Please report vulnerabilities privately so users can be protected before
 technical details are public.
 
 ## Supported versions
 
-Security fixes are made for the latest published Basalt release and the current
+Security fixes are made for the latest published mccsjs release and the current
 `main` branch. Older releases and development prereleases may not receive separate
 patches. Confirm that the problem still exists on a current build when doing so does
 not put data or credentials at risk.
 
 ## Report a vulnerability
 
-Email `basaltlauncher@gmail.com` with **Basalt security** in the subject. Do not open a
+Email `mccsjslauncher@gmail.com` with **mccsjs security** in the subject. Do not open a
 public issue or include vulnerability details in a GitHub discussion.
 
 Include:
 
-- the affected Basalt version or commit and operating system;
+- the affected mccsjs version or commit and operating system;
 - the impact and who can trigger it;
 - the smallest reliable reproduction or proof of concept;
 - the affected files, features, or external services if known;
@@ -42,13 +42,13 @@ Reports are particularly useful for issues involving:
 
 Ordinary crashes, broken upstream APIs, Minecraft server vulnerabilities, malicious
 mods doing what the user explicitly installed them to do, and dependency advisories
-without a demonstrated impact on Basalt can use the normal bug tracker.
+without a demonstrated impact on mccsjs can use the normal bug tracker.
 
 ## What to expect
 
 The maintainer will aim to acknowledge a complete report within seven days, confirm
 the affected versions, and coordinate a fix and disclosure timeline with the
-reporter. Complex reports may take longer to investigate. Basalt does not currently
+reporter. Complex reports may take longer to investigate. mccsjs does not currently
 operate a paid bug bounty program.
 
 Please keep the report and exploit details private until a fix is available or a

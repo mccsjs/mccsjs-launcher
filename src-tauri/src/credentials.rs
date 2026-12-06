@@ -5,7 +5,7 @@ use std::{
 
 use crate::error::{Error, Result};
 
-const SERVICE: &str = "com.megalithofficial.basalt-launcher";
+const SERVICE: &str = "com.mccsjs.launcher";
 pub const MASKED_SECRET: &str = "••••••••••••";
 
 pub const CURSEFORGE_API_KEY: &str = "settings/curseforge-api-key";

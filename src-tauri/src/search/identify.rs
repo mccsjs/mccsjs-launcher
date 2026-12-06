@@ -589,9 +589,9 @@ mod tests {
 
     #[test]
     fn murmur_is_deterministic_and_content_sensitive() {
-        assert_eq!(murmur2(b"basalt", 1), murmur2(b"basalt", 1));
-        assert_ne!(murmur2(b"basalt", 1), murmur2(b"basalu", 1));
-        assert_ne!(murmur2(b"basalt", 1), murmur2(b"basalt", 2));
+        assert_eq!(murmur2(b"mccsjs", 1), murmur2(b"mccsjs", 1));
+        assert_ne!(murmur2(b"mccsjs", 1), murmur2(b"basalu", 1));
+        assert_ne!(murmur2(b"mccsjs", 1), murmur2(b"mccsjs", 2));
     }
 
     #[test]

@@ -413,7 +413,7 @@ fn spawn_console_flusher(
                         batch.drain(0..dropped);
                         batch.insert(
                             0,
-                            ("stdout", format!("[basalt] dropped {dropped} lines, the server is writing faster than the console can read")),
+                            ("stdout", format!("[mccsjs] dropped {dropped} lines, the server is writing faster than the console can read")),
                         );
                     }
                     push_console(&app, &server_id, &console, std::mem::take(&mut batch));
@@ -442,7 +442,7 @@ pub async fn start(
     let dir = PathBuf::from(&server.dir);
     if !dir.is_dir() {
         return Err(Error::other(format!(
-            "Basalt cannot reach {}. Plug the drive back in or remove the server.",
+            "mccsjs cannot reach {}. Plug the drive back in or remove the server.",
             server.dir
         )));
     }
@@ -597,7 +597,7 @@ pub async fn start(
         control::launch::Outcome::Unavailable(reason) => {
             if script.is_some() {
                 return Err(Error::other(format!(
-                    "Basalt could not supervise this pack's bootstrap script: {reason}"
+                    "mccsjs could not supervise this pack's bootstrap script: {reason}"
                 )));
             }
             tracing::warn!(%reason, "running this server without a supervisor");
@@ -617,7 +617,7 @@ pub async fn start(
             let identity = identity_of(server, &running_id)?;
             let Some(process_started_at) = spawned_process_start(child_pid, &identity) else {
                 let _ = child.start_kill();
-                return Err(Error::other("Basalt could not verify the server process."));
+                return Err(Error::other("mccsjs could not verify the server process."));
             };
 
             record_run(
@@ -877,7 +877,7 @@ pub async fn send_command(state: &AppState, server_id: &str, line: &str) -> Resu
             Control::Supervised { writer, .. } => Reach::Supervisor(writer.clone()),
             Control::Recovered { .. } => {
                 return Err(Error::other(
-                    "This server was started before Basalt restarted, so commands cannot reach it. Restart it from Basalt to get the console back.",
+                    "This server was started before mccsjs restarted, so commands cannot reach it. Restart it from mccsjs to get the console back.",
                 ))
             }
         }

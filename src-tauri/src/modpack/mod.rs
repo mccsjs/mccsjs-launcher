@@ -324,7 +324,7 @@ fn unavailable_curseforge_files(files: &[String]) -> Error {
         format!(" and {remaining} more")
     };
     Error::other(format!(
-        "CurseForge did not provide downloads for {} pack file{}. Their authors may have disabled third-party downloads, so Basalt cannot install this pack completely. Use the CurseForge app or choose another pack. Affected: {shown}{suffix}.",
+        "CurseForge did not provide downloads for {} pack file{}. Their authors may have disabled third-party downloads, so mccsjs cannot install this pack completely. Use the CurseForge app or choose another pack. Affected: {shown}{suffix}.",
         files.len(),
         if files.len() == 1 { "" } else { "s" }
     ))

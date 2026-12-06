@@ -474,7 +474,7 @@ mod tests {
     use crate::{files::FileManager, paths::Paths};
 
     fn files() -> FileManager {
-        let root = std::env::temp_dir().join(format!("basalt-worlds-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-worlds-{}", uuid::Uuid::new_v4()));
         FileManager::new(Paths::plain(root)).unwrap()
     }
 

@@ -196,7 +196,7 @@ fn sample_placeholders(
         ),
         ("instance_name", "Example instance".to_string()),
         ("version", "1.21.4".to_string()),
-        ("launcher_name", "basalt".to_string()),
+        ("launcher_name", "mccsjs".to_string()),
         ("launcher_version", env!("CARGO_PKG_VERSION").to_string()),
     ])
 }
@@ -440,7 +440,7 @@ pub async fn launch_instance(
 
     let mut subs: HashMap<&str, String> = HashMap::new();
     subs.insert("natives_directory", natives_dir.display().to_string());
-    subs.insert("launcher_name", "basalt".to_string());
+    subs.insert("launcher_name", "mccsjs".to_string());
     subs.insert("launcher_version", env!("CARGO_PKG_VERSION").to_string());
     subs.insert("classpath", classpath.clone());
     subs.insert("classpath_separator", classpath_separator().to_string());
@@ -467,7 +467,7 @@ pub async fn launch_instance(
     placeholders.insert("game_dir", game_dir.display().to_string());
     placeholders.insert("instance_name", instance.name.clone());
     placeholders.insert("version", version.id.clone());
-    placeholders.insert("launcher_name", "basalt".to_string());
+    placeholders.insert("launcher_name", "mccsjs".to_string());
     placeholders.insert("launcher_version", env!("CARGO_PKG_VERSION").to_string());
 
     let tools = tools::resolve(&settings, instance, &placeholders);
@@ -626,8 +626,8 @@ mod tests {
     #[test]
     fn keeps_quoted_values_together() {
         assert_eq!(
-            split_args("-Dname=\"Basalt Launcher\" -Xmx4G"),
-            vec!["-Dname=Basalt Launcher", "-Xmx4G"]
+            split_args("-Dname=\"mccsjs Launcher\" -Xmx4G"),
+            vec!["-Dname=mccsjs Launcher", "-Xmx4G"]
         );
         assert_eq!(split_args("'single quoted arg'"), vec!["single quoted arg"]);
         assert_eq!(split_args("--flag \"\""), vec!["--flag", ""]);

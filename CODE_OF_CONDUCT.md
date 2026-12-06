@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Basalt's issue tracker and pull requests are working spaces. People should be able to
+mccsjs's issue tracker and pull requests are working spaces. People should be able to
 report a bug, question an implementation, or review a patch without being attacked
 or dragged into an unrelated argument.
 
@@ -28,13 +28,13 @@ turns into abuse, intimidation, or disruption.
 
 ## Scope
 
-This policy applies to the Basalt repository, issue tracker, pull requests, release
+This policy applies to the mccsjs repository, issue tracker, pull requests, release
 discussions, and project-run community spaces. It also applies when someone is
 representing the project elsewhere, such as speaking through an official account.
 
 ## Reporting and enforcement
 
-Report conduct problems privately to `basaltlauncher@gmail.com` with **Basalt conduct**
+Report conduct problems privately to `mccsjslauncher@gmail.com` with **mccsjs conduct**
 in the subject. Include links or screenshots and enough context to understand what
 happened. Do not use a public issue to report harassment or expose private details.
 

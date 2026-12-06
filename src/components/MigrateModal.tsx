@@ -125,7 +125,7 @@ function CandidateRow({
         </span>
         {candidate.imported && (
           <span className="mt-0.5 block text-[11px] text-ok">
-            已导入 Basalt
+            已导入 mccsjs
           </span>
         )}
         {candidate.warnings.map((warning) => (

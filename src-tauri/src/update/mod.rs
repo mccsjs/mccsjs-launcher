@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const REPO_URL: &str = "https://github.com/MegalithOfficial/basalt-launcher";
+pub const REPO_URL: &str = "https://github.com/mccsjs/mccsjs-launcher";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -32,6 +32,6 @@ pub fn install_source() -> InstallSource {
         "windows",
         "Windows installer",
         UpdatePolicy::SelfManaged,
-        "Updates are managed outside Basalt.",
+        "Updates are managed outside mccsjs.",
     )
 }

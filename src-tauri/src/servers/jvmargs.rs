@@ -54,7 +54,7 @@ pub fn with_memory(text: &str, memory: MemoryLimits) -> String {
 
 pub fn apply(files: &FileManager, dir: &Path, memory: MemoryLimits) -> Result<()> {
     let existing = read(files, dir)
-        .unwrap_or_else(|| "# Basalt keeps the memory this server starts with here.\n".to_string());
+        .unwrap_or_else(|| "# mccsjs keeps the memory this server starts with here.\n".to_string());
     files.write_atomic(dir.join(FILE), with_memory(&existing, memory).as_bytes())
 }
 

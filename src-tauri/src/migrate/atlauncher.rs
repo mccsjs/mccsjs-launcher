@@ -21,7 +21,7 @@ const DIR_NAMES: [&str; 2] = ["atlauncher", "ATLauncher"];
 const MAX_ICON_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
 
-/// Launcher bookkeeping that means nothing once the instance lives in Basalt.
+/// Launcher bookkeeping that means nothing once the instance lives in mccsjs.
 const SKIP_ENTRIES: [&str; 9] = [
     "instance.json",
     "instance.png",
@@ -237,7 +237,7 @@ fn content_kind_from(entry: &ModEntry) -> Option<&'static str> {
 }
 
 /// ATLauncher records the pack an instance came from, which maps onto the same fields
-/// Basalt fills in when it installs a modpack itself.
+/// mccsjs fills in when it installs a modpack itself.
 fn pack_source(launcher: &LauncherBlock) -> Option<(&'static str, String, Option<String>)> {
     if let Some(project) = launcher
         .modrinth_project
@@ -595,7 +595,7 @@ fn disabled_target(name: &str) -> String {
     }
 }
 
-/// ATLauncher parks turned-off mods in a sibling folder; Basalt marks them in place.
+/// ATLauncher parks turned-off mods in a sibling folder; mccsjs marks them in place.
 fn fold_disabled_mods(files: &FileManager, source: &Path, destination: &Path) -> Result<()> {
     let from = source.join("disabledmods");
     let Ok(entries) = files.read_external_dir(&from) else {

@@ -523,7 +523,7 @@ mod tail_tests {
 
     #[test]
     fn a_tail_read_returns_only_what_was_appended() {
-        let root = std::env::temp_dir().join(format!("basalt-tail-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mccsjs-tail-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();

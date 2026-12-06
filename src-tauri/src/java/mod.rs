@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn finds_runtimes_in_every_supported_layout() {
-        let root = std::env::temp_dir().join(format!("basalt-jvm-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-jvm-{}", uuid::Uuid::new_v4()));
         for relative in ["jdk-21/bin", "zulu-17/bin", "legacy-8/jre/bin"] {
             let dir = root.join(relative);
             std::fs::create_dir_all(&dir).unwrap();

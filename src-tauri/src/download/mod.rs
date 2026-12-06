@@ -91,7 +91,7 @@ async fn already_valid(files: &FileManager, spec: &DownloadSpec) -> bool {
 
 const RETRY_BASE: Duration = Duration::from_millis(300);
 const RETRY_CEILING: Duration = Duration::from_secs(8);
-pub(crate) const PART_SUFFIX: &str = ".basalt-part";
+pub(crate) const PART_SUFFIX: &str = ".mccsjs-part";
 
 static DOWNLOAD_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<AsyncMutex<()>>>>> = OnceLock::new();
 
@@ -663,7 +663,7 @@ mod tests {
 
     #[tokio::test]
     async fn verified_copies_reject_corrupt_manual_files() {
-        let dir = std::env::temp_dir().join(format!("basalt-manual-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("mccsjs-manual-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let source = dir.join("source.jar");
         let destination = dir.join("installed.jar");
@@ -698,7 +698,7 @@ mod tests {
 
     #[tokio::test]
     async fn cancelled_before_start_downloads_nothing() {
-        let dir = std::env::temp_dir().join(format!("basalt-cancel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mccsjs-cancel-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let token = CancellationToken::new();
         token.cancel();
@@ -774,7 +774,7 @@ mod tests {
         let started = std::time::Instant::now();
         let spec = DownloadSpec {
             url: "http://127.0.0.1:1/gone".into(),
-            dest: std::env::temp_dir().join("basalt-retry-probe.jar"),
+            dest: std::env::temp_dir().join("mccsjs-retry-probe.jar"),
             sha1: None,
             sha256: None,
             size: None,
@@ -810,7 +810,7 @@ mod tests {
 
     #[tokio::test]
     async fn cancelling_mid_flight_aborts_the_remaining_queue() {
-        let dir = std::env::temp_dir().join(format!("basalt-midflight-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mccsjs-midflight-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let token = CancellationToken::new();
 
@@ -867,7 +867,7 @@ mod tests {
         });
 
         let dir =
-            std::env::temp_dir().join(format!("basalt-active-cancel-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("mccsjs-active-cancel-{}", uuid::Uuid::new_v4()));
         let token = CancellationToken::new();
         let cancel_on_progress = token.clone();
         let destination = dir.join("file.jar");
@@ -931,7 +931,7 @@ mod tests {
             .unwrap();
         });
 
-        let dir = std::env::temp_dir().join(format!("basalt-resume-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("mccsjs-resume-{}", uuid::Uuid::new_v4()));
         let destination = dir.join("file.jar");
         let spec = DownloadSpec {
             url: format!("http://{address}/file"),
@@ -965,7 +965,7 @@ mod tests {
         });
 
         let dir =
-            std::env::temp_dir().join(format!("basalt-persisted-resume-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("mccsjs-persisted-resume-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let destination = dir.join("file.jar");
         std::fs::write(partial_path(&destination), b"abc").unwrap();
@@ -999,7 +999,7 @@ mod tests {
             .unwrap();
         });
 
-        let dir = std::env::temp_dir().join(format!("basalt-no-range-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("mccsjs-no-range-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let destination = dir.join("file.jar");
         std::fs::write(partial_path(&destination), b"abc").unwrap();
@@ -1078,7 +1078,7 @@ mod tests {
 
     #[tokio::test]
     async fn already_valid_files_are_not_recorded_as_written() {
-        let dir = std::env::temp_dir().join(format!("basalt-existing-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mccsjs-existing-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let dest = dir.join("present.jar");
         std::fs::write(&dest, b"abc").unwrap();
@@ -1124,7 +1124,7 @@ mod tests {
 
     #[tokio::test]
     async fn verifies_sha256_downloads() {
-        let dir = std::env::temp_dir().join(format!("basalt-sha256-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("mccsjs-sha256-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let destination = dir.join("runtime.zip");
         std::fs::write(&destination, b"abc").unwrap();

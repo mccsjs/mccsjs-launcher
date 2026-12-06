@@ -38,7 +38,7 @@ pub fn validate(paths: &Paths, target: &Path) -> Result<PathBuf> {
     let canonical = target.canonicalize()?;
     if paths.root.starts_with(&canonical) {
         return Err(Error::other(
-            "That folder holds the Basalt data directory. Pick the server folder itself.",
+            "That folder holds the mccsjs data directory. Pick the server folder itself.",
         ));
     }
     for slot in DataRoot::ALL {
@@ -218,7 +218,7 @@ mod tests {
     use super::*;
 
     fn sandbox(name: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("basalt-{name}-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-{name}-{}", uuid::Uuid::new_v4()));
         let dir = root.join("smp");
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -292,8 +292,8 @@ mod tests {
     }
 
     #[test]
-    fn folders_that_swallow_basalt_are_refused() {
-        let root = std::env::temp_dir().join(format!("basalt-import-{}", uuid::Uuid::new_v4()));
+    fn folders_that_swallow_mccsjs_are_refused() {
+        let root = std::env::temp_dir().join(format!("mccsjs-import-{}", uuid::Uuid::new_v4()));
         let data = root.join("data");
         std::fs::create_dir_all(&data).unwrap();
         let paths = Paths::plain(data.canonicalize().unwrap());

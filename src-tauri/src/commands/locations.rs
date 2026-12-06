@@ -162,7 +162,7 @@ fn validate(paths: &crate::paths::Paths, slot: DataRoot, target: &Path) -> Resul
     }
     if target.starts_with(&paths.root) && target != paths.default_for(slot) {
         return Err(Error::other(
-            "Pick a folder outside the Basalt data directory.",
+            "Pick a folder outside the mccsjs data directory.",
         ));
     }
     for other in DataRoot::ALL.into_iter().filter(|other| *other != slot) {
@@ -219,7 +219,7 @@ mod tests {
     use crate::paths::Paths;
 
     fn scratch(name: &str) -> PathBuf {
-        let base = std::env::temp_dir().join(format!("basalt-{name}-{}", uuid::Uuid::new_v4()));
+        let base = std::env::temp_dir().join(format!("mccsjs-{name}-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&base).unwrap();
         base
     }

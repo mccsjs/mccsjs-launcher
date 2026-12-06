@@ -143,7 +143,7 @@ fn write_pack(
         let Some(relative) = relative_string(root, &path) else {
             continue;
         };
-        if relative == ".basalt" || relative.starts_with(".basalt/") {
+        if relative == ".mccsjs" || relative.starts_with(".mccsjs/") {
             continue;
         }
         let file_name = path

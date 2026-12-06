@@ -90,8 +90,8 @@ jobs:
         if: inputs.build_type == 'dev' && !inputs.upload_release
         shell: bash
         env:
-          BASALT_BUILD_CHANNEL: dev
-          BASALT_CURSEFORGE_API_KEY: ${{ secrets.BASALT_CURSEFORGE_API_KEY }}
+          MCL_BUILD_CHANNEL: dev
+          MCL_CURSEFORGE_API_KEY: ${{ secrets.MCL_CURSEFORGE_API_KEY }}
         run: bun run tauri build --debug
 
 
@@ -99,8 +99,8 @@ jobs:
         if: inputs.build_type == 'release' && !inputs.upload_release
         shell: bash
         env:
-          BASALT_BUILD_CHANNEL: release
-          BASALT_CURSEFORGE_API_KEY: ${{ secrets.BASALT_CURSEFORGE_API_KEY }}
+          MCL_BUILD_CHANNEL: release
+          MCL_CURSEFORGE_API_KEY: ${{ secrets.MCL_CURSEFORGE_API_KEY }}
         run: bun run tauri build
 
 
@@ -108,7 +108,7 @@ jobs:
       - name: Upload bundles
         uses: actions/upload-artifact@v4
         with:
-          name: basalt-${{ inputs.build_type }}-${{ needs.prepare.outputs.version }}-windows
+          name: mccsjs-${{ inputs.build_type }}-${{ needs.prepare.outputs.version }}-windows
           path: |
             src-tauri/target/debug/bundle/**
             src-tauri/target/release/bundle/**
@@ -148,7 +148,7 @@ jobs:
       - name: Download bundles
         uses: actions/download-artifact@v5
         with:
-          pattern: basalt-${{ inputs.build_type }}-${{ needs.prepare.outputs.version }}-*
+          pattern: mccsjs-${{ inputs.build_type }}-${{ needs.prepare.outputs.version }}-*
           path: release-assets
 
       - name: Create GitHub release
@@ -163,11 +163,11 @@ jobs:
         run: |
           if [ "$BUILD_TYPE" = "dev" ]; then
             tag="v${VERSION}-dev.${RUN_NUMBER}.${RUN_ATTEMPT}"
-            title="Basalt ${VERSION} dev.${RUN_NUMBER}.${RUN_ATTEMPT}"
+            title="mccsjs ${VERSION} dev.${RUN_NUMBER}.${RUN_ATTEMPT}"
             channel_args=(--prerelease)
           else
             tag="v${VERSION}"
-            title="Basalt ${VERSION}"
+            title="mccsjs ${VERSION}"
             channel_args=(--latest)
           fi
 

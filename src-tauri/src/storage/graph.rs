@@ -135,7 +135,7 @@ pub fn resolve(files: &FileManager, paths: &Paths, instances: &[Instance]) -> Re
         let index_path = paths.assets_indexes().join(format!("{name}.json"));
         if !files.exists(&index_path).unwrap_or(false) {
             return Ok(Graph::Unavailable(format!(
-                "the asset index {name} is missing, so Basalt cannot tell which assets are still needed"
+                "the asset index {name} is missing, so mccsjs cannot tell which assets are still needed"
             )));
         }
         set.asset_indexes.insert(index_path.clone());
@@ -180,7 +180,7 @@ mod tests {
 
     fn test_paths() -> (Paths, FileManager) {
         let root =
-            std::env::temp_dir().join(format!("basalt-storage-test-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("mccsjs-storage-test-{}", uuid::Uuid::new_v4()));
         let paths = Paths::plain(root);
         let files = FileManager::new(paths.clone()).unwrap();
         files.ensure_base_dirs().unwrap();

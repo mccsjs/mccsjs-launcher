@@ -1,5 +1,5 @@
 name: Bug report
-description: Report something in Basalt that is broken or behaves incorrectly
+description: Report something in mccsjs that is broken or behaves incorrectly
 title: "fix: "
 labels:
   - bug
@@ -13,7 +13,7 @@ body:
     id: area
     attributes:
       label: Area
-      description: Which part of Basalt is affected?
+      description: Which part of mccsjs is affected?
       options:
         - Startup
         - Accounts
@@ -35,7 +35,7 @@ body:
     attributes:
       label: What happened?
       description: Describe the problem and its impact. Include the exact error when one is shown.
-      placeholder: Basalt displayed..., then...
+      placeholder: mccsjs displayed..., then...
     validations:
       required: true
 
@@ -55,14 +55,14 @@ body:
     id: expected
     attributes:
       label: Expected behavior
-      description: What should Basalt have done instead?
+      description: What should mccsjs have done instead?
     validations:
       required: true
 
   - type: input
     id: version
     attributes:
-      label: Basalt version or commit
+      label: mccsjs version or commit
       description: Use the version shown in Settings, or the commit hash when running from source.
       placeholder: 0.1.0 or 1244fe9
     validations:
@@ -116,7 +116,7 @@ body:
       options:
         - label: I searched the existing issues and did not find the same problem.
           required: true
-        - label: I tested a current Basalt build or included the exact version or commit where this occurred.
+        - label: I tested a current mccsjs build or included the exact version or commit where this occurred.
           required: true
         - label: I removed credentials and other private information from the report and attachments.
           required: true

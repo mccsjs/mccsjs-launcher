@@ -12,7 +12,7 @@ export const RANK: Record<LogLevel, number> = {
   trace: 4,
 };
 
-const CRATE_PREFIX = "basalt_launcher_lib::";
+const CRATE_PREFIX = "mccsjs_Launcher_lib::";
 
 const LEVEL_TEXT: Record<LogLevel, string> = {
   error: "text-danger",
@@ -31,7 +31,7 @@ const LEVEL_PILL: Record<LogLevel, string> = {
 };
 
 function shortTarget(target: string) {
-  if (target === "basalt_launcher_lib") return "launcher";
+  if (target === "mccsjs_Launcher_lib") return "launcher";
   return target.startsWith(CRATE_PREFIX) ? target.slice(CRATE_PREFIX.length) : target;
 }
 

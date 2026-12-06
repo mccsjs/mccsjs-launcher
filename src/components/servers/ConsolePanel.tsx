@@ -173,7 +173,7 @@ export function ConsolePanel({
               ? "启动服务器后才能发送命令"
               : attached
                 ? "输入命令，例如 say hello"
-                : "服务器运行期间 Basalt 重启了，因此无法向其发送命令"
+                : "服务器运行期间 mccsjs 重启了，因此无法向其发送命令"
           }
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {

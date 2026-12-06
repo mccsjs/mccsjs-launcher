@@ -424,7 +424,7 @@ export function LogsView() {
 
         {selection.kind === "launcher" && config?.env_override && (
           <div className="border-b border-border-soft bg-warn/5 px-4 py-1.5 text-[11px] text-warn">
-            BASALT_LOG={config.env_override} overrides the capture level for this session.
+            MCL_LOG={config.env_override} overrides the capture level for this session.
           </div>
         )}
 

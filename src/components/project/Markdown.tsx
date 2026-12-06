@@ -61,7 +61,7 @@ const MemoizedMarkdown = memo(function MemoizedMarkdown({
 
   if (format === "markdown") {
     return (
-      <div className={cn("prose-basalt", className)} onClick={openExternalLink}>
+      <div className={cn("prose-mccsjs", className)} onClick={openExternalLink}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
@@ -73,7 +73,7 @@ const MemoizedMarkdown = memo(function MemoizedMarkdown({
   }
   return (
     <div
-      className={cn("prose-basalt", className)}
+      className={cn("prose-mccsjs", className)}
       onClick={openExternalLink}
       dangerouslySetInnerHTML={{ __html: sanitized }}
     />

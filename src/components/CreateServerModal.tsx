@@ -182,7 +182,7 @@ export function CreateServerModal({
         >
           Minecraft 最终用户许可协议
         </button>
-        . Basalt writes eula.txt for you once you accept, and a server will not start without it.
+        . mccsjs writes eula.txt for you once you accept, and a server will not start without it.
       </span>
     </label>
   );
@@ -200,13 +200,13 @@ export function CreateServerModal({
           <Choice
             icon={ServerIcon}
             title="创建新服务器"
-            description="选择版本和加载器，Basalt 会下载并配置。"
+            description="选择版本和加载器，mccsjs 会下载并配置。"
             onClick={() => setMode("new")}
           />
           <Choice
             icon={FolderInput}
             title="导入已有文件夹"
-            description="保留文件夹原位置，由 Basalt 管理。"
+            description="保留文件夹原位置，由 mccsjs 管理。"
             onClick={() => setMode("import")}
           />
         </div>
@@ -228,7 +228,7 @@ export function CreateServerModal({
                 </span>
                 <span className="mt-0.5 block text-[11px] text-content-muted">
                   {folder
-                    ? "Basalt 直接读取此文件夹，不会移动它。"
+                    ? "mccsjs 直接读取此文件夹，不会移动它。"
                     : "包含 server.properties 和服务器 jar 的文件夹。"}
                 </span>
               </span>

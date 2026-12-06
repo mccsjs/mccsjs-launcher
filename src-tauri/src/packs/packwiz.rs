@@ -897,7 +897,7 @@ mod tests {
     };
 
     fn test_state(root: &Path) -> crate::state::AppState {
-        let paths = crate::paths::Paths::plain(root.join("basalt-data"));
+        let paths = crate::paths::Paths::plain(root.join("mccsjs-data"));
         let files = crate::files::FileManager::new(paths).unwrap();
         files.ensure_base_dirs().unwrap();
         let db = crate::db::Db::open(&files).unwrap();
@@ -915,7 +915,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_components_basalt_cannot_install() {
+    fn rejects_components_mccsjs_cannot_install() {
         let unsupported = HashMap::from([
             ("minecraft".to_string(), "1.12.2".to_string()),
             ("liteloader".to_string(), "1.12.2".to_string()),
@@ -1041,7 +1041,7 @@ mod tests {
 
     #[tokio::test]
     async fn remote_references_cannot_leave_the_pack_url_root() {
-        let root = std::env::temp_dir().join(format!("basalt-packwiz-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-packwiz-{}", uuid::Uuid::new_v4()));
         let state = test_state(&root);
         let pack = Location::source(&state, "https://example.com/packs/demo/pack.toml")
             .await
@@ -1090,7 +1090,7 @@ mod tests {
 
     #[tokio::test]
     async fn resolves_a_local_pack_toml_and_neighboring_files() {
-        let root = std::env::temp_dir().join(format!("basalt-packwiz-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-packwiz-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(root.join("mods")).unwrap();
         std::fs::create_dir_all(root.join("config")).unwrap();
         std::fs::create_dir_all(root.join("metadata")).unwrap();
@@ -1131,7 +1131,7 @@ metafile = true
         let index_hash = hex::encode(Sha256::digest(index.as_bytes()));
         let pack = format!(
             r#"name = "Local example"
-author = "Basalt"
+author = "mccsjs"
 version = "1.0.0"
 
 [index]

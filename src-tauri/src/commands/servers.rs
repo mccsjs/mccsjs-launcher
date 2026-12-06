@@ -49,7 +49,7 @@ fn reachable(server: &Server) -> Result<PathBuf> {
     let dir = PathBuf::from(&server.dir);
     if !dir.is_dir() {
         return Err(Error::other(format!(
-            "Basalt cannot reach {}. Plug the drive back in or remove the server.",
+            "mccsjs cannot reach {}. Plug the drive back in or remove the server.",
             server.dir
         )));
     }
@@ -244,7 +244,7 @@ pub fn import_server(
         .iter()
         .any(|known| known == &dir)
     {
-        return Err(Error::other("That folder is already in Basalt."));
+        return Err(Error::other("That folder is already in mccsjs."));
     }
     let folder = import::inspect(&dir);
     if !folder.eula_accepted && !accept_eula {
@@ -446,7 +446,7 @@ pub fn delete_server(state: State<AppState>, server_id: String, delete_files: bo
     if delete_files {
         if !server.managed {
             return Err(Error::other(
-                "Basalt does not own this folder, so it will not delete it.",
+                "mccsjs does not own this folder, so it will not delete it.",
             ));
         }
         state

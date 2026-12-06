@@ -10,7 +10,7 @@ fix(core): preserve native libraries in inherited versions
 
 ## Why
 
-<!-- What problem does this solve, and why is this the right approach for Basalt? -->
+<!-- What problem does this solve, and why is this the right approach for mccsjs? -->
 
 ## Testing
 

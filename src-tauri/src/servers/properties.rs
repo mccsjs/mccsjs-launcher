@@ -375,15 +375,15 @@ mod tests {
     #[test]
     fn editing_one_key_leaves_every_other_line_alone() {
         let mut properties = Properties::parse(SAMPLE.as_bytes());
-        properties.set("motd", "Basalt survival");
+        properties.set("motd", "mccsjs survival");
 
         let rendered = String::from_utf8(properties.render()).unwrap();
 
-        assert!(rendered.contains("motd=Basalt survival\n"));
+        assert!(rendered.contains("motd=mccsjs survival\n"));
         assert_eq!(
             rendered
                 .lines()
-                .filter(|line| *line != "motd=Basalt survival")
+                .filter(|line| *line != "motd=mccsjs survival")
                 .count(),
             SAMPLE
                 .lines()

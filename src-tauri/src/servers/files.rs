@@ -166,7 +166,7 @@ pub fn read_text(files: &FileManager, dir: &Path, relative: &str) -> Result<Serv
     let kind = FileKind::of(relative);
     if !kind.editable() {
         return Err(Error::other(
-            "Basalt cannot open this kind of file as text.",
+            "mccsjs cannot open this kind of file as text.",
         ));
     }
     let meta = files.metadata(&path)?;
@@ -187,7 +187,7 @@ pub fn read_text(files: &FileManager, dir: &Path, relative: &str) -> Result<Serv
         properties::decode_latin1(&bytes)
     } else {
         String::from_utf8(bytes).map_err(|_| {
-            Error::other("This file is not valid UTF-8, so Basalt will not touch it.")
+            Error::other("This file is not valid UTF-8, so mccsjs will not touch it.")
         })?
     };
     Ok(ServerText {
@@ -207,7 +207,7 @@ pub fn write_text(
     let kind = FileKind::of(relative);
     if !kind.editable() {
         return Err(Error::other(
-            "Basalt cannot save this kind of file as text.",
+            "mccsjs cannot save this kind of file as text.",
         ));
     }
     if let Some(problem) = validate(kind, text) {
@@ -335,7 +335,7 @@ mod tests {
     use crate::paths::Paths;
 
     fn sandbox(name: &str) -> (PathBuf, FileManager) {
-        let root = std::env::temp_dir().join(format!("basalt-{name}-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-{name}-{}", uuid::Uuid::new_v4()));
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
         let dir = root.join("servers").join("s1");
         files.ensure_dir(&dir).unwrap();
@@ -467,7 +467,7 @@ mod tests {
     #[test]
     fn new_folders_and_uploads_land_where_they_were_asked_to() {
         let (dir, files) = sandbox("files-upload");
-        let outside = std::env::temp_dir().join(format!("basalt-drop-{}", uuid::Uuid::new_v4()));
+        let outside = std::env::temp_dir().join(format!("mccsjs-drop-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&outside).unwrap();
         std::fs::write(outside.join("worldedit.jar"), b"plugin").unwrap();
 

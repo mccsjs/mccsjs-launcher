@@ -7,7 +7,6 @@ import { api } from "./lib/api";
 import { isLive } from "./lib/servers";
 import { cn } from "./lib/cn";
 import { ConfirmDialog } from "./components/ConfirmDialog";
-import { Onboarding } from "./components/onboarding/Onboarding";
 import { Sidebar } from "./components/Sidebar";
 import { RecoveryBanner } from "./components/RecoveryBanner";
 import { TitleBar } from "./components/TitleBar";
@@ -60,7 +59,6 @@ function App() {
   const [maximized, setMaximized] = useState(false);
   const [closing, setClosing] = useState(false);
   const closeApproved = useRef(false);
-  const onboarding = useStore((s) => s.ready && s.settings?.onboarded === false);
 
   useEffect(() => {
     init();
@@ -104,8 +102,8 @@ function App() {
   }, []);
 
   useEffect(() => {
-    applyTheme(themeVars(settings, onboarding ? null : banner));
-  }, [settings, banner, onboarding]);
+    applyTheme(themeVars(settings, banner));
+  }, [settings, banner]);
 
 
   const Current = VIEWS[view];
@@ -149,11 +147,6 @@ function App() {
               className="size-12 animate-pulse object-contain opacity-60"
             />
           </div>
-        </div>
-      ) : onboarding ? (
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <TitleBar />
-          <Onboarding />
         </div>
       ) : (
         <>

@@ -112,7 +112,7 @@ pub async fn apply_datapack_update(
         (row.provider, row.project_id, row.latest_version_id)
     else {
         return Err(crate::error::Error::other(
-            "Basalt does not know where this datapack came from.",
+            "mccsjs does not know where this datapack came from.",
         ));
     };
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Basalt Launcher",
-  "identifier": "com.megalithofficial.basalt-launcher",
+  "productName": "mccsjs Launcher",
+  "identifier": "com.mccsjs.launcher",
   "build": {
     "beforeDevCommand": "bun run dev:frontend",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Basalt Launcher",
+        "title": "mccsjs Launcher",
         "width": 1460,
         "height": 850,
         "minWidth": 1080,
@@ -41,12 +41,12 @@
       "msi",
       "nsis"
     ],
-    "publisher": "MegalithOfficial",
-    "homepage": "https://github.com/MegalithOfficial/basalt-launcher",
-    "copyright": "Copyright © 2026 MegalithOfficial",
+    "publisher": "mccsjs",
+    "homepage": "https://github.com/mccsjs/mccsjs-launcher",
+    "copyright": "Copyright © 2026 mccsjs",
     "category": "Game",
     "shortDescription": "A polished, functional Minecraft launcher.",
-    "longDescription": "Basalt Launcher is a visually polished Minecraft launcher with practical instance and content management.",
+    "longDescription": "mccsjs Launcher is a visually polished Minecraft launcher with practical instance and content management.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

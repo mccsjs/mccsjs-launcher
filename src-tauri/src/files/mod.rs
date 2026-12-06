@@ -525,7 +525,7 @@ fn open_roots(paths: &Paths) -> Result<Roots> {
             Err(error) => tracing::warn!(
                 path = %path.display(),
                 error = %error,
-                "skipping a folder Basalt cannot reach right now"
+                "skipping a folder mccsjs cannot reach right now"
             ),
         }
     }
@@ -551,7 +551,7 @@ mod tests {
     use crate::paths::{DataRoot, Paths};
 
     fn relocated(name: &str, slots: &[(DataRoot, &str)]) -> (PathBuf, FileManager) {
-        let base = std::env::temp_dir().join(format!("basalt-{name}-{}", uuid::Uuid::new_v4()));
+        let base = std::env::temp_dir().join(format!("mccsjs-{name}-{}", uuid::Uuid::new_v4()));
         let root = base.join("data");
         let overrides = slots
             .iter()
@@ -567,8 +567,8 @@ mod tests {
     #[test]
     fn rejects_paths_outside_the_managed_root() {
         let files =
-            FileManager::new(Paths::plain(std::env::temp_dir().join("basalt-files-test"))).unwrap();
-        assert!(files.read(r"C:\not-basalt").is_err());
+            FileManager::new(Paths::plain(std::env::temp_dir().join("mccsjs-files-test"))).unwrap();
+        assert!(files.read(r"C:\not-mccsjs").is_err());
         assert!(files
             .write_atomic(files.paths().root.join("../escape"), b"no")
             .is_err());
@@ -577,7 +577,7 @@ mod tests {
 
     #[test]
     fn atomic_write_creates_parents_and_replaces_content() {
-        let root = std::env::temp_dir().join(format!("basalt-files-test-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-files-test-{}", uuid::Uuid::new_v4()));
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
         let path = root.join("nested").join("value");
         files.write_atomic(&path, b"first").unwrap();
@@ -588,7 +588,7 @@ mod tests {
 
     #[test]
     fn create_truncates_managed_files() {
-        let root = std::env::temp_dir().join(format!("basalt-files-test-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-files-test-{}", uuid::Uuid::new_v4()));
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
         let path = root.join("logs").join("run.log");
 
@@ -604,7 +604,7 @@ mod tests {
 
     #[test]
     fn links_managed_files_without_changing_their_contents() {
-        let root = std::env::temp_dir().join(format!("basalt-link-test-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-link-test-{}", uuid::Uuid::new_v4()));
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
         let source = root.join("versions/1.21.1/1.21.1.jar");
         let destination = root.join("versions/neoforge/neoforge.jar");
@@ -632,7 +632,7 @@ mod tests {
 
     #[test]
     fn an_extra_root_is_writable_without_being_created() {
-        let base = std::env::temp_dir().join(format!("basalt-extra-{}", uuid::Uuid::new_v4()));
+        let base = std::env::temp_dir().join(format!("mccsjs-extra-{}", uuid::Uuid::new_v4()));
         let outside = base.join("elsewhere/smp");
         std::fs::create_dir_all(&outside).unwrap();
         let files = FileManager::new(Paths::plain(base.join("data"))).unwrap();
@@ -649,7 +649,7 @@ mod tests {
 
     #[test]
     fn an_extra_root_that_is_gone_is_skipped_instead_of_fatal() {
-        let base = std::env::temp_dir().join(format!("basalt-extra-gone-{}", uuid::Uuid::new_v4()));
+        let base = std::env::temp_dir().join(format!("mccsjs-extra-gone-{}", uuid::Uuid::new_v4()));
         let missing = base.join("unplugged/smp");
         let paths = Paths::plain(base.join("data"));
         paths.adopt_extras(vec![missing.clone()]);
@@ -706,7 +706,7 @@ mod tests {
 
     #[test]
     fn reopening_moves_every_clone_onto_the_new_root() {
-        let base = std::env::temp_dir().join(format!("basalt-reopen-{}", uuid::Uuid::new_v4()));
+        let base = std::env::temp_dir().join(format!("mccsjs-reopen-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&base).unwrap();
         let paths = Paths::plain(base.join("data"));
         let files = FileManager::new(paths.clone()).unwrap();
@@ -729,7 +729,7 @@ mod tests {
 
     #[test]
     fn an_unmounted_location_stops_startup_instead_of_recreating_it() {
-        let base = std::env::temp_dir().join(format!("basalt-unmounted-{}", uuid::Uuid::new_v4()));
+        let base = std::env::temp_dir().join(format!("mccsjs-unmounted-{}", uuid::Uuid::new_v4()));
         let missing = base.join("never-mounted").join("games");
         let paths = Paths::relocated(
             base.join("data"),

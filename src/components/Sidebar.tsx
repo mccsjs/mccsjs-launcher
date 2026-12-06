@@ -383,12 +383,12 @@ export function Sidebar() {
     <aside className="relative z-30 flex w-16 shrink-0 flex-col items-center border-r border-border-soft bg-surface/40 py-3">
       <button
         onClick={() => setView("home")}
-        aria-label="Basalt"
+        aria-label="mccsjs"
         className="group relative size-10 shrink-0 overflow-hidden rounded-xl transition-transform hover:scale-105 active:scale-95"
       >
         <img
           src="/logo.png"
-          alt="Basalt"
+          alt="mccsjs"
           className="size-full object-contain"
           draggable={false}
         />

@@ -308,7 +308,7 @@ function ManualDownloadDialog({
       <ModalHeader
         id="curseforge-download-title"
         title="有几个文件需要手动下载"
-        subtitle="CurseForge 允许作者禁止自动下载。请在浏览器中下载这些文件，之后由 Basalt 接管。"
+        subtitle="CurseForge 允许作者禁止自动下载。请在浏览器中下载这些文件，之后由 mccsjs 接管。"
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-warn/25 bg-warn/10 text-warn">
             <ExternalLink className="size-4" />
@@ -325,7 +325,7 @@ function ManualDownloadDialog({
               : `已验证 ${readyCount}/${total}`}
           </span>
           <span className="text-[11px] text-content-faint">
-            Basalt 会监视下载文件夹并校验名称、大小和校验和
+            mccsjs 会监视下载文件夹并校验名称、大小和校验和
           </span>
         </div>
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3">

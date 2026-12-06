@@ -114,8 +114,8 @@ export function GetServerModal({
 
         <p className="text-[11px] leading-relaxed text-content-muted">
           {file.url
-            ? "Basalt 会将此整合包解压到新的服务器文件夹，并读取内容以确定服务端软件和版本。"
-            : "作者不允许 Basalt 下载此文件，因此会在浏览器中打开，Basalt 会从下载文件夹获取。"}
+            ? "mccsjs 会将此整合包解压到新的服务器文件夹，并读取内容以确定服务端软件和版本。"
+            : "作者不允许 mccsjs 下载此文件，因此会在浏览器中打开，mccsjs 会从下载文件夹获取。"}
         </p>
 
         {error && <p className="wrap-break-word text-[11px] text-danger">{error}</p>}

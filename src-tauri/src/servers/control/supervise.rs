@@ -66,7 +66,7 @@ pub fn run(args: Args) -> ! {
     let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) {
         Ok(listener) => listener,
         Err(error) => {
-            eprintln!("basalt supervisor could not listen: {error}");
+            eprintln!("mccsjs supervisor could not listen: {error}");
             std::process::exit(1);
         }
     };
@@ -101,7 +101,7 @@ pub fn run(args: Args) -> ! {
     let mut child = match child {
         Ok(child) => child,
         Err(error) => {
-            eprintln!("basalt supervisor could not start the server: {error}");
+            eprintln!("mccsjs supervisor could not start the server: {error}");
             std::process::exit(1);
         }
     };
@@ -116,7 +116,7 @@ pub fn run(args: Args) -> ! {
         child_started_at: started_at(shell_pid),
     };
     if let Err(error) = write_control(&path, &control) {
-        eprintln!("basalt supervisor could not record its control file: {error}");
+        eprintln!("mccsjs supervisor could not record its control file: {error}");
         crate::launch::identity::kill_tree(shell_pid);
         let _ = child.wait();
         std::process::exit(1);
@@ -166,7 +166,7 @@ pub fn run(args: Args) -> ! {
             updated.child_pid = java_pid;
             updated.child_started_at = java_started_at;
             if let Err(error) = write_control(&path, &updated) {
-                eprintln!("basalt supervisor could not update its control file: {error}");
+                eprintln!("mccsjs supervisor could not update its control file: {error}");
             }
             broadcast(
                 &clients,
@@ -301,7 +301,7 @@ mod tests {
     #[test]
     fn the_command_after_the_separator_is_taken_whole() {
         let parsed = parse_args(&args(&[
-            "basalt",
+            "mccsjs",
             "--supervise",
             "--id",
             "s1",
@@ -332,8 +332,8 @@ mod tests {
 
     #[test]
     fn a_normal_launch_is_not_mistaken_for_a_supervisor_one() {
-        assert!(parse_args(&args(&["basalt"])).is_none());
-        assert!(parse_args(&args(&["basalt", "--launch", "abc"])).is_none());
-        assert!(parse_args(&args(&["basalt", "--supervise", "--id", "s1"])).is_none());
+        assert!(parse_args(&args(&["mccsjs"])).is_none());
+        assert!(parse_args(&args(&["mccsjs", "--launch", "abc"])).is_none());
+        assert!(parse_args(&args(&["mccsjs", "--supervise", "--id", "s1"])).is_none());
     }
 }

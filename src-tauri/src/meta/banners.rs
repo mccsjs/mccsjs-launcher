@@ -76,7 +76,7 @@ pub async fn import(files: &FileManager, db: &Db, source: &str) -> Result<Banner
 
     let kind = kind_for(&extension).ok_or_else(|| {
         Error::other(format!(
-            "Basalt cannot use .{extension} as a banner. Try png, jpg, webp, gif, mp4 or webm."
+            "mccsjs cannot use .{extension} as a banner. Try png, jpg, webp, gif, mp4 or webm."
         ))
     })?;
 

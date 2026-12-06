@@ -20,9 +20,9 @@ const MAX_RETRY_AFTER: Duration = Duration::from_secs(5 * 60);
 const MAX_BUFFERED_BODY: usize = 16 * 1024 * 1024;
 
 pub const USER_AGENT: &str = concat!(
-    "MegalithOfficial/basalt-launcher/",
+    "mccsjs/mccsjs-Launcher/",
     env!("CARGO_PKG_VERSION"),
-    " (github.com/MegalithOfficial/basalt-launcher)"
+    " (github.com/mccsjs/mccsjs-Launcher)"
 );
 
 pub struct NetworkManager {

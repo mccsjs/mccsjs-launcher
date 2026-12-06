@@ -145,7 +145,7 @@ export function AccountsView() {
       <ConfirmDialog
         open={!!removing}
         title={removing ? `Sign out ${removing.name}?` : ""}
-        description="账户将从 Basalt 移除。Mojang 侧不受影响，你可随时重新登录。"
+        description="账户将从 mccsjs 移除。Mojang 侧不受影响，你可随时重新登录。"
         confirmLabel="退出登录"
         onConfirm={async () => {
           if (removing) await removeAccount(removing.id);

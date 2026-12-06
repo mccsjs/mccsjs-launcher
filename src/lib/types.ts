@@ -21,7 +21,6 @@ export interface LauncherSettings {
   request_timeout_secs: number;
   max_retries: number;
   allow_insecure_tls: boolean;
-  onboarded: boolean;
   accent_mode: AccentMode;
   accent_color: string;
   ok_color: string;

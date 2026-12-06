@@ -202,8 +202,8 @@ export function ServersView() {
         title={`Remove ${removing?.name ?? "this server"}?`}
         description={
           removing?.managed
-            ? "Basalt 将删除此服务器文件夹，包括其中的世界。此操作无法撤销。"
-            : "Basalt 将移除此服务器记录。文件夹及其中的所有内容会保留在原处。"
+            ? "mccsjs 将删除此服务器文件夹，包括其中的世界。此操作无法撤销。"
+            : "mccsjs 将移除此服务器记录。文件夹及其中的所有内容会保留在原处。"
         }
         confirmLabel="移除"
         requireText={removing?.managed ? removing.name : undefined}

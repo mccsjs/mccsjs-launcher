@@ -503,7 +503,7 @@ export function StoragePanel() {
         <>
           <Group
             title="缓存"
-            description="Basalt 会在需要时重新下载或重建这些文件。"
+            description="mccsjs 会在需要时重新下载或重建这些文件。"
             entries={caches}
             chosen={chosen}
             onToggle={toggle}
@@ -558,7 +558,7 @@ export function StoragePanel() {
       {report.unresolved && (
         <div className="mt-4 flex gap-2.5 rounded-xl border border-border-soft bg-surface-2/50 px-3.5 py-3 text-[11px] text-content-muted">
           <Info className="mt-0.5 size-4 shrink-0 text-content-faint" />
-          <span>Basalt is not offering to remove unused game files. {report.unresolved}</span>
+          <span>mccsjs is not offering to remove unused game files. {report.unresolved}</span>
         </div>
       )}
 
@@ -582,7 +582,7 @@ export function StoragePanel() {
       <ConfirmDialog
         open={confirming}
         title={`Free ${formatBytes(selectedBytes)}?`}
-        description="以下文件将从磁盘移除。Basalt 会在需要时重新下载。"
+        description="以下文件将从磁盘移除。mccsjs 会在需要时重新下载。"
         confirmLabel="可用空间"
         confirmIcon={<Trash2 className="size-3.5" />}
         onConfirm={() => void reclaim()}

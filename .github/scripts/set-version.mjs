@@ -42,9 +42,9 @@ manifest = manifest.slice(0, packageStart) + nextPackageSection + manifest.slice
 writeFileSync(manifestPath, manifest);
 
 let lock = readFileSync(lockPath, "utf8");
-const lockEntry = /(\[\[package\]\]\r?\nname = "basalt-launcher"\r?\nversion = ")[^"]+(")/;
+const lockEntry = /(\[\[package\]\]\r?\nname = "mccsjs-Launcher"\r?\nversion = ")[^"]+(")/;
 if (!lockEntry.test(lock)) {
-  throw new Error("Cargo.lock has no basalt-launcher package entry");
+  throw new Error("Cargo.lock has no mccsjs-Launcher package entry");
 }
 lock = lock.replace(lockEntry, `$1${next}$2`);
 writeFileSync(lockPath, lock);

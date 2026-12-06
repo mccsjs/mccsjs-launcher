@@ -2,9 +2,9 @@
 
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
-    if let Some(supervision) = basalt_launcher_lib::supervisor_args(&arguments) {
-        basalt_launcher_lib::supervise(supervision)
+    if let Some(supervision) = mccsjs_launcher_lib::supervisor_args(&arguments) {
+        mccsjs_launcher_lib::supervise(supervision)
     }
 
-    basalt_launcher_lib::run()
+    mccsjs_launcher_lib::run()
 }

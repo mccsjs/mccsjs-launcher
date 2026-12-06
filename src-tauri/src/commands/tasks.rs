@@ -30,7 +30,7 @@ fn sweep_partials(files: &crate::files::FileManager, dir: &std::path::Path) -> u
             if path
                 .file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with(".basalt-import-"))
+                .is_some_and(|name| name.starts_with(".mccsjs-import-"))
             {
                 if files.remove_managed_dir_all_if_exists(&path).is_ok() {
                     removed += 1;

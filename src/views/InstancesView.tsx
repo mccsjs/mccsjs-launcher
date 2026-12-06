@@ -504,7 +504,7 @@ export function InstancesView() {
 
   const dropOnGroup = async (event: React.DragEvent, groupId: string | null) => {
     event.preventDefault();
-    const instanceId = event.dataTransfer.getData("application/x-basalt-instance");
+    const instanceId = event.dataTransfer.getData("application/x-mccsjs-instance");
     const instance = instances.find((item) => item.id === instanceId);
     if (instance && (placements.get(instance.id)?.group_id ?? null) !== groupId) {
       await move(instance, groupId);
@@ -817,7 +817,7 @@ export function InstancesView() {
                       draggable
                       onDragStart={(event) => {
                         event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("application/x-basalt-instance", it.id);
+                        event.dataTransfer.setData("application/x-mccsjs-instance", it.id);
                         setDragging(it.id);
                       }}
                       onDragEnd={() => {
@@ -879,7 +879,7 @@ export function InstancesView() {
                       draggable
                       onDragStart={(event) => {
                         event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("application/x-basalt-instance", it.id);
+                        event.dataTransfer.setData("application/x-mccsjs-instance", it.id);
                         setDragging(it.id);
                       }}
                       onDragEnd={() => {

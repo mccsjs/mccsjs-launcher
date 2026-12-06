@@ -521,7 +521,7 @@ fn import_directory(
 ) -> Result<()> {
     let source_files = directory_files(files, source)?;
     task.set_total(source_files.len() as u64, candidate.summary.total_bytes);
-    let staging = saves.join(format!(".basalt-import-{}", uuid::Uuid::new_v4()));
+    let staging = saves.join(format!(".mccsjs-import-{}", uuid::Uuid::new_v4()));
     files.ensure_dir(&staging)?;
     let result = (|| {
         let token = task.token();
@@ -610,7 +610,7 @@ fn import_archive(
     let mut completed = 0;
     let mut copied = 0;
     for candidate in selected {
-        let staging = saves.join(format!(".basalt-import-{}", uuid::Uuid::new_v4()));
+        let staging = saves.join(format!(".mccsjs-import-{}", uuid::Uuid::new_v4()));
         files.ensure_dir(&staging)?;
         let result = (|| {
             for entry in scan.entries.iter().filter(|entry| {
@@ -717,7 +717,7 @@ mod tests {
 
     fn files() -> FileManager {
         let root =
-            std::env::temp_dir().join(format!("basalt-world-import-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("mccsjs-world-import-{}", uuid::Uuid::new_v4()));
         FileManager::new(Paths::plain(root)).unwrap()
     }
 
@@ -748,7 +748,7 @@ mod tests {
     fn archive_inspection_detects_multiple_world_roots() {
         let files = files();
         let archive_path =
-            std::env::temp_dir().join(format!("basalt-worlds-{}.zip", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("mccsjs-worlds-{}.zip", uuid::Uuid::new_v4()));
         let archive_file = std::fs::File::create(&archive_path).unwrap();
         let mut archive = zip::ZipWriter::new(archive_file);
         for name in ["One", "Two"] {

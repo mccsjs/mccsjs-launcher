@@ -159,7 +159,7 @@ pub fn reset_launcher(app: AppHandle, state: State<AppState>, deep: bool) -> Res
         .values()
         .any(|handle| handle.status.lock().unwrap().state == "running");
     if running {
-        return Err(Error::other("Close the game before resetting Basalt."));
+        return Err(Error::other("Close the game before resetting mccsjs."));
     }
 
     let paths = state.files.paths().clone();
@@ -168,9 +168,9 @@ pub fn reset_launcher(app: AppHandle, state: State<AppState>, deep: bool) -> Res
         paths.root.join("media"),
         paths.skins(),
         paths.logs(),
-        paths.root.join("basalt.db"),
-        paths.root.join("basalt.db-wal"),
-        paths.root.join("basalt.db-shm"),
+        paths.root.join("mccsjs.db"),
+        paths.root.join("mccsjs.db-wal"),
+        paths.root.join("mccsjs.db-shm"),
     ];
     if deep {
         removed.extend([

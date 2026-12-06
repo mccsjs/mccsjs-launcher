@@ -336,7 +336,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
                       </button>
                       <button
                         onClick={() => openFile(shot.path)}
-                        title="在 Basalt 外部打开"
+                        title="在 mccsjs 外部打开"
                         className="grid size-6 place-items-center rounded-md border border-border bg-void/80 text-content-muted transition-colors hover:text-content"
                       >
                         <ExternalLink className="size-3.5" />

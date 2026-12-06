@@ -474,16 +474,16 @@ export function ServerSettingsPanel({ server, live }: { server: Server; live: bo
                 />
                 <span className="text-[12px] text-content-muted">
                   {server.skip_launch_script
-                    ? "引导完成，Basalt 运行自己的命令"
+                    ? "引导完成，mccsjs 运行自己的命令"
                     : canRunWithoutScript
-                      ? "On, Basalt runs this instead of its own command"
+                      ? "On, mccsjs runs this instead of its own command"
                       : "在脚本安装加载器前必需"}
                 </span>
               </Row>
               <p className="mt-2 max-w-2xl text-[11px] leading-relaxed text-content-faint">
-                Basalt uses this script only while the downloaded pack still needs to install its
+                mccsjs uses this script only while the downloaded pack still needs to install its
                 loader. It ignores installer Java processes and switches future launches to
-                Basalt's own Java command only after it finds complete launch files. Packs whose
+                mccsjs's own Java command only after it finds complete launch files. Packs whose
                 script cannot be understood safely stay script-managed.
               </p>
             </div>

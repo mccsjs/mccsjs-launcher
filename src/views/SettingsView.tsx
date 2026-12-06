@@ -14,7 +14,6 @@ import {
   Radio,
   RotateCcw,
   ScrollText,
-  Sparkles,
   Tag,
   Trash2,
   TriangleAlert,
@@ -67,7 +66,7 @@ const ACCENT_MODES: Array<{ id: AccentMode; label: string; hint: string }> = [
     hint: "取自你所选中实例的主色调",
   },
   { id: "custom", label: "Custom", hint: "统一使用你选择的颜色" },
-  { id: "default", label: "Basalt 橙色", hint: "Basalt 自带颜色" },
+  { id: "default", label: "mccsjs 橙色", hint: "mccsjs 自带颜色" },
 ];
 
 function ColorField({
@@ -401,7 +400,7 @@ export function SettingsView() {
               />
               <div className="min-w-0">
                 <h2 className="font-display text-3xl font-semibold tracking-tight text-content">
-                  Basalt
+                  mccsjs
                 </h2>
                 <p className="mt-1 text-sm text-content-muted">
                   A fast, native Minecraft launcher.
@@ -465,18 +464,6 @@ export function SettingsView() {
                 导入
               </button>
             </Row>
-            {appInfo?.build_channel === "dev" && (
-              <Row
-                label="重新运行设置"
-                hint="从一开始就引导完成首次启动步骤"
-                stacked
-              >
-                <button onClick={() => set({ onboarded: false })} className={actionCls}>
-                  <Sparkles className="size-3.5" />
-                  开始设置
-                </button>
-              </Row>
-            )}
           </Section>
           </div>
           </div>
@@ -492,7 +479,7 @@ export function SettingsView() {
           <div className="min-w-[24rem] flex-1">
           <Section
             title="Java"
-            description="Basalt 会按版本自动匹配运行时。在此固定一个可全局覆盖。"
+            description="mccsjs 会按版本自动匹配运行时。在此固定一个可全局覆盖。"
           >
             <Row
               label="运行时"
@@ -528,7 +515,7 @@ export function SettingsView() {
             )}
             <Row
               label="托管运行时"
-              hint="将 Eclipse Temurin 下载到 Basalt，不改动系统 Java"
+              hint="将 Eclipse Temurin 下载到 mccsjs，不改动系统 Java"
               stacked
             >
               <div className="w-full space-y-3">
@@ -653,8 +640,8 @@ export function SettingsView() {
               title="生成的命令"
               description={
                 preview?.pinned
-                  ? "Basalt 将使用的内容。上方固定的运行时会原样使用。"
-                  : "Basalt 将使用的内容。自动检测时按版本选择运行时。"
+                  ? "mccsjs 将使用的内容。上方固定的运行时会原样使用。"
+                  : "mccsjs 将使用的内容。自动检测时按版本选择运行时。"
               }
             >
               <div className="overflow-x-auto p-4">
@@ -669,7 +656,7 @@ export function SettingsView() {
                       </span>
                     ))}
                     <span className="block whitespace-pre-wrap py-1 pl-4 text-content-faint/70">
-                      类路径、原生库路径和主类由 Basalt 在此添加
+                      类路径、原生库路径和主类由 mccsjs 在此添加
                     </span>
                     {preview.game.map((arg, i) => (
                       <span key={`game-${i}`} className="block whitespace-pre pl-4 text-content">
@@ -784,7 +771,7 @@ export function SettingsView() {
           </Section>
           <Section
             title="启动前后"
-            description="Commands Basalt runs for you. Placeholders like {{instance_name}} and {{game_dir}} work here."
+            description="Commands mccsjs runs for you. Placeholders like {{instance_name}} and {{game_dir}} work here."
           >
             <Row
               label="包装命令"
@@ -953,7 +940,7 @@ export function SettingsView() {
           </Section>
 
           <Section title="关闭中" description="运行中的服务器如何处理。">
-            <Row label="Basalt 关闭时" stacked>
+            <Row label="mccsjs 关闭时" stacked>
               <div className="w-full">
                 <Select
                   value={SHUTDOWN_LABELS[draft.server_shutdown]}
@@ -987,7 +974,7 @@ export function SettingsView() {
             {draft.server_shutdown === "leave" && (
               <Row
                 label="保持运行"
-                hint="Basalt 会在下次启动时重新连接，但在此之前控制台无法接受命令，需从 Basalt 重启服务器"
+                hint="mccsjs 会在下次启动时重新连接，但在此之前控制台无法接受命令，需从 mccsjs 重启服务器"
                 stacked
               />
             )}
@@ -1030,7 +1017,7 @@ export function SettingsView() {
           <div className="gap-6 [column-fill:balance] lg:columns-2">
           <Section
             title="代理"
-            description="代理 Basalt 发出的所有请求。游戏本身不受影响。"
+            description="代理 mccsjs 发出的所有请求。游戏本身不受影响。"
           >
             <Row label="模式" hint="系统跟随环境变量">
               <div className="w-44">
@@ -1149,7 +1136,7 @@ export function SettingsView() {
 
           <Section
             title="请求"
-            description="Basalt 对缓慢或不稳定的服务器的容忍度。"
+            description="mccsjs 对缓慢或不稳定的服务器的容忍度。"
           >
             <Row label="超时" hint="单个请求的最长耗时">
               <input
@@ -1210,7 +1197,7 @@ export function SettingsView() {
           </Section>
           <Section
             title="强调色"
-            description="Basalt 用于按钮、高亮和进度的颜色。"
+            description="mccsjs 用于按钮、高亮和进度的颜色。"
           >
             {ACCENT_MODES.map((mode) => (
               <Row key={mode.id} label={mode.label} hint={mode.hint}>
@@ -1267,7 +1254,7 @@ export function SettingsView() {
 
           <Section
             title="状态颜色"
-            description="Basalt 用于表示成功、需要注意或失败的颜色。"
+            description="mccsjs 用于表示成功、需要注意或失败的颜色。"
           >
             <ColorField
               label="成功"
@@ -1292,7 +1279,7 @@ export function SettingsView() {
             />
           </Section>
 
-          <Section title="行为" description="Basalt 在使用过程中的行为。">
+          <Section title="行为" description="mccsjs 在使用过程中的行为。">
             <Row
               label="搜索时推荐内容"
               hint="当实例搜索未找到已安装内容时，在 Modrinth 和 CurseForge 中查找匹配项"
@@ -1315,7 +1302,7 @@ export function SettingsView() {
             </Row>
             <Row
               label="游戏运行时最小化"
-              hint="启动时隐藏 Basalt，最后一个实例关闭后恢复显示"
+              hint="启动时隐藏 mccsjs，最后一个实例关闭后恢复显示"
             >
               <Toggle
                 label="游戏运行时最小化"
@@ -1331,7 +1318,7 @@ export function SettingsView() {
           <div>
           <Section
             title="下载"
-            description="Basalt 安装时的下载强度。"
+            description="mccsjs 安装时的下载强度。"
           >
             <Row label="并发下载数" hint="安装时并行下载的文件数">
               <input
@@ -1352,7 +1339,7 @@ export function SettingsView() {
               label="截图级别"
               hint={
                 logConfig?.env_override
-                  ? `overridden by BASALT_LOG=${logConfig.env_override}`
+                  ? `overridden by MCL_LOG=${logConfig.env_override}`
                   : "写入日志文件的详细程度"
               }
             >
@@ -1407,7 +1394,7 @@ export function SettingsView() {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-content-faint transition-colors hover:bg-danger/10 hover:text-danger"
               >
                 <TriangleAlert className="size-3.5" />
-                重置 Basalt
+                重置 mccsjs
               </button>
             </div>
           </div>
@@ -1417,8 +1404,8 @@ export function SettingsView() {
 
       <ConfirmDialog
         open={resetting}
-        title="重置 Basalt？"
-        description="所有实例及其世界、模组和配置都会清除，账户、皮肤和设置也会一并删除。Basalt 将重启并进入初次设置。"
+        title="重置 mccsjs？"
+        description="所有实例及其世界、模组和配置都会清除，账户、皮肤和设置也会一并删除。mccsjs 将重启并进入初次设置。"
         confirmLabel="重置并重启"
         requireText="reset"
         onConfirm={async () => {

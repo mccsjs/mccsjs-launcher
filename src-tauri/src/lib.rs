@@ -79,7 +79,7 @@ pub fn run() {
                     .join("\n");
                 tauri_plugin_dialog::DialogExt::dialog(app.handle())
                     .message(format!(
-                        "Basalt keeps some data on another drive and cannot reach it right now.\n\n{listed}\n\nMount the drive and start Basalt again, or edit {} to point these folders somewhere else.",
+                        "mccsjs keeps some data on another drive and cannot reach it right now.\n\n{listed}\n\nMount the drive and start mccsjs again, or edit {} to point these folders somewhere else.",
                         paths.root.join(paths::OVERRIDES_FILE).display()
                     ))
                     .title("A data folder is missing")
@@ -99,7 +99,7 @@ pub fn run() {
                 version = env!("CARGO_PKG_VERSION"),
                 data_dir = %paths.root.display(),
                 log_file = %logging::log_file(&files).display(),
-                "basalt starting"
+                "mccsjs starting"
             );
             app.manage(log_state);
 
@@ -134,27 +134,6 @@ pub fn run() {
             }
             if let Err(e) = modpack::recover_interrupted_upgrades(&state) {
                 tracing::warn!(error = %e, "could not recover interrupted modpack upgrades");
-            }
-            match state.db.load_settings() {
-                Ok(mut settings) if !settings.onboarded => {
-                    let has_history = state
-                        .db
-                        .list_instances(&state.files)
-                        .map(|list| !list.is_empty())
-                        .unwrap_or(false)
-                        || state
-                            .db
-                            .list_account_views()
-                            .map(|accounts| !accounts.is_empty())
-                            .unwrap_or(false);
-                    if has_history {
-                        settings.onboarded = true;
-                        if let Err(e) = state.db.save_settings(&settings) {
-                            tracing::warn!(error = %e, "could not mark setup as done");
-                        }
-                    }
-                }
-                _ => {}
             }
             match meta::banners::adopt_legacy_banners(&state.files, &state.db) {
                 Ok(count) if count > 0 => {

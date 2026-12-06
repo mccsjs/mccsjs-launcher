@@ -24,7 +24,7 @@ fn version() -> &'static str {
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "basalt-launcher",
+    name = "mccsjs-Launcher",
     version = version(),
     about = "A polished Minecraft launcher that puts form and function on equal footing."
 )]
@@ -86,7 +86,7 @@ pub fn start_launch(app: AppHandle, selector: String, origin: Origin) {
     tauri::async_runtime::spawn(async move {
         let Some(state) = app.try_state::<AppState>() else {
             let waiting =
-                Error::other("Basalt is still starting. Try launching the instance again.");
+                Error::other("mccsjs is still starting. Try launching the instance again.");
             show_error(&app, waiting, origin);
             return;
         };
@@ -143,7 +143,7 @@ pub fn launch_command(state: &AppState, instance_id: &str) -> Result<String> {
 fn program_path() -> String {
     std::env::current_exe()
         .map(|path| path.display().to_string())
-        .unwrap_or_else(|_| "basalt-launcher".to_string())
+        .unwrap_or_else(|_| "mccsjs-Launcher".to_string())
 }
 
 fn shell_quoted(path: &str) -> String {
@@ -212,7 +212,7 @@ fn warn_about(ignored: &[String]) {
     let listed = ignored.join(" ");
     tracing::warn!(ignored = %listed, "ignoring unrecognised command line arguments");
     eprintln!("Ignoring unrecognised arguments: {listed}");
-    eprintln!("Run with --help to see what Basalt accepts.");
+    eprintln!("Run with --help to see what mccsjs accepts.");
 }
 
 fn from_clap_error(error: clap::Error, origin: Origin) -> Result<Request> {
@@ -407,49 +407,49 @@ mod tests {
     #[test]
     fn parses_short_long_and_equals_launch_flags() {
         assert_eq!(
-            selector(["basalt", "-l", "Vanilla"]).unwrap(),
+            selector(["mccsjs", "-l", "Vanilla"]).unwrap(),
             Some("Vanilla".to_string())
         );
         assert_eq!(
-            selector(["basalt", "--launch", "4f9c2a81"]).unwrap(),
+            selector(["mccsjs", "--launch", "4f9c2a81"]).unwrap(),
             Some("4f9c2a81".to_string())
         );
         assert_eq!(
-            selector(["basalt", "--launch=Vanilla"]).unwrap(),
+            selector(["mccsjs", "--launch=Vanilla"]).unwrap(),
             Some("Vanilla".to_string())
         );
     }
 
     #[test]
     fn rejects_missing_and_repeated_selectors() {
-        assert!(selector(["basalt", "-l"]).is_err());
-        assert!(selector(["basalt", "-l", "one", "--launch=two"]).is_err());
-        assert!(selector(["basalt", "-l", "   "]).is_err());
+        assert!(selector(["mccsjs", "-l"]).is_err());
+        assert!(selector(["mccsjs", "-l", "one", "--launch=two"]).is_err());
+        assert!(selector(["mccsjs", "-l", "   "]).is_err());
     }
 
     #[test]
     fn listing_wins_over_launching() {
         assert!(matches!(
-            parse(["basalt", "-L"], Origin::Activation),
+            parse(["mccsjs", "-L"], Origin::Activation),
             Ok(Request::List)
         ));
         assert!(matches!(
-            parse(["basalt", "--list"], Origin::Activation),
+            parse(["mccsjs", "--list"], Origin::Activation),
             Ok(Request::List)
         ));
         assert!(matches!(
-            parse(["basalt", "--list", "-l", "Vanilla"], Origin::Activation),
+            parse(["mccsjs", "--list", "-l", "Vanilla"], Origin::Activation),
             Ok(Request::List)
         ));
     }
 
     #[test]
     fn arguments_the_desktop_adds_are_ignored() {
-        assert_eq!(selector(["basalt"]).unwrap(), None);
-        assert_eq!(selector(["basalt", "--gtk-module=x"]).unwrap(), None);
-        assert_eq!(selector(["basalt", "-psn_0_1234"]).unwrap(), None);
+        assert_eq!(selector(["mccsjs"]).unwrap(), None);
+        assert_eq!(selector(["mccsjs", "--gtk-module=x"]).unwrap(), None);
+        assert_eq!(selector(["mccsjs", "-psn_0_1234"]).unwrap(), None);
         assert_eq!(
-            selector(["basalt", "--gtk-module=x", "-l", "Vanilla"]).unwrap(),
+            selector(["mccsjs", "--gtk-module=x", "-l", "Vanilla"]).unwrap(),
             Some("Vanilla".to_string())
         );
     }

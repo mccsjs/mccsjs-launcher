@@ -1,21 +1,40 @@
+fn read_env_file(key: &str) -> Option<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.env");
+    println!("cargo:rerun-if-changed={}", path.display());
+    let content = std::fs::read_to_string(path).ok()?;
+    content.lines().find_map(|line| {
+        let line = line.trim();
+        let (name, value) = line.split_once('=')?;
+        if name.trim() != key {
+            return None;
+        }
+        let value = value.trim().trim_matches('"').trim_matches('\'');
+        (!value.is_empty()).then(|| value.to_string())
+    })
+}
+
 fn main() {
-    println!("cargo:rerun-if-env-changed=BASALT_BUILD_CHANNEL");
-    println!("cargo:rerun-if-env-changed=BASALT_DEV_BUILD");
-    println!("cargo:rerun-if-env-changed=BASALT_CURSEFORGE_API_KEY");
+    println!("cargo:rerun-if-env-changed=MCL_BUILD_CHANNEL");
+    println!("cargo:rerun-if-env-changed=MCL_DEV_BUILD");
+    println!("cargo:rerun-if-env-changed=MCL_CURSEFORGE_API_KEY");
     println!("cargo:rerun-if-env-changed=GITHUB_RUN_NUMBER");
     println!("cargo:rerun-if-env-changed=GITHUB_RUN_ATTEMPT");
-    let channel = std::env::var("BASALT_BUILD_CHANNEL").unwrap_or_else(|_| "dev".to_string());
+    let channel = std::env::var("MCL_BUILD_CHANNEL").unwrap_or_else(|_| "dev".to_string());
     match channel.as_str() {
-        "dev" | "release" => println!("cargo:rustc-env=BASALT_BUILD_CHANNEL={channel}"),
-        _ => panic!("BASALT_BUILD_CHANNEL must be dev or release"),
+        "dev" | "release" => println!("cargo:rustc-env=MCL_BUILD_CHANNEL={channel}"),
+        _ => panic!("MCL_BUILD_CHANNEL must be dev or release"),
     }
-    let dev_build = std::env::var("BASALT_DEV_BUILD").unwrap_or_else(|_| {
+    let dev_build = std::env::var("MCL_DEV_BUILD").unwrap_or_else(|_| {
         let run = std::env::var("GITHUB_RUN_NUMBER").unwrap_or_else(|_| "0".to_string());
         let attempt = std::env::var("GITHUB_RUN_ATTEMPT").unwrap_or_else(|_| "0".to_string());
         format!("{run}.{attempt}")
     });
-    println!("cargo:rustc-env=BASALT_DEV_BUILD={dev_build}");
-    let curseforge_api_key = std::env::var("BASALT_CURSEFORGE_API_KEY").unwrap_or_default();
-    println!("cargo:rustc-env=BASALT_CURSEFORGE_API_KEY={curseforge_api_key}");
+    println!("cargo:rustc-env=MCL_DEV_BUILD={dev_build}");
+    let curseforge_api_key = std::env::var("MCL_CURSEFORGE_API_KEY")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .or_else(|| read_env_file("MCL_CURSEFORGE_API_KEY"))
+        .unwrap_or_default();
+    println!("cargo:rustc-env=MCL_CURSEFORGE_API_KEY={curseforge_api_key}");
     tauri_build::build()
 }

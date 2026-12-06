@@ -24,7 +24,7 @@ use super::{
 };
 
 const PACK_STATE_SCHEMA: u32 = 1;
-const PACK_STATE_PATH: &str = ".basalt/pack-state.json";
+const PACK_STATE_PATH: &str = ".mccsjs/pack-state.json";
 
 #[derive(Debug, Serialize, Deserialize)]
 struct UpgradeJournal {
@@ -279,7 +279,7 @@ pub async fn adopt_pack_state(
         PreparePackOutcome::Ready(prepared) => prepared,
         PreparePackOutcome::NeedsDownloads(_) => {
             return Err(Error::other(
-                "This pack version needs files that CurseForge will not hand over automatically, so Basalt cannot read its baseline.",
+                "This pack version needs files that CurseForge will not hand over automatically, so mccsjs cannot read its baseline.",
             ))
         }
     };
@@ -981,7 +981,7 @@ mod tests {
     #[test]
     fn interrupted_activation_restores_the_original_folder_and_metadata() {
         let root =
-            std::env::temp_dir().join(format!("basalt-pack-upgrade-test-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("mccsjs-pack-upgrade-test-{}", uuid::Uuid::new_v4()));
         let paths = Paths::plain(root.clone());
         let files = FileManager::new(paths.clone()).unwrap();
         files.ensure_base_dirs().unwrap();

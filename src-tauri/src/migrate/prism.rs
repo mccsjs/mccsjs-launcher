@@ -682,7 +682,7 @@ type = 'REQUIRED'
     fn instance_folder_follows_the_launcher_config() {
         use crate::paths::Paths;
 
-        let base = std::env::temp_dir().join(format!("basalt-prism-{}", uuid::Uuid::new_v4()));
+        let base = std::env::temp_dir().join(format!("mccsjs-prism-{}", uuid::Uuid::new_v4()));
         let root = base.join("PrismLauncher");
         let moved = base.join("games").join("prism-instances");
         std::fs::create_dir_all(&root).unwrap();

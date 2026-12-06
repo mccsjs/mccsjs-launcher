@@ -439,7 +439,7 @@ mod tests {
     use super::*;
 
     fn paths() -> Paths {
-        Paths::plain(std::env::temp_dir().join("basalt-servers-db"))
+        Paths::plain(std::env::temp_dir().join("mccsjs-servers-db"))
     }
 
     fn server(id: &str, managed: bool, dir: &str) -> Server {
@@ -466,7 +466,7 @@ mod tests {
             last_started_at: None,
             uptime_secs: 0,
             port: Some(25565),
-            motd: Some("A Basalt server".into()),
+            motd: Some("A mccsjs server".into()),
             max_players: Some(20),
             notes: None,
             launch_script: None,

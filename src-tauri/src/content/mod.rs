@@ -180,7 +180,7 @@ mod tests {
 
     #[test]
     fn list_hides_incomplete_downloads() {
-        let root = std::env::temp_dir().join(format!("basalt-content-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-content-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
         let mods = files.paths().instance_dir("test").join("mods");

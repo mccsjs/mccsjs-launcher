@@ -1,6 +1,6 @@
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
-const RUN_MARKER_PREFIX: &str = "-Dbasalt.running_id=";
+const RUN_MARKER_PREFIX: &str = "-Dmccsjs.running_id=";
 
 pub fn run_marker(running_id: &str) -> String {
     format!("{RUN_MARKER_PREFIX}{running_id}")

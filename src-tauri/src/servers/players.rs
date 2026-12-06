@@ -149,7 +149,7 @@ pub fn entry_for(
                 .format("%Y-%m-%d %H:%M:%S %z")
                 .to_string()
         }),
-        source: matches!(list, PlayerList::Banned).then(|| "Basalt".to_string()),
+        source: matches!(list, PlayerList::Banned).then(|| "mccsjs".to_string()),
         expires: matches!(list, PlayerList::Banned).then(|| "forever".to_string()),
         reason: match list {
             PlayerList::Banned => Some(
@@ -212,7 +212,7 @@ mod tests {
 
     #[test]
     fn an_operator_is_written_the_way_the_server_writes_it() {
-        let root = std::env::temp_dir().join(format!("basalt-players-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-players-{}", uuid::Uuid::new_v4()));
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
         let dir = root.join("servers").join("s1");
         files.ensure_dir(&dir).unwrap();
@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn a_missing_or_broken_file_reads_as_nobody() {
-        let root = std::env::temp_dir().join(format!("basalt-players-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-players-{}", uuid::Uuid::new_v4()));
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
         let dir = root.join("servers").join("s1");
         files.ensure_dir(&dir).unwrap();

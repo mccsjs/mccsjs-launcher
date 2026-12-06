@@ -1,5 +1,5 @@
 name: Feature request
-description: Propose an improvement that fits Basalt's direction
+description: Propose an improvement that fits mccsjs's direction
 title: "feat: "
 labels:
   - enhancement
@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Basalt aims to be visually considered without sacrificing functionality. Explain the user problem first so the proposed solution can be evaluated in that context.
+        mccsjs aims to be visually considered without sacrificing functionality. Explain the user problem first so the proposed solution can be evaluated in that context.
 
   - type: dropdown
     id: area
@@ -52,7 +52,7 @@ body:
       description: Walk through the main user interaction from start to finish.
       placeholder: |
         1. The user...
-        2. Basalt...
+        2. mccsjs...
         3. The user...
 
   - type: textarea

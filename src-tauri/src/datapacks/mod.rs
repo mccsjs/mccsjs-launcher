@@ -314,7 +314,7 @@ pub fn add(
         let metadata = files.external_symlink_metadata(&path)?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
             return Err(Error::other(format!(
-                "{name} is not a file Basalt can copy"
+                "{name} is not a file mccsjs can copy"
             )));
         }
         let mut reader = files.open_external(&path)?;
@@ -518,8 +518,8 @@ mod tests {
     #[test]
     #[ignore]
     fn report_on_the_real_data_directory() {
-        let root = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap())
-            .join("com.megalithofficial.basalt-launcher");
+        let root =
+            PathBuf::from(std::env::var("LOCALAPPDATA").unwrap()).join("com.mccsjs.launcher");
         let paths = Paths::plain(root);
         let files = FileManager::new(paths.clone()).unwrap();
         let db = Db::open(&files).unwrap();

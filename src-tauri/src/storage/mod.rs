@@ -27,7 +27,7 @@ impl Store {
     }
 }
 
-const PART_SUFFIXES: &[&str] = &[".basalt-part", ".part"];
+const PART_SUFFIXES: &[&str] = &[".mccsjs-part", ".part"];
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Entry {
@@ -441,7 +441,7 @@ pub fn reclaim(store: &Store, targets: &[String]) -> Result<ReclaimOutcome> {
         let instances = store.db.list_instances(files)?;
         if instances.is_empty() {
             return Err(crate::error::Error::other(
-                "Basalt will not call anything unused while there are no instances.",
+                "mccsjs will not call anything unused while there are no instances.",
             ));
         }
         match graph::resolve(files, paths, &instances)? {
@@ -669,7 +669,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
         reclaimable.push(Reclaimable {
             id: "api-cache".to_string(),
             label: "Stored search results".to_string(),
-            detail: "Replies from Modrinth and CurseForge. These are also what Basalt falls back on when it cannot reach either site.".to_string(),
+            detail: "Replies from Modrinth and CurseForge. These are also what mccsjs falls back on when it cannot reach either site.".to_string(),
             bytes: api_bytes,
             count: 0,
             tier: Tier::Cache,
@@ -720,7 +720,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
         Some(&paths.media()),
     ));
 
-    let database: u64 = ["basalt.db", "basalt.db-wal", "basalt.db-shm"]
+    let database: u64 = ["mccsjs.db", "mccsjs.db-wal", "mccsjs.db-shm"]
         .iter()
         .map(|name| file_size(files, &paths.root.join(name)))
         .sum();
@@ -802,7 +802,7 @@ mod tests {
 
     fn test_store() -> Store {
         let root =
-            std::env::temp_dir().join(format!("basalt-reclaim-test-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("mccsjs-reclaim-test-{}", uuid::Uuid::new_v4()));
         let paths = Paths::plain(root);
         let files = FileManager::new(paths.clone()).unwrap();
         files.ensure_base_dirs().unwrap();
@@ -911,6 +911,6 @@ mod tests {
 
     fn dirs_root() -> PathBuf {
         PathBuf::from(std::env::var("USERPROFILE").unwrap())
-            .join(".local/share/com.megalithofficial.basalt-launcher")
+            .join(".local/share/com.mccsjs.launcher")
     }
 }

@@ -300,7 +300,7 @@ export function ServerView() {
 
       {!server.available && (
         <div className="mx-8 mt-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-sm text-danger">
-          Basalt cannot reach {server.dir} right now. Plug the drive back in, then reopen Basalt.
+          mccsjs cannot reach {server.dir} right now. Plug the drive back in, then reopen mccsjs.
         </div>
       )}
 

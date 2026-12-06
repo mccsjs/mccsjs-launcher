@@ -367,7 +367,7 @@ export function StatsView() {
           title={stats.lifetime_secs > 0 ? "暂无游玩记录" : "暂无游玩时长"}
           description={
             stats.lifetime_secs > 0
-              ? `Basalt has ${formatDuration(stats.lifetime_secs)} of playtime on record from before it tracked individual sessions. The breakdowns start filling in with your next launch.`
+              ? `mccsjs has ${formatDuration(stats.lifetime_secs)} of playtime on record from before it tracked individual sessions. The breakdowns start filling in with your next launch.`
               : "启动实例后，游玩记录将显示在此处。"
           }
         />

@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     fn the_eula_is_only_accepted_once_the_file_says_so() {
-        let root = std::env::temp_dir().join(format!("basalt-eula-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-eula-{}", uuid::Uuid::new_v4()));
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
         let dir = root.join("servers").join("s1");
         files.ensure_dir(&dir).unwrap();

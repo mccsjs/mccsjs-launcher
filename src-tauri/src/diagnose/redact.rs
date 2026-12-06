@@ -221,12 +221,12 @@ mod tests {
     #[test]
     fn the_home_folder_keeps_its_shape_but_loses_the_name() {
         assert_eq!(
-            clean("Loading /home/megalith/.basalt/instances/pack/mods"),
-            "Loading /home/user/.basalt/instances/pack/mods"
+            clean("Loading /home/mccsjs/.mcl/instances/pack/mods"),
+            "Loading /home/user/.mcl/instances/pack/mods"
         );
         assert_eq!(
-            clean("at C:\\Users\\Ela\\AppData\\Roaming\\basalt"),
-            "at C:\\Users\\user\\AppData\\Roaming\\basalt"
+            clean("at C:\\Users\\Ela\\AppData\\Roaming\\mccsjs"),
+            "at C:\\Users\\user\\AppData\\Roaming\\mccsjs"
         );
     }
 

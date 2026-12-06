@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="public/logo.png" width="96" alt="Basalt 图标">
-  <h1>Basalt Launcher</h1>
+  <img src="public/logo.png" width="96" alt="mccsjs 图标">
+  <h1>mccsjs Launcher</h1>
   <p>一个界面精致、功能完整的 Minecraft 启动器。</p>
 
   [![状态](https://img.shields.io/badge/状态-Beta-orange)](#项目状态)
@@ -9,11 +9,11 @@
   [![许可](https://img.shields.io/badge/许可-GPL--3.0-blue)](#许可)
 </div>
 
-![Basalt 游戏页面](docs/hero.png)
+![mccsjs 游戏页面](docs/hero.png)
 
-Basalt 把视觉设计和实用功能放在同等重要的位置。它在保持界面统一、美观的同时，不牺牲对实例、加载器、内容、账户和启动参数的控制。
+mccsjs 把视觉设计和实用功能放在同等重要的位置。它在保持界面统一、美观的同时，不牺牲对实例、加载器、内容、账户和启动参数的控制。
 
-本项目是 Basalt Launcher 的中文分支，仅支持 Windows，界面已全量汉化，并移除了 Discord 相关集成。
+本项目是 mccsjs Launcher 的中文分支，仅支持 Windows，界面已全量汉化，并移除了 Discord 相关集成。
 
 ## 功能
 
@@ -58,8 +58,8 @@ bun run build
 使用 `-l` 或 `--launch` 可以跳过启动器窗口直接启动实例：
 
 ```bash
-basalt-launcher -l 4f9c2a81
-basalt-launcher --launch "我的实例"
+mccsjs-Launcher -l 4f9c2a81
+mccsjs-Launcher --launch "我的实例"
 ```
 
 名称唯一时可以直接用名称。ID 前缀至少 8 位且无歧义，也接受完整 ID。
@@ -67,7 +67,7 @@ basalt-launcher --launch "我的实例"
 `-L` 或 `--list` 会列出所有实例及对应的启动选择器，然后退出，不打开窗口：
 
 ```bash
-$ basalt-launcher --list
+$ mccsjs-Launcher --list
 d241539f	Fabulously Optimized 1.21.11
 36e80ff1	Just Create SMP
 ```
@@ -78,7 +78,7 @@ d241539f	Fabulously Optimized 1.21.11
 
 Modrinth 无需额外配置即可使用。发布版内置 CurseForge 密钥，因此 CurseForge 搜索和整合包安装开箱即用。
 
-从源码构建时需要自己的密钥：密钥在构建时由 `BASALT_CURSEFORGE_API_KEY` 环境变量编译进程序。也可以在**设置 → 集成**中填写密钥，该值优先于内置密钥。
+从源码构建时需要自己的密钥：密钥在构建时由 `MCL_CURSEFORGE_API_KEY` 环境变量编译进程序。也可以在**设置 → 集成**中填写密钥，该值优先于内置密钥。
 
 申请密钥需要人工审核，耗时可能比预期长。在 [console.curseforge.com](https://console.curseforge.com/) 登录后打开 **API KEYS** 页面，但那里显示的密钥在 CurseForge 批准申请前会返回 `403`。
 
@@ -93,10 +93,10 @@ Modrinth 无需额外配置即可使用。发布版内置 CurseForge 密钥，�
 
 ## 许可
 
-本项目基于 Basalt Launcher 修改，遵循 [GPL-3.0-only](LICENSE) 许可证。对外分发修改版时必须提供完整源码、保留版权声明并标注修改者。
+本项目基于 mccsjs Launcher 修改，遵循 [GPL-3.0-only](LICENSE) 许可证。对外分发修改版时必须提供完整源码、保留版权声明并标注修改者。
 
 ## 免责声明
 
 非 Minecraft 官方产品。未经 Mojang 或 Microsoft 认可，也不与其关联。
 
-Basalt 从 Mojang 官方服务器下载游戏文件，不重新分发这些文件。Minecraft 是 Mojang AB 的商标。
+mccsjs 从 Mojang 官方服务器下载游戏文件，不重新分发这些文件。Minecraft 是 Mojang AB 的商标。

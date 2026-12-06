@@ -397,7 +397,7 @@ mod tests {
     use crate::paths::{DataRoot, Paths};
 
     fn relocated(slots: &[DataRoot]) -> (PathBuf, Paths, FileManager) {
-        let base = std::env::temp_dir().join(format!("basalt-loaders-{}", uuid::Uuid::new_v4()));
+        let base = std::env::temp_dir().join(format!("mccsjs-loaders-{}", uuid::Uuid::new_v4()));
         let root = base.join("data");
         let overrides = slots
             .iter()
@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn installs_into_the_launcher_root_by_default() {
-        let root = std::env::temp_dir().join(format!("basalt-loaders-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-loaders-{}", uuid::Uuid::new_v4()));
         let paths = Paths::plain(root.clone());
         let files = FileManager::new(paths.clone()).unwrap();
         let id = "neoforge-26.2.0.59";

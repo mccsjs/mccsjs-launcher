@@ -931,7 +931,7 @@ mod tests {
 
     fn test_store() -> (SnapshotStore, PathBuf) {
         let root =
-            std::env::temp_dir().join(format!("basalt-snapshot-test-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("mccsjs-snapshot-test-{}", uuid::Uuid::new_v4()));
         let paths = Paths::plain(root.clone());
         let files = FileManager::new(paths.clone()).unwrap();
         files.ensure_base_dirs().unwrap();

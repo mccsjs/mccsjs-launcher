@@ -430,7 +430,7 @@ mod tests {
 
     #[test]
     fn a_corrupt_profile_row_is_reported() {
-        let root = std::env::temp_dir().join(format!("basalt-modrinth-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-modrinth-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
         let connection = Connection::open(root.join("app.db")).unwrap();
         connection
@@ -471,7 +471,7 @@ mod tests {
 
     #[test]
     fn profile_folder_follows_the_custom_directory() {
-        let root = std::env::temp_dir().join(format!("basalt-modrinth-{}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("mccsjs-modrinth-{}", uuid::Uuid::new_v4()));
         let moved = root.join("games").join("modrinth");
         std::fs::create_dir_all(&root).unwrap();
 
