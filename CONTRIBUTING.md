@@ -22,8 +22,7 @@ bun install
 bun run tauri dev
 ```
 
-Linux is the primary development platform. If a change is intended for Windows or
-macOS, say which platform you actually ran it on.
+Windows is the only supported platform.
 
 ## Rust owns application behavior
 
@@ -158,8 +157,8 @@ bun run check
 ```
 
 It builds the frontend, checks Rust formatting, runs the Rust suite, and runs Clippy
-for every target. CI runs it on Linux, Windows, and macOS. Run `bun run format` when
-you change Rust and inspect the diff afterward for unrelated formatting.
+for every target. CI runs it on Windows. Run `bun run format` when you change Rust and
+inspect the diff afterward for unrelated formatting.
 
 Rust tests live beside the implementation. Match the existing tests:
 
@@ -239,10 +238,10 @@ Include:
 Attach the relevant launcher log or game-output section when the problem involves a
 failed operation, crash, download, install, or launch. Do not attach an entire data
 directory or an unrelated full log. Logs are available from Basalt's Logs view. On
-Linux, the files are stored under:
+Windows, the files are stored under:
 
 ```text
-~/.local/share/com.megalithofficial.basalt-launcher/
+%APPDATA%\com.megalithofficial.basalt-launcher\
 ```
 
 When the normal log does not show enough, run a source build with additional detail:

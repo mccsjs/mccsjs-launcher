@@ -5,7 +5,7 @@ const [, , profile = "", platform = ""] = process.argv;
 if (!/^(debug|release)$/.test(profile)) {
   throw new Error(`Profile must be debug or release, received "${profile}"`);
 }
-if (!/^(linux|windows|darwin)-(x86_64|aarch64|i686|armv7)$/.test(platform)) {
+if (!/^windows-x86_64$/.test(platform)) {
   throw new Error(`Invalid updater platform "${platform}"`);
 }
 

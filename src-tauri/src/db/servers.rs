@@ -439,7 +439,7 @@ mod tests {
     use super::*;
 
     fn paths() -> Paths {
-        Paths::plain(PathBuf::from("/tmp/basalt-servers-db"))
+        Paths::plain(std::env::temp_dir().join("basalt-servers-db"))
     }
 
     fn server(id: &str, managed: bool, dir: &str) -> Server {
@@ -498,20 +498,20 @@ mod tests {
     fn an_imported_server_keeps_the_folder_it_came_from() {
         let db = Db::open_in_memory().unwrap();
         let paths = paths();
-        let mut imported = server("s2", false, "/mnt/disk/smp");
+        let mut imported = server("s2", false, r"C:\smp");
         imported.import_source = Some("folder".into());
-        imported.import_source_id = Some("/mnt/disk/smp".into());
+        imported.import_source_id = Some(r"C:\smp".into());
         db.insert_server(&imported).unwrap();
 
         let stored = db.server(&paths, "s2").unwrap().unwrap();
 
-        assert_eq!(stored.dir, "/mnt/disk/smp");
+        assert_eq!(stored.dir, r"C:\smp");
         assert!(!stored.managed);
         assert_eq!(stored.import_source.as_deref(), Some("folder"));
-        assert_eq!(stored.import_source_id.as_deref(), Some("/mnt/disk/smp"));
+        assert_eq!(stored.import_source_id.as_deref(), Some(r"C:\smp"));
         assert_eq!(
             db.imported_server_dirs().unwrap(),
-            vec![PathBuf::from("/mnt/disk/smp")]
+            vec![PathBuf::from(r"C:\smp")]
         );
     }
 

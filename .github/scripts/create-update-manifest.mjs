@@ -11,14 +11,6 @@ function walk(directory) {
 
 function updaterArtifacts(platform, files) {
   const signed = (file) => existsSync(`${file}.sig`);
-  if (platform.startsWith("linux-")) {
-    const artifact = files.find((file) => file.endsWith(".AppImage") && signed(file));
-    return artifact ? [[platform, artifact]] : [];
-  }
-  if (platform.startsWith("darwin-")) {
-    const artifact = files.find((file) => file.endsWith(".app.tar.gz") && signed(file));
-    return artifact ? [[platform, artifact]] : [];
-  }
   if (platform.startsWith("windows-")) {
     const nsis =
       files.find((file) => file.endsWith("-setup.exe") && signed(file)) ??

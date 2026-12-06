@@ -3,11 +3,7 @@ use std::path::{Path, PathBuf};
 pub const CANDIDATES: [&str; 5] = ["startserver", "LaunchServer", "start", "run", "ServerStart"];
 
 pub fn extensions() -> &'static [&'static str] {
-    if cfg!(windows) {
-        &["bat", "cmd", "ps1"]
-    } else {
-        &["sh", "command"]
-    }
+    &["bat", "cmd", "ps1"]
 }
 
 pub fn find(dir: &Path) -> Option<String> {
@@ -38,29 +34,25 @@ pub fn find(dir: &Path) -> Option<String> {
 
 pub fn command(dir: &Path, script: &str) -> (PathBuf, Vec<String>) {
     let path = dir.join(script);
-    if cfg!(windows) {
-        if path
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("ps1"))
-        {
-            return (
-                PathBuf::from("powershell.exe"),
-                vec![
-                    "-NoProfile".to_string(),
-                    "-ExecutionPolicy".to_string(),
-                    "Bypass".to_string(),
-                    "-File".to_string(),
-                    path.display().to_string(),
-                ],
-            );
-        }
-        (
-            PathBuf::from("cmd"),
-            vec!["/c".to_string(), path.display().to_string()],
-        )
-    } else {
-        (path, Vec::new())
+    if path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("ps1"))
+    {
+        return (
+            PathBuf::from("powershell.exe"),
+            vec![
+                "-NoProfile".to_string(),
+                "-ExecutionPolicy".to_string(),
+                "Bypass".to_string(),
+                "-File".to_string(),
+                path.display().to_string(),
+            ],
+        );
     }
+    (
+        PathBuf::from("cmd"),
+        vec!["/c".to_string(), path.display().to_string()],
+    )
 }
 
 #[cfg(test)]
@@ -71,48 +63,32 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("basalt-startup-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         for name in files {
-            std::fs::write(dir.join(name), b"#!/bin/sh\n").unwrap();
+            std::fs::write(dir.join(name), b"start").unwrap();
         }
         dir
     }
 
     #[test]
     fn the_first_name_the_list_knows_wins() {
-        let dir = sandbox(&["run.sh", "run.bat", "startserver.sh", "startserver.bat"]);
+        let dir = sandbox(&["run.bat", "startserver.bat"]);
         let found = find(&dir).unwrap();
-        if cfg!(windows) {
-            assert_eq!(found, "startserver.bat");
-        } else {
-            assert_eq!(found, "startserver.sh");
-        }
+        assert_eq!(found, "startserver.bat");
         std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
     fn the_other_spelling_windows_uses_counts_too() {
-        let dir = sandbox(&["startserver.cmd", "startserver.command"]);
+        let dir = sandbox(&["startserver.cmd"]);
         let found = find(&dir);
-        if cfg!(windows) {
-            assert_eq!(found.as_deref(), Some("startserver.cmd"));
-        } else {
-            assert_eq!(found.as_deref(), Some("startserver.command"));
-        }
+        assert_eq!(found.as_deref(), Some("startserver.cmd"));
         std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
     fn a_script_for_the_other_platform_is_ignored() {
-        let only_windows = sandbox(&["startserver.bat"]);
-        let only_unix = sandbox(&["startserver.sh"]);
-        if cfg!(windows) {
-            assert_eq!(find(&only_windows).as_deref(), Some("startserver.bat"));
-            assert!(find(&only_unix).is_none());
-        } else {
-            assert_eq!(find(&only_unix).as_deref(), Some("startserver.sh"));
-            assert!(find(&only_windows).is_none());
-        }
-        std::fs::remove_dir_all(only_windows).ok();
-        std::fs::remove_dir_all(only_unix).ok();
+        let dir = sandbox(&["startserver.bat", "start.jar"]);
+        assert_eq!(find(&dir).as_deref(), Some("startserver.bat"));
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
@@ -124,18 +100,20 @@ mod tests {
 
     #[test]
     fn the_script_is_handed_to_the_shell_the_platform_uses() {
-        let dir = sandbox(&["startserver.sh"]);
-        let (program, args) = command(&dir, "startserver.sh");
-        if cfg!(windows) {
-            assert_eq!(program, PathBuf::from("cmd"));
-            assert_eq!(args[0], "/c");
-        } else {
-            assert_eq!(program, dir.join("startserver.sh"));
-            assert!(args.is_empty());
-        }
-        assert!(
-            program.ends_with("startserver.sh") || args.last().unwrap().ends_with("startserver.sh")
-        );
+        let dir = sandbox(&["startserver.bat"]);
+        let (program, args) = command(&dir, "startserver.bat");
+        assert_eq!(program, PathBuf::from("cmd"));
+        assert_eq!(args[0], "/c");
+        assert!(args.last().unwrap().ends_with("startserver.bat"));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_powershell_script_uses_powershell() {
+        let dir = sandbox(&["startserver.ps1"]);
+        let (program, args) = command(&dir, "startserver.ps1");
+        assert_eq!(program, PathBuf::from("powershell.exe"));
+        assert!(args.iter().any(|arg| arg == "-File"));
         std::fs::remove_dir_all(dir).ok();
     }
 }

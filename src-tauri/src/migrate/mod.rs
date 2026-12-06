@@ -144,23 +144,16 @@ pub(super) fn relative_within(root: &Path, path: &Path) -> Option<PathBuf> {
 }
 
 pub(super) fn home_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
+    std::env::var_os("USERPROFILE").map(PathBuf::from)
 }
 
 pub(super) fn candidate_roots(segments: &[&str]) -> Vec<PathBuf> {
     let mut roots = Vec::new();
 
-    if let Some(data) = std::env::var_os("XDG_DATA_HOME") {
-        roots.push(PathBuf::from(data));
-    }
     if let Some(appdata) = std::env::var_os("APPDATA") {
         roots.push(PathBuf::from(appdata));
     }
     if let Some(home) = home_dir() {
-        roots.push(home.join(".local").join("share"));
-        roots.push(home.join("Library").join("Application Support"));
         roots.push(home);
     }
 

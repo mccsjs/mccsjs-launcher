@@ -204,9 +204,6 @@ fn copy_tree(source: &Path, destination: &Path) -> Result<()> {
         let to = destination.join(entry.file_name());
         if kind.is_dir() {
             copy_tree(&from, &to)?;
-        } else if kind.is_symlink() {
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(std::fs::read_link(&from)?, &to)?;
         } else {
             std::fs::copy(&from, &to)?;
         }

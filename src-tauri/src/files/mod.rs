@@ -508,14 +508,6 @@ impl FileManager {
     fn replace_staged(&self, temporary: &Path, destination: &Path) -> Result<()> {
         let (dir, temporary, destination) = self.resolve_pair(temporary, destination)?;
         dir.rename(temporary, &dir, destination)?;
-        #[cfg(unix)]
-        {
-            let parent = destination
-                .parent()
-                .filter(|path| !path.as_os_str().is_empty())
-                .unwrap_or_else(|| Path::new("."));
-            dir.open(parent)?.into_std().sync_all()?;
-        }
         Ok(())
     }
 }
@@ -576,7 +568,7 @@ mod tests {
     fn rejects_paths_outside_the_managed_root() {
         let files =
             FileManager::new(Paths::plain(std::env::temp_dir().join("basalt-files-test"))).unwrap();
-        assert!(files.read("/tmp/not-basalt").is_err());
+        assert!(files.read(r"C:\not-basalt").is_err());
         assert!(files
             .write_atomic(files.paths().root.join("../escape"), b"no")
             .is_err());
@@ -622,36 +614,7 @@ mod tests {
         files.link_or_copy(&source, &destination).unwrap();
 
         assert_eq!(files.read(&destination).unwrap(), b"minecraft");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt;
-            assert_eq!(
-                std::fs::metadata(&source).unwrap().ino(),
-                std::fs::metadata(&destination).unwrap().ino()
-            );
-        }
         std::fs::remove_dir_all(root).ok();
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn rejects_symlinks_that_escape_the_managed_root() {
-        use std::os::unix::fs::symlink;
-
-        let root = std::env::temp_dir().join(format!("basalt-files-root-{}", uuid::Uuid::new_v4()));
-        let outside =
-            std::env::temp_dir().join(format!("basalt-files-outside-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&outside).unwrap();
-        let files = FileManager::new(Paths::plain(root.clone())).unwrap();
-        symlink(&outside, root.join("escape")).unwrap();
-
-        assert!(files
-            .write_atomic(root.join("escape/value"), b"no")
-            .is_err());
-        assert!(!outside.join("value").exists());
-
-        std::fs::remove_dir_all(root).ok();
-        std::fs::remove_dir_all(outside).ok();
     }
 
     #[test]

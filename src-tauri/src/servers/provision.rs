@@ -100,16 +100,6 @@ pub fn argfile_for_platform(argfile: &str) -> String {
     argfile.replace(PLATFORM_PLACEHOLDER, platform)
 }
 
-#[cfg(unix)]
-pub fn make_executable(path: &Path) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    let mut permissions = std::fs::metadata(path)?.permissions();
-    permissions.set_mode(permissions.mode() | 0o755);
-    std::fs::set_permissions(path, permissions)?;
-    Ok(())
-}
-
-#[cfg(not(unix))]
 pub fn make_executable(_path: &Path) -> Result<()> {
     Ok(())
 }

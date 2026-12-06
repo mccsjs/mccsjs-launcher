@@ -78,7 +78,7 @@ mod tests {
 
     #[test]
     fn each_software_keeps_its_content_where_it_expects_it() {
-        let root = PathBuf::from("/srv/smp");
+        let root = PathBuf::from(r"C:\smp");
         assert!(dir_of(&server("paper", &root))
             .unwrap()
             .ends_with("plugins"));

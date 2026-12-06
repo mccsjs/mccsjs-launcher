@@ -44,17 +44,11 @@ pub async fn probe(path: &str) -> Option<JavaInfo> {
 }
 
 fn java_binary() -> &'static str {
-    if cfg!(windows) {
-        "java.exe"
-    } else {
-        "java"
-    }
+    "java.exe"
 }
 
 fn home_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
+    std::env::var_os("USERPROFILE").map(PathBuf::from)
 }
 
 pub fn runtime_binaries_in(files: &FileManager, root: &Path) -> Vec<PathBuf> {
@@ -63,7 +57,7 @@ pub fn runtime_binaries_in(files: &FileManager, root: &Path) -> Vec<PathBuf> {
     };
     let mut found = Vec::new();
     for base in entries {
-        for relative in ["bin", "Contents/Home/bin", "jre/bin"] {
+        for relative in ["bin", "jre/bin"] {
             let bin = base.join(relative).join(java_binary());
             if files.is_external_file(&bin) {
                 found.push(bin);
@@ -75,12 +69,6 @@ pub fn runtime_binaries_in(files: &FileManager, root: &Path) -> Vec<PathBuf> {
 
 fn install_roots() -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = [
-        "/usr/lib/jvm",
-        "/usr/lib64/jvm",
-        "/usr/java",
-        "/opt/java",
-        "/Library/Java/JavaVirtualMachines",
-        "/System/Library/Java/JavaVirtualMachines",
         "C:\\Program Files\\Java",
         "C:\\Program Files\\Eclipse Adoptium",
         "C:\\Program Files\\Microsoft",
@@ -92,16 +80,7 @@ fn install_roots() -> Vec<PathBuf> {
     .collect();
 
     if let Some(home) = home_dir() {
-        for relative in [
-            ".sdkman/candidates/java",
-            ".asdf/installs/java",
-            ".jdks",
-            ".gradle/jdks",
-            ".jenv/versions",
-            ".local/share/mise/installs/java",
-            "Library/Java/JavaVirtualMachines",
-            "scoop/apps",
-        ] {
+        for relative in [".jdks", ".gradle/jdks", "scoop/apps"] {
             roots.push(home.join(relative));
         }
     }
@@ -234,7 +213,7 @@ mod tests {
 
     fn java(major: u32) -> JavaInfo {
         JavaInfo {
-            path: format!("/usr/lib/jvm/java-{major}/bin/java"),
+            path: format!(r"C:\Program Files\Java\java-{major}\bin\java.exe"),
             major,
         }
     }
@@ -242,11 +221,7 @@ mod tests {
     #[test]
     fn finds_runtimes_in_every_supported_layout() {
         let root = std::env::temp_dir().join(format!("basalt-jvm-{}", uuid::Uuid::new_v4()));
-        for relative in [
-            "jdk-21/bin",
-            "zulu-17/Contents/Home/bin",
-            "legacy-8/jre/bin",
-        ] {
+        for relative in ["jdk-21/bin", "zulu-17/bin", "legacy-8/jre/bin"] {
             let dir = root.join(relative);
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join(java_binary()), b"").unwrap();
@@ -265,7 +240,7 @@ mod tests {
     fn looks_in_version_manager_directories() {
         let roots = install_roots();
         let rendered: Vec<String> = roots.iter().map(|r| r.display().to_string()).collect();
-        for expected in [".sdkman", ".asdf", ".jdks", "mise", "/usr/lib/jvm"] {
+        for expected in [".jdks", r"C:\Program Files\Java"] {
             assert!(
                 rendered.iter().any(|r| r.contains(expected)),
                 "no root covering {expected} in {rendered:?}"

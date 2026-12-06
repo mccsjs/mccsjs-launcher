@@ -42,111 +42,13 @@ fn source(id: &str, label: &str, policy: UpdatePolicy, update_hint: &str) -> Ins
     }
 }
 
-#[cfg(target_os = "linux")]
-fn linux_install_source(
-    distribution: &str,
-    appimage: bool,
-    flatpak: bool,
-    snap: bool,
-    aur_marker: bool,
-    eopkg_marker: bool,
-) -> InstallSource {
-    if appimage {
-        return source(
-            "appimage",
-            "AppImage",
-            UpdatePolicy::SelfManaged,
-            "Basalt downloads and installs signed updates.",
-        );
-    }
-    if flatpak {
-        return source(
-            "flatpak",
-            "Flatpak",
-            UpdatePolicy::PackageManaged,
-            "Updates are installed by Flatpak.",
-        );
-    }
-    if snap {
-        return source(
-            "snap",
-            "Snap",
-            UpdatePolicy::PackageManaged,
-            "Updates are installed by Snap.",
-        );
-    }
-    if aur_marker {
-        return source(
-            "aur",
-            "AUR package",
-            UpdatePolicy::PackageManaged,
-            "Update using your AUR helper.",
-        );
-    }
-    if distribution == "eopkg" || eopkg_marker {
-        return source(
-            "eopkg",
-            "Solus package",
-            UpdatePolicy::PackageManaged,
-            "Updates are installed by eopkg.",
-        );
-    }
-    if distribution == "apt" {
-        return source(
-            "apt",
-            "APT repository",
-            UpdatePolicy::PackageManaged,
-            "Updates are installed by your system package manager.",
-        );
-    }
-    if distribution == "linux_bundle" || distribution == "deb" {
-        return source(
-            "deb",
-            "Debian package",
-            UpdatePolicy::Manual,
-            "Download the latest .deb. Repository-managed packages update through their package manager.",
-        );
-    }
-    source(
-        "source",
-        "Source build",
-        UpdatePolicy::Manual,
-        "Download or build the new version manually.",
-    )
-}
-
 pub fn install_source() -> InstallSource {
-    #[cfg(target_os = "linux")]
-    {
-        linux_install_source(
-            crate::build_info::DISTRIBUTION,
-            std::env::var_os("APPIMAGE").is_some(),
-            std::env::var_os("FLATPAK_ID").is_some(),
-            std::env::var_os("SNAP").is_some(),
-            std::path::Path::new("/usr/share/basalt-launcher/aur-package").is_file(),
-            std::path::Path::new("/usr/share/basalt-launcher/eopkg-package").is_file(),
-        )
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        source(
-            "windows",
-            "Windows installer",
-            UpdatePolicy::SelfManaged,
-            "Basalt downloads and installs signed updates.",
-        )
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        source(
-            "macos",
-            "macOS application",
-            UpdatePolicy::SelfManaged,
-            "Basalt downloads and installs signed updates.",
-        )
-    }
+    source(
+        "windows",
+        "Windows installer",
+        UpdatePolicy::SelfManaged,
+        "Basalt downloads and installs signed updates.",
+    )
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -708,8 +610,6 @@ pub fn start_monitor(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::{is_newer, latest_development_release, parse_version, Release, Version};
-    #[cfg(target_os = "linux")]
-    use super::{linux_install_source, UpdatePolicy};
 
     fn release(tag_name: &str, prerelease: bool) -> Release {
         Release {
@@ -777,32 +677,5 @@ mod tests {
     fn treats_missing_components_as_zero() {
         assert!(!is_newer("1.0", "1.0.0"));
         assert!(is_newer("1.0.1", "1.0"));
-    }
-
-    #[test]
-    #[cfg(target_os = "linux")]
-    fn linux_appimage_is_self_managed() {
-        let source = linux_install_source("linux_bundle", true, false, false, false, false);
-        assert_eq!(source.id, "appimage");
-        assert_eq!(source.policy, UpdatePolicy::SelfManaged);
-    }
-
-    #[test]
-    #[cfg(target_os = "linux")]
-    fn linux_packages_take_precedence_over_bundle_fallback() {
-        let aur = linux_install_source("linux_bundle", false, false, false, true, false);
-        let eopkg = linux_install_source("linux_bundle", false, false, false, false, true);
-        assert_eq!(aur.id, "aur");
-        assert_eq!(eopkg.id, "eopkg");
-        assert_eq!(aur.policy, UpdatePolicy::PackageManaged);
-        assert_eq!(eopkg.policy, UpdatePolicy::PackageManaged);
-    }
-
-    #[test]
-    #[cfg(target_os = "linux")]
-    fn linux_bundle_without_appimage_is_a_manual_debian_package() {
-        let source = linux_install_source("linux_bundle", false, false, false, false, false);
-        assert_eq!(source.id, "deb");
-        assert_eq!(source.policy, UpdatePolicy::Manual);
     }
 }

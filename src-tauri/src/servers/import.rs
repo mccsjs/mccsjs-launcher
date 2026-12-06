@@ -53,9 +53,7 @@ pub fn validate(paths: &Paths, target: &Path) -> Result<PathBuf> {
     if canonical.parent().is_none() {
         return Err(Error::other("Pick a folder, not a whole drive."));
     }
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from);
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     if home.is_some_and(|home| home == canonical) {
         return Err(Error::other(
             "Pick the server folder, not your home folder.",

@@ -1,10 +1,5 @@
 use std::io::{Read, Write};
 
-#[cfg(unix)]
-use std::path::PathBuf;
-#[cfg(unix)]
-use std::time::Duration;
-
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
@@ -15,63 +10,11 @@ const OP_CLOSE: u32 = 2;
 const OP_PING: u32 = 3;
 const OP_PONG: u32 = 4;
 
-#[cfg(unix)]
-const IO_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_FRAME_BYTES: usize = 64 * 1024;
 const SOCKET_SLOTS: u8 = 10;
 
-#[cfg(unix)]
-type Transport = std::os::unix::net::UnixStream;
-#[cfg(windows)]
 type Transport = std::fs::File;
 
-#[cfg(unix)]
-const NESTED_DIRS: [&str; 5] = [
-    "",
-    "app/com.discordapp.Discord",
-    "app/com.discordapp.DiscordCanary",
-    "snap.discord",
-    "snap.discord-canary",
-];
-
-#[cfg(unix)]
-fn socket_roots() -> Vec<PathBuf> {
-    let mut roots = Vec::new();
-    for key in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"] {
-        if let Ok(value) = std::env::var(key) {
-            if !value.is_empty() {
-                roots.push(PathBuf::from(value));
-            }
-        }
-    }
-    roots.push(PathBuf::from("/tmp"));
-    roots
-}
-
-#[cfg(unix)]
-fn open_transport() -> Result<Transport> {
-    for root in socket_roots() {
-        for nested in NESTED_DIRS {
-            let dir = if nested.is_empty() {
-                root.clone()
-            } else {
-                root.join(nested)
-            };
-            for slot in 0..SOCKET_SLOTS {
-                let path = dir.join(format!("discord-ipc-{slot}"));
-                if let Ok(stream) = Transport::connect(&path) {
-                    let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
-                    let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
-                    tracing::debug!(path = %path.display(), "opened the discord socket");
-                    return Ok(stream);
-                }
-            }
-        }
-    }
-    Err(Error::other("Discord is not running."))
-}
-
-#[cfg(windows)]
 fn open_transport() -> Result<Transport> {
     for prefix in [r"\\?\pipe", r"\\.\pipe"] {
         for slot in 0..SOCKET_SLOTS {

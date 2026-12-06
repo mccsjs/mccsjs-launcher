@@ -83,22 +83,9 @@ pub struct StorageReport {
 }
 
 #[derive(Default)]
-struct Counted {
-    #[cfg(unix)]
-    inodes: HashSet<u64>,
-}
+struct Counted;
 
 impl Counted {
-    #[cfg(unix)]
-    fn accept(&mut self, metadata: &std::fs::Metadata) -> bool {
-        use std::os::unix::fs::MetadataExt;
-        if metadata.nlink() <= 1 {
-            return true;
-        }
-        self.inodes.insert(metadata.ino())
-    }
-
-    #[cfg(not(unix))]
     fn accept(&mut self, _metadata: &std::fs::Metadata) -> bool {
         true
     }
@@ -157,7 +144,7 @@ fn size_of(files: &FileManager, path: &Path, counted: &mut Counted) -> u64 {
 }
 
 pub fn directory_size(files: &FileManager, path: &Path) -> u64 {
-    size_of(files, path, &mut Counted::default())
+    size_of(files, path, &mut Counted)
 }
 
 fn file_size(files: &FileManager, path: &Path) -> u64 {
@@ -219,7 +206,7 @@ fn instance_breakdown(
 
 fn orphans_under(files: &FileManager, root: &Path, live: &HashSet<PathBuf>) -> (u64, u64) {
     let mut pending = vec![root.to_path_buf()];
-    let mut counted = Counted::default();
+    let mut counted = Counted;
     let mut bytes = 0;
     let mut count = 0;
 
@@ -266,7 +253,7 @@ fn directory_names(files: &FileManager, root: &Path) -> Vec<String> {
 }
 
 fn measure_dirs(files: &FileManager, parent: &Path, names: &[String]) -> u64 {
-    let mut counted = Counted::default();
+    let mut counted = Counted;
     names
         .iter()
         .map(|name| size_of(files, &parent.join(name), &mut counted))
@@ -367,7 +354,7 @@ pub const WINDOW_CACHE_CAP: u64 = 256 * 1024 * 1024;
 
 pub fn prune_window_cache(files: &FileManager, cap: u64) -> u64 {
     let path = files.paths().root.join("WebKitCache");
-    let bytes = size_of(files, &path, &mut Counted::default());
+    let bytes = size_of(files, &path, &mut Counted);
     if bytes <= cap {
         return 0;
     }
@@ -384,7 +371,7 @@ pub fn prune_window_cache(files: &FileManager, cap: u64) -> u64 {
 }
 
 fn clear_tree(files: &FileManager, path: &Path) -> Result<u64> {
-    let bytes = size_of(files, path, &mut Counted::default());
+    let bytes = size_of(files, path, &mut Counted);
     files.remove_managed_dir_all_if_exists(path)?;
     Ok(bytes)
 }
@@ -558,7 +545,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     let files = &store.files;
     let paths = &store.paths;
     let instances = store.db.list_instances(files)?;
-    let mut counted = Counted::default();
+    let mut counted = Counted;
     let mut buckets = Vec::new();
     let mut reclaimable = Vec::new();
     let mut partial_bytes = 0;
@@ -707,7 +694,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
         Some(&paths.snapshots()),
     ));
 
-    let run_logs = size_of(files, &paths.logs().join("runs"), &mut Counted::default());
+    let run_logs = size_of(files, &paths.logs().join("runs"), &mut Counted);
     buckets.push(Entry::leaf(
         "logs",
         "Logs",
@@ -768,7 +755,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
         buckets,
         reclaimable,
         unresolved,
-        shared_dedupe: cfg!(unix),
+        shared_dedupe: false,
     })
 }
 
@@ -923,7 +910,7 @@ mod tests {
     }
 
     fn dirs_root() -> PathBuf {
-        PathBuf::from(std::env::var("HOME").unwrap())
+        PathBuf::from(std::env::var("USERPROFILE").unwrap())
             .join(".local/share/com.megalithofficial.basalt-launcher")
     }
 }

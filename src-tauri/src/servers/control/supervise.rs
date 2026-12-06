@@ -308,11 +308,11 @@ mod tests {
             "--root",
             "/data/servers",
             "--dir",
-            "/srv/smp",
+            r"C:\smp",
             "--java",
-            "/opt/java/bin/java",
+            r"C:\Program Files\Java\bin\java.exe",
             "--",
-            "/usr/bin/java",
+            r"C:\java.exe",
             "-Xmx4G",
             "-jar",
             "server.jar",
@@ -321,10 +321,13 @@ mod tests {
         .unwrap();
 
         assert_eq!(parsed.server_id, "s1");
-        assert_eq!(parsed.dir, PathBuf::from("/srv/smp"));
-        assert_eq!(parsed.program, PathBuf::from("/usr/bin/java"));
+        assert_eq!(parsed.dir, PathBuf::from(r"C:\smp"));
+        assert_eq!(parsed.program, PathBuf::from(r"C:\java.exe"));
         assert_eq!(parsed.arguments, ["-Xmx4G", "-jar", "server.jar", "nogui"]);
-        assert_eq!(parsed.java_path, Some(PathBuf::from("/opt/java/bin/java")));
+        assert_eq!(
+            parsed.java_path,
+            Some(PathBuf::from(r"C:\Program Files\Java\bin\java.exe"))
+        );
     }
 
     #[test]

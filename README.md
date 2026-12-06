@@ -4,7 +4,7 @@
   <p>A polished Minecraft launcher that puts form and function on equal footing.</p>
 
   [![Status](https://img.shields.io/badge/status-beta-orange)](#project-status)
-  [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)](#install)
+  [![Platform](https://img.shields.io/badge/platform-Windows-0078D6)](#install)
   [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/)
 </div>
 
@@ -71,21 +71,13 @@ settings.
 
 ## Project status
 
-Basalt is cross-platform software for Linux, Windows, and macOS. Testing
-coverage still varies between platforms, so platform-specific bug reports are
-especially useful during the beta.
+Basalt is Windows-only software and is currently in beta. Bug reports with
+reproduction steps are especially useful during this stage.
 
 ## Install
 
 [GitHub Releases](https://github.com/MegalithOfficial/basalt-launcher/releases) provide
-installers for every supported desktop platform:
-
-- **Windows:** `.exe` and `.msi`
-- **macOS:** `.dmg`
-- **Linux:** AppImage and Debian package
-
-Arch users can install `basalt-launcher-bin` from the AUR for stable releases, or
-`basalt-launcher-dev-bin` for the latest development prerelease.
+`.exe` and `.msi` installers for Windows.
 
 ## Launching an instance directly
 

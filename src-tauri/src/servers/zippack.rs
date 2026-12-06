@@ -316,7 +316,7 @@ mod tests {
 
     #[test]
     fn nothing_escapes_the_server_folder() {
-        let dir = Path::new("/srv/smp");
+        let dir = Path::new(r"C:\smp");
         assert!(safe_join(dir, "../../etc/passwd").is_err());
         assert!(safe_join(dir, "mods/../../out.jar").is_err());
         assert_eq!(
