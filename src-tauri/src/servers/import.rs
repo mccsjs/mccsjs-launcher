@@ -298,7 +298,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("basalt-import-{}", uuid::Uuid::new_v4()));
         let data = root.join("data");
         std::fs::create_dir_all(&data).unwrap();
-        let paths = Paths::plain(data.clone());
+        let paths = Paths::plain(data.canonicalize().unwrap());
 
         assert!(validate(&paths, &root).is_err());
         assert!(validate(&paths, &data).is_err());
