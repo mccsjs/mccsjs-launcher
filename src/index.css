@@ -46,6 +46,25 @@
     --accent-glow: rgba(255, 106, 43, 0.28);
   }
 
+  html[data-theme="light"] {
+    --color-void: #f5f6f8;
+    --color-surface: #ffffff;
+    --color-surface-2: #f1f2f5;
+    --color-surface-3: #e7e9ee;
+    --color-border: #d6d9e0;
+    --color-border-soft: #e9ebef;
+
+    --color-content: #1a1d24;
+    --color-content-muted: #5d6472;
+    --color-content-faint: #9298a4;
+
+    --color-ok: #2f9e6b;
+    --color-warn: #b8860b;
+    --color-danger: #d93a3f;
+    --color-debug: #3a8fb5;
+    --color-trace: #7b6ad0;
+  }
+
   html,
   body,
   #root {

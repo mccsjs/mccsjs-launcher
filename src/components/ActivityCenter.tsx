@@ -5,13 +5,16 @@ import {
   Check,
   CircleSlash,
   Loader2,
+  Moon,
   Package,
   RotateCw,
+  Sun,
   TriangleAlert,
   X,
 } from "lucide-react";
 
 import { cn } from "../lib/cn";
+import { useColorTheme } from "../lib/theme";
 import { relativeTime } from "../lib/time";
 import type { Task } from "../lib/types";
 import {
@@ -159,6 +162,7 @@ export function ActivityCenter({ immersive }: { immersive: boolean }) {
   const clearFinished = useStore((s) => s.clearFinishedTasks);
   const cancelTask = useStore((s) => s.cancelTask);
   const [open, setOpen] = useState(false);
+  const [theme, setTheme] = useColorTheme();
   const ref = useRef<HTMLDivElement>(null);
 
   const hasFailure = finished.some((t) => t.state === "failed");
@@ -179,7 +183,20 @@ export function ActivityCenter({ immersive }: { immersive: boolean }) {
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative flex items-center">
+      <button
+        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        aria-label={theme === "dark" ? "切换浅色模式" : "切换深色模式"}
+        title={theme === "dark" ? "浅色模式" : "深色模式"}
+        className={cn(
+          "grid h-8 w-8 place-items-center rounded-md transition-colors",
+          immersive
+            ? "text-white/75 hover:bg-white/15 hover:text-white"
+            : "text-content-faint hover:bg-surface-3 hover:text-content",
+        )}
+      >
+        {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+      </button>
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label={active.length > 0 ? `${active.length} 个下载任务进行中` : "Downloads"}

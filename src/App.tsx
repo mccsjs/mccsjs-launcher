@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "motion/react";
 
 import { applyTheme, themeVars } from "./lib/accent";
+import { applyColorTheme, readTheme } from "./lib/theme";
 import { api } from "./lib/api";
 import { isLive } from "./lib/servers";
 import { cn } from "./lib/cn";
@@ -104,6 +105,10 @@ function App() {
   useEffect(() => {
     applyTheme(themeVars(settings, banner));
   }, [settings, banner]);
+
+  useEffect(() => {
+    applyColorTheme(readTheme());
+  }, []);
 
 
   const Current = VIEWS[view];
