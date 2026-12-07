@@ -342,7 +342,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
               onClick={() => setWalking((v) => !v)}
               className="absolute right-3 top-3 rounded-md border border-border-soft bg-surface-2/80 px-2 py-1 text-[11px] font-medium text-content-faint backdrop-blur transition-colors hover:text-content"
             >
-              {walking ? "Walking" : "Idle"}
+              {walking ? "行走" : "待机"}
             </button>
           </div>
 
