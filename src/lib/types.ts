@@ -610,10 +610,24 @@ export interface InstallState {
   totalBytes: number;
 }
 
+export type AccountType = "microsoft" | "offline" | "yggdrasil";
+
 export interface AccountView {
   id: string;
   name: string;
+  account_type: AccountType;
   active: boolean;
+}
+
+export interface YggdrasilProfileView {
+  id: string;
+  name: string;
+}
+
+export interface YggdrasilLoginResult {
+  server_name: string;
+  profiles: YggdrasilProfileView[];
+  pending_token: string;
 }
 
 export interface DeviceCodeInfo {

@@ -2,7 +2,7 @@ use rusqlite::{params, Connection};
 
 use crate::error::Result;
 
-pub(super) const SCHEMA_VERSION: i64 = 17;
+pub(super) const SCHEMA_VERSION: i64 = 18;
 
 fn column_exists(conn: &Connection, table: &str, column: &str) -> Result<bool> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
@@ -60,7 +60,9 @@ pub(super) fn migrate(conn: &Connection) -> Result<()> {
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
             expires_at INTEGER NOT NULL,
-            is_active INTEGER NOT NULL DEFAULT 0
+            is_active INTEGER NOT NULL DEFAULT 0,
+            account_type TEXT NOT NULL DEFAULT 'microsoft',
+            api_root TEXT
         );
         CREATE TABLE IF NOT EXISTS content_files(
             instance_id TEXT NOT NULL,
@@ -293,6 +295,14 @@ pub(super) fn migrate(conn: &Connection) -> Result<()> {
     for column in ["pack_provider", "pack_project_id", "pack_version_id"] {
         add_column_if_missing(conn, "servers", column, "TEXT")?;
     }
+    add_column_if_missing(
+        conn,
+        "accounts",
+        "account_type",
+        "TEXT NOT NULL DEFAULT 'microsoft'",
+    )?;
+    add_column_if_missing(conn, "accounts", "api_root", "TEXT")?;
+
     add_column_if_missing(
         conn,
         "servers",

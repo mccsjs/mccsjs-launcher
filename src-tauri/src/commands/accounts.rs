@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tauri::{AppHandle, Emitter, State};
 
@@ -43,6 +43,8 @@ async fn run_auth_flow(
 
     let mc = microsoft::authenticate_minecraft(&network, &token.access_token).await?;
     let account = Account {
+        account_type: crate::auth::account::AccountType::Microsoft,
+        api_root: None,
         id: mc.uuid.clone(),
         name: mc.name,
         mc_access_token: mc.access_token,
@@ -53,6 +55,7 @@ async fn run_auth_flow(
     tracing::info!(account = %account.name, uuid = %account.id, "microsoft sign-in completed");
     db.save_account(&credentials, &account, true)?;
     Ok(AccountView {
+        account_type: crate::auth::account::AccountType::Microsoft,
         id: mc.uuid,
         name: account.name,
         active: true,
@@ -125,4 +128,126 @@ pub fn remove_account(state: State<AppState>, account_id: String) -> Result<()> 
         .delete_account_credentials(&state.credentials, &account_id)?;
     tracing::info!(remaining, "account removed");
     Ok(())
+}
+
+#[derive(Serialize)]
+pub struct YggdrasilProfileView {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Serialize)]
+pub struct YggdrasilLoginResult {
+    pub server_name: String,
+    pub profiles: Vec<YggdrasilProfileView>,
+    pub pending_token: String,
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all, err)]
+pub fn create_offline_account(state: State<'_, AppState>, name: String) -> Result<AccountView> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(crate::error::Error::other("player name cannot be empty"));
+    }
+    let id = crate::auth::account::uuid_for_name(name);
+    let account = Account {
+        account_type: crate::auth::account::AccountType::Offline,
+        api_root: None,
+        id: id.clone(),
+        name: name.to_string(),
+        mc_access_token: crate::auth::account::offline_token(name),
+        refresh_token: String::new(),
+        expires_at: i64::MAX,
+    };
+    state.db.save_account(&state.credentials, &account, true)?;
+    tracing::info!(account = name, uuid = %id, "offline account created");
+    Ok(AccountView {
+        account_type: crate::auth::account::AccountType::Offline,
+        id,
+        name: name.to_string(),
+        active: true,
+    })
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all, err)]
+pub async fn yggdrasil_begin(
+    state: State<'_, AppState>,
+    api_root: String,
+    username: String,
+    password: String,
+) -> Result<YggdrasilLoginResult> {
+    let api_root = crate::auth::yggdrasil::normalize_api_root(&api_root)?;
+    let metadata = crate::auth::yggdrasil::fetch_metadata(&state.network, &api_root).await?;
+    let client_token = uuid::Uuid::new_v4().simple().to_string();
+    let result = crate::auth::yggdrasil::authenticate(
+        &state.network,
+        &api_root,
+        username.trim(),
+        &password,
+        &client_token,
+    )
+    .await?;
+    let profiles = result
+        .profiles
+        .iter()
+        .map(|profile| YggdrasilProfileView {
+            id: profile.id.clone(),
+            name: profile.name.clone(),
+        })
+        .collect();
+    let pending = serde_json::json!({
+        "api_root": api_root,
+        "server_name": metadata.server_name,
+        "access_token": result.access_token,
+        "client_token": result.client_token,
+        "profiles": result.profiles,
+    })
+    .to_string();
+    Ok(YggdrasilLoginResult {
+        server_name: metadata.server_name,
+        profiles,
+        pending_token: pending,
+    })
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all, err)]
+pub fn yggdrasil_finish(
+    state: State<'_, AppState>,
+    pending: String,
+    profile_id: String,
+) -> Result<AccountView> {
+    #[derive(Deserialize)]
+    struct Pending {
+        api_root: String,
+        access_token: String,
+        client_token: String,
+        profiles: Vec<crate::auth::yggdrasil::Profile>,
+    }
+    let pending: Pending = serde_json::from_str(&pending)
+        .map_err(|e| crate::error::Error::other(format!("invalid login state: {e}")))?;
+    let profile = pending
+        .profiles
+        .into_iter()
+        .find(|profile| profile.id == profile_id)
+        .ok_or_else(|| crate::error::Error::other("character not found"))?;
+    let account = Account {
+        account_type: crate::auth::account::AccountType::Yggdrasil,
+        api_root: Some(pending.api_root),
+        id: profile.id.clone(),
+        name: profile.name.clone(),
+        mc_access_token: pending.access_token,
+        refresh_token: pending.client_token,
+        expires_at: i64::MAX,
+    };
+    state.db.save_account(&state.credentials, &account, true)?;
+    tracing::info!(account = %profile.name, uuid = %profile.id, "yggdrasil sign-in completed");
+    Ok(AccountView {
+        account_type: crate::auth::account::AccountType::Yggdrasil,
+        id: profile.id,
+        name: profile.name,
+        active: true,
+    })
 }

@@ -1,8 +1,11 @@
 use rusqlite::{params, OptionalExtension};
 
 use crate::{
-    auth::account::{Account, AccountView},
-    credentials::{microsoft_access_token, microsoft_refresh_token, CredentialStore},
+    auth::account::{offline_token, Account, AccountType, AccountView},
+    credentials::{
+        account_access_token, microsoft_access_token, microsoft_refresh_token,
+        yggdrasil_client_token, CredentialStore,
+    },
     error::{Error, Result},
 };
 
@@ -13,16 +16,19 @@ impl Db {
         let account = {
             let conn = self.0.lock().unwrap();
             conn.query_row(
-                "SELECT id, name, expires_at
+                "SELECT id, name, expires_at, account_type, api_root
                  FROM accounts WHERE is_active = 1 LIMIT 1",
                 [],
                 |row| {
+                    let type_text: String = row.get(3)?;
                     Ok(Account {
                         id: row.get(0)?,
                         name: row.get(1)?,
+                        account_type: parse_account_type(&type_text),
                         mc_access_token: String::new(),
                         refresh_token: String::new(),
                         expires_at: row.get(2)?,
+                        api_root: row.get(4)?,
                     })
                 },
             )
@@ -39,14 +45,25 @@ impl Db {
         account: &Account,
         make_active: bool,
     ) -> Result<()> {
-        credentials.set(
-            &microsoft_access_token(&account.id),
-            &account.mc_access_token,
-        )?;
-        credentials.set(
-            &microsoft_refresh_token(&account.id),
-            &account.refresh_token,
-        )?;
+        match account.account_type {
+            AccountType::Microsoft => {
+                credentials.set(
+                    &microsoft_access_token(&account.id),
+                    &account.mc_access_token,
+                )?;
+                credentials.set(
+                    &microsoft_refresh_token(&account.id),
+                    &account.refresh_token,
+                )?;
+            }
+            AccountType::Offline => {
+                credentials.set(&account_access_token(&account.id), &account.mc_access_token)?;
+            }
+            AccountType::Yggdrasil => {
+                credentials.set(&account_access_token(&account.id), &account.mc_access_token)?;
+                credentials.set(&yggdrasil_client_token(&account.id), &account.refresh_token)?;
+            }
+        }
 
         let mut guard = self.0.lock().unwrap();
         let tx = guard.transaction()?;
@@ -54,13 +71,22 @@ impl Db {
             tx.execute("UPDATE accounts SET is_active = 0", [])?;
         }
         tx.execute(
-            "INSERT INTO accounts(id, name, expires_at, is_active)
-             VALUES (?1, ?2, ?3, ?4)
+            "INSERT INTO accounts(id, name, expires_at, is_active, account_type, api_root)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name,
                 expires_at = excluded.expires_at,
+                account_type = excluded.account_type,
+                api_root = excluded.api_root,
                 is_active = CASE WHEN excluded.is_active THEN 1 ELSE accounts.is_active END",
-            params![account.id, account.name, account.expires_at, make_active],
+            params![
+                account.id,
+                account.name,
+                account.expires_at,
+                make_active,
+                account.account_type.as_str(),
+                account.api_root,
+            ],
         )?;
         tx.commit()?;
         Ok(())
@@ -112,12 +138,15 @@ impl Db {
 
     pub fn list_account_views(&self) -> Result<Vec<AccountView>> {
         let conn = self.0.lock().unwrap();
-        let mut stmt = conn.prepare("SELECT id, name, is_active FROM accounts ORDER BY rowid")?;
+        let mut stmt =
+            conn.prepare("SELECT id, name, is_active, account_type FROM accounts ORDER BY rowid")?;
         let rows = stmt.query_map([], |row| {
+            let type_text: String = row.get(3)?;
             Ok(AccountView {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 active: row.get(2)?,
+                account_type: parse_account_type(&type_text),
             })
         })?;
         rows.collect::<std::result::Result<Vec<_>, _>>()
@@ -129,19 +158,56 @@ impl Db {
         credentials: &CredentialStore,
         account_id: &str,
     ) -> Result<()> {
-        credentials.delete(&microsoft_access_token(account_id))?;
-        credentials.delete(&microsoft_refresh_token(account_id))
+        for key in [
+            microsoft_access_token(account_id),
+            microsoft_refresh_token(account_id),
+            account_access_token(account_id),
+            yggdrasil_client_token(account_id),
+        ] {
+            credentials.delete(&key)?;
+        }
+        Ok(())
+    }
+}
+
+fn parse_account_type(text: &str) -> AccountType {
+    match text {
+        "offline" => AccountType::Offline,
+        "yggdrasil" => AccountType::Yggdrasil,
+        _ => AccountType::Microsoft,
     }
 }
 
 fn hydrate_account(credentials: &CredentialStore, account: Account) -> Result<Account> {
-    let access_key = microsoft_access_token(&account.id);
-    let refresh_key = microsoft_refresh_token(&account.id);
-    Ok(Account {
-        mc_access_token: credentials.get(&access_key)?.ok_or_else(missing_sign_in)?,
-        refresh_token: credentials.get(&refresh_key)?.ok_or_else(missing_sign_in)?,
-        ..account
-    })
+    match account.account_type {
+        AccountType::Microsoft => {
+            let access_key = microsoft_access_token(&account.id);
+            let refresh_key = microsoft_refresh_token(&account.id);
+            Ok(Account {
+                mc_access_token: credentials.get(&access_key)?.ok_or_else(missing_sign_in)?,
+                refresh_token: credentials.get(&refresh_key)?.ok_or_else(missing_sign_in)?,
+                ..account
+            })
+        }
+        AccountType::Offline => {
+            let access_key = account_access_token(&account.id);
+            Ok(Account {
+                mc_access_token: credentials
+                    .get(&access_key)?
+                    .unwrap_or_else(|| offline_token(&account.name)),
+                ..account
+            })
+        }
+        AccountType::Yggdrasil => {
+            let access_key = account_access_token(&account.id);
+            let client_key = yggdrasil_client_token(&account.id);
+            Ok(Account {
+                mc_access_token: credentials.get(&access_key)?.ok_or_else(missing_sign_in)?,
+                refresh_token: credentials.get(&client_key)?.ok_or_else(missing_sign_in)?,
+                ..account
+            })
+        }
+    }
 }
 
 fn missing_sign_in() -> Error {
@@ -156,9 +222,11 @@ mod tests {
         Account {
             id: "account-id".to_string(),
             name: "Player".to_string(),
+            account_type: crate::auth::account::AccountType::Microsoft,
             mc_access_token: "access-secret".to_string(),
             refresh_token: "refresh-secret".to_string(),
             expires_at: 42,
+            api_root: None,
         }
     }
 

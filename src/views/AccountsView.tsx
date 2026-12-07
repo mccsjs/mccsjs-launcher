@@ -13,12 +13,14 @@ import { useStore } from "../store";
 function AccountCard({
   id,
   name,
+  accountType,
   active,
   onActivate,
   onRemove,
 }: {
   id: string;
   name: string;
+  accountType: string;
   active: boolean;
   onActivate: () => void;
   onRemove: () => void;
@@ -51,7 +53,13 @@ function AccountCard({
               活动中
             </span>
           ) : (
-            <div className="mt-1 text-xs text-content-faint">微软账户</div>
+            <div className="mt-1 text-xs text-content-faint">
+              {accountType === "offline"
+                ? "离线账户"
+                : accountType === "yggdrasil"
+                  ? "皮肤站账户"
+                  : "微软账户"}
+            </div>
           )}
         </div>
       </div>
@@ -103,7 +111,7 @@ export function AccountsView() {
         </div>
         <Button onClick={addAccount} disabled={busy}>
           <LogIn className="size-4" />
-          添加微软账户
+          添加账户
         </Button>
       </div>
 
@@ -111,11 +119,11 @@ export function AccountsView() {
         <EmptyState
           icon={<UserCircle2 className="size-6" />}
           title="暂无账户"
-          description="添加微软账户以在线启动 Minecraft。"
+          description="添加账户以在线启动 Minecraft。"
           action={
             <Button onClick={addAccount}>
               <LogIn className="size-4" />
-              添加微软账户
+              添加账户
             </Button>
           }
         />
@@ -127,6 +135,7 @@ export function AccountsView() {
                 key={acc.id}
                 id={acc.id}
                 name={acc.name}
+                accountType={acc.account_type}
                 active={acc.active}
                 onActivate={() => setActiveAccount(acc.id)}
                 onRemove={() => setRemoving(acc)}

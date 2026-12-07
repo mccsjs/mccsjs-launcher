@@ -134,6 +134,7 @@ function newestLiveSessionId(sessions: Record<string, RunningInfo>): string | nu
 
 export interface AuthFlow {
   status: "idle" | "starting" | "pending" | "error";
+  mode?: "microsoft" | "offline" | "yggdrasil";
   userCode?: string;
   verificationUri?: string;
   message?: string;
@@ -217,6 +218,9 @@ interface AppStore {
   installInstance: (id: string) => Promise<void>;
   refreshAccounts: () => Promise<void>;
   addAccount: () => Promise<void>;
+  addOfflineAccount: (name: string) => Promise<void>;
+  yggdrasilLogin: (apiRoot: string, username: string, password: string) => Promise<void>;
+  yggdrasilSelectProfile: (profileId: string) => Promise<void>;
   setActiveAccount: (id: string) => Promise<void>;
   removeAccount: (id: string) => Promise<void>;
   resetAuth: () => void;
@@ -962,7 +966,7 @@ export const useStore = create<AppStore>((set) => ({
   },
 
   addAccount: async () => {
-    set({ auth: { status: "starting" } });
+    set({ auth: { status: "starting", mode: "microsoft" } });
     try {
       const info = await api.authBegin();
       set({
@@ -975,6 +979,46 @@ export const useStore = create<AppStore>((set) => ({
       });
     } catch (e) {
       set({ auth: { status: "error", message: String(e) } });
+    }
+  },
+
+  addOfflineAccount: async (name) => {
+    set({ auth: { status: "starting", mode: "offline" } });
+    try {
+      await api.createOfflineAccount(name);
+      await useStore.getState().refreshAccounts();
+      set({ auth: { status: "idle" } });
+    } catch (e) {
+      set({ auth: { status: "error", mode: "offline", message: String(e) } });
+    }
+  },
+
+  yggdrasilLogin: async (apiRoot, username, password) => {
+    set({ auth: { status: "starting", mode: "yggdrasil" } });
+    try {
+      const result = await api.yggdrasilBegin(apiRoot, username, password);
+      set({
+        auth: {
+          status: "pending",
+          mode: "yggdrasil",
+          message: result.pending_token,
+        },
+      });
+    } catch (e) {
+      set({ auth: { status: "error", mode: "yggdrasil", message: String(e) } });
+    }
+  },
+
+  yggdrasilSelectProfile: async (profileId) => {
+    const pending = useStore.getState().auth.message;
+    if (!pending) return;
+    set({ auth: { status: "starting", mode: "yggdrasil" } });
+    try {
+      await api.yggdrasilFinish(pending, profileId);
+      await useStore.getState().refreshAccounts();
+      set({ auth: { status: "idle" } });
+    } catch (e) {
+      set({ auth: { status: "error", mode: "yggdrasil", message: String(e) } });
     }
   },
 

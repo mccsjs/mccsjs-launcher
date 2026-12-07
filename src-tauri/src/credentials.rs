@@ -19,6 +19,14 @@ pub fn microsoft_refresh_token(account_id: &str) -> String {
     format!("account/{account_id}/microsoft-refresh-token")
 }
 
+pub fn account_access_token(account_id: &str) -> String {
+    format!("account/{account_id}/access-token")
+}
+
+pub fn yggdrasil_client_token(account_id: &str) -> String {
+    format!("account/{account_id}/yggdrasil-client-token")
+}
+
 trait SecretBackend: Send + Sync {
     fn get(&self, key: &str) -> Result<Option<String>>;
     fn set(&self, key: &str, secret: &str) -> Result<()>;

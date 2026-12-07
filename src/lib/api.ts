@@ -4,6 +4,7 @@ import { log } from "./log";
 import type {
   AboutLinks,
   AccountView,
+  YggdrasilLoginResult,
   BannerEntry,
   Appearance,
   AppInfo,
@@ -420,6 +421,15 @@ export const api = {
     call<JavaStatus>("get_java_status", { instanceId }),
   authBegin: () => call<DeviceCodeInfo>("auth_begin"),
   listAccounts: () => call<AccountView[]>("list_accounts"),
+  createOfflineAccount: (name: string) => call<AccountView>("create_offline_account", { name }),
+  yggdrasilBegin: (apiRoot: string, username: string, password: string) =>
+    call<YggdrasilLoginResult>("yggdrasil_begin", {
+      apiRoot,
+      username,
+      password,
+    }),
+  yggdrasilFinish: (pending: string, profileId: string) =>
+    call<AccountView>("yggdrasil_finish", { pending, profileId }),
   setActiveAccount: (accountId: string) =>
     call<void>("set_active_account", { accountId }),
   removeAccount: (accountId: string) =>

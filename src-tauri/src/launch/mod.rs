@@ -7,7 +7,7 @@ use std::{collections::HashMap, time::Duration};
 use tauri::{AppHandle, Emitter};
 
 use crate::{
-    auth::{account::Account, microsoft},
+    auth::{account::Account, agent, microsoft},
     config::{Instance, MemoryLimits},
     error::{Error, Result},
     install, java,
@@ -23,6 +23,10 @@ fn now() -> i64 {
 pub(crate) async fn ensure_account(state: &AppState) -> Result<Account> {
     let account = active_account(state)?;
 
+    if account.account_type != crate::auth::account::AccountType::Microsoft {
+        return Ok(account);
+    }
+
     if account.expires_at > now() + 60 {
         tracing::debug!(account = %account.name, "using cached session token");
         return Ok(account);
@@ -35,7 +39,7 @@ fn active_account(state: &AppState) -> Result<Account> {
     state
         .db
         .load_active_account(&state.credentials)?
-        .ok_or_else(|| Error::other("No account signed in. Add a Microsoft account first."))
+        .ok_or_else(|| Error::other("No account signed in. Add an account first."))
 }
 
 async fn refresh_account(state: &AppState, account: Account) -> Result<Account> {
@@ -52,6 +56,8 @@ async fn refresh_account(state: &AppState, account: Account) -> Result<Account> 
 
     let mc = microsoft::authenticate_minecraft(&state.network, &refreshed.access_token).await?;
     let updated = Account {
+        account_type: account.account_type,
+        api_root: account.api_root.clone(),
         id: account.id,
         name: mc.name,
         mc_access_token: mc.access_token,
@@ -82,7 +88,8 @@ struct LaunchAccount {
 
 async fn ensure_launch_account(state: &AppState) -> Result<LaunchAccount> {
     let account = active_account(state)?;
-    if account.expires_at > now() + 60 {
+    let non_microsoft = account.account_type != crate::auth::account::AccountType::Microsoft;
+    if non_microsoft || account.expires_at > now() + 60 {
         tracing::debug!(account = %account.name, "using cached session token");
         return Ok(LaunchAccount {
             account,
@@ -433,6 +440,10 @@ pub async fn launch_instance(
     let game_dir = state.paths.instance_dir(&instance.id);
     state.files.ensure_dir(&game_dir)?;
 
+    if account.account_type == crate::auth::account::AccountType::Offline {
+        crate::skin::offline_pack::apply_offline_skin(state, &instance.id)?;
+    }
+
     let memory = instance.memory_limits(&settings)?;
     let min_mb = memory.min_mb;
     let max_mb = memory.max_mb;
@@ -485,6 +496,14 @@ pub async fn launch_instance(
         args.push(format!("-Djava.library.path={}", natives_dir.display()));
         args.push("-cp".to_string());
         args.push(classpath.clone());
+    }
+
+    if account.account_type == crate::auth::account::AccountType::Yggdrasil {
+        if let Some(api_root) = &account.api_root {
+            let agent_path = agent::ensure_agent(state).await?;
+            args.push(format!("-javaagent:{}={}", agent_path.display(), api_root));
+            args.push("-Dauthlibinjector.side=client".to_string());
+        }
     }
 
     args.push(identity::run_marker(&running_id));

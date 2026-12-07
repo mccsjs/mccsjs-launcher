@@ -1,3 +1,5 @@
+pub mod offline_pack;
+
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 
