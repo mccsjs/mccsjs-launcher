@@ -486,3 +486,4 @@ mod tests {
         assert!(p.snapshot_blob("not-a-hash").is_none());
     }
 }
+

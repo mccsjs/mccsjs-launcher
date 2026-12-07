@@ -116,7 +116,7 @@ pub struct Rule {
     #[serde(default)]
     pub os: Option<OsRule>,
     #[serde(default)]
-    pub features: Option<HashMap<String, bool>>,
+    pub features: Option<HashMap<String, Option<bool>>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
