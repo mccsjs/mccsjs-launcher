@@ -1327,14 +1327,17 @@ export function SettingsView() {
                 打开文件夹
               </button>
               <button
-                onClick={() =>
-                  toast.promise(api.scanLocalVersions(), {
-                    loading: "正在扫描本地版本…",
-                    success: (report) =>
+                onClick={async () => {
+                  try {
+                    const report = await api.scanLocalVersions();
+                    await useStore.getState().refreshInstances();
+                    toast.success(
                       `已导入 ${report.registered.length} 个版本，跳过 ${report.skipped.length} 个`,
-                    error: "扫描失败",
-                  })
-                }
+                    );
+                  } catch (error) {
+                    toast.error("扫描失败", { description: String(error) });
+                  }
+                }}
                 className={actionCls}
               >
                 <Plus className="size-3.5" />
