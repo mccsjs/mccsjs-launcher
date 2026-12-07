@@ -398,9 +398,9 @@ pub fn scan(
 fn stable_id(kind: LauncherKind, root: &Path, raw: &str) -> String {
     let path = root.to_string_lossy();
     if raw.is_empty() {
-        format!("{}:{}", kind.as_str(), path)
+        format!("{}|{}", kind.as_str(), path)
     } else {
-        format!("{}:{}:{}", kind.as_str(), path, raw)
+        format!("{}|{}|{}", kind.as_str(), path, raw)
     }
 }
 
@@ -501,12 +501,12 @@ fn resolve_candidate(
     root: &Path,
     candidate: &MigrationCandidate,
 ) -> Result<(PathBuf, Option<String>)> {
-    let prefix = format!("{}:", kind.as_str());
+    let prefix = format!("{}|", kind.as_str());
     let encoded = candidate
         .id
         .strip_prefix(&prefix)
         .ok_or_else(|| Error::other("invalid candidate id"))?;
-    let mut parts = encoded.splitn(2, ':');
+    let mut parts = encoded.splitn(2, '|');
     let game = PathBuf::from(parts.next().unwrap_or(""));
     let raw = parts.next().map(str::to_string);
 
@@ -723,6 +723,21 @@ mod tests {
         );
         let b = stable_id(LauncherKind::Hmcl, Path::new("C:/a/.minecraft"), "1.20.1");
         assert_ne!(a, b);
-        assert!(a.starts_with("official:"));
+        assert!(a.starts_with("official|"));
+    }
+
+    #[test]
+    fn stable_id_survives_windows_drive() {
+        let id = stable_id(
+            LauncherKind::Official,
+            Path::new("C:\\Users\\me\\.minecraft"),
+            "1.20.1",
+        );
+        let encoded = id.strip_prefix("official|").unwrap();
+        let mut parts = encoded.splitn(2, '|');
+        let game = PathBuf::from(parts.next().unwrap());
+        let raw = parts.next();
+        assert_eq!(game, Path::new("C:\\Users\\me\\.minecraft"));
+        assert_eq!(raw, Some("1.20.1"));
     }
 }
