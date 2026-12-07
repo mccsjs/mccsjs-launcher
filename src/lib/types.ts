@@ -327,7 +327,20 @@ export interface InstallPlan {
   total_bytes: number;
 }
 
-export type LauncherKind = "atlauncher" | "prism" | "modrinth";
+export type LauncherKind =
+  | "atlauncher"
+  | "prism"
+  | "modrinth"
+  | "official"
+  | "hmcl"
+  | "pcl2"
+  | "pcl2ce"
+  | "curseforge"
+  | "gdlauncher"
+  | "axolotl"
+  | "generic";
+
+export type ImportMode = "copy" | "symlink";
 
 export interface LauncherSource {
   kind: LauncherKind;
@@ -351,6 +364,8 @@ export interface MigrationCandidate {
   warnings: string[];
   importable: boolean;
   imported: boolean;
+  raw_id: string | null;
+  shared_dir: boolean;
 }
 
 export interface MigrationScan {

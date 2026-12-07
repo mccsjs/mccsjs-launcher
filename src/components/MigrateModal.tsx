@@ -3,19 +3,24 @@ import { motion } from "motion/react";
 import {
   Boxes,
   Check,
+  FolderOpen,
   HardDriveDownload,
   Loader2,
   Package,
+  Plus,
   TriangleAlert,
 } from "lucide-react";
 
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { logoSrc } from "../lib/media";
 import { LOADERS } from "../lib/loader";
 import { relativeTime } from "../lib/time";
 import type {
+  ImportMode,
   Instance,
+  LauncherKind,
   LauncherSource,
   MigrationCandidate,
   MigrationOutcome,
@@ -23,6 +28,17 @@ import type {
 import { useStore } from "../store";
 import { Modal, ModalFooter, ModalHeader } from "./Modal";
 import { formatBytes } from "../lib/format";
+
+const GAME_DIR_KINDS: LauncherKind[] = [
+  "official",
+  "hmcl",
+  "pcl2",
+  "pcl2ce",
+  "curseforge",
+  "gdlauncher",
+  "axolotl",
+  "generic",
+];
 
 function shortPath(path: string): string {
   const home = path.match(/^(\/home\/[^/]+|\/Users\/[^/]+|[A-Z]:\\Users\\[^\\]+)/);
@@ -150,11 +166,14 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
   const [importing, setImporting] = useState(false);
   const [outcome, setOutcome] = useState<MigrationOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<ImportMode>("copy");
 
   const load = useCallback(async (next: LauncherSource) => {
     setSource(next);
     setOutcome(null);
-    const result = await api.scanLauncher(next.kind, next.root);
+    const result = GAME_DIR_KINDS.includes(next.kind)
+      ? await api.scanGameDir(next.kind, next.root)
+      : await api.scanLauncher(next.kind, next.root);
     setCandidates(result.candidates);
     setSelected(new Set());
   }, []);
@@ -185,6 +204,22 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
     if (open) void scan();
   }, [open, scan]);
 
+  const addFolder = async () => {
+    const picked = await openDialog({ directory: true, multiple: false });
+    if (!picked) return;
+    setScanning(true);
+    setError(null);
+    try {
+      const source = await api.addGameDirSource("generic", picked);
+      setSources((current) => [...current.filter((s) => s.root !== source.root), source]);
+      await load(source);
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setScanning(false);
+    }
+  };
+
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -198,7 +233,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
     setImporting(true);
     setError(null);
     try {
-      const result = await api.migrateInstances(source.kind, source.root, [...selected]);
+      const result = await api.migrateInstances(source.kind, source.root, [...selected], mode);
       setOutcome(result);
       await refreshInstances();
     } catch (cause) {
@@ -230,7 +265,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
       <ModalHeader
         id="migrate-title"
         title="从其他启动器导入"
-        subtitle="实例会被复制，原启动器仍保留自己的实例。"
+        subtitle="把其他启动器的实例搬进来，游戏本体首次启动时安装。"
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
             <HardDriveDownload className="size-4" />
@@ -254,8 +289,15 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
             </div>
             <div className="text-sm font-medium text-content-muted">未找到其他启动器</div>
             <p className="max-w-sm text-xs text-content-faint">
-              会检测 ATLauncher、Prism Launcher 和 Modrinth App 的默认数据文件夹，但那里没有找到内容。
+              未找到官启、HMCL、PCL2、CurseForge、Prism、ATLauncher 等启动器的实例。你可以手动选择一个游戏目录。
             </p>
+            <button
+              onClick={() => void addFolder()}
+              className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-border-soft bg-surface-2 px-3 py-1.5 text-xs font-medium text-content-muted transition-colors hover:text-content"
+            >
+              <FolderOpen className="size-3.5" />
+              选择游戏目录
+            </button>
           </div>
         )}
 
@@ -273,6 +315,13 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
                     />
                   ))}
                 </div>
+                <button
+                  onClick={() => void addFolder()}
+                  title="添加游戏目录"
+                  className="grid size-7 shrink-0 place-items-center rounded-lg border border-border-soft bg-surface-2/60 text-content-faint transition-colors hover:text-content"
+                >
+                  <Plus className="size-3.5" />
+                </button>
                 <span className="min-w-0 flex-1 truncate text-right font-mono text-[10px] text-content-faint">
                   {shortPath(source.root)}
                 </span>
@@ -280,8 +329,24 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
             )}
 
             <div className="mb-2 flex shrink-0 items-center justify-between gap-3">
+              <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border-soft bg-surface-2/60 p-0.5">
+                {(["copy", "symlink"] as ImportMode[]).map((value) => (
+                  <button
+                    key={value}
+                    onClick={() => setMode(value)}
+                    className={cn(
+                      "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                      mode === value
+                        ? "bg-(--accent)/15 text-(--accent-bright)"
+                        : "text-content-faint hover:text-content",
+                    )}
+                  >
+                    {value === "copy" ? "复制" : "链接"}
+                  </button>
+                ))}
+              </div>
               <span className="text-[11px] text-content-faint">
-                Minecraft and the loader are downloaded the first time you play.
+                {mode === "copy" ? "复制文件，占用额外磁盘" : "链接文件，原目录需保留"}
               </span>
               <button
                 onClick={() =>
@@ -395,7 +460,9 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
       {!scanning && source && (
         <ModalFooter className="justify-between">
           <span className="text-xs text-content-faint">
-            {outcome ? "" : `${selected.size} selected · ${formatBytes(totalBytes)} to copy`}
+            {outcome
+              ? ""
+              : `${selected.size} selected · ${formatBytes(totalBytes)} to ${mode === "copy" ? "copy" : "link"}`}
           </span>
           <div className="flex items-center gap-2">
             <button

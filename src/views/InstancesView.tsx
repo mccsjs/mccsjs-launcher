@@ -11,6 +11,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  HardDriveDownload,
   LayoutGrid,
   List,
   ListChecks,
@@ -29,6 +30,7 @@ import { Select } from "../components/Select";
 import { Banner } from "../components/Banner";
 import { ContextMenu, useContextMenu, type MenuItem } from "../components/ContextMenu";
 import { CreateInstanceModal } from "../components/CreateInstanceModal";
+import { MigrateModal } from "../components/MigrateModal";
 import { UploadModal } from "../components/UploadModal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditInstanceModal } from "../components/EditInstanceModal";
@@ -199,6 +201,7 @@ export function InstancesView() {
   const { menu, open: openMenu, close: closeMenu } = useContextMenu();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [packSource, setPackSource] = useState<PackImportSource | null>(null);
   const [picking, setPicking] = useState(false);
   const [editing, setEditing] = useState<Instance | null>(null);
@@ -611,6 +614,10 @@ export function InstancesView() {
           >
             <MoreVertical className="size-4" />
           </button>
+          <Button variant="ghost" onClick={() => setImportOpen(true)}>
+            <HardDriveDownload className="size-4" />
+            导入实例
+          </Button>
           <Button onClick={() => setModalOpen(true)}>
             <Plus className="size-4" />
             新建实例
@@ -957,6 +964,7 @@ export function InstancesView() {
         onCreated={() => {}}
         onImportFile={choosePack}
       />
+      <MigrateModal open={importOpen} onClose={() => setImportOpen(false)} />
       <UploadModal
         open={picking}
         onClose={() => setPicking(false)}

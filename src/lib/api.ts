@@ -15,6 +15,7 @@ import type {
   Diagnosis,
   FilterTaxonomy,
   InstallPlan,
+  ImportMode,
   InstalledFile,
   InstalledItem,
   Instance,
@@ -397,10 +398,14 @@ export const api = {
     call<void>("clear_instance_logo", { instanceId }),
   backfillPackLogos: () => call<Instance[]>("backfill_pack_logos"),
   detectLaunchers: () => call<LauncherSource[]>("detect_launchers"),
+  addGameDirSource: (kind: string, root: string) =>
+    call<LauncherSource>("add_game_dir_source", { kind, root }),
   scanLauncher: (kind: string, root: string) =>
     call<MigrationScan>("scan_launcher", { kind, root }),
-  migrateInstances: (kind: string, root: string, ids: string[]) =>
-    call<MigrationOutcome>("migrate_instances", { kind, root, ids }),
+  scanGameDir: (kind: string, root: string) =>
+    call<MigrationScan>("scan_game_dir", { kind, root }),
+  migrateInstances: (kind: string, root: string, ids: string[], mode: ImportMode = "copy") =>
+    call<MigrationOutcome>("migrate_instances", { kind, root, ids, mode }),
   inspectPackFile: (path: string) => call<PackPreview>("inspect_pack_file", { path }),
   inspectPackwizUrl: (url: string) => call<PackPreview>("inspect_packwiz_url", { url }),
   importPackFile: (path: string, name: string | null) =>
