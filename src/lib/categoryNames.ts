@@ -32,6 +32,7 @@ const NAMES: Record<string, string> = {
   "puzzle": "解谜",
   "reflections": "反射",
   "resolution": "分辨率",
+  "resolutions": "分辨率",
   "rule": "规则",
   "rules": "规则",
   "semi-realistic": "半写实",
