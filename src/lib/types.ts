@@ -26,6 +26,9 @@ export interface LauncherSettings {
   ok_color: string;
   warn_color: string;
   danger_color: string;
+  use_minecraft_mirror: boolean;
+  use_modrinth_mirror: boolean;
+  use_curseforge_mirror: boolean;
   show_suggestions: boolean;
   pack_content_updates: boolean;
   minimize_on_launch: boolean;

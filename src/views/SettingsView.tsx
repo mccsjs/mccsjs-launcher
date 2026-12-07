@@ -1016,6 +1016,18 @@ export function SettingsView() {
         {tab === "network" && (
           <div className="gap-6 [column-fill:balance] lg:columns-2">
           <Section
+            title="下载镜像"
+            description="镜像不可用时自动回退官方源。文件始终校验哈希。"
+          >
+            <Row label="Minecraft 资源" hint="BMCLAPI、阿里云与教育网镜像；失败自动回退官方源">
+              <Toggle
+                label="Minecraft 资源镜像"
+                checked={draft.use_minecraft_mirror}
+                onChange={(v) => set({ use_minecraft_mirror: v })}
+              />
+            </Row>
+          </Section>
+          <Section
             title="代理"
             description="代理 mccsjs 发出的所有请求。游戏本身不受影响。"
           >

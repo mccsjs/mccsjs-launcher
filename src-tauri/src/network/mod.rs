@@ -28,6 +28,7 @@ pub const USER_AGENT: &str = concat!(
 pub struct NetworkManager {
     client: std::sync::RwLock<reqwest::Client>,
     max_attempts: std::sync::atomic::AtomicU32,
+    mirror_minecraft: std::sync::atomic::AtomicBool,
     limiter: RateLimiter,
 }
 
@@ -97,6 +98,7 @@ impl NetworkManager {
         Self {
             client: std::sync::RwLock::new(client),
             max_attempts: std::sync::atomic::AtomicU32::new(MAX_ATTEMPTS),
+            mirror_minecraft: std::sync::atomic::AtomicBool::new(false),
             limiter: RateLimiter::new(
                 REQUESTS_PER_MINUTE,
                 Duration::from_secs(60),
@@ -109,6 +111,11 @@ impl NetworkManager {
         self.client.read().unwrap().clone()
     }
 
+    pub(crate) fn mirror_minecraft(&self) -> bool {
+        self.mirror_minecraft
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub(crate) fn attempts(&self) -> u32 {
         self.max_attempts.load(std::sync::atomic::Ordering::Relaxed)
     }
@@ -118,6 +125,10 @@ impl NetworkManager {
         *self.client.write().unwrap() = client;
         self.max_attempts.store(
             settings.max_retries.clamp(1, 10),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        self.mirror_minecraft.store(
+            settings.use_minecraft_mirror,
             std::sync::atomic::Ordering::Relaxed,
         );
         tracing::info!(proxy = %settings.proxy_mode, "network settings applied");

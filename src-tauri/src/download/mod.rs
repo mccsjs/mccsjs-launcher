@@ -15,6 +15,8 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 use tokio_util::sync::CancellationToken;
 
+mod mirror;
+
 use crate::{
     error::{Error, Result},
     files::FileManager,
@@ -293,25 +295,38 @@ async fn send_download_request(
     url: &str,
     offset: u64,
 ) -> Result<crate::network::ManagedResponse> {
-    let fallback = forgecdn_fallback_url(url);
-    let mut current = url;
-    loop {
+    let mut candidates = mirror::mirror_candidates(url, client.mirror_minecraft());
+    candidates.push(url.to_string());
+    if let Some(fallback) = forgecdn_fallback_url(url) {
+        candidates.push(fallback);
+    }
+
+    let mut last_error = None;
+    for (index, candidate) in candidates.iter().enumerate() {
         let mut request = client
-            .get(current)
+            .get(candidate)
             .header(reqwest::header::ACCEPT_ENCODING, "identity");
         if offset > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
         }
-        let response = client.send_download_once(request).await?;
-        if current == url && response.status() == reqwest::StatusCode::NOT_FOUND {
-            if let Some(fallback) = fallback.as_deref() {
-                tracing::warn!(url, fallback, "CurseForge edge download was unavailable");
-                current = fallback;
+        match client.send_download_once(request).await {
+            Ok(response)
+                if index < candidates.len() - 1
+                    && (response.status() == reqwest::StatusCode::NOT_FOUND
+                        || !response.status().is_success()) =>
+            {
+                tracing::warn!(url = candidate, "mirror unavailable, trying next source");
+                last_error = None;
+                continue;
+            }
+            Ok(response) => return Ok(response),
+            Err(error) => {
+                last_error = Some(error);
                 continue;
             }
         }
-        return Ok(response);
     }
+    Err(last_error.unwrap_or_else(|| Error::other("no download source available")))
 }
 
 async fn verify_partial(files: &FileManager, path: &Path, spec: &DownloadSpec) -> Result<u64> {
