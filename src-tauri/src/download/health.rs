@@ -91,13 +91,6 @@ fn key(route: &Route, class: ResourceClass) -> HealthKey {
     (class, route.source.as_str().to_string(), host)
 }
 
-pub fn cooling(route: &Route, class: ResourceClass) -> bool {
-    let map = HEALTH.lock().unwrap();
-    map.get(&key(route, class))
-        .and_then(|health| health.cooldown_until)
-        .is_some_and(|until| until > Instant::now())
-}
-
 pub fn record_success(route: &Route, class: ResourceClass, bytes: u64, elapsed: Duration) {
     let mut map = HEALTH.lock().unwrap();
     let entry = map.entry(key(route, class)).or_default();

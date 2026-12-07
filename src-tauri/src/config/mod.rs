@@ -21,16 +21,6 @@ pub enum DownloadSourceMode {
     OfficialOnly,
 }
 
-impl DownloadSourceMode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            DownloadSourceMode::MirrorPreferred => "mirror_preferred",
-            DownloadSourceMode::OfficialPreferred => "official_preferred",
-            DownloadSourceMode::OfficialOnly => "official_only",
-        }
-    }
-}
-
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LauncherSettings {
