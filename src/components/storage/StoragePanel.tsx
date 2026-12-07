@@ -47,8 +47,8 @@ function OpenButton({ path, label }: { path: string; label: string }) {
         event.stopPropagation();
         openFolder(path);
       }}
-      title={`Open ${label}`}
-      aria-label={`Open ${label}`}
+      title={`打开${label}`}
+      aria-label={`打开${label}`}
       className="grid size-6 shrink-0 place-items-center rounded-md text-content-faint opacity-0 transition-colors hover:bg-surface-3 hover:text-content focus-visible:opacity-100 group-hover/row:opacity-100"
     >
       <FolderOpen className="size-3.5" />
@@ -208,7 +208,7 @@ function ReclaimRow({
           <span className="text-sm font-medium text-content">{entry.label}</span>
           {entry.count > 0 && (
             <span className="text-[11px] text-content-faint">
-              {entry.count} {entry.count === 1 ? "item" : "items"}
+              {entry.count} 项
             </span>
           )}
         </span>
@@ -416,11 +416,11 @@ export function StoragePanel() {
     try {
       const outcome = await api.reclaimStorage(picked);
       if (outcome.failures.length > 0) {
-        toast.warning(`Freed ${formatBytes(outcome.freed_bytes)}, with some left behind`, {
+        toast.warning(`已释放 ${formatBytes(outcome.freed_bytes)}，部分文件未清除`, {
           description: outcome.failures.join("\n"),
         });
       } else {
-        toast.success(`Freed ${formatBytes(outcome.freed_bytes)}`);
+        toast.success(`已释放 ${formatBytes(outcome.freed_bytes)}`);
       }
       setPicked([]);
       setConfirming(false);
@@ -449,11 +449,11 @@ export function StoragePanel() {
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-display text-xl font-semibold text-content">
-            {formatBytes(total)} in use
+            {formatBytes(total)} 已使用
           </p>
           <p className="mt-0.5 text-xs text-content-muted">
             {report.free_bytes != null
-              ? `${formatBytes(report.free_bytes)} free on this drive`
+              ? `此磁盘可用 ${formatBytes(report.free_bytes)}`
               : "无法获取此磁盘的可用空间"}
           </p>
         </div>
@@ -493,7 +493,7 @@ export function StoragePanel() {
       <div className="flex items-baseline gap-3">
         <h3 className="font-display text-base font-semibold text-content">释放空间</h3>
         <span className="text-xs text-content-faint">
-          {formatBytes(offeredBytes)} available
+          可释放 {formatBytes(offeredBytes)}
         </span>
       </div>
 
@@ -558,7 +558,7 @@ export function StoragePanel() {
       {report.unresolved && (
         <div className="mt-4 flex gap-2.5 rounded-xl border border-border-soft bg-surface-2/50 px-3.5 py-3 text-[11px] text-content-muted">
           <Info className="mt-0.5 size-4 shrink-0 text-content-faint" />
-          <span>mccsjs is not offering to remove unused game files. {report.unresolved}</span>
+          <span>{report.unresolved}</span>
         </div>
       )}
 
@@ -569,12 +569,12 @@ export function StoragePanel() {
           className="inline-flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {clearing ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-          {picked.length === 0 ? "未选择任何项" : `Free ${formatBytes(selectedBytes)}`}
+          {picked.length === 0 ? "未选择任何项" : `释放 ${formatBytes(selectedBytes)}`}
         </button>
         {!report.shared_dedupe && (
           <span className="inline-flex items-center gap-1.5 text-[11px] text-content-faint">
             <TriangleAlert className="size-3.5" />
-            Files shared between instances are counted once per instance on this system.
+            此系统会按每个实例分别统计实例间共享的文件。
           </span>
         )}
       </div>

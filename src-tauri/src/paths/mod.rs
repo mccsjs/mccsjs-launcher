@@ -55,31 +55,31 @@ impl DataRoot {
 
     pub fn label(self) -> &'static str {
         match self {
-            DataRoot::Instances => "Instances",
-            DataRoot::Servers => "Servers",
-            DataRoot::Versions => "Game versions",
-            DataRoot::Libraries => "Libraries",
-            DataRoot::Assets => "Assets",
-            DataRoot::Natives => "Native libraries",
-            DataRoot::Runtimes => "Java runtimes",
-            DataRoot::Snapshots => "Snapshots",
-            DataRoot::Cache => "Cache",
+            DataRoot::Instances => "实例",
+            DataRoot::Servers => "服务器",
+            DataRoot::Versions => "游戏版本",
+            DataRoot::Libraries => "依赖库",
+            DataRoot::Assets => "资源文件",
+            DataRoot::Natives => "原生库",
+            DataRoot::Runtimes => "Java 运行时",
+            DataRoot::Snapshots => "快照",
+            DataRoot::Cache => "缓存",
         }
     }
 
     pub fn summary(self) -> &'static str {
         match self {
             DataRoot::Instances => {
-                "Worlds, mods, configs and screenshots. The largest folder by far."
+                "存档、模组、配置和截图，通常是最大的文件夹。"
             }
-            DataRoot::Servers => "Worlds, plugins and configs for the servers mccsjs hosts.",
-            DataRoot::Versions => "The client jars mccsjs downloads for each Minecraft version.",
-            DataRoot::Libraries => "Shared jars every instance links against.",
-            DataRoot::Assets => "Sounds, languages and textures, shared across every version.",
-            DataRoot::Natives => "Platform binaries unpacked next to each version.",
-            DataRoot::Runtimes => "Java builds mccsjs installed for you.",
-            DataRoot::Snapshots => "Compressed instance backups.",
-            DataRoot::Cache => "Rebuildable downloads and metadata. Safe to lose.",
+            DataRoot::Servers => "mccsjs 所托管服务器的存档、插件和配置。",
+            DataRoot::Versions => "mccsjs 为各 Minecraft 版本下载的客户端 jar。",
+            DataRoot::Libraries => "所有实例共用的依赖 jar。",
+            DataRoot::Assets => "各版本共用的音效、语言和材质。",
+            DataRoot::Natives => "每个版本旁解压出的平台二进制文件。",
+            DataRoot::Runtimes => "mccsjs 为你安装的 Java 版本。",
+            DataRoot::Snapshots => "压缩的实例备份。",
+            DataRoot::Cache => "可重新下载的元数据和文件，丢失无碍。",
         }
     }
 }

@@ -269,7 +269,7 @@ fn unreferenced(
     if instances.is_empty() {
         return Ok((
             Vec::new(),
-            Some("There are no instances, so nothing here counts as unused yet.".to_string()),
+            Some("当前没有实例，因此暂时没有可判定为未使用的文件。".to_string()),
         ));
     }
 
@@ -288,9 +288,8 @@ fn unreferenced(
     if !versions.is_empty() {
         found.push(Reclaimable {
             id: "orphan-versions".to_string(),
-            label: "Unused versions".to_string(),
-            detail: "No instance can reach these. Repair fetches one again if you ever need it."
-                .to_string(),
+            label: "未使用的版本".to_string(),
+            detail: "没有实例引用这些文件。需要时修复会重新下载。".to_string(),
             bytes: measure_dirs(files, &paths.versions(), &versions),
             count: versions.len() as u64,
             tier: Tier::Shared,
@@ -306,8 +305,8 @@ fn unreferenced(
     if !natives.is_empty() {
         found.push(Reclaimable {
             id: "orphan-natives".to_string(),
-            label: "Unused native libraries".to_string(),
-            detail: "Unpacked again from the libraries whenever a version launches.".to_string(),
+            label: "未使用的原生库".to_string(),
+            detail: "启动版本时会从依赖库重新解压。".to_string(),
             bytes: measure_dirs(files, &paths.natives(), &natives),
             count: natives.len() as u64,
             tier: Tier::Shared,
@@ -320,8 +319,8 @@ fn unreferenced(
     if asset_count > 0 {
         found.push(Reclaimable {
             id: "orphan-assets".to_string(),
-            label: "Unused assets".to_string(),
-            detail: "Sounds and textures belonging to versions nothing plays any more.".to_string(),
+            label: "未使用的资源文件".to_string(),
+            detail: "不再使用的版本所对应的音效和材质。".to_string(),
             bytes: asset_bytes,
             count: asset_count,
             tier: Tier::Shared,
@@ -332,8 +331,8 @@ fn unreferenced(
     if !live.spare_profiles.is_empty() {
         found.push(Reclaimable {
             id: "spare-profiles".to_string(),
-            label: "Loader versions nothing is on".to_string(),
-            detail: "Kept so far because an instance still plays the game version underneath. Putting an instance back on one of these would download it again.".to_string(),
+            label: "无实例使用的加载器版本".to_string(),
+            detail: "因为有实例仍在使用对应的游戏版本而保留。若把实例切回这些版本，会重新下载。".to_string(),
             bytes: measure_dirs(files, &paths.versions(), &live.spare_profiles),
             count: live.spare_profiles.len() as u64,
             tier: Tier::Spare,
@@ -570,7 +569,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     instance_entries.sort_by_key(|entry| std::cmp::Reverse(entry.bytes));
     buckets.push(Entry {
         id: "instances".to_string(),
-        label: "Instances".to_string(),
+        label: "实例".to_string(),
         bytes: instances_total,
         path: Some(paths.instances().display().to_string()),
         children: instance_entries,
@@ -582,11 +581,11 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     let mut shared = Vec::new();
     let mut shared_total = 0;
     for (id, label, path) in [
-        ("assets", "Assets", paths.assets()),
-        ("libraries", "Libraries", paths.libraries()),
-        ("versions", "Versions", paths.versions()),
-        ("natives", "Natives", paths.natives()),
-        ("runtimes", "Java runtimes", paths.runtimes()),
+        ("assets", "资源文件", paths.assets()),
+        ("libraries", "依赖库", paths.libraries()),
+        ("versions", "游戏版本", paths.versions()),
+        ("natives", "原生库", paths.natives()),
+        ("runtimes", "Java 运行时", paths.runtimes()),
     ] {
         let found = walk(files, &path, &mut counted);
         partial_bytes += found.partials.iter().map(|(_, size)| size).sum::<u64>();
@@ -597,7 +596,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     }
     buckets.push(Entry {
         id: "shared".to_string(),
-        label: "Shared game files".to_string(),
+        label: "共享游戏文件".to_string(),
         bytes: shared_total,
         path: None,
         children: shared,
@@ -612,38 +611,38 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     for (id, label, path, offer, detail) in [
         (
             "cache-modpacks",
-            "Modpack archives",
+            "整合包归档",
             cache_root.join("modpacks"),
             true,
-            "Downloaded pack files, kept only to save fetching them twice.",
+            "已下载的整合包文件，仅用于避免重复下载。",
         ),
         (
             "cache-installers",
-            "Loader installers",
+            "加载器安装程序",
             cache_root.join("installers"),
             true,
-            "Forge and NeoForge installer jars, fetched again when needed.",
+            "Forge 和 NeoForge 的安装程序，需要时会重新下载。",
         ),
         (
             "cache-runtimes",
-            "Java archives",
+            "Java 压缩包",
             cache_root.join("runtimes"),
             true,
-            "Downloaded Java archives left behind after an install.",
+            "安装后遗留的 Java 压缩包。",
         ),
         (
             "thumbnails",
-            "Screenshot previews",
+            "截图预览",
             paths.media().join("thumbnails"),
             true,
-            "Rebuilt as soon as you open a screenshots tab again.",
+            "再次打开截图页时会重建。",
         ),
         (
             "webkit",
-            "Window cache",
+            "窗口缓存",
             paths.root.join("WebKitCache"),
             true,
-            "Icons and images the window has loaded. Cleared automatically once it passes 256 MB.",
+            "窗口加载过的图标和图片，超过 256 MB 会自动清理。",
         ),
     ] {
         let bytes = size_of(files, &path, &mut counted);
@@ -669,8 +668,8 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     if api_bytes > 0 {
         reclaimable.push(Reclaimable {
             id: "api-cache".to_string(),
-            label: "Stored search results".to_string(),
-            detail: "Replies from Modrinth and CurseForge. These are also what mccsjs falls back on when it cannot reach either site.".to_string(),
+            label: "已保存的搜索结果".to_string(),
+            detail: "来自 Modrinth 和 CurseForge 的响应，也是无法访问这两个站点时的备用数据。".to_string(),
             bytes: api_bytes,
             count: 0,
             tier: Tier::Cache,
@@ -679,7 +678,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     }
     buckets.push(Entry {
         id: "caches".to_string(),
-        label: "Caches".to_string(),
+        label: "缓存".to_string(),
         bytes: caches_total,
         path: Some(cache_root.display().to_string()),
         children: caches,
@@ -690,7 +689,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     }
     buckets.push(Entry::leaf(
         "snapshots",
-        "Snapshots",
+        "快照",
         size_of(files, &paths.snapshots(), &mut counted),
         Some(&paths.snapshots()),
     ));
@@ -698,15 +697,15 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     let run_logs = size_of(files, &paths.logs().join("runs"), &mut Counted);
     buckets.push(Entry::leaf(
         "logs",
-        "Logs",
+        "日志",
         size_of(files, &paths.logs(), &mut counted),
         Some(&paths.logs()),
     ));
     if run_logs > 0 {
         reclaimable.push(Reclaimable {
             id: "run-logs".to_string(),
-            label: "Game output logs".to_string(),
-            detail: "One file per launch, kept until you clear them.".to_string(),
+            label: "游戏输出日志".to_string(),
+            detail: "每次启动生成一个文件，清理前一直保留。".to_string(),
             bytes: run_logs,
             count: 0,
             tier: Tier::Cache,
@@ -716,7 +715,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
 
     buckets.push(Entry::leaf(
         "media",
-        "Banners and skins",
+        "横幅和皮肤",
         size_of(files, &paths.media(), &mut counted),
         Some(&paths.media()),
     ));
@@ -725,7 +724,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
         .iter()
         .map(|name| file_size(files, &paths.root.join(name)))
         .sum();
-    buckets.push(Entry::leaf("database", "Database", database, None));
+    buckets.push(Entry::leaf("database", "数据库", database, None));
 
     if let Some(task) = task {
         task.stage("unreferenced");
@@ -736,7 +735,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     if partial_bytes > 0 {
         buckets.push(Entry::leaf(
             "partials",
-            "Unfinished downloads",
+            "未完成的下载",
             partial_bytes,
             None,
         ));

@@ -115,7 +115,7 @@ pub async fn set_data_location(
             &app,
             TaskKind::DataMove,
             TaskSpec {
-                title: format!("Moving {}", slot.label().to_lowercase()),
+                title: format!("移动{}", slot.label()),
                 subtitle: Some(target.display().to_string()),
                 ..Default::default()
             },

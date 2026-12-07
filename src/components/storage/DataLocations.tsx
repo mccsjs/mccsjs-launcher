@@ -169,7 +169,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
                 {busy === location.slot ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  "Move"
+                  "移动"
                 )}
               </button>
             </div>
@@ -188,7 +188,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
               <span className="block font-mono text-[11px] break-all text-content-faint">
                 {pending.location.path}
                 <br />
-                <span className="text-content-muted">to {pending.candidate.path}</span>
+                <span className="text-content-muted">移至 {pending.candidate.path}</span>
               </span>
               <span className="block">
                 {pending.location.exists
@@ -197,7 +197,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
               </span>
               {pending.candidate.occupied && (
                 <span className="block text-warn">
-                  That folder already has files in it. mccsjs will refuse rather than mix them.
+                  该文件夹已有文件。为避免混在一起，mccsjs 会拒绝移动。
                 </span>
               )}
               <span className="block text-content-faint">

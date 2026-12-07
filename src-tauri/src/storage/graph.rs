@@ -120,7 +120,7 @@ pub fn resolve(files: &FileManager, paths: &Paths, instances: &[Instance]) -> Re
         let Some(json) = parsed.get(id) else {
             if on_disk.contains(id) {
                 return Ok(Graph::Unavailable(format!(
-                    "the version file for {id} could not be read"
+                    "无法读取版本 {id} 的文件"
                 )));
             }
             continue;
@@ -135,13 +135,13 @@ pub fn resolve(files: &FileManager, paths: &Paths, instances: &[Instance]) -> Re
         let index_path = paths.assets_indexes().join(format!("{name}.json"));
         if !files.exists(&index_path).unwrap_or(false) {
             return Ok(Graph::Unavailable(format!(
-                "the asset index {name} is missing, so mccsjs cannot tell which assets are still needed"
+                "缺少资源索引 {name}，无法判断哪些资源文件仍在用"
             )));
         }
         set.asset_indexes.insert(index_path.clone());
         let Some(index) = read_json::<AssetIndex>(files, &index_path) else {
             return Ok(Graph::Unavailable(format!(
-                "the asset index {name} could not be read"
+                "无法读取资源索引 {name}"
             )));
         };
         for spec in index.specs(paths) {
