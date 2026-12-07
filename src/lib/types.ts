@@ -433,6 +433,12 @@ export interface RepairReport {
   unresolved: string[];
 }
 
+export interface ScanReport {
+  registered: string[];
+  skipped: string[];
+  failed: string[];
+}
+
 export interface SnapshotSummary {
   id: string;
   name: string;

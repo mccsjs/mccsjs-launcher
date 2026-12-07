@@ -1326,6 +1326,20 @@ export function SettingsView() {
                 <FolderOpen className="size-3.5" />
                 打开文件夹
               </button>
+              <button
+                onClick={() =>
+                  toast.promise(api.scanLocalVersions(), {
+                    loading: "正在扫描本地版本…",
+                    success: (report) =>
+                      `已导入 ${report.registered.length} 个版本，跳过 ${report.skipped.length} 个`,
+                    error: "扫描失败",
+                  })
+                }
+                className={actionCls}
+              >
+                <Plus className="size-3.5" />
+                扫描版本
+              </button>
               <span className="h-6 w-px shrink-0 bg-border-soft" />
               <button
                 onClick={() => setResetting(true)}

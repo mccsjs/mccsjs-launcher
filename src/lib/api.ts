@@ -46,6 +46,7 @@ import type {
   ProjectDetails,
   RemovalPlan,
   RepairReport,
+  ScanReport,
   SnapshotSummary,
   Screenshot,
   WorldPacks,
@@ -358,6 +359,7 @@ export const api = {
     call<void>("delete_instance", { instanceId }),
   repairInstance: (instanceId: string) =>
     call<RepairReport>("repair_instance", { instanceId }),
+  scanLocalVersions: () => call<ScanReport>("scan_local_versions"),
   duplicateInstance: (instanceId: string) =>
     call<Instance>("duplicate_instance", { instanceId }),
   instanceSnapshotUsage: (instanceId: string) =>

@@ -186,6 +186,7 @@ pub fn run() {
             commands::instances::reorder_instance_groups,
             commands::instances::reorder_group_instances,
             commands::instances::create_instance,
+            compat::scan_local_versions,
             commands::instances::update_instance,
             commands::instances::delete_instance,
             commands::instances::repair_instance,
