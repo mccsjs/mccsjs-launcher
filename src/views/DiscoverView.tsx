@@ -563,35 +563,28 @@ export function DiscoverView() {
         </button>
 
         <div className="flex shrink-0 rounded-lg border border-border bg-surface-2 p-0.5">
-          {PROVIDERS.map((p) => {
-            const restricted = PROVIDERS_FOR[kind];
-            const disabled =
-              (p.id === "curseforge" && !hasCfKey) ||
-              (!!restricted && restricted !== p.id);
-            return (
-              <button
-                key={p.id}
-                onClick={() => !disabled && setProvider(p.id)}
-                disabled={disabled}
-                title={
-                  p.id === "curseforge" && !hasCfKey
-                    ? "请在设置中添加 CurseForge API 密钥"
-                    : restricted && restricted !== p.id
-                      ? "此分类仅支持 " + (restricted === "curseforge" ? "CurseForge" : "Modrinth")
-                      : undefined
-                }
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                  provider === p.id
-                    ? "bg-surface-3 text-content"
-                    : "text-content-faint hover:text-content-muted",
-                  disabled && "cursor-not-allowed opacity-40",
-                )}
-              >
-                {p.label}
-              </button>
-            );
-          })}
+          {PROVIDERS.filter((p) => !PROVIDERS_FOR[kind] || PROVIDERS_FOR[kind] === p.id).map(
+            (p) => {
+              const disabled = p.id === "curseforge" && !hasCfKey;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => !disabled && setProvider(p.id)}
+                  disabled={disabled}
+                  title={disabled ? "请在设置中添加 CurseForge API 密钥" : undefined}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    provider === p.id
+                      ? "bg-surface-3 text-content"
+                      : "text-content-faint hover:text-content-muted",
+                    disabled && "cursor-not-allowed opacity-40",
+                  )}
+                >
+                  {p.label}
+                </button>
+              );
+            },
+          )}
         </div>
 
         <div className="relative flex-1">
