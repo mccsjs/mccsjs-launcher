@@ -28,7 +28,8 @@ pub const USER_AGENT: &str = concat!(
 pub struct NetworkManager {
     client: std::sync::RwLock<reqwest::Client>,
     max_attempts: std::sync::atomic::AtomicU32,
-    mirror_minecraft: std::sync::atomic::AtomicBool,
+    source_mode: std::sync::RwLock<crate::config::DownloadSourceMode>,
+    download_concurrency: std::sync::atomic::AtomicUsize,
     limiter: RateLimiter,
 }
 
@@ -98,7 +99,8 @@ impl NetworkManager {
         Self {
             client: std::sync::RwLock::new(client),
             max_attempts: std::sync::atomic::AtomicU32::new(MAX_ATTEMPTS),
-            mirror_minecraft: std::sync::atomic::AtomicBool::new(false),
+            source_mode: std::sync::RwLock::new(crate::config::DownloadSourceMode::default()),
+            download_concurrency: std::sync::atomic::AtomicUsize::new(16),
             limiter: RateLimiter::new(
                 REQUESTS_PER_MINUTE,
                 Duration::from_secs(60),
@@ -111,8 +113,12 @@ impl NetworkManager {
         self.client.read().unwrap().clone()
     }
 
-    pub(crate) fn mirror_minecraft(&self) -> bool {
-        self.mirror_minecraft
+    pub(crate) fn source_mode(&self) -> crate::config::DownloadSourceMode {
+        *self.source_mode.read().unwrap()
+    }
+
+    pub(crate) fn download_concurrency(&self) -> usize {
+        self.download_concurrency
             .load(std::sync::atomic::Ordering::Relaxed)
     }
 
@@ -127,8 +133,9 @@ impl NetworkManager {
             settings.max_retries.clamp(1, 10),
             std::sync::atomic::Ordering::Relaxed,
         );
-        self.mirror_minecraft.store(
-            settings.use_minecraft_mirror,
+        *self.source_mode.write().unwrap() = settings.download_source_mode;
+        self.download_concurrency.store(
+            settings.concurrent_downloads,
             std::sync::atomic::Ordering::Relaxed,
         );
         tracing::info!(proxy = %settings.proxy_mode, "network settings applied");

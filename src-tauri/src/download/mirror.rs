@@ -1,48 +1,201 @@
 use reqwest::Url;
 
+use crate::config::DownloadSourceMode;
+
 const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
 const ALIYUN_MAVEN: &str = "https://maven.aliyun.com/repository/public";
 const CERNET_MAVEN: &str = "https://mirrors.cernet.edu.cn";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RouteSource {
+    Official,
+    Bmclapi,
+    Aliyun,
+    Cernet,
+}
+
+impl RouteSource {
+    pub fn is_mirror(self) -> bool {
+        self != RouteSource::Official
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RouteSource::Official => "official",
+            RouteSource::Bmclapi => "bmclapi",
+            RouteSource::Aliyun => "aliyun",
+            RouteSource::Cernet => "cernet",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Route {
+    pub url: String,
+    pub source: RouteSource,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ResourceClass {
+    Metadata,
+    MinecraftAsset,
+    MinecraftLibrary,
+    Loader,
+    Modrinth,
+    CurseForge,
+    Other,
+}
+
+impl ResourceClass {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ResourceClass::Metadata => "metadata",
+            ResourceClass::MinecraftAsset => "asset",
+            ResourceClass::MinecraftLibrary => "library",
+            ResourceClass::Loader => "loader",
+            ResourceClass::Modrinth => "modrinth",
+            ResourceClass::CurseForge => "curseforge",
+            ResourceClass::Other => "other",
+        }
+    }
+}
 
 fn with_base(base: &str, path: &str) -> String {
     format!("{}{}", base.trim_end_matches('/'), path)
 }
 
-pub fn mirror_candidates(url: &str, enabled: bool) -> Vec<String> {
-    if !enabled {
-        return Vec::new();
-    }
+pub fn resource_class(url: &str) -> ResourceClass {
     let Ok(parsed) = Url::parse(url) else {
-        return Vec::new();
+        return ResourceClass::Other;
     };
+    match parsed.host_str().unwrap_or("") {
+        "piston-meta.mojang.com"
+        | "launchermeta.mojang.com"
+        | "launcher.mojang.com"
+        | "piston-data.mojang.com" => ResourceClass::Metadata,
+        "resources.download.minecraft.net" => ResourceClass::MinecraftAsset,
+        "libraries.minecraft.net" | "repo.maven.apache.org" | "repo1.maven.org" => {
+            ResourceClass::MinecraftLibrary
+        }
+        "maven.minecraftforge.net"
+        | "maven.fabricmc.net"
+        | "maven.neoforged.net"
+        | "meta.fabricmc.net"
+        | "files.minecraftforge.net" => ResourceClass::Loader,
+        "cdn.modrinth.com" | "api.modrinth.com" => ResourceClass::Modrinth,
+        "edge.forgecdn.net" | "mediafilez.forgecdn.net" | "api.curseforge.com" => {
+            ResourceClass::CurseForge
+        }
+        _ => ResourceClass::Other,
+    }
+}
+
+fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
     let host = parsed.host_str().unwrap_or("");
-    let path = parsed.path();
+    let mut out = Vec::new();
+    let push = |out: &mut Vec<Route>, url: String, source: RouteSource| {
+        out.push(Route { url, source });
+    };
 
     match host {
         "resources.download.minecraft.net" => {
-            vec![with_base(BMCLAPI, &format!("/assets{path}"))]
+            push(
+                &mut out,
+                with_base(BMCLAPI, &format!("/assets{path}")),
+                RouteSource::Bmclapi,
+            );
         }
-        "libraries.minecraft.net" => vec![
-            with_base(BMCLAPI, &format!("/maven{path}")),
-            with_base(BMCLAPI, &format!("/libraries{path}")),
-        ],
+        "libraries.minecraft.net" => {
+            push(
+                &mut out,
+                with_base(BMCLAPI, &format!("/maven{path}")),
+                RouteSource::Bmclapi,
+            );
+            push(
+                &mut out,
+                with_base(BMCLAPI, &format!("/libraries{path}")),
+                RouteSource::Bmclapi,
+            );
+        }
         "repo.maven.apache.org" | "repo1.maven.org" if path.starts_with("/maven2/") => {
             let tail = path.trim_start_matches("/maven2");
-            vec![
+            push(
+                &mut out,
                 with_base(ALIYUN_MAVEN, &format!("/repository/public{tail}")),
+                RouteSource::Aliyun,
+            );
+            push(
+                &mut out,
                 with_base(CERNET_MAVEN, &format!("/maven{tail}")),
-            ]
+                RouteSource::Cernet,
+            );
         }
         "maven.minecraftforge.net" | "maven.fabricmc.net" | "files.minecraftforge.net" => {
-            vec![with_base(BMCLAPI, &format!("/maven{path}"))]
+            push(
+                &mut out,
+                with_base(BMCLAPI, &format!("/maven{path}")),
+                RouteSource::Bmclapi,
+            );
         }
         "maven.neoforged.net" if path.starts_with("/releases/") => {
             let tail = path.trim_start_matches("/releases/");
-            vec![with_base(BMCLAPI, &format!("/maven/{tail}"))]
+            push(
+                &mut out,
+                with_base(BMCLAPI, &format!("/maven/{tail}")),
+                RouteSource::Bmclapi,
+            );
         }
-        "meta.fabricmc.net" => vec![with_base(BMCLAPI, &format!("/fabric-meta{path}"))],
-        "piston-meta.mojang.com" | "launchermeta.mojang.com" | "launcher.mojang.com"
-        | "piston-data.mojang.com" => vec![with_base(BMCLAPI, path)],
-        _ => Vec::new(),
+        "meta.fabricmc.net" => {
+            push(
+                &mut out,
+                with_base(BMCLAPI, &format!("/fabric-meta{path}")),
+                RouteSource::Bmclapi,
+            );
+        }
+        "piston-meta.mojang.com"
+        | "launchermeta.mojang.com"
+        | "launcher.mojang.com"
+        | "piston-data.mojang.com" => {
+            push(&mut out, with_base(BMCLAPI, path), RouteSource::Bmclapi);
+        }
+        _ => {}
     }
+    out
+}
+
+pub fn host_of(url: &str) -> String {
+    Url::parse(url)
+        .ok()
+        .and_then(|parsed| parsed.host_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+pub fn resolve_routes(url: &str, mode: DownloadSourceMode) -> Vec<Route> {
+    let official = Route {
+        url: url.to_string(),
+        source: RouteSource::Official,
+    };
+    if mode == DownloadSourceMode::OfficialOnly {
+        return vec![official];
+    }
+
+    let Ok(parsed) = Url::parse(url) else {
+        return vec![official];
+    };
+    let mut routes = mirror_routes(&parsed, parsed.path());
+    routes.push(official);
+
+    let mut seen = std::collections::HashSet::new();
+    routes.retain(|route| seen.insert(route.url.clone()));
+
+    match mode {
+        DownloadSourceMode::MirrorPreferred => {
+            routes.sort_by_key(|route| !route.source.is_mirror());
+        }
+        DownloadSourceMode::OfficialPreferred => {
+            routes.sort_by_key(|route| route.source.is_mirror());
+        }
+        DownloadSourceMode::OfficialOnly => {}
+    }
+    routes
 }

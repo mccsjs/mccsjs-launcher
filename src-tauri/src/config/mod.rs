@@ -12,6 +12,25 @@ pub struct EnvVar {
     pub value: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadSourceMode {
+    #[default]
+    MirrorPreferred,
+    OfficialPreferred,
+    OfficialOnly,
+}
+
+impl DownloadSourceMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DownloadSourceMode::MirrorPreferred => "mirror_preferred",
+            DownloadSourceMode::OfficialPreferred => "official_preferred",
+            DownloadSourceMode::OfficialOnly => "official_only",
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LauncherSettings {
@@ -56,12 +75,8 @@ pub struct LauncherSettings {
     pub danger_color: String,
     #[serde(default = "default_true")]
     pub show_suggestions: bool,
-    #[serde(default, rename = "use_minecraft_mirror")]
-    pub use_minecraft_mirror: bool,
-    #[serde(default, rename = "use_modrinth_mirror")]
-    pub use_modrinth_mirror: bool,
-    #[serde(default = "default_true", rename = "use_curseforge_mirror")]
-    pub use_curseforge_mirror: bool,
+    #[serde(default)]
+    pub download_source_mode: DownloadSourceMode,
     #[serde(default)]
     pub pack_content_updates: bool,
     #[serde(default)]
@@ -172,9 +187,7 @@ impl Default for LauncherSettings {
             warn_color: default_warn_color(),
             danger_color: default_danger_color(),
             show_suggestions: true,
-            use_minecraft_mirror: false,
-            use_modrinth_mirror: false,
-            use_curseforge_mirror: true,
+            download_source_mode: DownloadSourceMode::default(),
             pack_content_updates: false,
             minimize_on_launch: false,
             wrapper_command: String::new(),

@@ -15,6 +15,8 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 use tokio_util::sync::CancellationToken;
 
+mod budget;
+mod health;
 mod mirror;
 
 use crate::{
@@ -290,39 +292,81 @@ fn forgecdn_fallback_url(url: &str) -> Option<String> {
     Some(parsed.into())
 }
 
+fn retry_after_duration(response: &crate::network::ManagedResponse) -> Option<Duration> {
+    let value = response
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)?
+        .to_str()
+        .ok()?;
+    value.parse::<u64>().ok().map(Duration::from_secs)
+}
+
 async fn send_download_request(
     client: &NetworkManager,
     url: &str,
     offset: u64,
 ) -> Result<crate::network::ManagedResponse> {
-    let mut candidates = mirror::mirror_candidates(url, client.mirror_minecraft());
-    candidates.push(url.to_string());
+    let class = mirror::resource_class(url);
+    let mode = client.source_mode();
+    let mut routes = mirror::resolve_routes(url, mode);
     if let Some(fallback) = forgecdn_fallback_url(url) {
-        candidates.push(fallback);
+        routes.push(mirror::Route {
+            url: fallback,
+            source: mirror::RouteSource::Official,
+        });
     }
+    health::sort_routes(&mut routes, class, mode);
 
     let mut last_error = None;
-    for (index, candidate) in candidates.iter().enumerate() {
+    let total = routes.len();
+    for (index, route) in routes.iter().enumerate() {
+        let permit = budget::acquire(route, client.download_concurrency()).await;
+        let started = std::time::Instant::now();
         let mut request = client
-            .get(candidate)
+            .get(&route.url)
             .header(reqwest::header::ACCEPT_ENCODING, "identity");
         if offset > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
         }
-        match client.send_download_once(request).await {
-            Ok(response)
-                if index < candidates.len() - 1
-                    && (response.status() == reqwest::StatusCode::NOT_FOUND
-                        || !response.status().is_success()) =>
-            {
-                tracing::warn!(url = candidate, "mirror unavailable, trying next source");
-                last_error = None;
-                continue;
+        let result = client.send_download_once(request).await;
+        drop(permit);
+
+        match result {
+            Ok(response) => {
+                let status = response.status();
+                if status.is_success() || status == reqwest::StatusCode::PARTIAL_CONTENT {
+                    let bytes = response
+                        .headers()
+                        .get(reqwest::header::CONTENT_LENGTH)
+                        .and_then(|v| v.to_str().ok())
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .unwrap_or(0);
+                    health::record_success(route, class, bytes, started.elapsed());
+                    return Ok(response);
+                }
+                let retry_after = if status == reqwest::StatusCode::TOO_MANY_REQUESTS
+                    || status == reqwest::StatusCode::SERVICE_UNAVAILABLE
+                {
+                    retry_after_duration(&response)
+                } else {
+                    None
+                };
+                health::record_failure(route, class, retry_after);
+                if index + 1 < total {
+                    tracing::warn!(url = %route.url, status = %status, "source unavailable, trying next");
+                    continue;
+                }
+                last_error = Some(Error::other(format!(
+                    "download failed with status {status}"
+                )));
             }
-            Ok(response) => return Ok(response),
             Err(error) => {
+                health::record_failure(route, class, None);
+                if index + 1 < total {
+                    tracing::warn!(url = %route.url, error = %error, "source failed, trying next");
+                    continue;
+                }
                 last_error = Some(error);
-                continue;
             }
         }
     }

@@ -32,6 +32,7 @@ import type {
   AboutLinks,
   AccentMode,
   AppInfo,
+  DownloadSourceMode,
   JavaInfo,
   EnvVar,
   LaunchPreview,
@@ -124,6 +125,12 @@ function ColorField({
 function Section(props: React.ComponentProps<typeof SettingGroup>) {
   return <SettingGroup {...props} className={cn("pb-6", props.className)} />;
 }
+
+const SOURCE_LABELS: Record<DownloadSourceMode, string> = {
+  mirror_preferred: "镜像优先",
+  official_preferred: "官方优先",
+  official_only: "仅官方",
+};
 
 const PROXY_LABELS: Record<ProxyMode, string> = {
   system: "使用系统设置",
@@ -1016,15 +1023,23 @@ export function SettingsView() {
         {tab === "network" && (
           <div className="gap-6 [column-fill:balance] lg:columns-2">
           <Section
-            title="下载镜像"
+            title="下载源"
             description="镜像不可用时自动回退官方源。文件始终校验哈希。"
           >
-            <Row label="Minecraft 资源" hint="BMCLAPI、阿里云与教育网镜像；失败自动回退官方源">
-              <Toggle
-                label="Minecraft 资源镜像"
-                checked={draft.use_minecraft_mirror}
-                onChange={(v) => set({ use_minecraft_mirror: v })}
-              />
+            <Row label="优先源" hint="国内推荐镜像优先；镜像限流时自动降级">
+              <div className="w-44">
+                <Select
+                  compact
+                  value={SOURCE_LABELS[draft.download_source_mode] ?? SOURCE_LABELS.mirror_preferred}
+                  options={Object.values(SOURCE_LABELS)}
+                  onChange={(label) => {
+                    const mode = (Object.keys(SOURCE_LABELS) as DownloadSourceMode[]).find(
+                      (key) => SOURCE_LABELS[key] === label,
+                    );
+                    if (mode) set({ download_source_mode: mode });
+                  }}
+                />
+              </div>
             </Row>
           </Section>
           <Section

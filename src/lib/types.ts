@@ -26,9 +26,7 @@ export interface LauncherSettings {
   ok_color: string;
   warn_color: string;
   danger_color: string;
-  use_minecraft_mirror: boolean;
-  use_modrinth_mirror: boolean;
-  use_curseforge_mirror: boolean;
+  download_source_mode: DownloadSourceMode;
   show_suggestions: boolean;
   pack_content_updates: boolean;
   minimize_on_launch: boolean;
@@ -42,6 +40,8 @@ export interface LauncherSettings {
   server_stop_timeout_secs: number;
   server_console_layout: ServerConsoleLayout;
 }
+
+export type DownloadSourceMode = "mirror_preferred" | "official_preferred" | "official_only";
 
 export type ServerConsoleLayout = "sidebar" | "below" | "header";
 
