@@ -56,7 +56,9 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-      "languages": ["SimpChinese"]
+      "languages": ["SimpChinese"],
+      "installerIcon": "icons/icon.ico",
+      "uninstallerIcon": "icons/icon.ico"
       }
     }
   }
