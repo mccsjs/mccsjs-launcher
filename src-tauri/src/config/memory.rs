@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use crate::error::{Error, Result};
 
 use super::{Instance, LauncherSettings};
@@ -45,6 +47,70 @@ impl MemoryLimits {
     }
 }
 
+/// 按可用内存与模组数计算堆上限
+pub fn automatic_memory_max_mb(available_mb: u64, mod_count: usize, modded: bool) -> u32 {
+    let mut available_gib = ((available_mb as f64 / 1024.0) * 10.0).round_ties_even() / 10.0;
+    let (minimum, target1, target2, target3) = if modded {
+        (
+            0.5 + mod_count as f64 / 150.0,
+            1.5 + mod_count as f64 / 90.0,
+            2.7 + mod_count as f64 / 50.0,
+            4.5 + mod_count as f64 / 25.0,
+        )
+    } else {
+        (0.5, 1.5, 2.5, 4.0)
+    };
+
+    let mut allocated = 0.0;
+    for (delta, ratio) in [
+        (target1, 1.0),
+        (target2 - target1, 0.7),
+        (target3 - target2, 0.4),
+        (target3, 0.15),
+    ] {
+        allocated += (available_gib * ratio).min(delta);
+        available_gib -= delta / ratio;
+        if available_gib < 0.1 {
+            break;
+        }
+    }
+
+    let gib = (allocated.max(minimum) * 10.0).round_ties_even() / 10.0;
+    (gib * 1024.0).floor().max(512.0) as u32
+}
+
+/// 当前系统可用内存
+pub fn system_available_mb() -> u64 {
+    let Ok(mut system) = sysinfo::System::new() else {
+        return 0;
+    };
+    system.refresh_memory();
+    system.available_memory() / (1024 * 1024)
+}
+
+/// 统计实例模组文件
+pub fn count_mods(game_dir: &Path) -> usize {
+    std::fs::read_dir(game_dir.join("mods"))
+        .ok()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter(|entry| {
+            entry
+                .path()
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .is_some_and(|extension| {
+                    matches!(
+                        extension.to_ascii_lowercase().as_str(),
+                        "jar" | "zip" | "litemod"
+                    )
+                })
+        })
+        .count()
+}
+
 impl LauncherSettings {
     pub fn memory_limits(&self) -> Result<MemoryLimits> {
         MemoryLimits::new(self.min_memory_mb, self.max_memory_mb)
@@ -54,6 +120,22 @@ impl LauncherSettings {
 impl Instance {
     pub fn memory_limits(&self, defaults: &LauncherSettings) -> Result<MemoryLimits> {
         MemoryLimits::resolve(defaults, self.min_memory_mb, self.max_memory_mb)
+    }
+
+    pub fn effective_memory_limits(&self, defaults: &LauncherSettings) -> Result<MemoryLimits> {
+        if defaults.auto_memory && self.max_memory_mb.is_none() {
+            let max_mb = automatic_memory_max_mb(
+                system_available_mb(),
+                count_mods(Path::new(&self.dir)),
+                self.loader.is_some(),
+            );
+            let min_mb = self
+                .min_memory_mb
+                .unwrap_or(defaults.min_memory_mb)
+                .min(max_mb);
+            return MemoryLimits::new(min_mb, max_mb);
+        }
+        self.memory_limits(defaults)
     }
 }
 
@@ -93,5 +175,18 @@ mod tests {
         assert_eq!(limits.suggested_max_after_oom(16_384), Some(8192));
         assert_eq!(limits.suggested_max_after_oom(6144), Some(6144));
         assert_eq!(limits.suggested_max_after_oom(4096), None);
+    }
+
+    #[test]
+    fn automatic_memory_grows_with_mods() {
+        let plain = automatic_memory_max_mb(8192, 0, false);
+        let modded = automatic_memory_max_mb(8192, 100, true);
+        assert!(modded > plain);
+        assert!(plain >= 512);
+    }
+
+    #[test]
+    fn automatic_memory_floors_at_half_gib() {
+        assert_eq!(automatic_memory_max_mb(0, 0, false), 512);
     }
 }

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-mod memory;
+pub mod memory;
 
 pub use memory::{MemoryLimits, DEFAULT_MAX_MEMORY_MB, DEFAULT_MIN_MEMORY_MB};
 
@@ -26,6 +26,7 @@ pub enum DownloadSourceMode {
 pub struct LauncherSettings {
     pub min_memory_mb: u32,
     pub max_memory_mb: u32,
+    pub auto_memory: bool,
     pub java_path: Option<String>,
     pub concurrent_downloads: usize,
     pub curseforge_api_key: Option<String>,
@@ -146,6 +147,7 @@ impl Default for LauncherSettings {
         Self {
             min_memory_mb: DEFAULT_MIN_MEMORY_MB,
             max_memory_mb: DEFAULT_MAX_MEMORY_MB,
+            auto_memory: true,
             java_path: None,
             concurrent_downloads: 16,
             curseforge_api_key: None,

@@ -444,7 +444,7 @@ pub async fn launch_instance(
         crate::skin::offline_pack::apply_offline_skin(state, &game_dir, &account.id)?;
     }
 
-    let memory = instance.memory_limits(&settings)?;
+    let memory = instance.effective_memory_limits(&settings)?;
     let min_mb = memory.min_mb;
     let max_mb = memory.max_mb;
 

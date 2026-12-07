@@ -181,6 +181,7 @@ pub fn run() {
             commands::app::get_settings,
             commands::app::update_settings,
             commands::app::get_app_info,
+            commands::app::get_memory_status,
             commands::app::list_javas,
             commands::app::install_java_runtime,
             commands::instances::list_instances,
