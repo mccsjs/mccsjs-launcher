@@ -649,6 +649,19 @@ fn title_case(value: &str) -> String {
     }
 }
 
+/// Modrinth 的 tag/category 不含 datapack 分类，使用与 LumiLauncher 一致的静态列表。
+const DATAPACK_CATEGORIES: &[&str] = &[
+    "adventure",
+    "worldgen",
+    "game-mechanics",
+    "magic",
+    "technology",
+    "decoration",
+    "food",
+    "utility",
+    "optimization",
+];
+
 pub async fn taxonomy(
     state: &AppState,
     kind: ContentKind,
@@ -681,15 +694,26 @@ pub async fn taxonomy(
     .await?;
 
     Ok(FilterTaxonomy {
-        categories: categories
-            .into_iter()
-            .filter(|c| c.project_type == wanted)
-            .map(|c| FilterOption {
-                id: c.name.clone(),
-                name: title_case(&c.name.replace('-', " ")),
-                group: title_case(&c.header),
-            })
-            .collect(),
+        categories: if kind == ContentKind::DataPack {
+            DATAPACK_CATEGORIES
+                .iter()
+                .map(|name| FilterOption {
+                    id: (*name).to_string(),
+                    name: title_case(&name.replace('-', " ")),
+                    group: "Type".to_string(),
+                })
+                .collect()
+        } else {
+            categories
+                .into_iter()
+                .filter(|c| c.project_type == wanted)
+                .map(|c| FilterOption {
+                    id: c.name.clone(),
+                    name: title_case(&c.name.replace('-', " ")),
+                    group: title_case(&c.header),
+                })
+                .collect()
+        },
         loaders: loaders
             .into_iter()
             .filter(|l| {
