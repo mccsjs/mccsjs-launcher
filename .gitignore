@@ -33,3 +33,6 @@ devenv.*
 # Local secrets
 .env
 .env.*
+
+# Cargo scratch target
+target/

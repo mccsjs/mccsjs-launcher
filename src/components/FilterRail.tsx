@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, RotateCcw, Search } from "lucide-react";
 
 import { cn } from "../lib/cn";
+import { translateCategoryName } from "../lib/categoryNames";
 import type { Environment, FilterOption, FilterTaxonomy } from "../lib/types";
 
 export interface FilterState {
@@ -240,14 +241,14 @@ export function FilterRail({
       {grouped.map(([group, options]) => (
         <Section
           key={group}
-          title={group}
+          title={translateCategoryName(group)}
           defaultOpen={group.toLowerCase() === "categories"}
           count={options.filter((o) => filters.categories.includes(o.id)).length}
         >
           {options.map((option) => (
             <Check
               key={option.id}
-              label={option.name}
+              label={translateCategoryName(option.name)}
               checked={filters.categories.includes(option.id)}
               onClick={() =>
                 onChange({ ...filters, categories: toggle(filters.categories, option.id) })
