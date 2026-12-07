@@ -105,7 +105,7 @@ export function AccountsView() {
             账户
           </h1>
           {accounts.length > 0 && (
-            <span className="text-xs text-content-faint">{accounts.length} signed in</span>
+            <span className="text-xs text-content-faint">已登录 {accounts.length} 个</span>
           )}
         </div>
         <Button onClick={() => setLoginMode("microsoft")}>
