@@ -441,7 +441,7 @@ pub async fn launch_instance(
     state.files.ensure_dir(&game_dir)?;
 
     if account.account_type == crate::auth::account::AccountType::Offline {
-        crate::skin::offline_pack::apply_offline_skin(state, &instance.id, &account.id)?;
+        crate::skin::offline_pack::apply_offline_skin(state, &game_dir, &account.id)?;
     }
 
     let memory = instance.memory_limits(&settings)?;

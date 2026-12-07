@@ -402,33 +402,32 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
               </div>
             )}
 
-            {isMicrosoft ? (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => void upload()}
-                  disabled={busy}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content transition-colors hover:bg-surface-3 disabled:opacity-50"
-                >
-                  {busy ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <Upload className="size-3.5" />
-                  )}
-                  上传 PNG
-                </button>
-                <button
-                  onClick={() => void run(() => api.resetSkin())}
-                  disabled={busy || loading}
-                  title="恢复默认皮肤"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
-                >
-                  <RotateCcw className="size-3.5" />
-                  重置
-                </button>
-              </div>
-            ) : (
+            <div className="flex gap-2">
+              <button
+                onClick={() => void upload()}
+                disabled={busy}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content transition-colors hover:bg-surface-3 disabled:opacity-50"
+              >
+                {busy ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Upload className="size-3.5" />
+                )}
+                上传 PNG
+              </button>
+              <button
+                onClick={() => void run(() => api.resetSkin())}
+                disabled={busy || loading}
+                title="恢复默认皮肤"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
+              >
+                <RotateCcw className="size-3.5" />
+                重置
+              </button>
+            </div>
+            {!isMicrosoft && (
               <p className="text-[11px] text-content-faint">
-                从下方皮肤库选择即可更换本地皮肤，启动游戏时生效。
+                离线账户的皮肤仅本地生效，启动游戏时应用。
               </p>
             )}
           </div>

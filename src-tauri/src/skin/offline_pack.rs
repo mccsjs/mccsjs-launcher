@@ -22,10 +22,10 @@ fn add_file(
 
 pub fn ensure_offline_skin_pack(
     state: &AppState,
-    instance_id: &str,
+    game_dir: &std::path::Path,
     account_id: &str,
 ) -> crate::error::Result<()> {
-    let dir = state.paths.instance_dir(instance_id).join("resourcepacks");
+    let dir = game_dir.join("resourcepacks");
     state.files.ensure_dir(&dir)?;
     let path = dir.join(PACK_NAME);
 
@@ -110,10 +110,9 @@ fn enable_in_options(options_path: &std::path::Path) -> crate::error::Result<()>
 
 pub fn apply_offline_skin(
     state: &AppState,
-    instance_id: &str,
+    game_dir: &std::path::Path,
     account_id: &str,
 ) -> crate::error::Result<()> {
-    ensure_offline_skin_pack(state, instance_id, account_id)?;
-    let options = state.paths.instance_dir(instance_id).join("options.txt");
-    enable_in_options(&options)
+    ensure_offline_skin_pack(state, game_dir, account_id)?;
+    enable_in_options(&game_dir.join("options.txt"))
 }
