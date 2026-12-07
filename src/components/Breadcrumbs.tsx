@@ -1,22 +1,23 @@
 import { ChevronRight } from "lucide-react";
 
 import { cn } from "../lib/cn";
+import { translateCategoryName } from "../lib/categoryNames";
 import { logoSrc } from "../lib/media";
 import type { View } from "../lib/types";
 import { useStore } from "../store";
 
 const LABELS: Record<View, string> = {
-  home: "Play",
-  instances: "Instances",
-  accounts: "Accounts",
-  settings: "Settings",
-  instance: "Instance",
-  servers: "Servers",
-  server: "Server",
-  discover: "Discover",
-  project: "Project",
-  stats: "Stats",
-  logs: "Logs",
+  home: "主页",
+  instances: "实例库",
+  accounts: "账户",
+  settings: "设置",
+  instance: "实例",
+  servers: "服务器",
+  server: "服务器",
+  discover: "发现内容",
+  project: "项目",
+  stats: "统计",
+  logs: "日志",
 };
 
 export function Breadcrumbs({ immersive }: { immersive?: boolean }) {
@@ -35,7 +36,7 @@ export function Breadcrumbs({ immersive }: { immersive?: boolean }) {
   const labelFor = (entry: View) => {
     if (entry === "instance") return instance?.name ?? "Instance";
     if (entry === "project") return projectRef?.title ?? "Project";
-    if (entry === "discover") return `Discover ${discoverKind}`;
+    if (entry === "discover") return `发现${translateCategoryName(discoverKind)}`;
     return LABELS[entry];
   };
 
