@@ -13,7 +13,6 @@ import {
   PinOff,
   Play,
   Plus,
-  Server,
   Settings,
   Share,
   SquareChartGantt,
@@ -41,7 +40,6 @@ const DOCK_HEADING = 25;
 const NAV: Array<{ id: View; label: string; icon: typeof Play }> = [
   { id: "home", label: "开始游戏", icon: Play },
   { id: "instances", label: "实例", icon: Boxes },
-  { id: "servers", label: "服务器", icon: Server },
   { id: "discover", label: "发现", icon: Compass },
 ];
 

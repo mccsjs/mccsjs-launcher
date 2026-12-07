@@ -885,7 +885,7 @@ pub async fn upgrade_modpack(
             if provider == Provider::Modrinth {
                 super::link_modrinth_pack_files(
                     state,
-                    crate::search::resolve::Target::Instance(&instance.id),
+                    crate::search::resolve::Target(&instance.id),
                     &artifacts.linkable,
                 )
                 .await;

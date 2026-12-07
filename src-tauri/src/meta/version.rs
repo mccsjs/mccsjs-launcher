@@ -66,8 +66,6 @@ pub struct AssetIndexRef {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Downloads {
     pub client: Artifact,
-    #[serde(default)]
-    pub server: Option<Artifact>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -378,17 +376,6 @@ impl VersionJson {
             sha1: Some(client.sha1.clone()),
             sha256: None,
             size: Some(client.size),
-        })
-    }
-
-    pub fn server_spec(&self, dest: std::path::PathBuf) -> Option<DownloadSpec> {
-        let server = self.downloads.as_ref()?.server.as_ref()?;
-        Some(DownloadSpec {
-            url: server.url.clone(),
-            dest,
-            sha1: Some(server.sha1.clone()),
-            sha256: None,
-            size: Some(server.size),
         })
     }
 

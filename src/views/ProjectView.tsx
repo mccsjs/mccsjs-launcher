@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, Package, TriangleAlert } from "lucide-react";
 
 import { cn } from "../lib/cn";
@@ -9,10 +9,8 @@ import type {
   ProjectDetails,
   ProjectSummary,
   ProjectVersion,
-  VersionFile,
 } from "../lib/types";
 import { useContentInstaller } from "../components/CurseForgeDownloadModal";
-import { GetServerModal } from "../components/GetServerModal";
 import { InstanceTargetPicker } from "../components/InstanceTargetPicker";
 import { Markdown } from "../components/project/Markdown";
 import { ProjectGallery } from "../components/project/ProjectGallery";
@@ -20,7 +18,6 @@ import { ProjectHero } from "../components/project/ProjectHero";
 import { ProjectSidebar } from "../components/project/ProjectSidebar";
 import { VersionBrowser } from "../components/project/VersionBrowser";
 import { useActiveProjectIds } from "../lib/useTasks";
-import { serverPackFile } from "../lib/servers";
 import type { InstallTarget } from "../lib/target";
 import { useStore } from "../store";
 
@@ -41,37 +38,13 @@ export function ProjectView() {
   );
   const instances = useStore((s) => s.instances);
   const setDiscoverTarget = useStore((s) => s.setDiscoverTarget);
-  const setDiscoverServer = useStore((s) => s.setDiscoverServer);
-  const serverId = useStore((s) => s.discoverServerId);
-  const servers = useStore((s) => s.servers);
-  const serverSoftware = useStore((s) => s.serverSoftware);
-  const refreshServerContentSources = useStore((s) => s.refreshServerContentSources);
-  const server = servers.find((entry) => entry.id === serverId) ?? null;
-  const contentServers = useMemo(
-    () =>
-      servers.filter(
-        (entry) =>
-          entry.available &&
-          !!serverSoftware.find((spec) => spec.id === entry.flavor)?.content_dir,
-      ),
-    [servers, serverSoftware],
-  );
-  const destination: InstallTarget | null = server
-    ? {
-        id: server.id,
-        name: server.name,
-        version_id: server.version_id,
-        loader: server.flavor,
-        isServer: true,
-      }
-    : instance
+  const destination: InstallTarget | null = instance
       ? {
           id: instance.id,
           name: instance.name,
           version_id: instance.version_id,
           loader: instance.loader,
-          isServer: false,
-        }
+          }
       : null;
   const activeProjects = useActiveProjectIds();
   const openProject = useStore((s) => s.openProject);
@@ -82,7 +55,7 @@ export function ProjectView() {
       : null,
   );
   const sourcesMap = useStore(
-    (s) => s.contentSources[`${s.discoverServerId ?? instance?.id}:${s.searchKind}`],
+    (s) => s.contentSources[`${instance?.id}:${s.searchKind}`],
   );
   const refreshContentSources = useStore((s) => s.refreshContentSources);
 
@@ -100,11 +73,6 @@ export function ProjectView() {
     Record<string, ProjectSummary | null>
   >({});
   const [needsTarget, setNeedsTarget] = useState<PendingInstall | null>(null);
-  const [serverPack, setServerPack] = useState<{
-    version: ProjectVersion;
-    file: VersionFile;
-    fileId: string | null;
-  } | null>(null);
   const [pickingTarget, setPickingTarget] = useState(false);
 
   const isPack = kind === "modpacks";
@@ -112,9 +80,8 @@ export function ProjectView() {
   const contentInstaller = useContentInstaller();
 
   useEffect(() => {
-    if (serverId) void refreshServerContentSources(serverId);
-    else if (instance && storeKind) void refreshContentSources(instance.id, storeKind);
-  }, [instance?.id, serverId, storeKind, refreshContentSources, refreshServerContentSources]);
+    if (instance && storeKind) void refreshContentSources(instance.id, storeKind);
+  }, [instance?.id, storeKind, refreshContentSources]);
 
   useEffect(() => {
     if (!projectRef) return;
@@ -232,8 +199,7 @@ export function ProjectView() {
       const files = await contentInstaller.installContent({
         provider: projectRef.provider,
         projectId: target.projectId,
-        instanceId: into.isServer ? null : into.id,
-        serverId: into.isServer ? into.id : null,
+        instanceId: into.id,
         kind,
         gameVersion: into.version_id,
         loader: kind === "mods" ? into.loader : null,
@@ -252,33 +218,6 @@ export function ProjectView() {
       setError(String(e));
     } finally {
       setInstalling(null);
-    }
-  };
-
-  const heroServerVersion = useMemo(
-    () =>
-      (versions ?? []).find(
-        (version) => version.server_pack_file_id || serverPackFile(version.files),
-      ) ?? null,
-    [versions],
-  );
-
-  const openServerPack = async (version: ProjectVersion) => {
-    setError(null);
-    try {
-      const local = serverPackFile(version.files);
-      const file = local
-        ? local
-        : version.server_pack_file_id
-          ? await api.getServerPackFile(projectRef.id, version.server_pack_file_id, version.id)
-          : null;
-      if (!file) {
-        setError("此版本未提供服务器包。");
-        return;
-      }
-      setServerPack({ version, file, fileId: version.server_pack_file_id });
-    } catch (cause) {
-      setError(String(cause));
     }
   };
 
@@ -364,14 +303,8 @@ export function ProjectView() {
         instances={instances}
         target={instance ?? null}
         onSelectTarget={(picked) => setDiscoverTarget(picked?.id ?? null)}
-        servers={kind === "mods" ? contentServers : []}
-        selectedServerId={serverId}
-        onSelectServer={setDiscoverServer}
         showTargetPicker={!isPack}
         onInstall={() => install(null)}
-        onGetServer={
-          heroServerVersion ? () => void openServerPack(heroServerVersion) : undefined
-        }
         onOpenInstalled={() =>
           isPack && packInstance ? openInstance(packInstance.id) : setTab("versions")
         }
@@ -446,7 +379,6 @@ export function ProjectView() {
                 instanceLoader={loader}
                 hasInstance={!!destination}
                 installedVersionId={installedEntry?.version_id ?? null}
-                onGetServer={(version) => void openServerPack(version)}
                 installingKey={installing ?? contentInstaller.installingVersionId}
                 installedKeys={installed}
                 resolvedProjects={resolvedProjects}
@@ -471,15 +403,6 @@ export function ProjectView() {
         ) : null}
       </div>
 
-      <GetServerModal
-        open={serverPack !== null}
-        title={details?.title ?? projectRef.title ?? "Modpack"}
-        version={serverPack?.version ?? null}
-        file={serverPack?.file ?? null}
-        fileId={serverPack?.fileId ?? null}
-        projectId={projectRef.id}
-        onClose={() => setServerPack(null)}
-      />
 
       {(needsTarget || pickingTarget) && (
         <InstanceTargetPicker
@@ -498,8 +421,7 @@ export function ProjectView() {
                   name: picked.name,
                   version_id: picked.version_id,
                   loader: picked.loader,
-                  isServer: false,
-                });
+                          });
               }
             }
           }}

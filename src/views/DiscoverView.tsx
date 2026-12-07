@@ -87,32 +87,7 @@ export function DiscoverView() {
   const targetId = useStore((s) => s.discoverTargetId);
   const setTarget = useStore((s) => s.setDiscoverTarget);
   const instances = useStore((s) => s.instances);
-  const serverId = useStore((s) => s.discoverServerId);
-  const servers = useStore((s) => s.servers);
-  const serverSoftware = useStore((s) => s.serverSoftware);
-  const setDiscoverServer = useStore((s) => s.setDiscoverServer);
-  const contentServers = useMemo(
-    () =>
-      servers.filter(
-        (entry) =>
-          entry.available &&
-          !!serverSoftware.find((spec) => spec.id === entry.flavor)?.content_dir,
-      ),
-    [servers, serverSoftware],
-  );
   const target = useMemo<InstallTarget | null>(() => {
-    if (serverId) {
-      const server = servers.find((entry) => entry.id === serverId);
-      return server
-        ? {
-            id: server.id,
-            name: server.name,
-            version_id: server.version_id,
-            loader: server.flavor,
-            isServer: true,
-          }
-        : null;
-    }
     const instance = instances.find((entry) => entry.id === targetId);
     return instance
       ? {
@@ -120,20 +95,16 @@ export function DiscoverView() {
           name: instance.name,
           version_id: instance.version_id,
           loader: instance.loader,
-          isServer: false,
         }
       : null;
-  }, [instances, servers, targetId, serverId]);
+  }, [instances, targetId]);
   const openProject = useStore((s) => s.openProject);
   const openInstance = useStore((s) => s.openInstance);
-  const openServer = useStore((s) => s.openServer);
-  const refreshServers = useStore((s) => s.refreshServers);
   const activeProjects = useActiveProjectIds();
   const activeTasks = useActiveTasksByProject();
   const allSources = useStore((s) => s.contentSources);
-  const sources = allSources[`${serverId ?? targetId}:${kind}`];
+  const sources = allSources[`${targetId}:${kind}`];
   const refreshContentSources = useStore((s) => s.refreshContentSources);
-  const refreshServerContentSources = useStore((s) => s.refreshServerContentSources);
   const hasCfKey = useStore((s) => !!s.settings?.curseforge_api_key || s.bundledCurseforgeKey);
 
   const browse = useStore((s) => s.discoverBrowse);
@@ -220,7 +191,6 @@ export function DiscoverView() {
             ...emptyFilters,
             gameVersions: [target.version_id],
             loaders: usesLoaders && target.loader ? [target.loader] : [],
-            environment: target.isServer ? "server" : emptyFilters.environment,
           }
         : emptyFilters,
     });
@@ -238,18 +208,15 @@ export function DiscoverView() {
   useEffect(() => {
     if (kind === "modpacks") return;
     if (target) {
-      if (target.isServer) void refreshServerContentSources(target.id);
-      else void refreshContentSources(target.id, kind);
+      void refreshContentSources(target.id, kind);
       return;
     }
     for (const instance of instances) void refreshContentSources(instance.id, kind);
   }, [
     target?.id,
-    target?.isServer,
     kind,
     instances,
     refreshContentSources,
-    refreshServerContentSources,
   ]);
 
   const installedIn = useCallback(
@@ -328,25 +295,6 @@ export function DiscoverView() {
   );
 
   const beginInstall = async (project: ProjectSummary, into?: Instance) => {
-    if (isPack && target?.isServer) {
-      setInstallingPack(project.id);
-      setError(null);
-      setNotice(null);
-      try {
-        const versions = await api.listProjectVersions(provider, project.id, "modpacks", "", null);
-        const newest = versions[0];
-        if (!newest) throw new Error("此整合包没有可安装的版本。");
-        const created = await contentInstaller.installServerPack(provider, project.id, newest.id);
-        if (!created) return;
-        await refreshServers();
-        setNotice(`Created server ${created.name}`);
-      } catch (e) {
-        setError(String(e));
-      } finally {
-        setInstallingPack(null);
-      }
-      return;
-    }
     if (isPack) {
       setInstallingPack(project.id);
       setError(null);
@@ -373,7 +321,6 @@ export function DiscoverView() {
           name: into.name,
           version_id: into.version_id,
           loader: into.loader,
-          isServer: false,
         }
       : target;
     if (!destination) {
@@ -415,8 +362,7 @@ export function DiscoverView() {
       const files = await contentInstaller.installContent({
         provider,
         projectId: project.id,
-        instanceId: destination.isServer ? null : destination.id,
-        serverId: destination.isServer ? destination.id : null,
+        instanceId: destination.id,
         kind,
         gameVersion: destination.version_id,
         loader: kind === "mods" ? destination.loader : null,
@@ -535,9 +481,6 @@ export function DiscoverView() {
               }
               selected={instances.find((instance) => instance.id === targetId) ?? null}
               onSelect={(instance) => setTarget(instance?.id ?? null)}
-              servers={kind === "mods" ? contentServers : []}
-              selectedServerId={serverId}
-              onSelectServer={setDiscoverServer}
             />
           )}
         </div>
@@ -773,7 +716,6 @@ export function DiscoverView() {
                         onClick={(e) => {
                           e.stopPropagation();
                           if (isPack && packInstance) openInstance(packInstance.id);
-                          else if (target?.isServer) openServer(target.id);
                           else if (target) openInstance(target.id);
                         }}
                         className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-ok/15 px-3 text-xs font-semibold text-ok transition-colors hover:bg-ok/25"

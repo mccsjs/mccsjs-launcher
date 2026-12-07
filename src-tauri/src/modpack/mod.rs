@@ -23,7 +23,7 @@ mod upgrade;
 
 pub use upgrade::{
     check_modpack_upgrade, link_modpack, plan_modpack_upgrade, recover_interrupted_upgrades,
-    update_between, upgrade_modpack, ModpackUpgrade, ModpackUpgradePlan,
+    upgrade_modpack, ModpackUpgrade, ModpackUpgradePlan,
 };
 
 const MODRINTH: &str = "https://api.modrinth.com/v2";
@@ -242,6 +242,7 @@ pub struct ModpackInstallPlan {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Side {
     Client,
+    #[allow(dead_code)]
     Server,
 }
 
@@ -419,7 +420,6 @@ pub(crate) fn validate_manual_download(
 }
 
 pub(crate) const CLIENT_OVERRIDES: [&str; 2] = ["overrides/", "client-overrides/"];
-pub(crate) const SERVER_OVERRIDES: [&str; 2] = ["overrides/", "server-overrides/"];
 
 pub(crate) fn extract_overrides(
     files: &crate::files::FileManager,
@@ -972,7 +972,7 @@ pub async fn install_modpack(
     if provider == Provider::Modrinth {
         link_modrinth_pack_files(
             state,
-            crate::search::resolve::Target::Instance(&instance.id),
+            crate::search::resolve::Target(&instance.id),
             &artifacts.linkable,
         )
         .await;

@@ -173,24 +173,6 @@ pub async fn check(
     Ok(all)
 }
 
-pub async fn check_server(
-    state: &AppState,
-    server: &crate::servers::Server,
-) -> Result<Vec<ContentUpdate>> {
-    let kind = ContentKind::Mod.as_str();
-    let files = state
-        .db
-        .server_content_files(&server.id, kind)
-        .unwrap_or_default();
-    let loader = Some(server.flavor.id());
-    let mut all = modrinth_updates(state, &files, kind, &server.version_id, loader, true).await;
-    all.extend(curseforge_updates(state, &files, kind, &server.version_id, loader, true).await);
-    state
-        .db
-        .replace_server_content_updates(&server.id, &all, chrono::Utc::now().timestamp())?;
-    Ok(all)
-}
-
 #[cfg(test)]
 mod tests {
     use super::is_stale;

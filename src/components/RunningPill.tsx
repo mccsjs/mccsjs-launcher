@@ -64,24 +64,13 @@ function LivePill({
 export function RunningPill({ immersive }: { immersive?: boolean }) {
   const running = useStore((s) => s.running);
   const instances = useStore((s) => s.instances);
-  const serverRunning = useStore((s) => s.serverRunning);
-  const servers = useStore((s) => s.servers);
   const openConsole = useStore((s) => s.openConsole);
-  const openServer = useStore((s) => s.openServer);
 
   const liveInstances = Object.values(running)
     .filter((run) => run.state === "running")
     .map((run) => ({
       id: run.running_id,
       name: instances.find((instance) => instance.id === run.instance_id)?.name ?? "Instance",
-      startedAt: run.started_at,
-    }))
-    .sort((a, b) => a.startedAt - b.startedAt);
-  const liveServers = Object.values(serverRunning)
-    .filter((run) => run.state === "running")
-    .map((run) => ({
-      id: run.server_id,
-      name: servers.find((server) => server.id === run.server_id)?.name ?? "Server",
       startedAt: run.started_at,
     }))
     .sort((a, b) => a.startedAt - b.startedAt);
@@ -94,14 +83,6 @@ export function RunningPill({ immersive }: { immersive?: boolean }) {
         label="运行中"
         immersive={immersive}
         onOpen={openConsole}
-      />
-      <LivePill
-        first={liveServers[0]}
-        count={liveServers.length}
-        label="服务器"
-        server
-        immersive={immersive}
-        onOpen={openServer}
       />
     </>
   );

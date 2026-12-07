@@ -84,6 +84,7 @@ impl DataRoot {
     }
 }
 
+#[allow(dead_code)]
 pub const MAX_EXTRA_ROOTS: usize = 64;
 
 #[derive(Debug, Clone)]
@@ -117,6 +118,7 @@ impl Paths {
         *self.overrides.write().unwrap() = overrides;
     }
 
+    #[allow(dead_code)]
     pub fn adopt_extras(&self, extras: Vec<PathBuf>) {
         let managed = self.managed_roots();
         let mut kept: Vec<PathBuf> = Vec::new();
@@ -238,6 +240,7 @@ impl Paths {
     pub fn servers(&self) -> PathBuf {
         self.located(DataRoot::Servers)
     }
+    #[allow(dead_code)]
     pub fn server_dir(&self, id: &str) -> PathBuf {
         self.servers().join(id)
     }
@@ -321,6 +324,7 @@ impl Paths {
         Some(dir)
     }
 
+    #[allow(dead_code)]
     pub fn server_dir_checked(&self, id: &str) -> Option<PathBuf> {
         let id = id.trim();
         if id.is_empty() || id.contains('/') || id.contains('\\') || id.contains("..") {

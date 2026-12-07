@@ -548,7 +548,6 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
           provider: options.provider,
           projectId: options.projectId,
           instanceId: options.instanceId,
-          serverId: options.serverId,
           kind: options.kind,
           gameVersion: options.gameVersion,
           loader: options.loader,

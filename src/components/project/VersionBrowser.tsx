@@ -5,14 +5,12 @@ import {
   Check,
   ChevronDown,
   Download,
-  Server as ServerIcon,
   ExternalLink,
   Loader2,
   Package,
 } from "lucide-react";
 
 import { cn } from "../../lib/cn";
-import { serverPackFile } from "../../lib/servers";
 import { formatDateTime, relativeTime } from "../../lib/time";
 import type {
   Changelog,
@@ -100,7 +98,6 @@ export interface VersionBrowserProps {
   onExpand: (version: ProjectVersion) => void;
   expandedId: string | null;
   onInstall: (versionId: string) => void;
-  onGetServer?: (version: ProjectVersion) => void;
   onInstallDependency: (project: ProjectSummary) => void;
   onOpenProject: (projectId: string) => void;
   onChooseInstance: () => void;
@@ -123,7 +120,6 @@ export function VersionBrowser({
   onExpand,
   expandedId,
   onInstall,
-  onGetServer,
   onInstallDependency,
   onOpenProject,
   onChooseInstance,
@@ -388,19 +384,6 @@ export function VersionBrowser({
                     </button>
                   )}
 
-                  {onGetServer && (v.server_pack_file_id || serverPackFile(v.files)) && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onGetServer(v);
-                      }}
-                      aria-label="获取服务器包"
-                      title="安装此版本附带的服务器包"
-                      className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
-                    >
-                      <ServerIcon className="size-4" />
-                    </button>
-                  )}
                   </div>
 
                   <ChevronDown
@@ -451,7 +434,6 @@ export function VersionBrowser({
                           {v.files
                             .filter((file) => !file.primary)
                             .map((file) => {
-                              const isServer = serverPackFile([file]) !== undefined;
                               return (
                                 <div
                                   key={file.file_name}
@@ -460,11 +442,6 @@ export function VersionBrowser({
                                   <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-content-muted">
                                     {file.file_name}
                                   </span>
-                                  {isServer && (
-                                    <span className="shrink-0 rounded bg-(--accent-glow) px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-content-muted">
-                                      服务器包
-                                    </span>
-                                  )}
                                   <span className="shrink-0 text-[10px] tabular-nums text-content-faint">
                                     {formatBytes(file.size ?? 0)}
                                   </span>

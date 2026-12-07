@@ -3,5 +3,4 @@ export interface InstallTarget {
   name: string;
   version_id: string;
   loader: string | null;
-  isServer: boolean;
 }

@@ -25,92 +25,51 @@ fn ensure_loader_for(kind: ContentKind, loader: Option<&str>) -> Result<()> {
 }
 
 #[derive(Clone, Copy)]
-pub enum Target<'a> {
-    Instance(&'a str),
-    Server(&'a crate::servers::Server),
-}
+pub struct Target<'a>(pub &'a str);
 
 impl<'a> Target<'a> {
     pub fn pack_provider(self, state: &AppState) -> Option<Provider> {
-        let provider = match self {
-            Target::Instance(id) => state.db.instance_pack_provider(id).ok()?,
-            Target::Server(server) => server.pack_provider.clone(),
-        }?;
+        let provider = state.db.instance_pack_provider(self.0).ok()??;
         Provider::parse(&provider).ok()
     }
 
     pub fn instance_id(self) -> Option<&'a str> {
-        match self {
-            Target::Instance(id) => Some(id),
-            Target::Server(_) => None,
-        }
+        Some(self.0)
     }
 
     pub fn server_id(self) -> Option<&'a str> {
-        match self {
-            Target::Instance(_) => None,
-            Target::Server(server) => Some(&server.id),
-        }
+        None
     }
 
     fn supports(self, state: &AppState, kind: ContentKind) -> Result<()> {
-        match self {
-            Target::Instance(id) => {
-                let instance = state
-                    .db
-                    .list_instances(&state.files)?
-                    .into_iter()
-                    .find(|instance| instance.id == id)
-                    .ok_or_else(|| crate::error::Error::NotFound(format!("instance {id}")))?;
-                ensure_loader_for(kind, instance.loader.as_deref())
-            }
-            Target::Server(server) => {
-                if kind != ContentKind::Mod {
-                    return Err(crate::error::Error::other(format!(
-                        "A server takes no {}.",
-                        kind.as_str()
-                    )));
-                }
-                crate::servers::content::dir_of(server).map(|_| ())
-            }
-        }
+        let instance = state
+            .db
+            .list_instances(&state.files)?
+            .into_iter()
+            .find(|instance| instance.id == self.0)
+            .ok_or_else(|| crate::error::Error::NotFound(format!("instance {}", self.0)))?;
+        ensure_loader_for(kind, instance.loader.as_deref())
     }
 
     pub fn dir(self, state: &AppState, kind: ContentKind) -> Result<std::path::PathBuf> {
-        match self {
-            Target::Instance(id) => content::dir_for(&state.paths, id, kind.as_str()),
-            Target::Server(server) => crate::servers::content::dir_of(server),
-        }
+        content::dir_for(&state.paths, self.0, kind.as_str())
     }
 
     pub fn installed(self, state: &AppState, kind: ContentKind) -> Vec<ContentFile> {
-        match self {
-            Target::Instance(id) => state.db.content_files(id, kind.as_str()),
-            Target::Server(server) => state.db.server_content_files(&server.id, kind.as_str()),
-        }
-        .unwrap_or_default()
+        state
+            .db
+            .content_files(self.0, kind.as_str())
+            .unwrap_or_default()
     }
 
     pub fn record(self, state: &AppState, kind: ContentKind, file: &ContentFile) -> Result<()> {
-        match self {
-            Target::Instance(id) => state.db.record_content_file(id, kind.as_str(), file),
-            Target::Server(server) => {
-                state
-                    .db
-                    .record_server_content_file(&server.id, kind.as_str(), file)
-            }
-        }
+        state.db.record_content_file(self.0, kind.as_str(), file)
     }
 
     fn forget(self, state: &AppState, kind: ContentKind, file_name: &str) -> Result<()> {
-        match self {
-            Target::Instance(id) => state.db.delete_content_file(id, kind.as_str(), file_name),
-            Target::Server(server) => {
-                state
-                    .db
-                    .delete_server_content_file(&server.id, kind.as_str(), file_name)
-            }
-        }
+        state
+            .db
+            .delete_content_file(self.0, kind.as_str(), file_name)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -125,28 +84,16 @@ impl<'a> Target<'a> {
         mod_id: Option<&str>,
         mod_version: Option<&str>,
     ) -> Result<()> {
-        match self {
-            Target::Instance(id) => state.db.merge_identity(
-                id,
-                kind.as_str(),
-                file_name,
-                sha1,
-                sha512,
-                murmur2,
-                mod_id,
-                mod_version,
-            ),
-            Target::Server(server) => state.db.merge_server_identity(
-                &server.id,
-                kind.as_str(),
-                file_name,
-                sha1,
-                sha512,
-                murmur2,
-                mod_id,
-                mod_version,
-            ),
-        }
+        state.db.merge_identity(
+            self.0,
+            kind.as_str(),
+            file_name,
+            sha1,
+            sha512,
+            murmur2,
+            mod_id,
+            mod_version,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -161,28 +108,16 @@ impl<'a> Target<'a> {
         title: Option<&str>,
         icon_url: Option<&str>,
     ) -> Result<()> {
-        match self {
-            Target::Instance(id) => state.db.merge_provider_identity(
-                id,
-                kind.as_str(),
-                file_name,
-                provider,
-                project_id,
-                version_id,
-                title,
-                icon_url,
-            ),
-            Target::Server(server) => state.db.merge_server_provider_identity(
-                &server.id,
-                kind.as_str(),
-                file_name,
-                provider,
-                project_id,
-                version_id,
-                title,
-                icon_url,
-            ),
-        }
+        state.db.merge_provider_identity(
+            self.0,
+            kind.as_str(),
+            file_name,
+            provider,
+            project_id,
+            version_id,
+            title,
+            icon_url,
+        )
     }
 
     pub fn set_fallback_title(
@@ -192,30 +127,18 @@ impl<'a> Target<'a> {
         file_name: &str,
         title: &str,
     ) -> Result<()> {
-        match self {
-            Target::Instance(id) => {
-                state
-                    .db
-                    .set_fallback_title(id, kind.as_str(), file_name, title)
-            }
-            Target::Server(server) => {
-                state
-                    .db
-                    .set_server_fallback_title(&server.id, kind.as_str(), file_name, title)
-            }
-        }
+        state
+            .db
+            .set_fallback_title(self.0, kind.as_str(), file_name, title)
     }
 
     fn name(self, state: &AppState) -> Option<String> {
-        match self {
-            Target::Instance(id) => state
-                .db
-                .list_instances(&state.files)
-                .ok()
-                .and_then(|list| list.into_iter().find(|entry| entry.id == id))
-                .map(|entry| entry.name),
-            Target::Server(server) => Some(server.name.clone()),
-        }
+        state
+            .db
+            .list_instances(&state.files)
+            .ok()
+            .and_then(|list| list.into_iter().find(|entry| entry.id == self.0))
+            .map(|entry| entry.name)
     }
 }
 

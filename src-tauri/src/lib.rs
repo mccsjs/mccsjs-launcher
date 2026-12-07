@@ -24,7 +24,6 @@ mod network;
 mod packs;
 mod paths;
 mod search;
-mod servers;
 mod skin;
 mod snapshots;
 mod state;
@@ -38,15 +37,6 @@ use files::FileManager;
 use paths::Paths;
 use state::AppState;
 use tauri::Manager;
-
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn supervisor_args(arguments: &[String]) -> Option<servers::control::supervise::Args> {
-    servers::control::supervise::parse_args(arguments)
-}
-
-pub fn supervise(args: servers::control::supervise::Args) -> ! {
-    servers::control::supervise::run(args)
-}
 
 pub fn run() {
     let launch_request = cli::startup_request();
@@ -114,9 +104,6 @@ pub fn run() {
             }
 
             let state = AppState::new(files, db);
-            if let Err(e) = servers::adopt_imported_dirs(&state) {
-                tracing::warn!(error = %e, "could not reach every imported server folder");
-            }
             if matches!(&launch_request, Ok(cli::Request::List)) {
                 let code = match cli::print_instances(&state) {
                     Ok(()) => 0,
@@ -154,10 +141,6 @@ pub fn run() {
                 tracing::warn!(error = %e, "could not recover running game processes");
             }
             app.manage(state);
-            if let Err(e) = servers::runtime::recover(app.handle(), &app.state::<AppState>()) {
-                tracing::warn!(error = %e, "could not recover running servers");
-            }
-            servers::usage::start_monitor(app.handle().clone());
             tracing::info!("startup complete");
             match launch_request {
                 Ok(cli::Request::Launch(selector)) => {
@@ -306,54 +289,6 @@ pub fn run() {
             commands::locations::get_data_locations,
             commands::locations::inspect_data_location,
             commands::locations::set_data_location,
-            commands::servers::list_servers,
-            commands::servers::list_server_software,
-            commands::servers::list_server_content,
-            commands::servers::toggle_server_content,
-            commands::servers::delete_server_content,
-            commands::servers::add_server_content,
-            commands::servers::list_server_players,
-            commands::servers::add_server_player,
-            commands::servers::remove_server_player,
-            commands::servers::set_server_whitelist,
-            commands::servers::set_server_launch_script,
-            commands::servers::rescan_server,
-            commands::servers::get_server_script_memory,
-            commands::servers::apply_server_script_memory,
-            commands::servers::install_server_pack,
-            commands::servers::check_server_pack_update,
-            commands::servers::install_server_zip,
-            commands::servers::plan_server_content_removal,
-            commands::servers::check_server_content_updates,
-            commands::servers::plan_server_content_install,
-            commands::servers::install_server_content,
-            commands::servers::list_server_flavor_versions,
-            commands::servers::create_server,
-            commands::servers::inspect_server_folder,
-            commands::servers::import_server,
-            commands::servers::install_server,
-            commands::servers::update_server_settings,
-            commands::servers::get_server_launch_command,
-            commands::servers::accept_server_eula,
-            commands::servers::delete_server,
-            commands::servers::start_server,
-            commands::servers::stop_server,
-            commands::servers::restart_server,
-            commands::servers::force_stop_server,
-            commands::servers::get_server_disk_usage,
-            commands::servers::send_server_command,
-            commands::servers::get_server_console,
-            commands::servers::list_running_servers,
-            commands::servers::get_server_properties,
-            commands::servers::set_server_properties,
-            commands::servers::list_server_files,
-            commands::servers::read_server_file,
-            commands::servers::write_server_file,
-            commands::servers::check_server_file,
-            commands::servers::create_server_folder,
-            commands::servers::rename_server_entry,
-            commands::servers::delete_server_entry,
-            commands::servers::upload_server_files,
             commands::skins::get_appearance,
             commands::skins::list_skins,
             commands::skins::add_skin_from_file,

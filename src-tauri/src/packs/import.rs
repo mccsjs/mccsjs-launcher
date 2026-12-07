@@ -713,7 +713,7 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
     }
     modpack::link_modrinth_pack_files(
         state,
-        crate::search::resolve::Target::Instance(&instance.id),
+        crate::search::resolve::Target(&instance.id),
         &artifacts.linkable,
     )
     .await;

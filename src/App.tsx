@@ -1,13 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "motion/react";
 
 import { applyTheme, themeVars } from "./lib/accent";
 import { applyColorTheme, readTheme } from "./lib/theme";
-import { api } from "./lib/api";
-import { isLive } from "./lib/servers";
 import { cn } from "./lib/cn";
-import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Sidebar } from "./components/Sidebar";
 import { RecoveryBanner } from "./components/RecoveryBanner";
 import { TitleBar } from "./components/TitleBar";
@@ -18,8 +15,6 @@ import { AccountsView } from "./views/AccountsView";
 import { HomeView } from "./views/HomeView";
 import { InstanceView } from "./views/InstanceView";
 import { InstancesView } from "./views/InstancesView";
-import { ServerView } from "./views/ServerView";
-import { ServersView } from "./views/ServersView";
 import { DiscoverView } from "./views/DiscoverView";
 import { LogsView } from "./views/LogsView";
 import { ProjectView } from "./views/ProjectView";
@@ -37,8 +32,6 @@ const VIEWS: Record<View, React.ComponentType> = {
   accounts: AccountsView,
   settings: SettingsView,
   instance: InstanceView,
-  servers: ServersView,
-  server: ServerView,
   discover: DiscoverView,
   project: ProjectView,
   stats: StatsView,
@@ -54,49 +47,18 @@ function App() {
     s.selectedInstanceId ? (s.media[s.selectedInstanceId]?.accent ?? null) : null,
   );
   const settings = useStore((s) => s.settings);
-  const servers = useStore((s) => s.servers);
-  const serverRunning = useStore((s) => s.serverRunning);
 
   const [maximized, setMaximized] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const closeApproved = useRef(false);
 
   useEffect(() => {
     init();
   }, [init]);
-
-  const stopServersAndClose = async () => {
-    const running = Object.values(useStore.getState().serverRunning).filter(isLive);
-    await Promise.allSettled(running.map((info) => api.stopServer(info.server_id)));
-    closeApproved.current = true;
-    await getCurrentWindow().destroy();
-  };
 
   useEffect(() => {
     const win = getCurrentWindow();
     const sync = () => win.isMaximized().then(setMaximized);
     sync();
     const unlisten = win.onResized(sync);
-    return () => {
-      unlisten.then((fn) => fn());
-    };
-  }, []);
-
-  useEffect(() => {
-    const win = getCurrentWindow();
-    const unlisten = win.onCloseRequested((event) => {
-      if (closeApproved.current) return;
-      const state = useStore.getState();
-      const running = Object.values(state.serverRunning).filter(isLive);
-      if (running.length === 0) return;
-      if (state.settings?.server_shutdown === "leave") return;
-      event.preventDefault();
-      if (state.settings?.server_shutdown === "stop") {
-        void stopServersAndClose();
-        return;
-      }
-      setClosing(true);
-    });
     return () => {
       unlisten.then((fn) => fn());
     };
@@ -190,22 +152,6 @@ function App() {
         </>
       )}
 
-      <ConfirmDialog
-        open={closing}
-        tone="warn"
-        title="服务器仍在运行"
-        description={Object.values(serverRunning)
-          .filter(isLive)
-          .map(
-            (info) =>
-              servers.find((server) => server.id === info.server_id)?.name ?? info.server_id,
-          )
-          .join(", ")}
-        confirmLabel="停止并关闭"
-        cancelLabel="继续游戏"
-        onCancel={() => setClosing(false)}
-        onConfirm={stopServersAndClose}
-      />
     </div>
     </ContentInstallerProvider>
   );

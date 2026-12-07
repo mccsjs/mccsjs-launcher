@@ -143,6 +143,7 @@ fn size_of(files: &FileManager, path: &Path, counted: &mut Counted) -> u64 {
     walk(files, path, counted).bytes
 }
 
+#[allow(dead_code)]
 pub fn directory_size(files: &FileManager, path: &Path) -> u64 {
     size_of(files, path, &mut Counted)
 }
