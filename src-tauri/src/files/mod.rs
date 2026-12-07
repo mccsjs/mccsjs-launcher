@@ -322,6 +322,10 @@ impl FileManager {
         path.as_ref().is_file()
     }
 
+    pub fn is_external_dir(&self, path: impl AsRef<Path>) -> bool {
+        path.as_ref().is_dir()
+    }
+
     pub fn read_external_dir(&self, path: impl AsRef<Path>) -> Result<Vec<PathBuf>> {
         Ok(std::fs::read_dir(path)?
             .map(|entry| entry.map(|entry| entry.path()))

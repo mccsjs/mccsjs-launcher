@@ -1,4 +1,5 @@
 mod atlauncher;
+pub(crate) mod gamedir;
 mod modrinth;
 mod prism;
 
@@ -19,6 +20,14 @@ pub enum LauncherKind {
     Atlauncher,
     Prism,
     Modrinth,
+    Official,
+    Hmcl,
+    Pcl2,
+    Pcl2ce,
+    Curseforge,
+    Gdlauncher,
+    Axolotl,
+    Generic,
 }
 
 impl LauncherKind {
@@ -27,6 +36,14 @@ impl LauncherKind {
             Self::Atlauncher => "atlauncher",
             Self::Prism => "prism",
             Self::Modrinth => "modrinth",
+            Self::Official => "official",
+            Self::Hmcl => "hmcl",
+            Self::Pcl2 => "pcl2",
+            Self::Pcl2ce => "pcl2ce",
+            Self::Curseforge => "curseforge",
+            Self::Gdlauncher => "gdlauncher",
+            Self::Axolotl => "axolotl",
+            Self::Generic => "generic",
         }
     }
 
@@ -35,7 +52,61 @@ impl LauncherKind {
             "atlauncher" => Ok(Self::Atlauncher),
             "prism" => Ok(Self::Prism),
             "modrinth" => Ok(Self::Modrinth),
+            "official" => Ok(Self::Official),
+            "hmcl" => Ok(Self::Hmcl),
+            "pcl2" => Ok(Self::Pcl2),
+            "pcl2ce" => Ok(Self::Pcl2ce),
+            "curseforge" => Ok(Self::Curseforge),
+            "gdlauncher" => Ok(Self::Gdlauncher),
+            "axolotl" => Ok(Self::Axolotl),
+            "generic" => Ok(Self::Generic),
             other => Err(Error::other(format!("unknown launcher {other}"))),
+        }
+    }
+
+    /// 游戏目录型来源
+    pub fn uses_game_dir(self) -> bool {
+        matches!(
+            self,
+            Self::Official
+                | Self::Hmcl
+                | Self::Pcl2
+                | Self::Pcl2ce
+                | Self::Curseforge
+                | Self::Gdlauncher
+                | Self::Axolotl
+                | Self::Generic
+        )
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Official => "官方启动器",
+            Self::Hmcl => "HMCL",
+            Self::Pcl2 => "PCL2",
+            Self::Pcl2ce => "PCL2 CE",
+            Self::Curseforge => "CurseForge App",
+            Self::Gdlauncher => "GDLauncher",
+            Self::Axolotl => "Axolotl",
+            Self::Generic => ".minecraft 文件夹",
+            _ => "",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportMode {
+    Copy,
+    Symlink,
+}
+
+impl ImportMode {
+    pub fn parse(value: &str) -> Result<Self> {
+        match value {
+            "copy" => Ok(Self::Copy),
+            "symlink" => Ok(Self::Symlink),
+            other => Err(Error::other(format!("unknown import mode {other}"))),
         }
     }
 }
@@ -64,6 +135,12 @@ pub struct MigrationCandidate {
     pub warnings: Vec<String>,
     pub importable: bool,
     pub imported: bool,
+    /// 源版本目录名
+    #[serde(default)]
+    pub raw_id: Option<String>,
+    /// 共享目录单版本
+    #[serde(default)]
+    pub shared_dir: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -87,6 +164,7 @@ pub fn detect(files: &FileManager) -> Vec<LauncherSource> {
     ]
     .into_iter()
     .flatten()
+    .chain(gamedir::detect(files))
     .collect()
 }
 
@@ -96,6 +174,10 @@ pub fn scan(
     kind: LauncherKind,
     root: &Path,
 ) -> Result<MigrationScan> {
+    if kind.uses_game_dir() {
+        return gamedir::scan(files, db, kind, root);
+    }
+
     let already: std::collections::HashSet<String> = db
         .imported_sources(kind.as_str())
         .unwrap_or_default()
@@ -106,6 +188,7 @@ pub fn scan(
         LauncherKind::Atlauncher => atlauncher::scan(files, root)?,
         LauncherKind::Prism => prism::scan(files, root)?,
         LauncherKind::Modrinth => modrinth::scan(files, root)?,
+        _ => unreachable!(),
     };
 
     for candidate in &mut scan.candidates {
@@ -123,12 +206,23 @@ pub fn import(
     kind: LauncherKind,
     root: &Path,
     ids: &[String],
+    mode: ImportMode,
     task: &TaskHandle,
 ) -> Result<MigrationOutcome> {
+    if kind.uses_game_dir() {
+        let scan = gamedir::scan(files, db, kind, root)?;
+        let candidates: Vec<_> = scan
+            .candidates
+            .into_iter()
+            .filter(|c| ids.contains(&c.id) && c.importable && !c.imported)
+            .collect();
+        return gamedir::import(files, db, kind, root, &candidates, mode, task);
+    }
     match kind {
         LauncherKind::Atlauncher => atlauncher::import(files, db, root, ids, task),
         LauncherKind::Prism => prism::import(files, db, root, ids, task),
         LauncherKind::Modrinth => modrinth::import(files, db, root, ids, task),
+        _ => unreachable!(),
     }
 }
 

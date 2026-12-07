@@ -349,6 +349,8 @@ fn candidate_for(files: &FileManager, dir: &Path) -> MigrationCandidate {
                 warnings: vec![error.to_string()],
                 importable: false,
                 imported: false,
+                raw_id: None,
+                shared_dir: false,
             };
         }
     };
@@ -396,6 +398,8 @@ fn candidate_for(files: &FileManager, dir: &Path) -> MigrationCandidate {
         importable: !version_id.is_empty(),
         imported: false,
         warnings,
+        raw_id: None,
+        shared_dir: false,
     }
 }
 

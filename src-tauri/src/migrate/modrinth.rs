@@ -223,6 +223,8 @@ pub fn scan(files: &FileManager, root: &Path) -> Result<MigrationScan> {
                 importable: present && !profile.game_version.is_empty(),
                 imported: false,
                 warnings,
+                raw_id: None,
+                shared_dir: false,
             })
         })
         .collect::<Result<Vec<_>>>()?;

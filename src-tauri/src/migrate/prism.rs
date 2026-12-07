@@ -293,6 +293,8 @@ fn candidate_for(files: &FileManager, root: &Path, dir: &Path) -> MigrationCandi
                 warnings: vec![error.to_string()],
                 importable: false,
                 imported: false,
+                raw_id: None,
+                shared_dir: false,
             };
         }
     };
@@ -352,6 +354,8 @@ fn candidate_for(files: &FileManager, root: &Path, dir: &Path) -> MigrationCandi
         importable: !version_id.is_empty() && game.is_some(),
         imported: false,
         warnings,
+        raw_id: None,
+        shared_dir: false,
     }
 }
 
