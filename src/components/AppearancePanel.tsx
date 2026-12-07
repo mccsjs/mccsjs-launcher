@@ -372,7 +372,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                   ) : (
                     <Check className="size-3" />
                   )}
-                  穿上
+                  启用
                 </button>
               </div>
             ) : (
