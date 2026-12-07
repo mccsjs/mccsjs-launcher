@@ -949,7 +949,7 @@ export function InstancesView() {
 
             {shown.length === 0 && (
               <div className="grid min-h-40 place-items-center text-sm text-content-faint">
-                Nothing in this group yet. Drag an instance onto its chip to file it here.
+                此分组还没有实例。把实例拖到标签上即可归入此处。
               </div>
             )}
           </div>
@@ -1004,10 +1004,9 @@ export function InstancesView() {
 
       <ConfirmDialog
         open={removingPicked}
-        title={`Delete ${picked.size} ${picked.size === 1 ? "instance" : "instances"}?`}
+        title={`删除 ${picked.size} 个实例？`}
         description="所选实例文件夹将从磁盘移除，包括世界、模组、配置和截图。此操作无法撤销。"
-        confirmLabel={`Delete ${picked.size}`}
-        requireText="delete"
+        confirmLabel={`删除 ${picked.size} 个`}
         onConfirm={removePicked}
         onCancel={() => setRemovingPicked(false)}
       >
@@ -1022,10 +1021,9 @@ export function InstancesView() {
 
       <ConfirmDialog
         open={!!removing}
-        title={removing ? `Delete ${removing.name}?` : ""}
+        title={removing ? `删除 ${removing.name}？` : ""}
         description="整个实例文件夹将从磁盘移除，包括世界、模组、配置和截图。此操作无法撤销。"
         confirmLabel="删除实例"
-        requireText={removing?.name}
         onConfirm={async () => {
           if (removing) await deleteInstance(removing.id);
           setRemoving(null);

@@ -380,7 +380,7 @@ export function InstanceView() {
   if (!instance) {
     return (
       <div className="grid flex-1 place-items-center text-sm text-content-muted">
-        Instance not found.
+        找不到该实例。
       </div>
     );
   }
@@ -1364,10 +1364,9 @@ export function InstanceView() {
 
       <ConfirmDialog
         open={dialog?.kind === "delete"}
-        title={`Delete ${instance.name}?`}
+        title={`删除 ${instance.name}？`}
         description="整个实例文件夹将从磁盘移除，包括世界、模组、配置、截图及其所有快照。此操作无法撤销。"
         confirmLabel="删除实例"
-        requireText={instance.name}
         onConfirm={async () => {
           close();
           await deleteInstance(instance.id);

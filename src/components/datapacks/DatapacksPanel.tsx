@@ -395,7 +395,7 @@ export function DatapacksPanel({
 
       <ConfirmDialog
         open={!!removing}
-        title={`Delete ${removing?.pack.title ?? removing?.pack.file_name}?`}
+        title={`删除 ${removing?.pack.title ?? removing?.pack.file_name}？`}
         description="整合包将从该世界的文件夹中移除。此操作无法撤销。"
         confirmIcon={<Trash2 className="size-3.5" />}
         onConfirm={() => {
@@ -433,7 +433,7 @@ export function DatapacksPanel({
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 py-4">
             {worlds.length === 0 && (
               <p className="py-6 text-sm text-content-faint">
-                This instance has no worlds yet.
+                该实例还没有存档。
               </p>
             )}
             {worlds.map((world) => (

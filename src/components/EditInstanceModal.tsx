@@ -415,7 +415,7 @@ export function EditInstanceModal({
               {instance.last_played_at && (
                 <>
                   <span>·</span>
-                  <span>played {relativeTime(instance.last_played_at)}</span>
+                  <span>{relativeTime(instance.last_played_at)}游玩</span>
                 </>
               )}
               {formatPlaytime(instance.playtime_secs) && (
@@ -1077,9 +1077,8 @@ export function EditInstanceModal({
       <ConfirmDialog
         open={confirmRemove}
         nested
-        title={`Delete ${instance.name}?`}
+        title={`删除 ${instance.name}？`}
         confirmLabel="删除实例"
-        requireText={instance.name}
         description="整个实例文件夹将从磁盘移除，包括世界、模组、配置和截图。此操作无法撤销。"
         onConfirm={remove}
         onCancel={() => setConfirmRemove(false)}

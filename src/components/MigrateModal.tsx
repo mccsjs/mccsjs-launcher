@@ -136,7 +136,7 @@ function CandidateRow({
             : ""}
           {` · ${candidate.mod_count} mods · ${formatBytes(candidate.total_bytes)}`}
           {candidate.last_played_ms
-            ? ` · played ${relativeTime(Math.floor(candidate.last_played_ms / 1000))}`
+            ? ` · ${relativeTime(Math.floor(candidate.last_played_ms / 1000))}游玩`
             : ""}
         </span>
         {candidate.imported && (
@@ -395,11 +395,11 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
             <div>
               <div className="font-display text-xl font-semibold text-content">
                 {outcome.imported.length === 1
-                  ? "1 instance imported"
+                  ? "已导入 1 个实例"
                   : `已导入 ${outcome.imported.length} 个实例`}
               </div>
               <p className="mt-1 text-xs text-content-muted">
-                They are ready to play. Minecraft downloads on the first launch.
+                已可游玩。Minecraft 会在首次启动时下载。
               </p>
             </div>
 

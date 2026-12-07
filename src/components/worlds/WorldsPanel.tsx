@@ -258,7 +258,7 @@ function ImportDialog({
                       : `找到 ${inspection.candidates.length} 个世界`}
                   </div>
                   <div className="text-[11px] text-content-faint">
-                    Select the worlds to copy. Existing saves will not be overwritten.
+                    选择要复制的存档。已有存档不会被覆盖。
                   </div>
                 </div>
                 <button
@@ -289,7 +289,7 @@ function ImportDialog({
           {running && (
             <div className="mt-4 flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-3 text-xs text-warn">
               <ShieldAlert className="mt-0.5 size-4 shrink-0" />
-              Close the game before importing a world into this instance.
+              导入存档到该实例前，请先关闭游戏。
             </div>
           )}
           {error && (
@@ -438,7 +438,7 @@ function WorldCard({
       <ConfirmDialog
         open={confirming}
         presentation="inline"
-        title={`Delete ${world.name}?`}
+        title={`删除 ${world.name}？`}
         description="存档文件夹将从磁盘移除。此操作无法撤销。"
         confirmIcon={<Trash2 className="size-3.5" />}
         onConfirm={onDelete}
