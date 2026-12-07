@@ -92,6 +92,7 @@ pub struct MemoryStatus {
     pub total_mb: u64,
     pub available_mb: u64,
     pub allocated_mb: u32,
+    pub automatic_mb: u32,
     pub mod_count: usize,
 }
 
@@ -112,19 +113,21 @@ pub fn get_memory_status(
         modded = instance.loader.is_some();
         override_mb = instance.max_memory_mb;
     }
+    let automatic_mb = crate::config::memory::automatic_memory_max_mb(
+        usage.available_memory_mb as u64,
+        mod_count,
+        modded,
+    );
     let allocated_mb = match override_mb {
         Some(value) => value,
-        None if settings.auto_memory => crate::config::memory::automatic_memory_max_mb(
-            usage.available_memory_mb as u64,
-            mod_count,
-            modded,
-        ),
+        None if settings.auto_memory => automatic_mb,
         None => settings.max_memory_mb,
     };
     Ok(MemoryStatus {
         total_mb: usage.total_memory_mb as u64,
         available_mb: usage.available_memory_mb as u64,
         allocated_mb,
+        automatic_mb,
         mod_count,
     })
 }

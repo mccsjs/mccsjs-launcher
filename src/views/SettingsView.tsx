@@ -38,6 +38,7 @@ import type {
   LaunchPreview,
   LauncherSettings,
   LogLevel,
+  MemoryStatus,
   NetworkProbe,
   ProxyMode,
   SystemStats,
@@ -195,6 +196,7 @@ export function SettingsView() {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [saved, setSaved] = useState(false);
   const [stats, setStats] = useState<SystemStats | null>(null);
+  const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
   const [preview, setPreview] = useState<LaunchPreview | null>(null);
   const [tab, setTab] = useState(TABS[0].id);
   const [links, setLinks] = useState<AboutLinks | null>(null);
@@ -208,6 +210,7 @@ export function SettingsView() {
     api.getAppInfo().then(setAppInfo).catch(() => {});
     api.getAboutLinks().then(setLinks).catch(() => {});
     api.getSystemStats().then(setStats).catch(() => {});
+    api.getMemoryStatus().then(setMemoryStatus).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -306,8 +309,18 @@ export function SettingsView() {
 
   const installedMb = stats?.total_memory_mb ?? 0;
   const availableMb = stats?.available_memory_mb ?? 0;
-  const memoryHint =
-    installedMb > 0 && draft.max_memory_mb > installedMb
+  const memoryTotalMb = memoryStatus?.total_mb ?? installedMb;
+  const memoryFreeMb = memoryStatus?.available_mb ?? availableMb;
+  const memoryUsedMb = Math.max(0, memoryTotalMb - memoryFreeMb);
+  const memoryAllocatedMb = draft.auto_memory
+    ? (memoryStatus?.automatic_mb ?? draft.max_memory_mb)
+    : draft.max_memory_mb;
+  const memoryRemainMb = Math.max(0, memoryFreeMb - memoryAllocatedMb);
+  const memoryUsedPct = memoryTotalMb > 0 ? (memoryUsedMb / memoryTotalMb) * 100 : 0;
+  const memoryAllocPct = memoryTotalMb > 0 ? (memoryAllocatedMb / memoryTotalMb) * 100 : 0;
+  const memoryHint = draft.auto_memory
+    ? "自动模式每次启动按可用内存重新计算；实例单独设置优先"
+    : installedMb > 0 && draft.max_memory_mb > installedMb
       ? `more memory than this system has (${formatMegabytes(installedMb)})`
       : availableMb > 0 && draft.max_memory_mb > availableMb
         ? `more than is free right now (${formatMegabytes(availableMb)})`
@@ -666,44 +679,83 @@ export function SettingsView() {
             description="除非实例单独覆盖，否则每次启动都会应用。"
           >
             <div className="px-5 py-5">
-              <div className="mb-2 flex items-end justify-between gap-4">
-                <div>
-                  <div className="text-[11px] font-medium text-content-muted">最小值</div>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      value={draft.min_memory_mb}
-                      onChange={(e) => set({ min_memory_mb: parseNum(e.target.value, 512) })}
-                      className={cn(inputCls, numberCls)}
-                    />
-                    <span className="text-xs text-content-faint">MB</span>
+              <Row
+                label="启动时自动分配内存"
+                hint="根据可用内存和模组数量，每次启动动态调整"
+              >
+                <Toggle
+                  label="启动时自动分配内存"
+                  checked={draft.auto_memory}
+                  onChange={(auto_memory) => set({ auto_memory })}
+                />
+              </Row>
+
+              <div className={cn("mt-4", draft.auto_memory && "opacity-50")}>
+                <div className="mb-2 flex items-end justify-between gap-4">
+                  <div>
+                    <div className="text-[11px] font-medium text-content-muted">最小值</div>
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        value={draft.min_memory_mb}
+                        disabled={draft.auto_memory}
+                        onChange={(e) => set({ min_memory_mb: parseNum(e.target.value, 512) })}
+                        className={cn(inputCls, numberCls, "disabled:cursor-not-allowed")}
+                      />
+                      <span className="text-xs text-content-faint">MB</span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[11px] font-medium text-content-muted">最大值</div>
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        value={draft.max_memory_mb}
+                        disabled={draft.auto_memory}
+                        onChange={(e) => set({ max_memory_mb: parseNum(e.target.value, 2048) })}
+                        className={cn(inputCls, numberCls, "disabled:cursor-not-allowed")}
+                      />
+                      <span className="text-xs text-content-faint">MB</span>
+                    </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-[11px] font-medium text-content-muted">最大值</div>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      value={draft.max_memory_mb}
-                      onChange={(e) => set({ max_memory_mb: parseNum(e.target.value, 2048) })}
-                      className={cn(inputCls, numberCls)}
-                    />
-                    <span className="text-xs text-content-faint">MB</span>
-                  </div>
+
+                <div className="px-1 pt-3">
+                  <MemoryRange
+                    min={draft.min_memory_mb}
+                    max={draft.max_memory_mb}
+                    ceiling={Math.max(4096, stats?.total_memory_mb ?? 16384)}
+                    available={stats?.available_memory_mb}
+                    disabled={draft.auto_memory}
+                    onChange={(low, high) =>
+                      set({ min_memory_mb: low, max_memory_mb: high })
+                    }
+                  />
                 </div>
               </div>
 
-              <div className="px-1 pt-3">
-                <MemoryRange
-                  min={draft.min_memory_mb}
-                  max={draft.max_memory_mb}
-                  ceiling={Math.max(4096, stats?.total_memory_mb ?? 16384)}
-                  available={stats?.available_memory_mb}
-                  onChange={(low, high) =>
-                    set({ min_memory_mb: low, max_memory_mb: high })
-                  }
-                />
-              </div>
+              {draft.auto_memory && (
+                <div className="mt-4 border-t border-border-soft pt-3">
+                  <p className="text-[11px] text-content-muted">
+                    根据可用内存和已安装的模组，在每次启动时动态调整内存。
+                  </p>
+                  <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-surface-3">
+                    <div
+                      className="bg-content-faint/50"
+                      style={{ width: `${memoryUsedPct}%` }}
+                    />
+                    <div
+                      className="bg-(--accent)"
+                      style={{ width: `${memoryAllocPct}%` }}
+                    />
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-content-faint">
+                    <span>已使用 {formatMegabytes(memoryUsedMb)}</span>
+                    <span>游戏分配 {formatMegabytes(memoryAllocatedMb)}</span>
+                    <span>分配后剩余 {formatMegabytes(memoryRemainMb)}</span>
+                  </div>
+                </div>
+              )}
 
               <div className="mt-4 border-t border-border-soft pt-3 text-[11px] text-content-faint">
                 {memoryHint}

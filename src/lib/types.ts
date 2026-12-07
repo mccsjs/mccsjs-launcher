@@ -2,6 +2,7 @@
 export interface LauncherSettings {
   min_memory_mb: number;
   max_memory_mb: number;
+  auto_memory: boolean;
   java_path: string | null;
   concurrent_downloads: number;
   curseforge_api_key: string | null;
@@ -437,6 +438,14 @@ export interface ScanReport {
   registered: string[];
   skipped: string[];
   failed: string[];
+}
+
+export interface MemoryStatus {
+  total_mb: number;
+  available_mb: number;
+  allocated_mb: number;
+  automatic_mb: number;
+  mod_count: number;
 }
 
 export interface SnapshotSummary {

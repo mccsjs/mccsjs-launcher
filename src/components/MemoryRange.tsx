@@ -19,12 +19,14 @@ export function MemoryRange({
   max,
   ceiling,
   available,
+  disabled,
   onChange,
 }: {
   min: number;
   max: number;
   ceiling: number;
   available?: number;
+  disabled?: boolean;
   onChange: (min: number, max: number) => void;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -72,6 +74,7 @@ export function MemoryRange({
   }, [dragging, move]);
 
   const start = (handle: "min" | "max", event: React.PointerEvent) => {
+    if (disabled) return;
     event.preventDefault();
     event.stopPropagation();
     setDragging(handle);
@@ -98,8 +101,10 @@ export function MemoryRange({
       aria-valuemin={FLOOR}
       aria-valuemax={ceiling}
       aria-valuenow={value}
+      aria-disabled={disabled}
       onPointerDown={(event) => start(which, event)}
       onKeyDown={(event) => {
+        if (disabled) return;
         const delta = event.key === "ArrowLeft" ? -STEP : event.key === "ArrowRight" ? STEP : 0;
         if (!delta) return;
         event.preventDefault();
@@ -111,6 +116,7 @@ export function MemoryRange({
         "group absolute top-1/2 z-10 grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-full border border-border bg-surface shadow-lg shadow-black/40 outline-none transition-transform",
         "hover:scale-110 focus-visible:ring-2 focus-visible:ring-(--accent)/60",
         dragging === which && "scale-110 cursor-grabbing",
+        disabled && "pointer-events-none opacity-50",
       )}
     >
       <span className="size-2 rounded-full bg-(--accent)" />
@@ -171,10 +177,11 @@ export function MemoryRange({
         {ticks.map((tick) => (
           <button
             key={tick}
+            disabled={disabled}
             onClick={() => onChange(Math.min(min, tick - STEP), tick)}
             title={`Set the ceiling to ${label(tick)}`}
             style={{ left: `${percent(tick)}%` }}
-            className="absolute -translate-x-1/2 text-[10px] tabular-nums text-content-faint transition-colors hover:text-content"
+            className="absolute -translate-x-1/2 text-[10px] tabular-nums text-content-faint transition-colors hover:text-content disabled:cursor-not-allowed disabled:opacity-50"
           >
             {label(tick)}
           </button>

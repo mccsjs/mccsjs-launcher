@@ -47,6 +47,7 @@ import type {
   RemovalPlan,
   RepairReport,
   ScanReport,
+  MemoryStatus,
   SnapshotSummary,
   Screenshot,
   WorldPacks,
@@ -360,6 +361,8 @@ export const api = {
   repairInstance: (instanceId: string) =>
     call<RepairReport>("repair_instance", { instanceId }),
   scanLocalVersions: () => call<ScanReport>("scan_local_versions"),
+  getMemoryStatus: (instanceId?: string) =>
+    call<MemoryStatus>("get_memory_status", { instanceId }),
   duplicateInstance: (instanceId: string) =>
     call<Instance>("duplicate_instance", { instanceId }),
   instanceSnapshotUsage: (instanceId: string) =>
