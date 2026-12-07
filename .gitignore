@@ -41,3 +41,5 @@ target/
 .workbuddy/
 
 src-tauri/target-check/
+
+agents.md
