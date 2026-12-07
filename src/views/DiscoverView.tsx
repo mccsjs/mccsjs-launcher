@@ -55,7 +55,14 @@ const KINDS: Array<{ id: ContentKind; label: string }> = [
   { id: "resourcepacks", label: "资源包" },
   { id: "shaderpacks", label: "光影包" },
   { id: "datapacks", label: "数据包" },
+  { id: "worlds", label: "地图" },
+  { id: "servers", label: "服务器" },
 ];
+
+const PROVIDERS_FOR: Partial<Record<ContentKind, SearchProvider>> = {
+  worlds: "curseforge",
+  servers: "modrinth",
+};
 
 const PROVIDERS: Array<{ id: SearchProvider; label: string }> = [
   { id: "modrinth", label: "Modrinth" },
@@ -477,13 +484,26 @@ export function DiscoverView() {
       <div className="flex items-center gap-3 border-b border-border-soft px-6 pt-5">
         <div className="flex gap-1">
           {KINDS.map((k) => {
-            const disabled = k.id === "mods" && !!target && !target.loader;
+            const needsCf = PROVIDERS_FOR[k.id] === "curseforge";
+            const disabled =
+              (k.id === "mods" && !!target && !target.loader) ||
+              (needsCf && !hasCfKey);
+            const tip =
+              k.id === "mods" && !!target && !target.loader
+                ? "请先为此实例添加模组加载器"
+                : needsCf && !hasCfKey
+                  ? "请在设置中添加 CurseForge API 密钥"
+                  : undefined;
             return (
               <button
                 key={k.id}
-                onClick={() => setKind(k.id)}
+                onClick={() => {
+                  setKind(k.id);
+                  const preferred = PROVIDERS_FOR[k.id];
+                  if (preferred) setProvider(preferred);
+                }}
                 disabled={disabled}
-                title={disabled ? "请先为此实例添加模组加载器" : undefined}
+                title={tip}
                 className={cn(
                   "relative px-3.5 py-2.5 text-sm font-medium transition-colors",
                   kind === k.id
@@ -544,13 +564,22 @@ export function DiscoverView() {
 
         <div className="flex shrink-0 rounded-lg border border-border bg-surface-2 p-0.5">
           {PROVIDERS.map((p) => {
-            const disabled = p.id === "curseforge" && !hasCfKey;
+            const restricted = PROVIDERS_FOR[kind];
+            const disabled =
+              (p.id === "curseforge" && !hasCfKey) ||
+              (!!restricted && restricted !== p.id);
             return (
               <button
                 key={p.id}
                 onClick={() => !disabled && setProvider(p.id)}
                 disabled={disabled}
-                title={disabled ? "请在设置中添加 CurseForge API 密钥" : undefined}
+                title={
+                  p.id === "curseforge" && !hasCfKey
+                    ? "请在设置中添加 CurseForge API 密钥"
+                    : restricted && restricted !== p.id
+                      ? "此分类仅支持 " + (restricted === "curseforge" ? "CurseForge" : "Modrinth")
+                      : undefined
+                }
                 className={cn(
                   "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                   provider === p.id

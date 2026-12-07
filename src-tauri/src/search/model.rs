@@ -32,6 +32,8 @@ pub enum ContentKind {
     ResourcePack,
     Shader,
     DataPack,
+    World,
+    Server,
 }
 
 impl ContentKind {
@@ -42,6 +44,8 @@ impl ContentKind {
             "resourcepacks" => Ok(ContentKind::ResourcePack),
             "shaderpacks" => Ok(ContentKind::Shader),
             "datapacks" => Ok(ContentKind::DataPack),
+            "worlds" => Ok(ContentKind::World),
+            "servers" => Ok(ContentKind::Server),
             other => Err(Error::other(format!("cannot browse {other}"))),
         }
     }
@@ -53,6 +57,8 @@ impl ContentKind {
             ContentKind::ResourcePack => "resourcepacks",
             ContentKind::Shader => "shaderpacks",
             ContentKind::DataPack => "datapacks",
+            ContentKind::World => "worlds",
+            ContentKind::Server => "servers",
         }
     }
 

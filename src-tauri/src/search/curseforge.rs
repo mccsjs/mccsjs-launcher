@@ -27,6 +27,8 @@ pub fn class_id(kind: ContentKind) -> u32 {
         ContentKind::Shader => 6552,
         ContentKind::Modpack => 4471,
         ContentKind::DataPack => 6945,
+        ContentKind::World => 17,
+        ContentKind::Server => 4471,
     }
 }
 

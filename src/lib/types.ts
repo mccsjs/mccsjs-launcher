@@ -117,7 +117,9 @@ export type ContentKind =
   | "shaderpacks"
   | "schematics"
   | "datapacks"
-  | "modpacks";
+  | "modpacks"
+  | "worlds"
+  | "servers";
 
 export type ContentOrigin = "user" | "dependency" | "pack" | "manual";
 

@@ -14,6 +14,8 @@ pub fn project_type(kind: ContentKind) -> &'static str {
         ContentKind::ResourcePack => "resourcepack",
         ContentKind::Shader => "shader",
         ContentKind::DataPack => "datapack",
+        ContentKind::World => "world",
+        ContentKind::Server => "minecraft_java_server",
     }
 }
 
