@@ -634,13 +634,13 @@ export function DiscoverView() {
           ) : hits.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center text-sm text-content-faint">
               <Package className="size-6" />
-              No results
+              没找到
               {activeFilters > 0 && (
                 <button
                   onClick={() => setFilters(emptyFilters)}
                   className="text-xs font-medium text-(--accent) hover:underline"
                 >
-                  Clear {activeFilters} {activeFilters === 1 ? "filter" : "filters"}
+                  清除 {activeFilters} 个筛选
                 </button>
               )}
             </div>
@@ -655,15 +655,15 @@ export function DiscoverView() {
                 <span className="flex items-center gap-2">
                   <span>
                     <span className="font-medium text-content">{total.toLocaleString()}</span>{" "}
-                    {total === 1 ? "result" : "results"}
+                    个结果
                   </span>
                   {total > PAGE_SIZE && (
                     <span>
-                      · page{" "}
+                      · 第
                       <span className="font-medium tabular-nums text-content">
                         {pageIndex + 1}
                       </span>{" "}
-                      of <span className="tabular-nums">{lastPage + 1}</span>
+                      / <span className="tabular-nums">{lastPage + 1}</span> 页
                     </span>
                   )}
                   {searching && <Loader2 className="size-3 animate-spin" />}
