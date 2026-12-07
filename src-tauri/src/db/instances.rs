@@ -306,6 +306,22 @@ impl Db {
         Ok(())
     }
 
+    pub fn update_instance_version(
+        &self,
+        instance_id: &str,
+        version_id: &str,
+        loader: Option<&str>,
+        loader_version: Option<&str>,
+    ) -> Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute(
+            "UPDATE instances SET version_id = ?2, loader = ?3, loader_version = ?4
+             WHERE id = ?1",
+            params![instance_id, version_id, loader, loader_version],
+        )?;
+        Ok(())
+    }
+
     pub fn set_instance_java_path(&self, instance_id: &str, java_path: &str) -> Result<()> {
         let conn = self.0.lock().unwrap();
         let changed = conn.execute(

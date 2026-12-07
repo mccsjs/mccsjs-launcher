@@ -55,6 +55,14 @@ struct VersionMeta {
     id: String,
     #[serde(rename = "inheritsFrom", default)]
     inherits_from: Option<String>,
+    #[serde(rename = "clientVersion", default)]
+    client_version: Option<String>,
+    #[serde(default)]
+    arguments: Option<serde_json::Value>,
+    #[serde(default)]
+    libraries: Vec<serde_json::Value>,
+    #[serde(default)]
+    patches: Vec<serde_json::Value>,
 }
 
 #[derive(Debug, Clone)]
@@ -267,14 +275,90 @@ fn list_versions(files: &FileManager, game: &Path) -> Vec<(String, VersionMeta)>
     out
 }
 
-fn version_info(raw: &str, meta: &VersionMeta) -> (String, Option<String>, Option<String>) {
-    let version = meta
-        .inherits_from
+fn meta_version(meta: &VersionMeta) -> Option<String> {
+    if let Some(v) = meta.client_version.as_deref().filter(|v| !v.is_empty()) {
+        return Some(v.to_string());
+    }
+    for patch in &meta.patches {
+        if patch.get("id").and_then(|v| v.as_str()) == Some("game") {
+            if let Some(v) = patch.get("version").and_then(|v| v.as_str()) {
+                if !v.is_empty() {
+                    return Some(v.to_string());
+                }
+            }
+        }
+    }
+    if let Some(args) = meta
+        .arguments
+        .as_ref()
+        .and_then(|v| v.get("game"))
+        .and_then(|v| v.as_array())
+    {
+        for (index, arg) in args.iter().enumerate() {
+            if arg.as_str() == Some("--fml.mcVersion") {
+                if let Some(v) = args.get(index + 1).and_then(|v| v.as_str()) {
+                    if !v.is_empty() {
+                        return Some(v.to_string());
+                    }
+                }
+            }
+        }
+    }
+    for lib in &meta.libraries {
+        let Some(name) = lib.get("name").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        for needle in [
+            "net.minecraftforge:forge:",
+            "net.neoforged:neoforge:",
+            "net.fabricmc:fabric-loader:",
+        ] {
+            if let Some(at) = name.find(needle) {
+                let tail = &name[at + needle.len()..];
+                let version = tail.split('-').next().unwrap_or("");
+                if !version.is_empty() {
+                    return Some(version.to_string());
+                }
+            }
+        }
+    }
+    meta.inherits_from
         .clone()
         .filter(|v| !v.is_empty())
-        .or_else(|| Some(meta.id.clone()))
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| raw.to_string());
+        .or_else(|| Some(meta.id.clone()).filter(|v| !v.is_empty() && v.len() < 12))
+}
+
+fn meta_loader(meta: &VersionMeta) -> (Option<String>, Option<String>) {
+    for lib in &meta.libraries {
+        let Some(name) = lib.get("name").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        for (needle, loader) in [
+            ("net.neoforged:neoforge:", "neoforge"),
+            ("net.minecraftforge:forge:", "forge"),
+            ("net.fabricmc:fabric-loader:", "fabric"),
+            ("org.quiltmc:quilt-loader:", "quilt"),
+        ] {
+            if let Some(at) = name.find(needle) {
+                let tail = &name[at + needle.len()..];
+                let version = tail
+                    .split('-')
+                    .find(|part| part.chars().next().is_some_and(|c| c.is_ascii_digit()))
+                    .unwrap_or("");
+                let version = version.split(':').next().unwrap_or("");
+                return (
+                    Some(loader.to_string()),
+                    (!version.is_empty()).then(|| version.to_string()),
+                );
+            }
+        }
+    }
+    (None, None)
+}
+
+fn version_info(raw: &str, meta: &VersionMeta) -> (String, Option<String>, Option<String>) {
+    let version = meta_version(meta).unwrap_or_else(|| raw.to_string());
+    let (json_loader, json_loader_version) = meta_loader(meta);
 
     let lower = raw.to_lowercase();
     let mut loader = None;
@@ -297,7 +381,11 @@ fn version_info(raw: &str, meta: &VersionMeta) -> (String, Option<String>, Optio
         }
     }
 
-    (version, loader, loader_version)
+    (
+        version,
+        json_loader.or(loader),
+        json_loader_version.or(loader_version),
+    )
 }
 
 pub fn scan(
@@ -703,6 +791,10 @@ mod tests {
         let meta = VersionMeta {
             id: "1.20.1-forge-47.1.0".into(),
             inherits_from: Some("1.20.1".into()),
+            client_version: None,
+            arguments: None,
+            libraries: Vec::new(),
+            patches: Vec::new(),
         };
         let (version, loader, lv) = version_info("1.20.1-forge-47.1.0", &meta);
         assert_eq!(version, "1.20.1");
@@ -712,10 +804,34 @@ mod tests {
         let meta2 = VersionMeta {
             id: "fabric-loader-0.16.10-1.21.1".into(),
             inherits_from: None,
+            client_version: None,
+            arguments: None,
+            libraries: Vec::new(),
+            patches: Vec::new(),
         };
         let (version2, loader2, _) = version_info("fabric-loader-0.16.10-1.21.1", &meta2);
         assert_eq!(version2, "fabric-loader-0.16.10-1.21.1");
         assert_eq!(loader2.as_deref(), Some("fabric"));
+    }
+
+    #[test]
+    fn version_info_reads_forge_json_content() {
+        let meta = VersionMeta {
+            id: "GTSW".into(),
+            inherits_from: None,
+            client_version: None,
+            arguments: Some(serde_json::json!({
+                "game": ["--fml.mcVersion", "1.20.1", "--fml.forgeVersion", "47.4.18"]
+            })),
+            libraries: vec![serde_json::json!({
+                "name": "net.minecraftforge:forge:1.20.1-47.4.18:universal"
+            })],
+            patches: Vec::new(),
+        };
+        let (version, loader, lv) = version_info("GTSW", &meta);
+        assert_eq!(version, "1.20.1");
+        assert_eq!(loader.as_deref(), Some("forge"));
+        assert_eq!(lv.as_deref(), Some("47.4.18"));
     }
 
     #[test]
@@ -744,4 +860,51 @@ mod tests {
         assert_eq!(game, Path::new("C:\\Users\\me\\.minecraft"));
         assert_eq!(raw, Some("1.20.1"));
     }
+}
+
+pub fn repair_metadata(files: &FileManager, db: &Db) -> Result<usize> {
+    let mut repaired = 0;
+    for instance in db.list_instances(files)? {
+        let Some(override_dir) = instance.dir_override.as_deref() else {
+            continue;
+        };
+        let raw = instance
+            .import_source_id
+            .as_deref()
+            .and_then(|id| id.rsplit('|').next())
+            .filter(|name| !name.is_empty())
+            .unwrap_or(&instance.name);
+        let root = PathBuf::from(override_dir);
+        let mut game = None;
+        for candidate in root.ancestors() {
+            if candidate.join("versions").is_dir() {
+                game = Some(candidate.to_path_buf());
+                break;
+            }
+        }
+        let Some(game) = game else {
+            continue;
+        };
+        let json = game.join("versions").join(raw).join(format!("{raw}.json"));
+        let Ok(bytes) = files.read_external(&json) else {
+            continue;
+        };
+        let Ok(meta) = serde_json::from_slice::<VersionMeta>(&bytes) else {
+            continue;
+        };
+        let (version, loader, loader_version) = version_info(raw, &meta);
+        if version != instance.version_id
+            || loader != instance.loader
+            || loader_version != instance.loader_version
+        {
+            db.update_instance_version(
+                &instance.id,
+                &version,
+                loader.as_deref(),
+                loader_version.as_deref(),
+            )?;
+            repaired += 1;
+        }
+    }
+    Ok(repaired)
 }

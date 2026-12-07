@@ -94,7 +94,10 @@ pub struct Library {
     pub natives: Option<HashMap<String, String>>,
     #[serde(default)]
     pub extract: Option<Extract>,
-    #[serde(rename = "include_in_classpath", default = "default_include_in_classpath")]
+    #[serde(
+        rename = "include_in_classpath",
+        default = "default_include_in_classpath"
+    )]
     pub include_in_classpath: bool,
 }
 

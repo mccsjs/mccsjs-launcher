@@ -117,6 +117,11 @@ pub fn run() {
                 let _ = std::io::stdout().flush();
                 std::process::exit(code);
             }
+            match migrate::gamedir::repair_metadata(&state.files, &state.db) {
+                Ok(count) if count > 0 => tracing::info!(count, "repaired linked instance metadata"),
+                Err(e) => tracing::warn!(error = %e, "could not repair linked instance metadata"),
+                _ => {}
+            }
             if let Err(e) = snapshots::recover_interrupted(&state) {
                 tracing::warn!(error = %e, "could not recover interrupted snapshot restores");
             }

@@ -295,7 +295,9 @@ async fn yggdrasil_appearance(
     Some(Appearance {
         uuid: account.id.clone(),
         name: account.name.clone(),
-        skin_url: textures.skin_url.or_else(|| worn.as_ref().map(|skin| skin.data_url.clone())),
+        skin_url: textures
+            .skin_url
+            .or_else(|| worn.as_ref().map(|skin| skin.data_url.clone())),
         variant: textures
             .variant
             .or_else(|| worn.as_ref().map(|skin| skin.variant.clone()))
@@ -667,9 +669,7 @@ pub fn parse_reference(input: &str) -> Result<SkinRef> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_')
     {
-        return Err(Error::other(
-            "这不像玩家名、UUID 或皮肤链接。",
-        ));
+        return Err(Error::other("这不像玩家名、UUID 或皮肤链接。"));
     }
     Ok(SkinRef::Name(trimmed.to_string()))
 }

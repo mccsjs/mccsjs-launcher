@@ -332,7 +332,8 @@ fn unreferenced(
         found.push(Reclaimable {
             id: "spare-profiles".to_string(),
             label: "无实例使用的加载器版本".to_string(),
-            detail: "因为有实例仍在使用对应的游戏版本而保留。若把实例切回这些版本，会重新下载。".to_string(),
+            detail: "因为有实例仍在使用对应的游戏版本而保留。若把实例切回这些版本，会重新下载。"
+                .to_string(),
             bytes: measure_dirs(files, &paths.versions(), &live.spare_profiles),
             count: live.spare_profiles.len() as u64,
             tier: Tier::Spare,
@@ -669,7 +670,8 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
         reclaimable.push(Reclaimable {
             id: "api-cache".to_string(),
             label: "已保存的搜索结果".to_string(),
-            detail: "来自 Modrinth 和 CurseForge 的响应，也是无法访问这两个站点时的备用数据。".to_string(),
+            detail: "来自 Modrinth 和 CurseForge 的响应，也是无法访问这两个站点时的备用数据。"
+                .to_string(),
             bytes: api_bytes,
             count: 0,
             tier: Tier::Cache,
@@ -733,12 +735,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
     reclaimable.extend(unused);
 
     if partial_bytes > 0 {
-        buckets.push(Entry::leaf(
-            "partials",
-            "未完成的下载",
-            partial_bytes,
-            None,
-        ));
+        buckets.push(Entry::leaf("partials", "未完成的下载", partial_bytes, None));
     }
 
     buckets.retain(|entry| entry.bytes > 0);

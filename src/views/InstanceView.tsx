@@ -884,18 +884,22 @@ export function InstanceView() {
             <h1 className="truncate font-display text-3xl font-bold tracking-tight text-white drop-shadow">
               {instance.name}
             </h1>
-            <div className="mt-1.5 flex items-center gap-2 text-[11px] text-white/60">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-white/60">
               <span className="rounded-md bg-black/50 px-2 py-0.5 font-pixel tracking-wider backdrop-blur">
-                {instance.version_id} · {loaderLabel(instance).toUpperCase()}
-                {instance.pack_project_id && " · MODPACK"}
+                {instance.version_id}
               </span>
-              {instance.last_played_at && (
+              {instance.loader && (
                 <span>
-                  Played {relativeTime(instance.last_played_at)}
-                  {formatPlaytime(instance.playtime_secs) &&
-                    ` · ${formatPlaytime(instance.playtime_secs)}`}
+                  {loaderLabel(instance)}
+                  {instance.loader_version && ` ${instance.loader_version}`}
                 </span>
               )}
+              {instance.pack_project_id && <span>整合包</span>}
+              {formatPlaytime(instance.playtime_secs) && (
+                <span>{formatPlaytime(instance.playtime_secs)}</span>
+              )}
+              {!formatPlaytime(instance.playtime_secs) &&
+                instance.last_played_at && <span>{relativeTime(instance.last_played_at)}游玩</span>}
             </div>
             </div>
           </div>

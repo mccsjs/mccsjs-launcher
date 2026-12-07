@@ -23,7 +23,9 @@ pub async fn load_version_json(state: &AppState, version_id: &str) -> Result<Ver
             }
             Err(error) => tracing::warn!(path = %path.display(), %error, "version json is invalid"),
         },
-        Err(error) => tracing::warn!(path = %path.display(), %error, "version json could not be read"),
+        Err(error) => {
+            tracing::warn!(path = %path.display(), %error, "version json could not be read")
+        }
     }
     tracing::debug!("version json not cached, fetching from mojang");
 

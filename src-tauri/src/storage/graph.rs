@@ -119,9 +119,7 @@ pub fn resolve(files: &FileManager, paths: &Paths, instances: &[Instance]) -> Re
     for id in &live {
         let Some(json) = parsed.get(id) else {
             if on_disk.contains(id) {
-                return Ok(Graph::Unavailable(format!(
-                    "无法读取版本 {id} 的文件"
-                )));
+                return Ok(Graph::Unavailable(format!("无法读取版本 {id} 的文件")));
             }
             continue;
         };
@@ -140,9 +138,7 @@ pub fn resolve(files: &FileManager, paths: &Paths, instances: &[Instance]) -> Re
         }
         set.asset_indexes.insert(index_path.clone());
         let Some(index) = read_json::<AssetIndex>(files, &index_path) else {
-            return Ok(Graph::Unavailable(format!(
-                "无法读取资源索引 {name}"
-            )));
+            return Ok(Graph::Unavailable(format!("无法读取资源索引 {name}")));
         };
         for spec in index.specs(paths) {
             set.asset_objects.insert(spec.dest);
