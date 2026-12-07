@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LogIn, Server, UserCircle2, UserRoundPlus } from "lucide-react";
+import { LogIn, UserCircle2 } from "lucide-react";
 
 import { cn } from "../lib/cn";
 import { Trash2 } from "lucide-react";
@@ -108,20 +108,10 @@ export function AccountsView() {
             <span className="text-xs text-content-faint">{accounts.length} signed in</span>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => setLoginMode("offline")}>
-            <UserRoundPlus className="size-4" />
-            离线
-          </Button>
-          <Button variant="ghost" onClick={() => setLoginMode("yggdrasil")}>
-            <Server className="size-4" />
-            皮肤站
-          </Button>
-          <Button onClick={() => setLoginMode("microsoft")}>
-            <LogIn className="size-4" />
-            微软账户
-          </Button>
-        </div>
+        <Button onClick={() => setLoginMode("microsoft")}>
+          <LogIn className="size-4" />
+          创建账号
+        </Button>
       </div>
 
       {accounts.length === 0 ? (
@@ -132,7 +122,7 @@ export function AccountsView() {
           action={
             <Button onClick={() => setLoginMode("microsoft")}>
               <LogIn className="size-4" />
-              微软账户
+              创建账号
             </Button>
           }
         />

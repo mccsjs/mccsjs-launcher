@@ -8,11 +8,11 @@ import { useStore } from "../store";
 
 export type LoginMode = "microsoft" | "offline" | "yggdrasil";
 
-const TITLES: Record<LoginMode, string> = {
-  microsoft: "微软账户登录",
-  offline: "离线登录",
-  yggdrasil: "皮肤站登录",
-};
+const TABS: Array<{ id: LoginMode; label: string }> = [
+  { id: "microsoft", label: "微软账户" },
+  { id: "offline", label: "离线登录" },
+  { id: "yggdrasil", label: "皮肤站" },
+];
 
 const LITTLESKIN = "https://littleskin.cn/api/yggdrasil";
 const NAME_RE = /^[\p{L}\p{N}_]{1,16}$/u;
@@ -33,6 +33,7 @@ export function SignInModal({
   const yggdrasilSelectProfile = useStore((s) => s.yggdrasilSelectProfile);
   const accounts = useStore((s) => s.accounts);
 
+  const [tab, setTab] = useState<LoginMode>("microsoft");
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
   const [name, setName] = useState("");
   const [customUuid, setCustomUuid] = useState(false);
@@ -42,22 +43,14 @@ export function SignInModal({
   const [password, setPassword] = useState("");
 
   useEffect(() => {
-    if (mode === null) {
-      setName("");
-      setCustomUuid(false);
-      setUuid("");
-      setPassword("");
+    if (mode) {
+      setTab(mode);
+      resetAuth();
     }
-  }, [mode]);
-
-  useEffect(() => {
-    if (mode === "microsoft" && auth.status === "idle" && auth.mode === "microsoft") {
-      onClose();
-    }
-  }, [mode, auth.status, auth.mode, onClose]);
+  }, [mode, resetAuth]);
 
   const busy = auth.status === "starting" || auth.status === "pending";
-  const activeMode = auth.mode ?? mode;
+  const activeTab = auth.mode ?? tab;
   const nameValid = NAME_RE.test(name.trim());
   const hasChinese = /\p{Script=Han}/u.test(name.trim());
   const uuidValid = !customUuid || uuidValidCheck(uuid);
@@ -72,6 +65,12 @@ export function SignInModal({
     onClose();
   };
 
+  const switchTab = (next: LoginMode) => {
+    resetAuth();
+    setTab(next);
+    setCopied(null);
+  };
+
   const copy = async (what: "code" | "link") => {
     const text = what === "code" ? auth.userCode : auth.verificationUri;
     if (!text) return;
@@ -82,9 +81,25 @@ export function SignInModal({
 
   return (
     <Modal open={mode !== null} onClose={close} labelledBy="sign-in-title">
-      <ModalHeader id="sign-in-title" title={mode ? TITLES[mode] : ""} onClose={close} />
+      <ModalHeader id="sign-in-title" title="创建账号" onClose={close} />
 
-      {auth.status === "error" && activeMode === mode ? (
+      <div className="flex gap-1 border-b border-border-soft px-5 pt-2">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => switchTab(item.id)}
+            className={
+              activeTab === item.id
+                ? "border-b-2 border-(--accent) px-3 py-2 text-xs font-medium text-content"
+                : "px-3 py-2 text-xs text-content-faint hover:text-content"
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {auth.status === "error" ? (
         <div className="px-5 py-6 text-center">
           <TriangleAlert className="mx-auto size-6 text-danger" />
           <div className="mt-2 font-display font-semibold text-content">登录失败</div>
@@ -93,7 +108,7 @@ export function SignInModal({
             关闭
           </Button>
         </div>
-      ) : mode === "microsoft" ? (
+      ) : activeTab === "microsoft" ? (
         <div className="px-5 py-6">
           {auth.status === "idle" && (
             <div className="text-center">
@@ -147,7 +162,7 @@ export function SignInModal({
             </div>
           )}
         </div>
-      ) : mode === "offline" ? (
+      ) : activeTab === "offline" ? (
         <div className="px-5 py-6">
           <p className="text-sm text-content-muted">输入玩家名即可离线进入游戏，无需联网。</p>
           <label className="mt-4 block text-xs font-medium text-content-muted">玩家名</label>
@@ -181,9 +196,7 @@ export function SignInModal({
                 placeholder="32 位十六进制 UUID"
                 className="mt-2 w-full rounded-lg border border-border bg-void px-3 py-2 font-mono text-sm text-content"
               />
-              {uuid && !uuidValid && (
-                <p className="mt-1 text-xs text-danger">UUID 格式不正确</p>
-              )}
+              {uuid && !uuidValid && <p className="mt-1 text-xs text-danger">UUID 格式不正确</p>}
               {uuidDuplicate && (
                 <p className="mt-1 text-xs text-danger">该 UUID 已被其他账户使用</p>
               )}
@@ -207,7 +220,7 @@ export function SignInModal({
         </div>
       ) : (
         <div className="px-5 py-6">
-          {auth.status === "pending" ? (
+          {auth.status === "pending" && auth.mode === "yggdrasil" ? (
             <div>
               <p className="text-sm text-content-muted">选择要使用的角色。</p>
               <div className="mt-3 max-h-60 space-y-2 overflow-y-auto">
@@ -228,11 +241,7 @@ export function SignInModal({
             </div>
           ) : (
             <div>
-              <Button
-                variant="ghost"
-                className="w-full"
-                onClick={() => setApiRoot(LITTLESKIN)}
-              >
+              <Button variant="ghost" className="w-full" onClick={() => setApiRoot(LITTLESKIN)}>
                 使用 LittleSkin 预设
               </Button>
               <label className="mt-4 block text-xs font-medium text-content-muted">API 地址</label>
