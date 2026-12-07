@@ -282,11 +282,6 @@ export function HomeView() {
                     </span>
                   )}
                 </div>
-                {media?.short_text && (
-                  <p className="mt-2.5 line-clamp-2 max-w-xl text-sm leading-relaxed text-white/70">
-                    {media.short_text}
-                  </p>
-                )}
                 {selected.last_played_at && (
                   <p className="mt-2 text-xs text-white/50">
                     上次游玩 {relativeTime(selected.last_played_at)}
