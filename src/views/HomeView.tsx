@@ -356,7 +356,6 @@ export function HomeView() {
         onClose={() => setModalOpen(false)}
         onCreated={(id) => selectInstance(id)}
         onImportFile={() => setPicking(true)}
-        onImportPackwiz={setPackSource}
       />
       <UploadModal
         open={picking}

@@ -956,7 +956,6 @@ export function InstancesView() {
         onClose={() => setModalOpen(false)}
         onCreated={() => {}}
         onImportFile={choosePack}
-        onImportPackwiz={setPackSource}
       />
       <UploadModal
         open={picking}
