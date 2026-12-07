@@ -344,9 +344,9 @@ export function ProjectView() {
 
   const gallery = details?.gallery ?? [];
   const tabs: Array<{ id: Tab; label: string }> = [
-    { id: "description", label: "Description" },
-    { id: "versions", label: "Versions" },
-    ...(gallery.length > 0 ? [{ id: "gallery" as Tab, label: "Gallery" }] : []),
+    { id: "description", label: "简介" },
+    { id: "versions", label: "版本" },
+    ...(gallery.length > 0 ? [{ id: "gallery" as Tab, label: "图库" }] : []),
   ];
 
   return (
