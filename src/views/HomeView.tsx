@@ -28,11 +28,11 @@ import { useStore } from "../store";
 const STAGE_LABEL: Record<string, string> = {
   metadata: "正在读取元数据",
   "assets-index": "正在获取资源索引",
-  downloading: "Downloading",
+  downloading: "正在下载",
   natives: "正在解压原生库",
   "loader-profile": "正在获取加载器",
   "loader-installer": "正在配置加载器",
-  done: "Ready",
+  done: "就绪",
 };
 
 function GridFallback() {
@@ -154,7 +154,7 @@ export function HomeView() {
     }
   };
 
-  let actionLabel = "INSTALL";
+  let actionLabel = "安装";
   let actionIcon = <Download className="size-4" />;
   if (!hasInstance) {
     actionLabel = "创建实例";
@@ -180,10 +180,10 @@ export function HomeView() {
     }`;
     actionIcon = <Loader2 className="size-4 animate-spin" />;
   } else if (starting) {
-    actionLabel = "STARTING";
+    actionLabel = "启动中";
     actionIcon = <Loader2 className="size-4 animate-spin" />;
   } else if (activeRun) {
-    actionLabel = `RUNNING ${uptime.toUpperCase()}`;
+    actionLabel = `运行中 ${uptime}`;
     actionIcon = (
       <span className="relative flex size-2">
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-black/60" />
@@ -194,7 +194,7 @@ export function HomeView() {
     actionLabel = "登录";
     actionIcon = <Play className="size-4 fill-black" />;
   } else if (installed) {
-    actionLabel = "PLAY";
+    actionLabel = "启动游戏";
     actionIcon = <Play className="size-4 fill-black" />;
   }
 
@@ -227,7 +227,7 @@ export function HomeView() {
                 ) : (
                   <Download className="size-3.5" />
                 )}
-                {installingJava ? "Downloading" : "下载 Java"}
+                {installingJava ? "正在下载" : "下载 Java"}
               </button>
               <button
                 onClick={() =>
@@ -363,7 +363,7 @@ export function HomeView() {
         title="导入整合包"
         subtitle=".mrpack、CurseForge zip 或本地 pack.toml"
         extensions={["mrpack", "zip", "toml"]}
-        filterName="Modpack"
+        filterName="整合包"
         confirmLabel="导入"
         onConfirm={(paths) => {
           setPicking(false);
