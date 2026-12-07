@@ -26,8 +26,7 @@ pub struct DiskInfo {
     pub removable: bool,
 }
 
-/// The address other machines on the network reach this one on. No packets are
-/// sent, the socket is only asked which route it would take.
+/// 局域网地址
 pub fn lan_address() -> Option<String> {
     let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.connect("1.1.1.1:80").ok()?;

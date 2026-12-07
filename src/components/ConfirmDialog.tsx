@@ -60,10 +60,10 @@ export function ConfirmDialog({
   open: boolean;
   title: React.ReactNode;
   description?: React.ReactNode;
-  /** Extra content between the description and the buttons, modal only. */
+  /** 弹窗附加内容 */
   children?: React.ReactNode;
   tone?: "danger" | "warn";
-  /** Inline sits over its own card; modal covers the window. */
+  /** 展示形式 */
   presentation?: "modal" | "inline";
   nested?: boolean;
   confirmLabel?: string;

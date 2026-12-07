@@ -366,8 +366,6 @@ pub struct ResolvedPlayer {
     pub variant: Variant,
 }
 
-/// Resolves a username to its current skin the same way public skin sites do:
-/// name to uuid, then the session profile's base64 texture payload.
 #[tracing::instrument(skip(state), err)]
 pub async fn resolve_uuid(state: &AppState, uuid: &str) -> Result<ResolvedPlayer> {
     let session: SessionProfile = state

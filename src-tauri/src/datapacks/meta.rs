@@ -41,8 +41,7 @@ fn format_in_jar(files: &FileManager, jar: &Path) -> Option<u32> {
     data_format(&parsed.pack_version?)
 }
 
-/// The datapack format a version expects, taken from the release itself rather than a table
-/// that would need editing every time Mojang ships one.
+/// 读取数据包格式
 pub fn expected_format(files: &FileManager, paths: &Paths, instance: &Instance) -> Option<u32> {
     instance
         .launch_version_id

@@ -163,8 +163,7 @@ pub(super) fn candidate_roots(segments: &[&str]) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Walks a directory tree, skipping symbolic links and special files rather than failing on
-/// them, since a game folder legitimately holds whatever mods decided to write there.
+/// 遍历目录
 pub(super) fn walk_files(
     files: &FileManager,
     root: &Path,

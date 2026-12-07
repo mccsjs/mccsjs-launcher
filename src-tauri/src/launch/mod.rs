@@ -201,7 +201,6 @@ fn sample_placeholders(
     ])
 }
 
-/// An instance either adds to the launcher-wide arguments or stands in for them.
 fn replaces_defaults(mode: Option<&str>) -> bool {
     matches!(mode, Some("replace"))
 }
@@ -226,7 +225,7 @@ fn instance_jvm_template(
     }
 }
 
-/// Instance variables are written as KEY=VALUE, one per line.
+/// 解析环境变量
 fn parse_env_text(text: &str) -> Vec<(String, String)> {
     text.lines()
         .filter_map(|line| line.trim().split_once('='))
