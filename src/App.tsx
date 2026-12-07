@@ -108,7 +108,7 @@ function App() {
           <TitleBar />
           <div className="grid flex-1 place-items-center pt-9">
             <img
-              src="/icon.png"
+              src="/icon.webp"
               alt=""
               draggable={false}
               className="size-12 animate-pulse object-contain opacity-60"

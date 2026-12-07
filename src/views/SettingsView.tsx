@@ -376,7 +376,7 @@ export function SettingsView() {
           <div className="relative flex flex-wrap items-center justify-between gap-x-8 gap-y-6">
             <div className="flex min-w-0 items-center gap-6">
               <img
-                src="/icon.png"
+                src="/icon.webp"
                 alt=""
                 className="size-20 shrink-0 object-contain"
                 draggable={false}

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/icon.png" width="96" alt="mccsjs 图标">
+  <img src="public/icon.webp" width="96" alt="mccsjs 图标">
   <h1>mccsjs Launcher</h1>
   <p>一个界面精致、功能完整的 Minecraft 启动器。</p>
 
