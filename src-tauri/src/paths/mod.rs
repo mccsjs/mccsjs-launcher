@@ -69,9 +69,7 @@ impl DataRoot {
 
     pub fn summary(self) -> &'static str {
         match self {
-            DataRoot::Instances => {
-                "存档、模组、配置和截图，通常是最大的文件夹。"
-            }
+            DataRoot::Instances => "存档、模组、配置和截图，通常是最大的文件夹。",
             DataRoot::Servers => "mccsjs 所托管服务器的存档、插件和配置。",
             DataRoot::Versions => "mccsjs 为各 Minecraft 版本下载的客户端 jar。",
             DataRoot::Libraries => "所有实例共用的依赖 jar。",

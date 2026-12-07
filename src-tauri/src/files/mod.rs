@@ -421,6 +421,17 @@ impl FileManager {
             .paths
             .instance_dir_checked(instance_id)
             .ok_or_else(|| Error::other("invalid instance id"))?;
+        #[cfg(windows)]
+        if junction::exists(&path).unwrap_or(false) {
+            junction::delete(&path)?;
+            return Ok(true);
+        }
+        if let Ok(metadata) = std::fs::symlink_metadata(&path) {
+            if metadata.file_type().is_symlink() {
+                std::fs::remove_dir(&path).or_else(|_| std::fs::remove_file(&path))?;
+                return Ok(true);
+            }
+        }
         self.remove_dir_all_if_exists(path)
     }
 

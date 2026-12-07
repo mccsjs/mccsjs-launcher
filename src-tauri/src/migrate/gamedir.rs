@@ -519,25 +519,44 @@ fn resolve_candidate(
     Ok((game, raw))
 }
 
-fn transfer_file(
-    files: &FileManager,
-    source: &Path,
-    target: &Path,
-    mode: ImportMode,
-    fallback: &mut bool,
-) -> Result<()> {
-    if let Some(parent) = target.parent() {
-        files.ensure_dir(parent)?;
+fn create_dir_link(target: &Path, link: &Path) -> Result<()> {
+    if let Some(parent) = link.parent() {
+        std::fs::create_dir_all(parent)?;
     }
-    if mode == ImportMode::Symlink {
-        #[cfg(windows)]
-        let linked = std::os::windows::fs::symlink_file(source, target).is_ok();
-        #[cfg(not(windows))]
-        let linked = std::os::unix::fs::symlink(source, target).is_ok();
-        if linked {
+    if link.exists() || std::fs::symlink_metadata(link).is_ok() {
+        std::fs::remove_dir_all(link).or_else(|_| std::fs::remove_file(link))?;
+    }
+    #[cfg(windows)]
+    {
+        if junction::create(target, link).is_ok() {
             return Ok(());
         }
-        *fallback = true;
+        std::os::windows::fs::symlink_dir(target, link).map_err(Error::from)
+    }
+    #[cfg(not(windows))]
+    {
+        std::os::unix::fs::symlink(target, link).map_err(Error::from)
+    }
+}
+
+fn resolve_game_root(game: &Path, raw: Option<&str>) -> PathBuf {
+    let Some(raw) = raw else {
+        return game.to_path_buf();
+    };
+    let version = game.join("versions").join(raw);
+    if version.is_dir()
+        && ["mods", "saves", "config", "resourcepacks", "shaderpacks"]
+            .iter()
+            .any(|name| version.join(name).is_dir())
+    {
+        return version;
+    }
+    game.to_path_buf()
+}
+
+fn copy_file(files: &FileManager, source: &Path, target: &Path) -> Result<()> {
+    if let Some(parent) = target.parent() {
+        files.ensure_dir(parent)?;
     }
     files.copy_external_into_sync(source, target)?;
     Ok(())
@@ -563,15 +582,10 @@ pub fn import(
             .find(|c| c.id == candidate.id && c.importable && !c.imported)
             .ok_or_else(|| Error::other(format!("candidate {} is not importable", candidate.id)))?;
         let (game, raw) = resolve_candidate(files, kind, root, found)?;
-        let mut entries = collect_data(files, &game);
-        if let Some(raw) = raw.as_deref() {
-            let dir = game.join("versions").join(raw);
-            if let Ok(extra) = walk_files(files, &dir, &|_| false) {
-                entries.extend(extra);
-            }
-        }
+        let game_root = resolve_game_root(&game, raw.as_deref());
+        let entries = collect_data(files, &game_root);
         total_bytes += entries.iter().map(|(_, size)| *size).sum::<u64>();
-        planned.push((found.clone(), game, raw, entries));
+        planned.push((found.clone(), game, raw, game_root, entries));
     }
 
     task.stage("copying");
@@ -581,57 +595,49 @@ pub fn import(
     };
     let mut done = 0u64;
 
-    for (candidate, game, raw, entries) in planned {
+    for (candidate, game, raw, game_root, entries) in planned {
         if task.token().is_cancelled() {
             return Err(Error::Cancelled);
         }
         let instance_id = uuid::Uuid::new_v4().to_string();
-        let destination = files.paths().instance_dir(&instance_id);
-        let mut fallback = false;
+        let managed = files.paths().instance_dir(&instance_id);
+        let linked = mode == ImportMode::Symlink;
+        let game_dir = if linked {
+            game_root.clone()
+        } else {
+            managed.clone()
+        };
         let result = (|done: &mut u64| -> Result<()> {
-            files.ensure_dir(&destination)?;
-            for (path, size) in &entries {
-                if task.token().is_cancelled() {
-                    return Err(Error::Cancelled);
-                }
-                let relative = if let Some(raw) = raw.as_deref() {
-                    let dir = game.join("versions").join(raw);
-                    if let Some(rel) = relative_within(&dir, path) {
-                        let name = rel.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                        if name == format!("{raw}.json") {
-                            PathBuf::from(format!("{instance_id}.json"))
-                        } else if name == format!("{raw}.jar") {
-                            PathBuf::from(format!("{instance_id}.jar"))
-                        } else {
-                            PathBuf::from(format!("versions/{}", rel.display()))
-                        }
-                    } else {
-                        continue;
+            if linked {
+                create_dir_link(&game_root, &managed)?;
+            } else {
+                files.ensure_dir(&managed)?;
+                for (path, size) in &entries {
+                    if task.token().is_cancelled() {
+                        return Err(Error::Cancelled);
                     }
-                } else {
-                    let Some(rel) = relative_within(&game, path) else {
+                    let Some(relative) = relative_within(&game_root, path) else {
                         continue;
                     };
-                    let name = rel.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                    if name == "minecraftinstance.json" || name == "instance.json" {
-                        continue;
+                    copy_file(files, path, &managed.join(relative))?;
+                    *done += size;
+                    task.progress(*done, total_bytes, *done, total_bytes);
+                }
+                if let Some(raw) = raw.as_deref() {
+                    let source = game.join("versions").join(raw);
+                    let dest = managed.join("versions").join(raw);
+                    files.ensure_dir(&dest)?;
+                    for name in [format!("{raw}.json"), format!("{raw}.jar")] {
+                        let from = source.join(&name);
+                        if files.is_external_file(&from) {
+                            copy_file(files, &from, &dest.join(&name))?;
+                        }
                     }
-                    rel
-                };
-                transfer_file(
-                    files,
-                    path,
-                    &destination.join(relative),
-                    mode,
-                    &mut fallback,
-                )?;
-                *done += size;
-                task.progress(*done, total_bytes, *done, total_bytes);
+                }
+                for dir in ["mods", "saves", "config", "resourcepacks", "shaderpacks"] {
+                    let _ = files.ensure_dir(managed.join(dir));
+                }
             }
-            for dir in ["mods", "saves", "config", "resourcepacks", "shaderpacks"] {
-                let _ = files.ensure_dir(destination.join(dir));
-            }
-            let source_id = candidate.id.clone();
             let instance = Instance {
                 id: instance_id.clone(),
                 name: candidate.name.clone(),
@@ -642,7 +648,7 @@ pub fn import(
                 java_path: None,
                 last_played_at: candidate.last_played_ms.map(|ms| ms / 1000),
                 playtime_secs: 0,
-                dir: destination.display().to_string(),
+                dir: game_dir.display().to_string(),
                 logo: None,
                 loader: candidate.loader.clone(),
                 loader_version: candidate.loader_version.clone(),
@@ -651,7 +657,7 @@ pub fn import(
                 pack_project_id: None,
                 pack_version_id: None,
                 import_source: Some(kind.as_str().to_string()),
-                import_source_id: Some(source_id),
+                import_source_id: Some(candidate.id.clone()),
                 banner_id: None,
                 notes: None,
                 wrapper_command: None,
@@ -668,10 +674,7 @@ pub fn import(
 
         match result {
             Ok(()) => {
-                if fallback {
-                    tracing::warn!(instance = %instance_id, "symlink fallback to copy");
-                }
-                tracing::info!(instance = %instance_id, source = %candidate.id, "game dir imported");
+                tracing::info!(instance = %instance_id, source = %candidate.id, linked, "game dir imported");
                 outcome.imported.push(instance_id);
             }
             Err(error) => {

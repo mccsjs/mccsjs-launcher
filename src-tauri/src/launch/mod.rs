@@ -2,7 +2,7 @@ pub mod identity;
 pub mod process;
 pub mod tools;
 
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 use tauri::{AppHandle, Emitter};
 
@@ -437,7 +437,7 @@ pub async fn launch_instance(
 
     let natives_dir = state.paths.natives_dir(&version.id);
     state.files.ensure_dir(&natives_dir)?;
-    let game_dir = state.paths.instance_dir(&instance.id);
+    let game_dir = PathBuf::from(&instance.dir);
     state.files.ensure_dir(&game_dir)?;
 
     if account.account_type == crate::auth::account::AccountType::Offline {
