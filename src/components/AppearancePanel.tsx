@@ -193,6 +193,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [removingSkin, setRemovingSkin] = useState<SkinEntry | null>(null);
   const bumpSkinRevision = useStore((s) => s.bumpSkinRevision);
+  const isMicrosoft = useStore((s) => s.accounts.find((a) => a.active)?.account_type === "microsoft");
   const setSkinHead = useStore((s) => s.setSkinHead);
 
   const previewSkin = skins.find((s) => s.id === previewId) ?? null;
@@ -399,29 +400,35 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
               </div>
             )}
 
-            <div className="flex gap-2">
-              <button
-                onClick={() => void upload()}
-                disabled={busy}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content transition-colors hover:bg-surface-3 disabled:opacity-50"
-              >
-                {busy ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Upload className="size-3.5" />
-                )}
-                Upload PNG
-              </button>
-              <button
-                onClick={() => void run(() => api.resetSkin())}
-                disabled={busy || loading}
-                title="恢复默认皮肤"
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
-              >
-                <RotateCcw className="size-3.5" />
-                重置
-              </button>
-            </div>
+            {isMicrosoft ? (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => void upload()}
+                  disabled={busy}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content transition-colors hover:bg-surface-3 disabled:opacity-50"
+                >
+                  {busy ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="size-3.5" />
+                  )}
+                  Upload PNG
+                </button>
+                <button
+                  onClick={() => void run(() => api.resetSkin())}
+                  disabled={busy || loading}
+                  title="恢复默认皮肤"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
+                >
+                  <RotateCcw className="size-3.5" />
+                  重置
+                </button>
+              </div>
+            ) : (
+              <p className="text-[11px] text-content-faint">
+                从下方皮肤库选择即可更换本地皮肤，启动游戏时生效。
+              </p>
+            )}
           </div>
         </div>
 
@@ -486,7 +493,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
             )}
           </section>
 
-          <section>
+          {isMicrosoft && <section>
             <SectionLabel title="披风" />
             {loading ? (
               <div className="flex flex-wrap gap-2">
@@ -546,7 +553,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                 {accountName} has no capes on this account.
               </div>
             )}
-          </section>
+          </section>}
         </div>
       </div>
 

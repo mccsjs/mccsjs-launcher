@@ -20,15 +20,27 @@ fn add_file(
     Ok(())
 }
 
-pub fn ensure_offline_skin_pack(state: &AppState, instance_id: &str) -> crate::error::Result<()> {
+pub fn ensure_offline_skin_pack(
+    state: &AppState,
+    instance_id: &str,
+    account_id: &str,
+) -> crate::error::Result<()> {
     let dir = state.paths.instance_dir(instance_id).join("resourcepacks");
     state.files.ensure_dir(&dir)?;
     let path = dir.join(PACK_NAME);
-    if path.exists() {
-        return Ok(());
-    }
 
-    let texture = include_bytes!("../../resources/default_skin.png");
+    let worn = crate::skin::worn_skin(state, account_id).ok().flatten();
+    let skin_bytes = worn.as_ref().and_then(|entry| {
+        let id = entry.id.as_str();
+        state.db.find_skin(id).ok().flatten().and_then(|record| {
+            state
+                .files
+                .read(state.paths.skins().join(&record.file_name))
+                .ok()
+        })
+    });
+    let default = include_bytes!("../../resources/default_skin.png").as_slice();
+    let texture: &[u8] = skin_bytes.as_deref().unwrap_or(default);
     let meta = serde_json::json!({
         "pack": {
             "pack_format": 15,
@@ -96,8 +108,12 @@ fn enable_in_options(options_path: &std::path::Path) -> crate::error::Result<()>
     Ok(())
 }
 
-pub fn apply_offline_skin(state: &AppState, instance_id: &str) -> crate::error::Result<()> {
-    ensure_offline_skin_pack(state, instance_id)?;
+pub fn apply_offline_skin(
+    state: &AppState,
+    instance_id: &str,
+    account_id: &str,
+) -> crate::error::Result<()> {
+    ensure_offline_skin_pack(state, instance_id, account_id)?;
     let options = state.paths.instance_dir(instance_id).join("options.txt");
     enable_in_options(&options)
 }

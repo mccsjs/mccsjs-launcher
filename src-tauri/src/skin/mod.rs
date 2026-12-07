@@ -185,8 +185,28 @@ async fn current(state: &AppState, token: &str) -> Result<Appearance> {
 
 #[tracing::instrument(skip_all, err)]
 pub async fn appearance(state: &AppState) -> Result<Appearance> {
-    let token = token(state).await?;
-    current(state, &token).await
+    let account = crate::launch::ensure_account(state).await?;
+    if account.account_type == crate::auth::account::AccountType::Microsoft {
+        let token = token(state).await?;
+        return current(state, &token).await;
+    }
+    Ok(local_appearance(state, &account))
+}
+
+fn local_appearance(state: &AppState, account: &crate::auth::account::Account) -> Appearance {
+    let worn = worn_skin(state, &account.id).ok().flatten();
+    Appearance {
+        uuid: account.id.clone(),
+        name: account.name.clone(),
+        skin_url: worn.as_ref().map(|skin| skin.data_url.clone()),
+        variant: worn
+            .as_ref()
+            .map(|skin| skin.variant.clone())
+            .unwrap_or_else(|| "classic".to_string()),
+        capes: Vec::new(),
+        active_cape_id: None,
+        library_id: worn.map(|skin| skin.id),
+    }
 }
 
 async fn capture_worn(state: &AppState, current: &Appearance) -> Option<String> {
@@ -295,6 +315,11 @@ pub async fn upload(state: &AppState, bytes: Vec<u8>, variant: Variant) -> Resul
 
 #[tracing::instrument(skip_all, err)]
 pub async fn reset(state: &AppState) -> Result<Appearance> {
+    let account = crate::launch::ensure_account(state).await?;
+    if account.account_type != crate::auth::account::AccountType::Microsoft {
+        let _ = state.db.put_kv(&worn_key(&account.id), "");
+        return Ok(local_appearance(state, &account));
+    }
     let token = token(state).await?;
     let request = state
         .network
@@ -798,6 +823,18 @@ pub fn remove(state: &AppState, id: &str) -> Result<()> {
 
 #[tracing::instrument(skip(state), err)]
 pub async fn apply_saved(state: &AppState, id: &str, variant: Option<&str>) -> Result<Appearance> {
+    let account = crate::launch::ensure_account(state).await?;
+    if account.account_type != crate::auth::account::AccountType::Microsoft {
+        let record = state
+            .db
+            .find_skin(id)?
+            .ok_or_else(|| Error::NotFound(format!("skin {id}")))?;
+        let chosen = Variant::parse(variant.unwrap_or(&record.variant));
+        state.db.set_skin_variant(&record.id, chosen.as_str())?;
+        remember_worn(state, &account.id, &record.id);
+        tracing::info!(account = %account.name, skin = %record.name, "local skin applied");
+        return Ok(local_appearance(state, &account));
+    }
     let record = state
         .db
         .find_skin(id)?
