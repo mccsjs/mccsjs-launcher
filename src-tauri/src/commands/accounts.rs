@@ -65,6 +65,7 @@ async fn run_auth_flow(
 #[tauri::command]
 #[tracing::instrument(skip_all, err)]
 pub async fn auth_begin(app: AppHandle, state: State<'_, AppState>) -> Result<DeviceCodeInfo> {
+    crate::auth::mojang_proxy::detect(&state.network).await;
     let device = microsoft::request_device_code(&state.network).await?;
     tracing::info!(
         verification_uri = %device.verification_uri,

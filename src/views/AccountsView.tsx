@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { LogIn, Trash2, UserCircle2 } from "lucide-react";
+import { LogIn, Server, UserCircle2, UserRoundPlus } from "lucide-react";
 
 import { cn } from "../lib/cn";
+import { Trash2 } from "lucide-react";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Button, EmptyState } from "../components/ui";
 import { PlayerHead } from "../components/Avatar";
 import { AppearancePanel } from "../components/AppearancePanel";
-import { ConfirmDialog } from "../components/ConfirmDialog";
-import { SignInModal } from "../components/SignInModal";
+import { SignInModal, type LoginMode } from "../components/SignInModal";
 import type { AccountView } from "../lib/types";
 import { useStore } from "../store";
 
@@ -88,14 +89,12 @@ function AccountCard({
 }
 
 export function AccountsView() {
+  const [loginMode, setLoginMode] = useState<LoginMode | null>(null);
   const [removing, setRemoving] = useState<AccountView | null>(null);
   const accounts = useStore((s) => s.accounts);
-  const auth = useStore((s) => s.auth);
-  const addAccount = useStore((s) => s.addAccount);
   const setActiveAccount = useStore((s) => s.setActiveAccount);
   const removeAccount = useStore((s) => s.removeAccount);
 
-  const busy = auth.status === "starting" || auth.status === "pending";
   const active = accounts.find((a) => a.active) ?? null;
 
   return (
@@ -109,10 +108,20 @@ export function AccountsView() {
             <span className="text-xs text-content-faint">{accounts.length} signed in</span>
           )}
         </div>
-        <Button onClick={addAccount} disabled={busy}>
-          <LogIn className="size-4" />
-          添加账户
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={() => setLoginMode("offline")}>
+            <UserRoundPlus className="size-4" />
+            离线
+          </Button>
+          <Button variant="ghost" onClick={() => setLoginMode("yggdrasil")}>
+            <Server className="size-4" />
+            皮肤站
+          </Button>
+          <Button onClick={() => setLoginMode("microsoft")}>
+            <LogIn className="size-4" />
+            微软账户
+          </Button>
+        </div>
       </div>
 
       {accounts.length === 0 ? (
@@ -121,9 +130,9 @@ export function AccountsView() {
           title="暂无账户"
           description="添加账户以在线启动 Minecraft。"
           action={
-            <Button onClick={addAccount}>
+            <Button onClick={() => setLoginMode("microsoft")}>
               <LogIn className="size-4" />
-              添加账户
+              微软账户
             </Button>
           }
         />
@@ -151,19 +160,22 @@ export function AccountsView() {
         </div>
       )}
 
-      <ConfirmDialog
-        open={!!removing}
-        title={removing ? `Sign out ${removing.name}?` : ""}
-        description="账户将从 mccsjs 移除。Mojang 侧不受影响，你可随时重新登录。"
-        confirmLabel="退出登录"
-        onConfirm={async () => {
-          if (removing) await removeAccount(removing.id);
-          setRemoving(null);
-        }}
-        onCancel={() => setRemoving(null)}
-      />
 
-      <SignInModal />
+      {removing && (
+        <ConfirmDialog
+          open
+          title={`退出登录 ${removing.name}？`}
+          description="账户将从 mccsjs 移除。"
+          confirmLabel="退出登录"
+          onConfirm={async () => {
+            await removeAccount(removing.id);
+            setRemoving(null);
+          }}
+          onCancel={() => setRemoving(null)}
+        />
+      )}
+
+      <SignInModal mode={loginMode} onClose={() => setLoginMode(null)} />
     </div>
   );
 }

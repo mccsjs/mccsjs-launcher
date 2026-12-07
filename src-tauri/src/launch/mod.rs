@@ -498,6 +498,8 @@ pub async fn launch_instance(
         args.push(classpath.clone());
     }
 
+    args.extend(crate::auth::mojang_proxy::java_args());
+
     if account.account_type == crate::auth::account::AccountType::Yggdrasil {
         if let Some(api_root) = &account.api_root {
             let agent_path = agent::ensure_agent(state).await?;

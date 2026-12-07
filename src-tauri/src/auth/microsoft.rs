@@ -240,8 +240,9 @@ pub async fn authenticate_minecraft(
         .map(|x| x.uhs.clone())
         .ok_or_else(|| Error::other("Missing Xbox user hash."))?;
 
+    let mc_url = crate::auth::mojang_proxy::resolve_url(MC_LOGIN_URL);
     let mc_request = client
-        .post(MC_LOGIN_URL)
+        .post(&mc_url)
         .json(&json!({ "identityToken": format!("XBL3.0 x={uhs};{}", xsts.token) }));
     let mc: McLoginResp = client
         .send(mc_request)
@@ -250,7 +251,8 @@ pub async fn authenticate_minecraft(
         .json()
         .await?;
 
-    let profile_request = client.get(PROFILE_URL).bearer_auth(&mc.access_token);
+    let profile_url = crate::auth::mojang_proxy::resolve_url(PROFILE_URL);
+    let profile_request = client.get(&profile_url).bearer_auth(&mc.access_token);
     let profile_resp = client.send(profile_request).await?;
     if profile_resp.status() == reqwest::StatusCode::NOT_FOUND {
         return Err(Error::other(

@@ -218,7 +218,7 @@ interface AppStore {
   installInstance: (id: string) => Promise<void>;
   refreshAccounts: () => Promise<void>;
   addAccount: () => Promise<void>;
-  addOfflineAccount: (name: string) => Promise<void>;
+  addOfflineAccount: (name: string, customUuid?: string) => Promise<void>;
   yggdrasilLogin: (apiRoot: string, username: string, password: string) => Promise<void>;
   yggdrasilSelectProfile: (profileId: string) => Promise<void>;
   setActiveAccount: (id: string) => Promise<void>;
@@ -982,10 +982,10 @@ export const useStore = create<AppStore>((set) => ({
     }
   },
 
-  addOfflineAccount: async (name) => {
+  addOfflineAccount: async (name, customUuid) => {
     set({ auth: { status: "starting", mode: "offline" } });
     try {
-      await api.createOfflineAccount(name);
+      await api.createOfflineAccount(name, customUuid);
       await useStore.getState().refreshAccounts();
       set({ auth: { status: "idle" } });
     } catch (e) {

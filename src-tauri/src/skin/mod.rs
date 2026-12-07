@@ -145,7 +145,10 @@ async fn token(state: &AppState) -> Result<String> {
 }
 
 async fn profile(state: &AppState, token: &str) -> Result<Appearance> {
-    let request = state.network.get(PROFILE_URL).bearer_auth(token);
+    let request = state
+        .network
+        .get(crate::auth::mojang_proxy::resolve_url(PROFILE_URL))
+        .bearer_auth(token);
     let response = state.network.send(request).await?.error_for_status()?;
     let parsed: ProfileResponse = response.json().await?;
     Ok(parsed.into())
@@ -269,7 +272,10 @@ pub async fn upload(state: &AppState, bytes: Vec<u8>, variant: Variant) -> Resul
 
     let request = state
         .network
-        .post(format!("{PROFILE_URL}/skins"))
+        .post(format!(
+            "{}/skins",
+            crate::auth::mojang_proxy::resolve_url(PROFILE_URL)
+        ))
         .bearer_auth(&token)
         .multipart(form);
     let response = state.network.send_once(request).await?;
@@ -292,7 +298,10 @@ pub async fn reset(state: &AppState) -> Result<Appearance> {
     let token = token(state).await?;
     let request = state
         .network
-        .delete(format!("{PROFILE_URL}/skins/active"))
+        .delete(format!(
+            "{}/skins/active",
+            crate::auth::mojang_proxy::resolve_url(PROFILE_URL)
+        ))
         .bearer_auth(&token);
     state.network.send(request).await?.error_for_status()?;
     tracing::info!("skin reset to default");
@@ -302,7 +311,10 @@ pub async fn reset(state: &AppState) -> Result<Appearance> {
 #[tracing::instrument(skip_all, err)]
 pub async fn set_cape(state: &AppState, cape_id: Option<&str>) -> Result<Appearance> {
     let token = token(state).await?;
-    let url = format!("{PROFILE_URL}/capes/active");
+    let url = format!(
+        "{}/capes/active",
+        crate::auth::mojang_proxy::resolve_url(PROFILE_URL)
+    );
     let request = match cape_id {
         Some(id) => state
             .network
@@ -372,7 +384,10 @@ pub struct ResolvedPlayer {
 pub async fn resolve_uuid(state: &AppState, uuid: &str) -> Result<ResolvedPlayer> {
     let session: SessionProfile = state
         .network
-        .send(state.network.get(format!("{SESSION_URL}/{uuid}")))
+        .send(state.network.get(format!(
+            "{}/{uuid}",
+            crate::auth::mojang_proxy::resolve_url(SESSION_URL)
+        )))
         .await?
         .error_for_status()?
         .json()
@@ -419,7 +434,10 @@ pub async fn resolve_player(state: &AppState, name: &str) -> Result<ResolvedPlay
 
     let response = state
         .network
-        .send(state.network.get(format!("{NAME_LOOKUP_URL}/{name}")))
+        .send(state.network.get(format!(
+            "{}/{name}",
+            crate::auth::mojang_proxy::resolve_url(NAME_LOOKUP_URL)
+        )))
         .await?;
     if response.status() == reqwest::StatusCode::NOT_FOUND
         || response.status() == reqwest::StatusCode::NO_CONTENT
@@ -430,7 +448,11 @@ pub async fn resolve_player(state: &AppState, name: &str) -> Result<ResolvedPlay
 
     let session: SessionProfile = state
         .network
-        .send(state.network.get(format!("{SESSION_URL}/{}", looked_up.id)))
+        .send(state.network.get(format!(
+            "{}/{}",
+            crate::auth::mojang_proxy::resolve_url(SESSION_URL),
+            looked_up.id
+        )))
         .await?
         .error_for_status()?
         .json()
