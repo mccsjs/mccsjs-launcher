@@ -243,6 +243,7 @@ pub fn run() {
             commands::migrate_commands::scan_launcher,
             commands::migrate_commands::scan_game_dir,
             commands::migrate_commands::migrate_instances,
+            commands::migrate_commands::link_local_runtime,
             commands::pack_commands::inspect_pack_file,
             commands::pack_commands::inspect_packwiz_url,
             commands::pack_commands::import_pack_file,

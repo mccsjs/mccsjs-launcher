@@ -406,6 +406,8 @@ export const api = {
     call<MigrationScan>("scan_game_dir", { kind, root }),
   migrateInstances: (kind: string, root: string, ids: string[], mode: ImportMode = "copy") =>
     call<MigrationOutcome>("migrate_instances", { kind, root, ids, mode }),
+  linkLocalRuntime: () =>
+    call<{ source: string | null; linked: string[]; skipped: string[] }>("link_local_runtime"),
   inspectPackFile: (path: string) => call<PackPreview>("inspect_pack_file", { path }),
   inspectPackwizUrl: (url: string) => call<PackPreview>("inspect_packwiz_url", { url }),
   importPackFile: (path: string, name: string | null) =>

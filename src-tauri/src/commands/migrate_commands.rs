@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::{
     error::{Error, Result},
@@ -115,4 +115,70 @@ pub async fn migrate_instances(
     .map_err(|error| Error::other(format!("migration task failed: {error}")))?;
 
     result
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct LinkRuntimeResult {
+    pub source: Option<String>,
+    pub linked: Vec<String>,
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state), err)]
+pub async fn link_local_runtime(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LinkRuntimeResult> {
+    let instances = state.db.list_instances(&state.files)?;
+    let mut source = None;
+    for instance in instances {
+        let Some(override_dir) = instance.dir_override else {
+            continue;
+        };
+        let root = PathBuf::from(override_dir);
+        for candidate in root.ancestors() {
+            if candidate.join("libraries").is_dir() && candidate.join("assets").is_dir() {
+                source = Some(candidate.to_path_buf());
+                break;
+            }
+        }
+        if source.is_some() {
+            break;
+        }
+    }
+    let Some(source) = source else {
+        return Ok(LinkRuntimeResult {
+            source: None,
+            linked: Vec::new(),
+        });
+    };
+
+    let slots = [
+        crate::paths::DataRoot::Versions,
+        crate::paths::DataRoot::Libraries,
+        crate::paths::DataRoot::Assets,
+    ];
+    let mut overrides = state.paths.overrides();
+    let mut linked = Vec::new();
+    for slot in slots {
+        let target = source.join(slot.directory());
+        if target.is_dir() {
+            overrides.insert(slot, target);
+            linked.push(slot.directory().to_string());
+        }
+    }
+    if linked.is_empty() {
+        return Ok(LinkRuntimeResult {
+            source: Some(source.display().to_string()),
+            linked,
+        });
+    }
+    crate::paths::write_overrides(&state.paths.root, &overrides)?;
+    state.paths.adopt(overrides);
+    state.files.reopen()?;
+    let _ = app.emit("data:relocated", crate::paths::DataRoot::Versions);
+    Ok(LinkRuntimeResult {
+        source: Some(source.display().to_string()),
+        linked,
+    })
 }

@@ -234,6 +234,9 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
     setError(null);
     try {
       const result = await api.migrateInstances(source.kind, source.root, [...selected], mode);
+      if (mode === "symlink") {
+        await api.linkLocalRuntime();
+      }
       setOutcome(result);
       await refreshInstances();
     } catch (cause) {
