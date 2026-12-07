@@ -770,13 +770,21 @@ export function SettingsView() {
                     根据可用内存和已安装的模组，在每次启动时动态调整内存。
                   </p>
                   <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-surface-3">
-                    <div
+                    <motion.div
                       className="bg-content-faint/50"
-                      style={{ width: `${memoryUsedPct}%` }}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${memoryUsedPct}%` }}
+                      transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
                     />
-                    <div
+                    <motion.div
                       className="bg-(--accent)"
-                      style={{ width: `${memoryAllocPct}%` }}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${memoryAllocPct}%` }}
+                      transition={{
+                        duration: 0.7,
+                        ease: [0.22, 1, 0.36, 1],
+                        delay: 0.08,
+                      }}
                     />
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-content-faint">
