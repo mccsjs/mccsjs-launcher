@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
 
@@ -15,9 +15,52 @@ struct CachedProbe {
 static PROBE_CACHE: LazyLock<Mutex<HashMap<String, CachedProbe>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+const JAVA_CACHE_FILE: &str = "java-cache.json";
+const JAVA_CACHE_TTL_SECS: u64 = 24 * 60 * 60;
+const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct JavaCache {
+    fetched_at: u64,
+    candidates: Vec<JavaInfo>,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn load_java_cache(root: &Path) -> Option<Vec<JavaInfo>> {
+    let text = std::fs::read_to_string(root.join(JAVA_CACHE_FILE)).ok()?;
+    let cache: JavaCache = serde_json::from_str(&text).ok()?;
+    if now_secs().saturating_sub(cache.fetched_at) >= JAVA_CACHE_TTL_SECS {
+        return None;
+    }
+    let mut candidates = cache.candidates;
+    candidates.retain(|candidate| Path::new(&candidate.path).is_file());
+    (!candidates.is_empty()).then_some(candidates)
+}
+
+fn save_java_cache(root: &Path, candidates: &[JavaInfo]) {
+    let cache = JavaCache {
+        fetched_at: now_secs(),
+        candidates: candidates.to_vec(),
+    };
+    if let Ok(json) = serde_json::to_string(&cache) {
+        let _ = std::fs::write(root.join(JAVA_CACHE_FILE), json);
+    }
+}
+
+pub fn invalidate_cache(root: &Path) {
+    let _ = std::fs::remove_file(root.join(JAVA_CACHE_FILE));
+    PROBE_CACHE.lock().unwrap().clear();
+}
+
 pub mod managed;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
 pub struct JavaInfo {
     pub path: String,
     pub major: u32,
@@ -83,7 +126,12 @@ pub async fn probe(path: &str) -> Option<JavaInfo> {
         None => {
             let mut command = tokio::process::Command::new(path);
             crate::process::hide_window(&mut command);
-            let output = command.arg("-version").output().await.ok()?;
+            command.kill_on_drop(true);
+            let output =
+                match tokio::time::timeout(PROBE_TIMEOUT, command.arg("-version").output()).await {
+                    Ok(Ok(output)) => output,
+                    _ => return None,
+                };
             let mut text = String::from_utf8_lossy(&output.stderr).into_owned();
             text.push_str(&String::from_utf8_lossy(&output.stdout));
             parse_major(&text)?
@@ -151,6 +199,12 @@ fn install_roots() -> Vec<PathBuf> {
 }
 
 async fn candidates(files: &FileManager, explicit: Option<&str>) -> Vec<JavaInfo> {
+    let root = files.paths().root.clone();
+    if explicit.is_none() {
+        if let Some(cached) = load_java_cache(&root) {
+            return cached;
+        }
+    }
     let mut paths: Vec<String> = Vec::new();
     let managed_root = files.paths().runtimes();
     if let Some(path) = explicit {
@@ -204,6 +258,9 @@ async fn candidates(files: &FileManager, explicit: Option<&str>) -> Vec<JavaInfo
         }
     }
     tracing::debug!(count = found.len(), "probed java runtimes");
+    if explicit.is_none() {
+        save_java_cache(&root, &found);
+    }
     found
 }
 

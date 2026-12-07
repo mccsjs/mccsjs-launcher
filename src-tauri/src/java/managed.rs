@@ -339,6 +339,7 @@ pub async fn install(
         tracing::warn!(path = %archive.display(), %error, "could not remove managed Java archive");
     }
     tracing::info!(major, path = %info.path, "managed Java runtime installed");
+    super::invalidate_cache(&files.paths().root);
     Ok(info)
 }
 
