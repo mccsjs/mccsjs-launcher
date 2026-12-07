@@ -346,7 +346,9 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
                 ))}
               </div>
               <span className="text-[11px] text-content-faint">
-                {mode === "copy" ? "复制文件，占用额外磁盘" : "链接文件，原目录需保留"}
+                {mode === "copy"
+                  ? "独立副本，不改动原启动器"
+                  : "共享原目录，两边都能玩且不破坏结构"}
               </span>
               <button
                 onClick={() =>
