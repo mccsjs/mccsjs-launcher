@@ -18,6 +18,7 @@ mod java;
 mod launch;
 mod loaders;
 mod logging;
+mod memory;
 mod meta;
 mod migrate;
 mod modpack;
@@ -41,6 +42,11 @@ use state::AppState;
 use tauri::Manager;
 
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    if std::env::args_os().any(|argument| argument == "--memory-optimize") {
+        std::process::exit(memory::optimize_current_process_context());
+    }
+
     let launch_request = cli::startup_request();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_window::init_with(
@@ -182,6 +188,7 @@ pub fn run() {
             commands::app::update_settings,
             commands::app::get_app_info,
             commands::app::get_memory_status,
+            commands::app::optimize_memory,
             commands::app::list_javas,
             commands::app::install_java_runtime,
             commands::instances::list_instances,

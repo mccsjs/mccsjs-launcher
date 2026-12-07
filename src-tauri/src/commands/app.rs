@@ -134,6 +134,12 @@ pub fn get_memory_status(
 
 #[tauri::command]
 #[tracing::instrument(skip_all, err)]
+pub async fn optimize_memory() -> Result<crate::memory::MemoryOptimizationResult> {
+    crate::memory::optimize().await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all, err)]
 pub fn update_settings(state: State<AppState>, settings: LauncherSettings) -> Result<()> {
     settings.memory_limits()?;
     if logging::normalize_level(&settings.log_level) != logging::current_level() {

@@ -560,6 +560,21 @@ pub async fn launch_instance(
         "launching minecraft"
     );
 
+    if settings.optimize_before_launch && crate::memory::optimization_supported() {
+        match tokio::time::timeout(std::time::Duration::from_secs(8), crate::memory::optimize())
+            .await
+        {
+            Ok(Ok(result)) => tracing::info!(
+                reclaimed_mb = result.reclaimed_bytes / (1024 * 1024),
+                "memory optimized before launch"
+            ),
+            Ok(Err(error)) => {
+                tracing::warn!(%error, "memory optimization failed before launch")
+            }
+            Err(_) => tracing::warn!("memory optimization timed out before launch"),
+        }
+    }
+
     let started_at = now();
     process::spawn_process(
         app,
