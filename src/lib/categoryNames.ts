@@ -316,6 +316,16 @@ const NAMES: Record<string, string> = {
   "world-management": "世界管理",
 };
 
+function normalizeSlug(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/['"]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 export function translateCategoryName(name: string): string {
-  return NAMES[name.toLowerCase()] ?? name;
+  return NAMES[normalizeSlug(name)] ?? name;
 }
