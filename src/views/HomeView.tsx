@@ -297,10 +297,10 @@ export function HomeView() {
               </>
             ) : (
               <>
-                <h1 className="font-display text-4xl font-bold tracking-tight text-content">
+                <h1 className="font-display text-4xl font-bold tracking-tight text-white drop-shadow-lg">
                   暂无实例
                 </h1>
-                <p className="mt-2 max-w-md text-sm text-content-muted">
+                <p className="mt-2 max-w-md text-sm text-white/70 drop-shadow">
                   创建实例以选择 Minecraft 版本并开始游戏。
                 </p>
               </>
