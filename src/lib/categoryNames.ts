@@ -1,4 +1,7 @@
 const NAMES: Record<string, string> = {
+  "game mechanics": "游戏机制",
+  "management": "管理",
+  "social": "社交",
   "addon": "附加内容",
   "addons": "附加内容",
   "advanced": "进阶",
