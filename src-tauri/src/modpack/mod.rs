@@ -957,6 +957,7 @@ pub async fn install_modpack(
         state
             .db
             .set_launch_version(&instance.id, &artifacts.launch_id)?;
+        crate::compat::sync_manifest(&state, &instance, &artifacts.launch_id);
         upgrade::write_pack_state(state, &instance_dir, &target.id, &index, &archive_path)?;
         for (kind, _, file) in &curseforge_links {
             state.db.record_content_file(&instance.id, kind, file)?;

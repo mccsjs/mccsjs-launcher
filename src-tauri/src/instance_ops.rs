@@ -244,6 +244,7 @@ pub async fn repair(app: &AppHandle, state: &AppState, instance: Instance) -> Re
             (Some(_), _) => {
                 let id = loaders::install_loader(app, state, &instance, &task).await?;
                 state.db.set_launch_version(&instance.id, &id)?;
+                crate::compat::sync_manifest(&state, &instance, &id);
                 id
             }
             (None, _) => instance.version_id.clone(),

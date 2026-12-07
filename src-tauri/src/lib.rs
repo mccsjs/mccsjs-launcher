@@ -2,6 +2,7 @@ mod auth;
 mod build_info;
 mod cli;
 mod commands;
+mod compat;
 mod config;
 mod content;
 mod credentials;

@@ -697,6 +697,7 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
         state
             .db
             .set_launch_version(&instance.id, &artifacts.launch_id)?;
+        crate::compat::sync_manifest(&state, &instance, &artifacts.launch_id);
         for (kind, path, file) in &links {
             if artifacts.preserved.contains(path) {
                 continue;

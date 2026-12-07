@@ -878,6 +878,7 @@ pub async fn upgrade_modpack(
             state
                 .db
                 .set_modpack_version(&upgraded, &artifacts.launch_id)?;
+            crate::compat::sync_manifest(&state, &upgraded, &artifacts.launch_id);
             state.db.delete_pack_content_files(&instance.id)?;
             for (kind, _, file) in &prepared.curseforge_links {
                 state.db.record_content_file(&instance.id, kind, file)?;

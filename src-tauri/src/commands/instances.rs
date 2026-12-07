@@ -627,6 +627,7 @@ pub async fn install_instance(
             (Some(_), None) => {
                 let id = loaders::install_loader(&app, &state, &instance, &task).await?;
                 state.db.set_launch_version(&instance.id, &id)?;
+                crate::compat::sync_manifest(&state, &instance, &id);
                 id
             }
             (_, Some(id)) => id.clone(),
