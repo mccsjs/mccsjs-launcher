@@ -440,7 +440,7 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
       provider: SearchProvider,
       projectId: string,
       versionId: string,
-      title = "Modpack",
+      title = "整合包",
       iconUrl: string | null = null,
     ) => {
       setInstallingVersionId(versionId);
@@ -466,7 +466,7 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
     async (
       provider: SearchProvider,
       projectId: string,
-      title = "Modpack",
+      title = "整合包",
       iconUrl: string | null = null,
     ) => {
       const taskId = beginOptimisticTask("modpack_install", title, {

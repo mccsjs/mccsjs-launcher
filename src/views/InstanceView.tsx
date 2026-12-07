@@ -129,10 +129,10 @@ type ContentSort = "name" | "recent" | "size" | "updates" | "disabled";
 
 const VIEWS: Array<{ id: ContentView; label: string }> = [
   { id: "all", label: "全部" },
-  { id: "enabled", label: "Enabled" },
-  { id: "disabled", label: "Disabled" },
+  { id: "enabled", label: "已启用" },
+  { id: "disabled", label: "已停用" },
   { id: "updates", label: "更新" },
-  { id: "unlinked", label: "Unlinked" },
+  { id: "unlinked", label: "未关联" },
 ];
 
 const SORT_LABELS: Record<ContentSort, string> = {

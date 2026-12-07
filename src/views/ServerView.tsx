@@ -44,12 +44,12 @@ const EMPTY_USAGE: never[] = [];
 const DISK_POLL_MS = 30000;
 
 const TABS = [
-  { id: "console", label: "Console" },
-  { id: "content", label: "Content" },
+  { id: "console", label: "控制台" },
+  { id: "content", label: "内容" },
   { id: "players", label: "玩家" },
-  { id: "files", label: "Files" },
-  { id: "properties", label: "Properties" },
-  { id: "settings", label: "Settings" },
+  { id: "files", label: "文件" },
+  { id: "properties", label: "属性" },
+  { id: "settings", label: "设置" },
 ] as const;
 
 type ServerTab = (typeof TABS)[number]["id"];

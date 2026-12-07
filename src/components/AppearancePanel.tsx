@@ -23,8 +23,8 @@ import { SkinViewer } from "./SkinViewer";
 import { CAPE_FRONT, FACE, FACE_OVERLAY, TextureCrop } from "./TextureCrop";
 
 const VARIANTS: Array<{ id: SkinVariant; label: string }> = [
-  { id: "classic", label: "Classic" },
-  { id: "slim", label: "Slim" },
+  { id: "classic", label: "经典" },
+  { id: "slim", label: "纤细" },
 ];
 
 function SectionLabel({ title, aside }: { title: string; aside?: React.ReactNode }) {

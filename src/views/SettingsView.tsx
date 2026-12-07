@@ -48,15 +48,15 @@ import { useStore } from "../store";
 import { formatMegabytes } from "../lib/format";
 
 const TABS = [
-  { id: "general", label: "General" },
+  { id: "general", label: "通用" },
   { id: "java", label: "Java" },
-  { id: "game", label: "Game" },
+  { id: "game", label: "游戏" },
   { id: "servers", label: "服务器" },
   { id: "integrations", label: "集成" },
-  { id: "network", label: "Network" },
+  { id: "network", label: "网络" },
   { id: "appearance", label: "外观" },
-  { id: "resources", label: "Resources" },
-  { id: "storage", label: "Storage" },
+  { id: "resources", label: "资源" },
+  { id: "storage", label: "存储" },
 ];
 
 const ACCENT_MODES: Array<{ id: AccentMode; label: string; hint: string }> = [
@@ -65,7 +65,7 @@ const ACCENT_MODES: Array<{ id: AccentMode; label: string; hint: string }> = [
     label: "取自横幅",
     hint: "取自你所选中实例的主色调",
   },
-  { id: "custom", label: "Custom", hint: "统一使用你选择的颜色" },
+  { id: "custom", label: "自定义", hint: "统一使用你选择的颜色" },
   { id: "default", label: "mccsjs 橙色", hint: "mccsjs 自带颜色" },
 ];
 

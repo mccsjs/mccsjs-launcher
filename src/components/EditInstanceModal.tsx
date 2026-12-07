@@ -119,9 +119,9 @@ function draftFrom(instance: Instance): Draft {
 type Tab = "general" | "appearance" | "installation" | "java";
 
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: "general", label: "General" },
-  { id: "appearance", label: "Appearance" },
-  { id: "installation", label: "Installation" },
+  { id: "general", label: "通用" },
+  { id: "appearance", label: "外观" },
+  { id: "installation", label: "安装" },
   { id: "java", label: "Java" },
 ];
 

@@ -71,7 +71,7 @@ export function GetServerModal({
       );
       await refreshServers();
       toast.success(`${created.name} is ready`, {
-        action: { label: "Open", onClick: () => openServer(created.id) },
+        action: { label: "打开", onClick: () => openServer(created.id) },
       });
     } catch (cause) {
       toast.error(`Could not create ${title} server`, { description: String(cause) });

@@ -386,18 +386,18 @@ export function StatsView() {
   const facts: Array<{ value: string; label: string }> = [
     {
       value: String(stats.session_count),
-      label: stats.session_count === 1 ? "session" : "sessions",
+      label: "次游玩",
     },
   ];
   if (stats.session_count > 1) {
-    facts.push({ value: formatDuration(stats.average_session_secs), label: "average" });
-    facts.push({ value: formatDuration(stats.longest_session_secs), label: "longest" });
+    facts.push({ value: formatDuration(stats.average_session_secs), label: "平均" });
+    facts.push({ value: formatDuration(stats.longest_session_secs), label: "最长" });
   }
   if (stats.active_days > 1) {
-    facts.push({ value: String(stats.active_days), label: "active days" });
+    facts.push({ value: String(stats.active_days), label: "活跃天数" });
   }
   if (stats.current_streak_days > 1) {
-    facts.push({ value: `${stats.current_streak_days}d`, label: "streak" });
+    facts.push({ value: `${stats.current_streak_days}d`, label: "连续天数" });
   }
 
   return (
@@ -488,7 +488,7 @@ export function StatsView() {
 
           {stats.instances.length > 0 && (
             <section className="mt-12">
-              <SectionLabel>Instances · all time</SectionLabel>
+              <SectionLabel>实例 · 累计</SectionLabel>
               <table className="mt-4 w-full text-left text-[13px]">
                 <thead className="sr-only">
                   <tr>
