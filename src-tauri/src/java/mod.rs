@@ -1,8 +1,19 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+use std::time::SystemTime;
 
 use serde::Serialize;
 
 use crate::files::FileManager;
+
+struct CachedProbe {
+    signature: (Option<SystemTime>, u64),
+    info: JavaInfo,
+}
+
+static PROBE_CACHE: LazyLock<Mutex<HashMap<String, CachedProbe>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub mod managed;
 
@@ -28,17 +39,71 @@ fn parse_major(text: &str) -> Option<u32> {
     digits.parse().ok()
 }
 
+fn major_from_value(value: &str) -> Option<u32> {
+    let version = value.trim().trim_start_matches("1.");
+    let digits: String = version.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok()
+}
+
+fn release_major(java: &Path) -> Option<u32> {
+    let mut base = java.parent()?.parent()?;
+    for _ in 0..2 {
+        if let Ok(text) = std::fs::read_to_string(base.join("release")) {
+            for line in text.lines() {
+                if let Some(rest) = line.strip_prefix("JAVA_VERSION=") {
+                    if let Some(major) = major_from_value(rest.trim_matches('"')) {
+                        return Some(major);
+                    }
+                }
+            }
+        }
+        match base.parent() {
+            Some(parent) => base = parent,
+            None => break,
+        }
+    }
+    None
+}
+
 pub async fn probe(path: &str) -> Option<JavaInfo> {
-    let mut command = tokio::process::Command::new(path);
-    crate::process::hide_window(&mut command);
-    let output = command.arg("-version").output().await.ok()?;
-    let mut text = String::from_utf8_lossy(&output.stderr).into_owned();
-    text.push_str(&String::from_utf8_lossy(&output.stdout));
-    let major = parse_major(&text)?;
-    Some(JavaInfo {
+    let signature = std::fs::metadata(path)
+        .ok()
+        .map(|meta| (meta.modified().ok(), meta.len()));
+    if let Some(signature) = signature {
+        let cache = PROBE_CACHE.lock().unwrap();
+        if let Some(cached) = cache.get(path) {
+            if cached.signature == signature {
+                return Some(cached.info.clone());
+            }
+        }
+    }
+
+    let major = match release_major(Path::new(path)) {
+        Some(major) => major,
+        None => {
+            let mut command = tokio::process::Command::new(path);
+            crate::process::hide_window(&mut command);
+            let output = command.arg("-version").output().await.ok()?;
+            let mut text = String::from_utf8_lossy(&output.stderr).into_owned();
+            text.push_str(&String::from_utf8_lossy(&output.stdout));
+            parse_major(&text)?
+        }
+    };
+
+    let info = JavaInfo {
         path: path.to_string(),
         major,
-    })
+    };
+    if let Some(signature) = signature {
+        PROBE_CACHE.lock().unwrap().insert(
+            path.to_string(),
+            CachedProbe {
+                signature,
+                info: info.clone(),
+            },
+        );
+    }
+    Some(info)
 }
 
 fn java_binary() -> &'static str {
