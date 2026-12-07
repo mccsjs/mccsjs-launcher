@@ -649,7 +649,7 @@ fn title_case(value: &str) -> String {
     }
 }
 
-/// Modrinth 的 tag/category 不含 datapack 分类，使用与 LumiLauncher 一致的静态列表。
+/// 数据包分类
 const DATAPACK_CATEGORIES: &[&str] = &[
     "adventure",
     "worldgen",

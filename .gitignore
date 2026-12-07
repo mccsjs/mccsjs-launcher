@@ -39,3 +39,5 @@ target/
 
 # WorkBuddy local notes
 .workbuddy/
+
+src-tauri/target-check/
