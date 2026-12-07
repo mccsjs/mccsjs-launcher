@@ -6,7 +6,7 @@ use crate::{
     network::NetworkManager,
 };
 
-pub const CLIENT_ID: &str = "90a06a16-16a9-4fae-ab23-6ec5fdd44978";
+pub const CLIENT_ID: &str = "8a6c2c60-3091-4d2a-989d-ada54a926b03";
 const SCOPE: &str = "XboxLive.signin offline_access";
 
 const DEVICE_CODE_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";

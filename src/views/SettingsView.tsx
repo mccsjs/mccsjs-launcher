@@ -143,12 +143,12 @@ const SHUTDOWN_LABELS: Record<ServerShutdown, string> = {
 
 const CONSOLE_LAYOUTS: Record<ServerConsoleLayout, { label: string; hint: string }> = {
   sidebar: {
-    label: "Beside",
-    hint: "Charts, address and who is online sit in a column next to the console",
+    label: "侧边",
+    hint: "图表、地址和在线玩家显示在控制台旁的列中",
   },
   below: {
-    label: "Below",
-    hint: "Memory, CPU and players sit under the console as wide panels",
+    label: "下方",
+    hint: "内存、CPU 和玩家信息以宽面板显示在控制台下方",
   },
   header: {
     label: "在标题栏",

@@ -52,12 +52,12 @@ export function ServersView() {
     return [
       isLive(info)
         ? {
-            label: "Stop",
+            label: "停止",
             icon: CircleStop,
             onSelect: () => void run(stopServer(server.id)),
           }
         : {
-            label: "Start",
+            label: "启动",
             icon: Play,
             onSelect: () => void run(startServer(server.id)),
           },

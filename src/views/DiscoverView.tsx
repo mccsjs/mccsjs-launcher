@@ -50,11 +50,11 @@ import type { InstallTarget } from "../lib/target";
 import { useStore } from "../store";
 
 const KINDS: Array<{ id: ContentKind; label: string }> = [
-  { id: "mods", label: "Mods" },
-  { id: "modpacks", label: "Modpacks" },
+  { id: "mods", label: "模组" },
+  { id: "modpacks", label: "整合包" },
   { id: "resourcepacks", label: "资源包" },
-  { id: "shaderpacks", label: "Shaders" },
-  { id: "datapacks", label: "Datapacks" },
+  { id: "shaderpacks", label: "光影" },
+  { id: "datapacks", label: "数据包" },
 ];
 
 const PROVIDERS: Array<{ id: SearchProvider; label: string }> = [
@@ -63,10 +63,10 @@ const PROVIDERS: Array<{ id: SearchProvider; label: string }> = [
 ];
 
 const SORTS: Array<{ id: SortOrder; label: string }> = [
-  { id: "relevance", label: "Relevance" },
+  { id: "relevance", label: "相关度" },
   { id: "downloads", label: "下载" },
-  { id: "follows", label: "Follows" },
-  { id: "newest", label: "Newest" },
+  { id: "follows", label: "关注数" },
+  { id: "newest", label: "最新发布" },
   { id: "updated", label: "最近更新" },
 ];
 
@@ -570,7 +570,7 @@ export function DiscoverView() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${KINDS.find((k) => k.id === kind)?.label.toLowerCase()}`}
+            placeholder={`搜索${KINDS.find((k) => k.id === kind)?.label ?? ""}`}
             autoFocus
             className="w-full rounded-lg border border-border bg-void py-2 pl-9 pr-3 text-sm text-content outline-none transition-colors focus:border-(--accent)"
           />
@@ -578,7 +578,7 @@ export function DiscoverView() {
 
         <div className="w-44 shrink-0">
           <Select
-            value={SORTS.find((s) => s.id === sort)?.label ?? "Relevance"}
+            value={SORTS.find((s) => s.id === sort)?.label ?? "相关度"}
             options={SORTS.map((s) => s.label)}
             onChange={(label) =>
               setSort(SORTS.find((s) => s.label === label)?.id ?? "relevance")

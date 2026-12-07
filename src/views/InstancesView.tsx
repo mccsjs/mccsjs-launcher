@@ -350,7 +350,7 @@ export function InstancesView() {
 
   const moveMenu = (): MenuItem[] => [
     {
-      label: "Ungrouped",
+      label: "未分组",
       icon: Folder,
       onSelect: () => void movePicked(null),
     },
@@ -364,14 +364,14 @@ export function InstancesView() {
   const instanceMenu = (instance: Instance): MenuItem[] => {
     const current = placements.get(instance.id)?.group_id ?? null;
     return [
-      { label: "Open", icon: Boxes, onSelect: () => openInstance(instance.id) },
+      { label: "打开", icon: Boxes, onSelect: () => openInstance(instance.id) },
       {
         label: "打开文件夹",
         icon: FolderOpen,
         onSelect: () => openFolder(instance.dir),
       },
-      { label: "Edit", icon: Pencil, onSelect: () => setEditing(instance) },
-      { label: "Duplicate", icon: Copy, onSelect: () => void duplicate(instance) },
+      { label: "编辑", icon: Pencil, onSelect: () => setEditing(instance) },
+      { label: "复制实例", icon: Copy, onSelect: () => void duplicate(instance) },
       {
         label: "复制启动命令",
         icon: ClipboardCopy,

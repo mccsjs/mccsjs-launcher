@@ -70,32 +70,32 @@ import { useStore } from "../store";
 type InstanceTab = ContentKind | "worlds" | "screenshots";
 
 const TABS: Array<{ kind: ContentKind; label: string; extensions: string[] }> = [
-  { kind: "mods", label: "Mods", extensions: ["jar"] },
+  { kind: "mods", label: "模组", extensions: ["jar"] },
   { kind: "resourcepacks", label: "资源包", extensions: ["zip"] },
-  { kind: "shaderpacks", label: "Shaders", extensions: ["zip"] },
+  { kind: "shaderpacks", label: "光影", extensions: ["zip"] },
 ];
 
 const SCHEMATICS_TAB = {
   kind: "schematics" as ContentKind,
-  label: "Schematics",
+  label: "建筑图纸",
   extensions: ["litematic", "schem", "schematic", "nbt"],
 };
 
 const WORLDS_TAB = {
   kind: "worlds" as const,
-  label: "Worlds",
+  label: "世界",
   extensions: [],
 };
 
 const DATAPACKS_TAB = {
   kind: "datapacks" as ContentKind,
-  label: "Datapacks",
+  label: "数据包",
   extensions: ["zip"],
 };
 
 const SCREENSHOTS_TAB = {
   kind: "screenshots" as const,
-  label: "Screenshots",
+  label: "截图",
   extensions: [],
 };
 
@@ -735,7 +735,7 @@ export function InstanceView() {
       },
     },
     {
-      label: "Settings",
+      label: "设置",
       icon: Settings,
       separated: true,
       onSelect: () => setDialog({ kind: "edit" }),

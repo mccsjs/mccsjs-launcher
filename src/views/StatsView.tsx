@@ -20,14 +20,14 @@ import { EmptyState } from "../components/ui";
 import { useStore } from "../store";
 
 const RANGES: Array<{ label: string; days: number | null }> = [
-  { label: "7 days", days: 7 },
-  { label: "30 days", days: 30 },
-  { label: "90 days", days: 90 },
-  { label: "1 year", days: 365 },
-  { label: "All", days: null },
+  { label: "7 天", days: 7 },
+  { label: "30 天", days: 30 },
+  { label: "90 天", days: 90 },
+  { label: "1 年", days: 365 },
+  { label: "全部", days: null },
 ];
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const MINECRAFT_DAY_SECS = 1200;
 const DAILY_CHART_MIN_DAYS = 2;
 const RHYTHM_MIN_DAYS = 3;

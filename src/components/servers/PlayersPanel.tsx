@@ -15,21 +15,21 @@ const LISTS: Array<{
 }> = [
   {
     id: "ops",
-    label: "Operators",
+    label: "管理员",
     icon: ShieldCheck,
     file: "ops.json",
     empty: "目前无人可以执行命令。",
   },
   {
     id: "whitelist",
-    label: "Whitelist",
+    label: "白名单",
     icon: UserCheck,
     file: "whitelist.json",
     empty: "暂无白名单玩家。在属性中启用白名单即可生效。",
   },
   {
     id: "banned",
-    label: "Banned",
+    label: "封禁列表",
     icon: ShieldBan,
     file: "banned-players.json",
     empty: "暂无封禁玩家。",
