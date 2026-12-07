@@ -668,7 +668,7 @@ pub fn parse_reference(input: &str) -> Result<SkinRef> {
             .all(|c| c.is_ascii_alphanumeric() || c == '_')
     {
         return Err(Error::other(
-            "That does not look like a player name, UUID or skin link.",
+            "这不像玩家名、UUID 或皮肤链接。",
         ));
     }
     Ok(SkinRef::Name(trimmed.to_string()))
