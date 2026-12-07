@@ -40,12 +40,15 @@ fn validate_file_name(file_name: &str) -> Result<()> {
 }
 
 fn content_dir(paths: &Paths, instance_id: &str, kind: &str) -> Result<std::path::PathBuf> {
-    Ok(paths.instance_dir(instance_id).join(kind_subdir(kind)?))
+    Ok(paths.game_dir(instance_id).join(kind_subdir(kind)?))
 }
 
-pub fn list(files: &FileManager, instance_id: &str, kind: &str) -> Result<Vec<ContentItem>> {
-    let dir = content_dir(files.paths(), instance_id, kind)?;
-    list_in(files, &dir)
+pub fn list_in_game(
+    files: &FileManager,
+    game_dir: &std::path::Path,
+    kind: &str,
+) -> Result<Vec<ContentItem>> {
+    list_in(files, &game_dir.join(kind_subdir(kind)?))
 }
 
 pub fn list_in(files: &FileManager, dir: &std::path::Path) -> Result<Vec<ContentItem>> {

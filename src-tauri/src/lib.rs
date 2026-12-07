@@ -122,6 +122,17 @@ pub fn run() {
                 Err(e) => tracing::warn!(error = %e, "could not repair linked instance metadata"),
                 _ => {}
             }
+            if let Ok(instances) = state.db.list_instances(&state.files) {
+                let games = instances
+                    .into_iter()
+                    .filter_map(|instance| {
+                        instance
+                            .dir_override
+                            .map(|dir| (instance.id, std::path::PathBuf::from(dir)))
+                    })
+                    .collect();
+                state.paths.adopt_instance_games(games);
+            }
             if let Err(e) = snapshots::recover_interrupted(&state) {
                 tracing::warn!(error = %e, "could not recover interrupted snapshot restores");
             }

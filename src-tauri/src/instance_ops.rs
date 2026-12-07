@@ -387,7 +387,7 @@ pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> R
     let destination = state.paths.instance_dir(&id);
     let result = match tokio::task::spawn_blocking({
         let files = state.files.clone();
-        let source_dir = state.paths.instance_dir(&source.id);
+        let source_dir = std::path::PathBuf::from(&source.dir);
         let destination = destination.clone();
         let task = Arc::clone(&task);
         move || copy_instance_files(&files, &source_dir, &destination, &task)

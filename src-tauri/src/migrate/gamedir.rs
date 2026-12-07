@@ -342,10 +342,13 @@ fn meta_loader(meta: &VersionMeta) -> (Option<String>, Option<String>) {
             if let Some(at) = name.find(needle) {
                 let tail = &name[at + needle.len()..];
                 let version = tail
+                    .split(':')
+                    .next()
+                    .unwrap_or("")
                     .split('-')
-                    .find(|part| part.chars().next().is_some_and(|c| c.is_ascii_digit()))
+                    .filter(|part| part.chars().next().is_some_and(|c| c.is_ascii_digit()))
+                    .next_back()
                     .unwrap_or("");
-                let version = version.split(':').next().unwrap_or("");
                 return (
                     Some(loader.to_string()),
                     (!version.is_empty()).then(|| version.to_string()),
@@ -607,26 +610,6 @@ fn resolve_candidate(
     Ok((game, raw))
 }
 
-fn create_dir_link(target: &Path, link: &Path) -> Result<()> {
-    if let Some(parent) = link.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    if link.exists() || std::fs::symlink_metadata(link).is_ok() {
-        std::fs::remove_dir_all(link).or_else(|_| std::fs::remove_file(link))?;
-    }
-    #[cfg(windows)]
-    {
-        if junction::create(target, link).is_ok() {
-            return Ok(());
-        }
-        std::os::windows::fs::symlink_dir(target, link).map_err(Error::from)
-    }
-    #[cfg(not(windows))]
-    {
-        std::os::unix::fs::symlink(target, link).map_err(Error::from)
-    }
-}
-
 fn resolve_game_root(game: &Path, raw: Option<&str>) -> PathBuf {
     let Some(raw) = raw else {
         return game.to_path_buf();
@@ -697,7 +680,7 @@ pub fn import(
         };
         let result = (|done: &mut u64| -> Result<()> {
             if linked {
-                create_dir_link(&game_root, &managed)?;
+                files.ensure_dir(&managed)?;
             } else {
                 files.ensure_dir(&managed)?;
                 for (path, size) in &entries {

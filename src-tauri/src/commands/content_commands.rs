@@ -19,12 +19,13 @@ pub async fn list_instance_content(
     kind: String,
     reconcile: Option<bool>,
 ) -> Result<Vec<ContentItem>> {
-    find_instance(&state, &instance_id)?;
+    let instance = find_instance(&state, &instance_id)?;
     if reconcile.unwrap_or(false) {
         search::identify::reconcile(&state, search::resolve::Target(&instance_id), &kind).await?;
     }
 
-    let mut items = content::list(&state.files, &instance_id, &kind)?;
+    let mut items =
+        content::list_in_game(&state.files, std::path::Path::new(&instance.dir), &kind)?;
     let mut sources: std::collections::HashMap<String, crate::db::ContentFile> = state
         .db
         .content_files(&instance_id, &kind)?
@@ -54,7 +55,7 @@ pub async fn list_instance_content_bundle(
     kinds: Vec<String>,
     reconcile: Option<bool>,
 ) -> Result<std::collections::HashMap<String, Vec<ContentItem>>> {
-    find_instance(&state, &instance_id)?;
+    let instance = find_instance(&state, &instance_id)?;
     let reconcile = reconcile.unwrap_or(false);
 
     let mut sources_by_kind: std::collections::HashMap<String, Vec<crate::db::ContentFile>> =
@@ -71,7 +72,8 @@ pub async fn list_instance_content_bundle(
                 .await?;
         }
 
-        let mut items = content::list(&state.files, &instance_id, &kind)?;
+        let mut items =
+            content::list_in_game(&state.files, std::path::Path::new(&instance.dir), &kind)?;
         let mut sources: std::collections::HashMap<String, crate::db::ContentFile> = if reconcile {
             state.db.content_files(&instance_id, &kind)?
         } else {

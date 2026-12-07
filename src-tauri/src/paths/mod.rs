@@ -90,6 +90,7 @@ pub struct Paths {
     pub root: PathBuf,
     overrides: Arc<RwLock<BTreeMap<DataRoot, PathBuf>>>,
     extras: Arc<RwLock<Vec<PathBuf>>>,
+    instance_games: Arc<RwLock<std::collections::HashMap<String, PathBuf>>>,
 }
 
 impl Paths {
@@ -109,6 +110,7 @@ impl Paths {
             root,
             overrides: Arc::new(RwLock::new(overrides)),
             extras: Arc::new(RwLock::new(Vec::new())),
+            instance_games: Arc::new(RwLock::new(std::collections::HashMap::new())),
         }
     }
 
@@ -306,6 +308,19 @@ impl Paths {
     pub fn skins(&self) -> PathBuf {
         self.root.join("media").join("skins")
     }
+    pub fn adopt_instance_games(&self, games: std::collections::HashMap<String, PathBuf>) {
+        *self.instance_games.write().unwrap() = games;
+    }
+
+    pub fn game_dir(&self, id: &str) -> PathBuf {
+        self.instance_games
+            .read()
+            .unwrap()
+            .get(id)
+            .cloned()
+            .unwrap_or_else(|| self.instance_dir(id))
+    }
+
     pub fn instance_dir(&self, id: &str) -> PathBuf {
         self.instances().join(id)
     }
