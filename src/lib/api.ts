@@ -48,6 +48,7 @@ import type {
   RepairReport,
   ScanReport,
   MemoryStatus,
+  MemoryOptimizationResult,
   SnapshotSummary,
   Screenshot,
   WorldPacks,
@@ -363,6 +364,7 @@ export const api = {
   scanLocalVersions: () => call<ScanReport>("scan_local_versions"),
   getMemoryStatus: (instanceId?: string) =>
     call<MemoryStatus>("get_memory_status", { instanceId }),
+  optimizeMemory: () => call<MemoryOptimizationResult>("optimize_memory"),
   duplicateInstance: (instanceId: string) =>
     call<Instance>("duplicate_instance", { instanceId }),
   instanceSnapshotUsage: (instanceId: string) =>

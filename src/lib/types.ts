@@ -3,6 +3,7 @@ export interface LauncherSettings {
   min_memory_mb: number;
   max_memory_mb: number;
   auto_memory: boolean;
+  optimize_before_launch: boolean;
   java_path: string | null;
   concurrent_downloads: number;
   curseforge_api_key: string | null;
@@ -446,6 +447,13 @@ export interface MemoryStatus {
   allocated_mb: number;
   automatic_mb: number;
   mod_count: number;
+}
+
+export interface MemoryOptimizationResult {
+  before_available_bytes: number;
+  after_available_bytes: number;
+  reclaimed_bytes: number;
+  supported: boolean;
 }
 
 export interface SnapshotSummary {

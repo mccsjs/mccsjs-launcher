@@ -14,6 +14,7 @@ import {
   Radio,
   RotateCcw,
   ScrollText,
+  Sparkles,
   Tag,
   Trash2,
   TriangleAlert,
@@ -197,6 +198,7 @@ export function SettingsView() {
   const [saved, setSaved] = useState(false);
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
+  const [optimizingMemory, setOptimizingMemory] = useState(false);
   const [preview, setPreview] = useState<LaunchPreview | null>(null);
   const [tab, setTab] = useState(TABS[0].id);
   const [links, setLinks] = useState<AboutLinks | null>(null);
@@ -325,6 +327,24 @@ export function SettingsView() {
       : availableMb > 0 && draft.max_memory_mb > availableMb
         ? `more than is free right now (${formatMegabytes(availableMb)})`
         : "JVM 堆内存上限";
+
+  const optimizeMemory = async () => {
+    setOptimizingMemory(true);
+    try {
+      const result = await api.optimizeMemory();
+      const reclaimedMb = result.reclaimed_bytes / (1024 * 1024);
+      toast.success(
+        reclaimedMb >= 1
+          ? `已释放 ${formatMegabytes(reclaimedMb)} 内存`
+          : "内存优化完成，暂无可释放的内存",
+      );
+      api.getMemoryStatus().then(setMemoryStatus).catch(() => {});
+    } catch (error) {
+      toast.error("内存优化失败", { description: String(error) });
+    } finally {
+      setOptimizingMemory(false);
+    }
+  };
 
   const parseNum = (value: string, fallback: number) => {
     const n = Number(value);
@@ -689,6 +709,16 @@ export function SettingsView() {
                   onChange={(auto_memory) => set({ auto_memory })}
                 />
               </Row>
+              <Row
+                label="启动游戏前优化内存"
+                hint="等待 Windows 内存优化完成后再启动游戏"
+              >
+                <Toggle
+                  label="启动游戏前优化内存"
+                  checked={draft.optimize_before_launch}
+                  onChange={(optimize_before_launch) => set({ optimize_before_launch })}
+                />
+              </Row>
 
               <div className={cn("mt-4", draft.auto_memory && "opacity-50")}>
                 <div className="mb-2 flex items-end justify-between gap-4">
@@ -756,6 +786,24 @@ export function SettingsView() {
                   </div>
                 </div>
               )}
+
+              <div className="mt-3 flex items-center justify-between gap-4">
+                <p className="text-[11px] text-content-faint">
+                  释放 Windows 中未使用的工作集和待机内存。
+                </p>
+                <button
+                  onClick={optimizeMemory}
+                  disabled={optimizingMemory}
+                  className={actionCls}
+                >
+                  {optimizingMemory ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-3.5" />
+                  )}
+                  内存优化
+                </button>
+              </div>
 
               <div className="mt-4 border-t border-border-soft pt-3 text-[11px] text-content-faint">
                 {memoryHint}
