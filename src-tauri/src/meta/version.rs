@@ -94,6 +94,8 @@ pub struct Library {
     pub natives: Option<HashMap<String, String>>,
     #[serde(default)]
     pub extract: Option<Extract>,
+    #[serde(rename = "include_in_classpath", default = "default_include_in_classpath")]
+    pub include_in_classpath: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -143,6 +145,10 @@ pub struct NativeSpec {
 pub struct ResolvedLibraries {
     pub classpath: Vec<DownloadSpec>,
     pub natives: Vec<NativeSpec>,
+}
+
+fn default_include_in_classpath() -> bool {
+    true
 }
 
 pub fn current_os() -> &'static str {
@@ -320,7 +326,7 @@ impl VersionJson {
         let mut resolved = ResolvedLibraries::default();
 
         for lib in &self.libraries {
-            if !rules_allow(&lib.rules) {
+            if !lib.include_in_classpath || !rules_allow(&lib.rules) {
                 continue;
             }
             let exclude = lib
