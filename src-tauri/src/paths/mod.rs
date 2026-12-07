@@ -9,6 +9,9 @@ use tauri::{AppHandle, Manager};
 use crate::error::Result;
 
 pub const OVERRIDES_FILE: &str = "paths.json";
+pub const PORTABLE_DIR: &str = ".mccsjs";
+const DATA_DIR_ENV: &str = "MCCSJS_DATA_DIR";
+const DB_FILE: &str = "mccsjs.db";
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
@@ -93,9 +96,101 @@ pub struct Paths {
     instance_games: Arc<RwLock<std::collections::HashMap<String, PathBuf>>>,
 }
 
+fn resolve_root(app: &AppHandle) -> Result<PathBuf> {
+    if let Some(path) = std::env::var_os(DATA_DIR_ENV) {
+        let path = PathBuf::from(path);
+        if !path.as_os_str().is_empty() {
+            tracing::info!(dir = %path.display(), "using {DATA_DIR_ENV}");
+            return Ok(path);
+        }
+    }
+    if crate::build_info::CHANNEL != "dev" {
+        if let Some(dir) = portable_root() {
+            adopt_portable(app, &dir);
+            if std::fs::create_dir_all(&dir).is_ok() {
+                return Ok(dir);
+            }
+            tracing::warn!(dir = %dir.display(), "could not create the portable directory");
+        }
+    }
+    Ok(app.path().app_data_dir()?)
+}
+
+fn portable_root() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let base = exe.parent()?.to_path_buf();
+    if base.components().any(|part| part.as_os_str() == "target") {
+        return None;
+    }
+    let probe = base.join(".mccsjs-write-probe");
+    if std::fs::write(&probe, b"probe").is_ok() {
+        let _ = std::fs::remove_file(&probe);
+        Some(base.join(PORTABLE_DIR))
+    } else {
+        tracing::warn!(dir = %base.display(), "install directory is not writable");
+        None
+    }
+}
+
+fn adopt_portable(app: &AppHandle, target: &Path) {
+    if target.join(DB_FILE).exists() {
+        return;
+    }
+    let Ok(legacy) = app.path().app_data_dir() else {
+        return;
+    };
+    if !legacy.is_dir() || legacy == target || !legacy.join(DB_FILE).exists() {
+        return;
+    }
+    if !target.exists() {
+        if std::fs::rename(&legacy, target).is_ok() {
+            tracing::info!(from = %legacy.display(), to = %target.display(), "moved data next to the executable");
+            return;
+        }
+    }
+    if std::fs::create_dir_all(target).is_err() {
+        return;
+    }
+    for name in [
+        DB_FILE,
+        "mccsjs.db-wal",
+        "mccsjs.db-shm",
+        OVERRIDES_FILE,
+        "settings.json",
+        "linked-roots.json",
+        "java-cache.json",
+    ] {
+        let source = legacy.join(name);
+        if source.is_file() {
+            let _ = std::fs::copy(&source, target.join(name));
+        }
+    }
+    for name in ["skins", "media", "instances"] {
+        let source = legacy.join(name);
+        if source.is_dir() {
+            let _ = copy_tree(&source, &target.join(name));
+        }
+    }
+    tracing::info!(from = %legacy.display(), to = %target.display(), "copied essential data next to the executable");
+}
+
+fn copy_tree(source: &Path, target: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(target)?;
+    for entry in std::fs::read_dir(source)? {
+        let entry = entry?;
+        let destination = target.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &destination)?;
+        } else {
+            let _ = std::fs::copy(entry.path(), &destination);
+        }
+    }
+    Ok(())
+}
+
 impl Paths {
     pub fn resolve(app: &AppHandle) -> Result<Self> {
-        let root = app.path().app_data_dir()?;
+        let root = resolve_root(app)?;
         let overrides = read_overrides(&root);
         Ok(Self::relocated(root, overrides))
     }
