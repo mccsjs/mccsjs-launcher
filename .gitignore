@@ -36,3 +36,6 @@ devenv.*
 
 # Cargo scratch target
 target/
+
+# WorkBuddy local notes
+.workbuddy/
