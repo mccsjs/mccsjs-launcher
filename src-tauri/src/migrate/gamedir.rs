@@ -32,7 +32,12 @@ const DATA_DIRS: [&str; 12] = [
     "schematics",
     "tools",
 ];
-const DATA_FILES: [&str; 4] = ["options.txt", "optionsof.txt", "optionsshaders.txt", "servers.dat"];
+const DATA_FILES: [&str; 4] = [
+    "options.txt",
+    "optionsof.txt",
+    "optionsshaders.txt",
+    "servers.dat",
+];
 const SKIP_DIRS: [&str; 8] = [
     "libraries",
     "assets",
@@ -172,15 +177,19 @@ fn source_with_count(files: &FileManager, kind: LauncherKind, root: &Path) -> La
     }
 }
 
-fn scan_roots(files: &FileManager, kind: LauncherKind, root: &Path) -> Result<(Vec<GameRoot>, bool)> {
+fn scan_roots(
+    files: &FileManager,
+    kind: LauncherKind,
+    root: &Path,
+) -> Result<(Vec<GameRoot>, bool)> {
     let mut roots = Vec::new();
 
     if matches!(
         kind,
         LauncherKind::Curseforge | LauncherKind::Gdlauncher | LauncherKind::Axolotl
     ) {
-        let base = if kind == LauncherKind::Curseforge && root.file_name().and_then(|n| n.to_str())
-            != Some("Instances")
+        let base = if kind == LauncherKind::Curseforge
+            && root.file_name().and_then(|n| n.to_str()) != Some("Instances")
         {
             root.join("Instances")
         } else {
@@ -291,7 +300,12 @@ fn version_info(raw: &str, meta: &VersionMeta) -> (String, Option<String>, Optio
     (version, loader, loader_version)
 }
 
-pub fn scan(files: &FileManager, db: &Db, kind: LauncherKind, root: &Path) -> Result<MigrationScan> {
+pub fn scan(
+    files: &FileManager,
+    db: &Db,
+    kind: LauncherKind,
+    root: &Path,
+) -> Result<MigrationScan> {
     let (roots, shared) = scan_roots(files, kind, root)?;
     let already: HashSet<String> = db
         .imported_sources(kind.as_str())
@@ -576,7 +590,6 @@ pub fn import(
         let mut fallback = false;
         let result = (|done: &mut u64| -> Result<()> {
             files.ensure_dir(&destination)?;
-            version_dir_symlink(files, &game, raw.as_deref(), &destination, mode, &mut fallback)?;
             for (path, size) in &entries {
                 if task.token().is_cancelled() {
                     return Err(Error::Cancelled);
@@ -605,7 +618,13 @@ pub fn import(
                     }
                     rel
                 };
-                transfer_file(files, path, &destination.join(relative), mode, &mut fallback)?;
+                transfer_file(
+                    files,
+                    path,
+                    &destination.join(relative),
+                    mode,
+                    &mut fallback,
+                )?;
                 *done += size;
                 task.progress(*done, total_bytes, *done, total_bytes);
             }
@@ -649,6 +668,9 @@ pub fn import(
 
         match result {
             Ok(()) => {
+                if fallback {
+                    tracing::warn!(instance = %instance_id, "symlink fallback to copy");
+                }
                 tracing::info!(instance = %instance_id, source = %candidate.id, "game dir imported");
                 outcome.imported.push(instance_id);
             }
@@ -659,22 +681,13 @@ pub fn import(
                     return Err(error);
                 }
                 tracing::warn!(source = %candidate.id, error = %error, "game dir import failed");
-                outcome.failed.push((candidate.name.clone(), error.to_string()));
+                outcome
+                    .failed
+                    .push((candidate.name.clone(), error.to_string()));
             }
         }
     }
     Ok(outcome)
-}
-
-fn version_dir_symlink(
-    _files: &FileManager,
-    _game: &Path,
-    _raw: Option<&str>,
-    _destination: &Path,
-    _mode: ImportMode,
-    _fallback: &mut bool,
-) -> Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]
@@ -703,7 +716,11 @@ mod tests {
 
     #[test]
     fn stable_id_is_scoped() {
-        let a = stable_id(LauncherKind::Official, Path::new("C:/a/.minecraft"), "1.20.1");
+        let a = stable_id(
+            LauncherKind::Official,
+            Path::new("C:/a/.minecraft"),
+            "1.20.1",
+        );
         let b = stable_id(LauncherKind::Hmcl, Path::new("C:/a/.minecraft"), "1.20.1");
         assert_ne!(a, b);
         assert!(a.starts_with("official:"));
