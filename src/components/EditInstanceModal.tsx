@@ -415,7 +415,7 @@ export function EditInstanceModal({
               {instance.last_played_at && (
                 <>
                   <span>·</span>
-                  <span>{relativeTime(instance.last_played_at)}游玩</span>
+                  <span>游玩于 {relativeTime(instance.last_played_at)}</span>
                 </>
               )}
               {formatPlaytime(instance.playtime_secs) && (

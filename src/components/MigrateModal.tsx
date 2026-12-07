@@ -136,7 +136,7 @@ function CandidateRow({
             : ""}
           {` · ${candidate.mod_count} mods · ${formatBytes(candidate.total_bytes)}`}
           {candidate.last_played_ms
-            ? ` · ${relativeTime(Math.floor(candidate.last_played_ms / 1000))}游玩`
+            ? ` · 游玩于 ${relativeTime(Math.floor(candidate.last_played_ms / 1000))}`
             : ""}
         </span>
         {candidate.imported && (

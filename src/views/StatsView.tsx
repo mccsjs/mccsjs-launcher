@@ -430,7 +430,7 @@ export function StatsView() {
           )}
         >
           <div className="font-pixel text-[10px] uppercase tracking-[0.28em] text-content-faint">
-            Played · {rangeLabel}
+            游玩时长 · {rangeLabel}
           </div>
           <div className="mt-3 flex items-baseline gap-3 font-display text-6xl font-semibold leading-none tracking-tight text-content">
             {hero.map((part) => (

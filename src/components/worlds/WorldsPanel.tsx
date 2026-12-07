@@ -401,7 +401,7 @@ function WorldCard({
           ) : (
             <>
               {world.last_played_ms != null
-                ? `Played ${relativeTime(Math.floor(world.last_played_ms / 1000))}`
+                ? `游玩于 ${relativeTime(Math.floor(world.last_played_ms / 1000))}`
                 : "从未游玩"}
               {" · "}
               <span className="font-mono">{world.folder_name}</span>

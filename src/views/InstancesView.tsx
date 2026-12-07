@@ -115,7 +115,7 @@ function StatusLine({ instance, task }: { instance: Instance; task?: Task }) {
   if (instance.last_played_at) {
     return (
       <span>
-        Played {relativeTime(instance.last_played_at)}
+        游玩于 {relativeTime(instance.last_played_at)}
         {played ? ` · ${played}` : ""}
       </span>
     );
