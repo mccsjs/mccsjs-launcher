@@ -219,6 +219,7 @@ pub fn spawn_process(
     let stdout_log = files.create(files.paths().run_log(running_id, "stdout"))?;
     let stderr_log = files.create(files.paths().run_log(running_id, "stderr"))?;
     let mut command = Command::new(program);
+    crate::process::hide_window(&mut command);
     command
         .args(&args)
         .envs(env.iter().cloned())

@@ -65,6 +65,7 @@ fn shell(command: &str) -> tokio::process::Command {
         spawned.arg("-c");
         spawned
     };
+    crate::process::hide_window(&mut spawned);
     spawned.arg(command);
     spawned
 }

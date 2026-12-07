@@ -283,7 +283,9 @@ async fn run_installer(
         .ok_or_else(|| Error::other("No Java found to run the loader installer."))?;
 
     tracing::info!(java = %java.path, installer = %installer_path.display(), "running loader installer");
-    let output = tokio::process::Command::new(&java.path)
+    let mut command = tokio::process::Command::new(&java.path);
+    crate::process::hide_window(&mut command);
+    let output = command
         .arg("-jar")
         .arg(&installer_path)
         .arg("--installClient")

@@ -23,6 +23,7 @@ mod modpack;
 mod network;
 mod packs;
 mod paths;
+mod process;
 mod search;
 mod skin;
 mod snapshots;
