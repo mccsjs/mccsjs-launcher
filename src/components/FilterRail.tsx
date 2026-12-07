@@ -220,7 +220,7 @@ export function FilterRail({
           {(["client", "server"] as const).map((env) => (
             <Check
               key={env}
-              label={env}
+              label={env === "client" ? "客户端" : "服务端"}
               checked={filters.environment === env}
               onClick={() =>
                 onChange({
