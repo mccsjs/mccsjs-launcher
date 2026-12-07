@@ -242,7 +242,11 @@ pub(super) fn migrate(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS play_sessions_started
             ON play_sessions(started_at);
         CREATE INDEX IF NOT EXISTS play_sessions_instance
-            ON play_sessions(instance_id, started_at);",
+            ON play_sessions(instance_id, started_at);
+        CREATE TABLE IF NOT EXISTS route_health(
+            key TEXT PRIMARY KEY,
+            body TEXT NOT NULL
+        );",
     )?;
 
     if column_exists(conn, "accounts", "mc_access_token")?

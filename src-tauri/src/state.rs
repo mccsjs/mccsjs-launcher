@@ -36,6 +36,8 @@ impl AppState {
         if !CredentialStore::available() {
             tracing::warn!("the operating system credential store is unavailable");
         }
+        crate::download::health::load(&db);
+        crate::download::health::init(&db);
         let tasks = std::sync::Arc::new(Tasks::new(db.clone()));
         let network = NetworkManager::new();
         if let Ok(settings) = db.load_runtime_settings(&credentials) {

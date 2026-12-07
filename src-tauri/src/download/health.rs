@@ -8,10 +8,11 @@ use crate::config::DownloadSourceMode;
 
 use super::mirror::{ResourceClass, Route};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Health {
     successes: u32,
     failures: u32,
+    #[serde(skip)]
     cooldown_until: Option<Instant>,
     throughput: Option<f64>,
 }
@@ -20,9 +21,70 @@ type HealthKey = (ResourceClass, String, String);
 
 static HEALTH: LazyLock<Mutex<HashMap<HealthKey, Health>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+static HEALTH_DB: std::sync::OnceLock<crate::db::Db> = std::sync::OnceLock::new();
+static SAVE_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+const SAVE_EVERY: u32 = 20;
+
+pub fn init(db: &crate::db::Db) {
+    let _ = HEALTH_DB.set(db.clone());
+}
 
 const EWMA_ALPHA: f64 = 0.25;
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
+
+fn maybe_save() {
+    if SAVE_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % SAVE_EVERY != 0 {
+        return;
+    }
+    if let Some(db) = HEALTH_DB.get() {
+        save(db);
+    }
+}
+
+pub fn load(db: &crate::db::Db) {
+    let Ok(Some(body)) = db.route_health_get() else {
+        return;
+    };
+    let Ok(saved) = serde_json::from_str::<Vec<(String, Health)>>(&body) else {
+        return;
+    };
+    let mut map = HEALTH.lock().unwrap();
+    for (key_text, health) in saved {
+        let mut parts = key_text.splitn(3, '|');
+        let (Some(class_text), Some(source), Some(host)) =
+            (parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        let class = match class_text {
+            "metadata" => ResourceClass::Metadata,
+            "asset" => ResourceClass::MinecraftAsset,
+            "library" => ResourceClass::MinecraftLibrary,
+            "loader" => ResourceClass::Loader,
+            "modrinth" => ResourceClass::Modrinth,
+            "curseforge" => ResourceClass::CurseForge,
+            _ => ResourceClass::Other,
+        };
+        map.insert((class, source.to_string(), host.to_string()), health);
+    }
+}
+
+pub fn save(db: &crate::db::Db) {
+    let entries: Vec<(String, Health)> = {
+        let map = HEALTH.lock().unwrap();
+        map.iter()
+            .map(|((class, source, host), health)| {
+                (
+                    format!("{}|{}|{}", class.as_str(), source, host),
+                    health.clone(),
+                )
+            })
+            .collect()
+    };
+    if let Ok(body) = serde_json::to_string(&entries) {
+        let _ = db.route_health_put(&body);
+    }
+}
 
 fn key(route: &Route, class: ResourceClass) -> HealthKey {
     let host = super::mirror::host_of(&route.url);
@@ -49,6 +111,7 @@ pub fn record_success(route: &Route, class: ResourceClass, bytes: u64, elapsed: 
             None => rate,
         });
     }
+    maybe_save();
 }
 
 pub fn record_failure(route: &Route, class: ResourceClass, retry_after: Option<Duration>) {
@@ -61,6 +124,26 @@ pub fn record_failure(route: &Route, class: ResourceClass, retry_after: Option<D
         let secs = (entry.failures as u64 * 10).min(MAX_COOLDOWN.as_secs());
         entry.cooldown_until = Some(Instant::now() + Duration::from_secs(secs));
     }
+    maybe_save();
+}
+
+pub fn record_status_failure(
+    route: &Route,
+    class: ResourceClass,
+    status: reqwest::StatusCode,
+    retry_after: Option<Duration>,
+) {
+    let throttled = status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        || status == reqwest::StatusCode::SERVICE_UNAVAILABLE;
+    if throttled && route.source == super::mirror::RouteSource::Bmclapi {
+        return;
+    }
+    record_failure(route, class, retry_after);
+}
+
+pub fn reset_class(class: ResourceClass) {
+    let mut map = HEALTH.lock().unwrap();
+    map.retain(|key, _| key.0 != class);
 }
 
 pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSourceMode) {

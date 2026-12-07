@@ -16,8 +16,9 @@ use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 use tokio_util::sync::CancellationToken;
 
 mod budget;
-mod health;
+pub(crate) mod health;
 mod mirror;
+mod segment;
 
 use crate::{
     error::{Error, Result},
@@ -190,6 +191,15 @@ pub async fn download_one_reporting(
                     || matches!(e, Error::SizeMismatch { expected, actual, .. } if actual > expected)
                 {
                     let _ = files.remove_file_if_exists(partial_path(&spec.dest));
+                    health::reset_class(mirror::resource_class(&spec.url));
+                    if let Some(size) = spec.size {
+                        for seg in segment::plan(size, client.download_concurrency()) {
+                            let _ = files.remove_file_if_exists(&segment::path(
+                                &partial_path(&spec.dest),
+                                seg.index,
+                            ));
+                        }
+                    }
                     if let Some(hook) = on_bytes {
                         hook(0);
                     }
@@ -301,10 +311,11 @@ fn retry_after_duration(response: &crate::network::ManagedResponse) -> Option<Du
     value.parse::<u64>().ok().map(Duration::from_secs)
 }
 
-async fn send_download_request(
+async fn send_download_range(
     client: &NetworkManager,
     url: &str,
     offset: u64,
+    end: Option<u64>,
 ) -> Result<crate::network::ManagedResponse> {
     let class = mirror::resource_class(url);
     let mode = client.source_mode();
@@ -325,8 +336,13 @@ async fn send_download_request(
         let mut request = client
             .get(&route.url)
             .header(reqwest::header::ACCEPT_ENCODING, "identity");
-        if offset > 0 {
-            request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+        let range = match end {
+            Some(last) => format!("bytes={offset}-{last}"),
+            None if offset > 0 => format!("bytes={offset}-"),
+            None => String::new(),
+        };
+        if !range.is_empty() {
+            request = request.header(reqwest::header::RANGE, range);
         }
         let result = client.send_download_once(request).await;
         drop(permit);
@@ -351,7 +367,7 @@ async fn send_download_request(
                 } else {
                     None
                 };
-                health::record_failure(route, class, retry_after);
+                health::record_status_failure(route, class, status, retry_after);
                 if index + 1 < total {
                     tracing::warn!(url = %route.url, status = %status, "source unavailable, trying next");
                     continue;
@@ -371,6 +387,14 @@ async fn send_download_request(
         }
     }
     Err(last_error.unwrap_or_else(|| Error::other("no download source available")))
+}
+
+async fn send_download_request(
+    client: &NetworkManager,
+    url: &str,
+    offset: u64,
+) -> Result<crate::network::ManagedResponse> {
+    send_download_range(client, url, offset, None).await
 }
 
 async fn verify_partial(files: &FileManager, path: &Path, spec: &DownloadSpec) -> Result<u64> {
@@ -440,6 +464,94 @@ async fn verify_partial(files: &FileManager, path: &Path, spec: &DownloadSpec) -
     .map_err(|error| Error::other(format!("download verification task failed: {error}")))?
 }
 
+async fn download_segmented(
+    client: &NetworkManager,
+    files: &FileManager,
+    spec: &DownloadSpec,
+    segments: &[segment::Segment],
+    on_bytes: ByteHook<'_>,
+) -> Result<bool> {
+    let partial = partial_path(&spec.dest);
+    let total: u64 = segments.iter().map(|seg| seg.end - seg.start).sum();
+    let mut reported: u64 = segments
+        .iter()
+        .map(|seg| segment::downloaded(files, &partial, seg.index))
+        .sum();
+    if let Some(hook) = on_bytes {
+        hook(reported);
+    }
+
+    for seg in segments {
+        let seg_path = segment::path(&partial, seg.index);
+        let expected = seg.end - seg.start;
+        loop {
+            let have = segment::downloaded(files, &partial, seg.index);
+            if have >= expected {
+                break;
+            }
+            let start = seg.start + have;
+            let response =
+                send_download_range(client, &spec.url, start, Some(seg.end.saturating_sub(1)))
+                    .await?;
+            let status = response.status();
+            if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+                files.remove_file_if_exists(&seg_path)?;
+                reported = reported.saturating_sub(have);
+                continue;
+            }
+            if !status.is_success() && status != reqwest::StatusCode::PARTIAL_CONTENT {
+                return Err(Error::HttpResponse {
+                    status,
+                    message: format!("segment {} failed", seg.index),
+                });
+            }
+            let mut writer = files.open_download_part(&seg_path, have > 0).await?;
+            let mut stream = response.bytes_stream();
+            while let Some(chunk) = stream.next().await {
+                let chunk = chunk?;
+                writer.write_all(&chunk).await?;
+                reported += chunk.len() as u64;
+                if let Some(hook) = on_bytes {
+                    hook(reported.min(total));
+                }
+            }
+            writer.flush().await?;
+            writer.sync_all().await?;
+            drop(writer);
+
+            let now = segment::downloaded(files, &partial, seg.index);
+            if now <= have {
+                return Err(Error::other(format!(
+                    "segment {} made no progress",
+                    seg.index
+                )));
+            }
+            if now > expected {
+                return Err(Error::SizeMismatch {
+                    path: spec.dest.display().to_string(),
+                    expected: spec.size.unwrap_or(total),
+                    actual: now,
+                });
+            }
+        }
+    }
+
+    let merged = segment::merge(files, &partial, segments).await?;
+    if let Some(expected) = spec.size {
+        if merged != expected {
+            return Err(Error::SizeMismatch {
+                path: spec.dest.display().to_string(),
+                expected,
+                actual: merged,
+            });
+        }
+    }
+    verify_partial(files, &partial, spec).await?;
+    files.remove_file_if_exists(&spec.dest)?;
+    files.commit_download_part(&partial, &spec.dest).await?;
+    Ok(true)
+}
+
 async fn download_once(
     client: &NetworkManager,
     files: &FileManager,
@@ -457,6 +569,13 @@ async fn download_once(
         }
         tracing::trace!(dest = %spec.dest.display(), "already on disk, skipped");
         return Ok(false);
+    }
+
+    if let Some(size) = spec.size {
+        let segments = segment::plan(size, client.download_concurrency());
+        if !segments.is_empty() {
+            return download_segmented(client, files, spec, &segments, on_bytes).await;
+        }
     }
 
     let partial = partial_path(&spec.dest);

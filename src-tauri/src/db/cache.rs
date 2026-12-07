@@ -80,3 +80,26 @@ impl Db {
         Ok(())
     }
 }
+
+impl Db {
+    pub fn route_health_get(&self) -> Result<Option<String>> {
+        let conn = self.0.lock().unwrap();
+        let body = conn
+            .query_row(
+                "SELECT body FROM route_health WHERE key = 'route_health'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?;
+        Ok(body)
+    }
+
+    pub fn route_health_put(&self, body: &str) -> Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute(
+            "INSERT OR REPLACE INTO route_health(key, body) VALUES ('route_health', ?1)",
+            params![body],
+        )?;
+        Ok(())
+    }
+}
