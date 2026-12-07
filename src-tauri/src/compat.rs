@@ -65,6 +65,10 @@ struct Identity {
 #[tauri::command]
 #[tracing::instrument(skip(state), err)]
 pub fn scan_local_versions(state: State<'_, AppState>) -> Result<ScanReport> {
+    scan(&state)
+}
+
+pub fn scan(state: &AppState) -> Result<ScanReport> {
     let mut report = ScanReport {
         registered: Vec::new(),
         skipped: Vec::new(),
