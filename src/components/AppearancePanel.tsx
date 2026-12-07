@@ -154,10 +154,10 @@ function SkinTile({
 
       {worn ? (
         <span className="rounded border border-(--accent)/40 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-(--accent-bright)">
-          Worn
+          已启用
         </span>
       ) : (
-        <span className="text-[10px] capitalize text-content-faint">{skin.variant}</span>
+        <span className="text-[10px] text-content-faint">{skin.variant === "slim" ? "纤细" : "经典"}</span>
       )}
 
       <div className="absolute right-1.5 top-1.5 flex gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
