@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Package, TriangleAlert } from "lucide-react";
 
 import { cn } from "../lib/cn";
+import { localizedName } from "../lib/projectNames";
 import { api } from "../lib/api";
 import type {
   Changelog,
@@ -170,7 +171,7 @@ export function ProjectView() {
         const created = await contentInstaller.installLatestPack(
           projectRef.provider,
           projectRef.id,
-          details?.title ?? projectRef.title ?? "Modpack",
+          details ? localizedName(details.slug, details.title) : projectRef.title ?? "Modpack",
           details?.icon_url ?? null,
         );
         if (created) setNotice(`已创建实例 ${created.name}`);
@@ -180,7 +181,7 @@ export function ProjectView() {
         projectRef.provider,
         projectRef.id,
         vid,
-        details?.title ?? projectRef.title ?? "Modpack",
+        details ? localizedName(details.slug, details.title) : projectRef.title ?? "Modpack",
         details?.icon_url ?? null,
       );
       if (created) setNotice(`已创建实例 ${created.name}`);
@@ -204,7 +205,7 @@ export function ProjectView() {
         gameVersion: into.version_id,
         loader: kind === "mods" ? into.loader : null,
         versionId: target.versionId,
-        title: details?.title ?? projectRef.title ?? "Content",
+        title: details ? localizedName(details.slug, details.title) : projectRef.title ?? "Content",
         iconUrl: details?.icon_url ?? null,
       });
       if (!files) return;

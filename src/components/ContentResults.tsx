@@ -3,6 +3,8 @@ import { Download, Heart, LayoutGrid, List, Package } from "lucide-react";
 
 import { cn } from "../lib/cn";
 import { relativeTime } from "../lib/time";
+import { localizedName } from "../lib/projectNames";
+import { useTranslatedDescriptions } from "../lib/useTranslation";
 import type { ProjectSummary } from "../lib/types";
 
 export type ResultView = "list" | "grid";
@@ -138,6 +140,12 @@ export interface ResultRow {
 }
 
 export function ContentResults({ view, rows }: { view: ResultView; rows: ResultRow[] }) {
+  const translations = useTranslatedDescriptions(
+    rows.map((row) => row.project.description).filter(Boolean),
+  );
+  const describe = (project: ProjectSummary) =>
+    translations[project.description] ?? project.description;
+
   if (view === "grid") {
     return (
       <div className="grid auto-rows-min grid-cols-[repeat(auto-fill,minmax(250px,1fr))] content-start gap-3">
@@ -159,7 +167,7 @@ export function ContentResults({ view, rows }: { view: ResultView; rows: ResultR
                 <Icon url={project.icon_url} size="size-12" accent={accent} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-content">
-                    {project.title}
+                    {localizedName(project.slug, project.title)}
                   </div>
                   <div className="truncate text-[11px] text-content-faint">
                     by {project.author}
@@ -170,7 +178,7 @@ export function ContentResults({ view, rows }: { view: ResultView; rows: ResultR
                 </div>
               </div>
               <p className="mt-2.5 line-clamp-2 min-h-[2.2rem] text-xs text-content-muted">
-                {project.description}
+                {describe(project)}
               </p>
               <div className="mt-2">
                 <Tags items={project.categories} max={3} />
@@ -206,13 +214,13 @@ export function ContentResults({ view, rows }: { view: ResultView; rows: ResultR
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
               <span className="truncate text-sm font-semibold text-content">
-                {project.title}
+                {localizedName(project.slug, project.title)}
               </span>
               <span className="shrink-0 text-[11px] text-content-faint">
                 by {project.author}
               </span>
             </div>
-            <div className="truncate text-xs text-content-muted">{project.description}</div>
+            <div className="truncate text-xs text-content-muted">{describe(project)}</div>
             <div className="mt-1 flex items-center gap-2.5">
               <Stats project={project} />
               <Tags items={project.categories} max={4} />

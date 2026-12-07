@@ -9,6 +9,7 @@ import {
 
 import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/time";
+import { localizedName } from "../../lib/projectNames";
 import type { Instance, ProjectDetails, SearchProvider } from "../../lib/types";
 import { accentFrom, formatCount } from "../ContentResults";
 import { InstanceTargetPicker } from "../InstanceTargetPicker";
@@ -101,7 +102,7 @@ export function ProjectHero({
         <div className="min-w-0 flex-1 pt-0.5">
           <div className="flex min-w-0 items-baseline gap-2.5">
             <h1 className="truncate font-display text-2xl font-bold tracking-tight text-white">
-              {details?.title ?? (loading ? "Loading" : "Project")}
+              {details ? localizedName(details.slug, details.title) : loading ? "Loading" : "Project"}
             </h1>
             {details?.author && (
               <span className="shrink-0 truncate text-sm font-medium text-white/55">

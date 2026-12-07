@@ -426,15 +426,6 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
     [collectSources, installModpack],
   );
 
-  const installServerPack = useCallback(
-    async (provider: SearchProvider, projectId: string, versionId: string) => {
-      const sources = await collectSources(provider, projectId, versionId);
-      if (!sources) return null;
-      return await api.installServerPack(provider, projectId, versionId, sources);
-    },
-    [collectSources],
-  );
-
   const installPack = useCallback(
     async (
       provider: SearchProvider,
@@ -513,14 +504,7 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
         },
       );
       try {
-        const plan = options.serverId
-          ? await api.planServerContentInstall(
-              options.serverId,
-              options.provider,
-              options.projectId,
-              options.versionId ?? null,
-            )
-          : await api.planContentInstall(
+        const plan = await api.planContentInstall(
               options.provider,
               options.projectId,
               options.instanceId ?? "",
@@ -595,10 +579,9 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
       installContent,
       installPack,
       installLatestPack,
-      installServerPack,
       installingVersionId,
     }),
-    [installContent, installPack, installLatestPack, installServerPack, installingVersionId],
+    [installContent, installPack, installLatestPack, installingVersionId],
   );
 
   return (

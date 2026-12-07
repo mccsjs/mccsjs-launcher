@@ -27,6 +27,7 @@ export interface LauncherSettings {
   warn_color: string;
   danger_color: string;
   download_source_mode: DownloadSourceMode;
+  translate_descriptions: boolean;
   show_suggestions: boolean;
   pack_content_updates: boolean;
   minimize_on_launch: boolean;
@@ -36,16 +37,10 @@ export interface LauncherSettings {
   server_min_memory_mb: number;
   server_max_memory_mb: number;
   server_jvm_args: string;
-  server_shutdown: ServerShutdown;
-  server_stop_timeout_secs: number;
-  server_console_layout: ServerConsoleLayout;
 }
 
 export type DownloadSourceMode = "mirror_preferred" | "official_preferred" | "official_only";
 
-export type ServerConsoleLayout = "sidebar" | "below" | "header";
-
-export type ServerShutdown = "ask" | "stop" | "leave";
 
 export type AccentMode = "banner" | "custom" | "default";
 
@@ -998,76 +993,9 @@ export interface WorldPacks {
   packs: Datapack[];
 }
 
-export type ServerFlavor = string;
-
-export interface ServerSoftware {
-  id: ServerFlavor;
-  label: string;
-  hint: string;
-  runtime: "java" | "native";
-  builds: boolean;
-  config_file: string;
-  content_dir: string | null;
-}
-
-export interface Server {
-  id: string;
-  name: string;
-  launch_script: string | null;
-  skip_launch_script: boolean;
-  pack_provider: string | null;
-  pack_project_id: string | null;
-  pack_version_id: string | null;
-  import_source: string | null;
-  import_source_id: string | null;
-  flavor: ServerFlavor;
-  version_id: string;
-  created_at: string;
-  managed: boolean;
-  dir: string;
-  available: boolean;
-  flavor_version: string | null;
-  launch_jar: string | null;
-  launch_argfiles: string[];
-  min_memory_mb: number | null;
-  max_memory_mb: number | null;
-  java_path: string | null;
-  jvm_args: string | null;
-  jvm_args_mode: string | null;
-  stop_timeout_secs: number | null;
-  eula_accepted_at: number | null;
-  installed_at: number | null;
-  last_started_at: number | null;
-  uptime_secs: number;
-  port: number | null;
-  motd: string | null;
-  max_players: number | null;
-  notes: string | null;
-}
-
-export type ServerState = "running" | "stopping" | "exited" | "crashed";
-
-export interface ServerRunningInfo {
-  server_id: string;
-  running_id: string;
-  pid: number;
-  started_at: number;
-  state: ServerState;
-  exit_code: number | null;
-  attached: boolean;
-  supervised: boolean;
-}
-
 export interface ConsoleLine {
   stream: string;
   line: string;
-}
-
-export interface ServerUsage {
-  server_id: string;
-  cpu_percent: number;
-  cpu_percent_normalized: number;
-  memory_mb: number;
 }
 
 export type PlayerList = "ops" | "whitelist" | "banned";
@@ -1083,23 +1011,6 @@ export interface PlayerEntry {
   reason?: string | null;
 }
 
-export interface ServerProperty {
-  key: string;
-  value: string;
-}
-
-export interface ServerFolder {
-  path: string;
-  name: string;
-  flavor: ServerFlavor | null;
-  version_id: string | null;
-  flavor_version: string | null;
-  launch_jar: string | null;
-  launch_argfiles: string[];
-  eula_accepted: boolean;
-  port: number | null;
-}
-
 export type FileKind =
   | "properties"
   | "json"
@@ -1111,21 +1022,6 @@ export type FileKind =
   | "image"
   | "schematic"
   | "nbt";
-
-export interface ServerEntry {
-  name: string;
-  path: string;
-  directory: boolean;
-  size_bytes: number;
-  modified_ms: number;
-  kind: FileKind;
-}
-
-export interface ServerText {
-  path: string;
-  kind: FileKind;
-  text: string;
-}
 
 export interface TextProblem {
   line: number;

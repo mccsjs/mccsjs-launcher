@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "../lib/cn";
+import { resolveSearchQuery } from "../lib/projectNames";
 import { api } from "../lib/api";
 import type {
   Instance,
@@ -242,7 +243,7 @@ export function DiscoverView() {
     debounceRef.current = setTimeout(async () => {
       try {
         const result = await api.searchContent(provider, kind, {
-          query,
+          query: resolveSearchQuery(query),
           game_versions: filters.gameVersions,
           loaders: filters.loaders,
           categories: filters.categories,

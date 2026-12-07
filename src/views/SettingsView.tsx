@@ -40,8 +40,6 @@ import type {
   LogLevel,
   NetworkProbe,
   ProxyMode,
-  ServerConsoleLayout,
-  ServerShutdown,
   SystemStats,
 } from "../lib/types";
 import { StoragePanel } from "../components/storage/StoragePanel";
@@ -139,29 +137,7 @@ const PROXY_LABELS: Record<ProxyMode, string> = {
   socks5: "SOCKS5 代理",
 };
 
-const SHUTDOWN_ASK = "关闭前询问";
-const SHUTDOWN_STOP = "停止并关闭";
-const SHUTDOWN_LEAVE = "保持运行";
-const SHUTDOWN_LABELS: Record<ServerShutdown, string> = {
-  ask: SHUTDOWN_ASK,
-  stop: SHUTDOWN_STOP,
-  leave: SHUTDOWN_LEAVE,
-};
 
-const CONSOLE_LAYOUTS: Record<ServerConsoleLayout, { label: string; hint: string }> = {
-  sidebar: {
-    label: "侧边",
-    hint: "图表、地址和在线玩家显示在控制台旁的列中",
-  },
-  below: {
-    label: "下方",
-    hint: "内存、CPU 和玩家信息以宽面板显示在控制台下方",
-  },
-  header: {
-    label: "在标题栏",
-    hint: "标题栏中显示一条简洁信息，控制台占满整页",
-  },
-};
 
 const AUTO_DETECT = "Auto-detect";
 const CUSTOM_PATH = "自定义路径";
@@ -470,6 +446,18 @@ export function SettingsView() {
                 <HardDriveDownload className="size-3.5" />
                 导入
               </button>
+            </Row>
+          </Section>
+          <Section
+            title="资源翻译"
+            description="自动翻译搜索结果的描述。常用模组名称优先显示内置中文名。"
+          >
+            <Row label="翻译描述" hint="翻译结果会缓存，不会重复请求">
+              <Toggle
+                label="翻译描述"
+                checked={draft.translate_descriptions}
+                onChange={(v) => set({ translate_descriptions: v })}
+              />
             </Row>
           </Section>
           </div>
@@ -946,46 +934,6 @@ export function SettingsView() {
             </Row>
           </Section>
 
-          <Section title="关闭中" description="运行中的服务器如何处理。">
-            <Row label="mccsjs 关闭时" stacked>
-              <div className="w-full">
-                <Select
-                  value={SHUTDOWN_LABELS[draft.server_shutdown]}
-                  options={[SHUTDOWN_ASK, SHUTDOWN_STOP, SHUTDOWN_LEAVE]}
-                  onChange={(choice) =>
-                    set({
-                      server_shutdown:
-                        choice === SHUTDOWN_STOP
-                          ? "stop"
-                          : choice === SHUTDOWN_LEAVE
-                            ? "leave"
-                            : "ask",
-                    })
-                  }
-                />
-              </div>
-            </Row>
-            <Row
-              label="强制结束前等待"
-              hint="停止后服务器保存世界的时间（秒）"
-            >
-              <input
-                type="number"
-                min={5}
-                max={600}
-                value={draft.server_stop_timeout_secs}
-                onChange={(e) => set({ server_stop_timeout_secs: parseNum(e.target.value, 60) })}
-                className={cn(inputCls, numberCls)}
-              />
-            </Row>
-            {draft.server_shutdown === "leave" && (
-              <Row
-                label="保持运行"
-                hint="mccsjs 会在下次启动时重新连接，但在此之前控制台无法接受命令，需从 mccsjs 重启服务器"
-                stacked
-              />
-            )}
-          </Section>
           </div>
         )}
 
@@ -1198,30 +1146,6 @@ export function SettingsView() {
 
         {tab === "appearance" && (
           <div className="gap-6 [column-fill:balance] lg:columns-2">
-          <Section
-            title="服务器控制台"
-            description="运行中的服务器在此报告状态。"
-          >
-            <Row label="布局" hint={CONSOLE_LAYOUTS[draft.server_console_layout].hint} stacked>
-              <div className="flex w-full gap-1.5">
-                {(Object.keys(CONSOLE_LAYOUTS) as ServerConsoleLayout[]).map((id) => (
-                  <button
-                    key={id}
-                    onClick={() => set({ server_console_layout: id })}
-                    aria-pressed={draft.server_console_layout === id}
-                    className={cn(
-                      "flex-1 rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
-                      draft.server_console_layout === id
-                        ? "border-(--accent) bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] text-content"
-                        : "border-border bg-surface-2 text-content-muted hover:bg-surface-3 hover:text-content",
-                    )}
-                  >
-                    {CONSOLE_LAYOUTS[id].label}
-                  </button>
-                ))}
-              </div>
-            </Row>
-          </Section>
           <Section
             title="强调色"
             description="mccsjs 用于按钮、高亮和进度的颜色。"

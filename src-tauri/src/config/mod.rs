@@ -68,6 +68,8 @@ pub struct LauncherSettings {
     #[serde(default)]
     pub download_source_mode: DownloadSourceMode,
     #[serde(default)]
+    pub translate_descriptions: bool,
+    #[serde(default)]
     pub pack_content_updates: bool,
     #[serde(default)]
     pub minimize_on_launch: bool,
@@ -83,8 +85,6 @@ pub struct LauncherSettings {
     pub server_max_memory_mb: u32,
     #[serde(default)]
     pub server_jvm_args: String,
-    #[serde(default = "default_server_shutdown")]
-    pub server_shutdown: String,
     #[serde(default = "default_server_stop_timeout_secs")]
     pub server_stop_timeout_secs: u32,
     #[serde(default = "default_server_console_layout")]
@@ -125,10 +125,6 @@ pub fn default_min_memory_mb() -> u32 {
 
 pub fn default_server_max_memory_mb() -> u32 {
     4096
-}
-
-pub fn default_server_shutdown() -> String {
-    "ask".to_string()
 }
 
 pub fn default_server_stop_timeout_secs() -> u32 {
@@ -178,6 +174,7 @@ impl Default for LauncherSettings {
             danger_color: default_danger_color(),
             show_suggestions: true,
             download_source_mode: DownloadSourceMode::default(),
+            translate_descriptions: false,
             pack_content_updates: false,
             minimize_on_launch: false,
             wrapper_command: String::new(),
@@ -186,7 +183,6 @@ impl Default for LauncherSettings {
             server_min_memory_mb: default_min_memory_mb(),
             server_max_memory_mb: default_server_max_memory_mb(),
             server_jvm_args: String::new(),
-            server_shutdown: default_server_shutdown(),
             server_stop_timeout_secs: default_server_stop_timeout_secs(),
             server_console_layout: default_server_console_layout(),
         }
