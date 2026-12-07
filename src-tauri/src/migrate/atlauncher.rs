@@ -701,6 +701,7 @@ pub fn import(
                     .map(|value| value / 1000),
                 playtime_secs: 0,
                 dir: destination.display().to_string(),
+                dir_override: None,
                 logo: None,
                 loader: loader.map(str::to_string),
                 loader_version: loader.and(

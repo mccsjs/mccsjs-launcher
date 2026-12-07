@@ -102,6 +102,7 @@ pub fn create_instance(
     let id = uuid::Uuid::new_v4().to_string();
     let instance = Instance {
         dir: state.paths.instance_dir(&id).display().to_string(),
+        dir_override: None,
         logo: None,
         id,
         name,

@@ -202,6 +202,8 @@ pub struct Instance {
     #[serde(default)]
     pub dir: String,
     #[serde(default)]
+    pub dir_override: Option<String>,
+    #[serde(default)]
     pub logo: Option<String>,
     #[serde(default)]
     pub loader: Option<String>,

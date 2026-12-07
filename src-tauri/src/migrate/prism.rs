@@ -567,6 +567,7 @@ pub fn import(
                     .map(|value| value / 1000),
                 playtime_secs: config.number("totalTimePlayed").unwrap_or(0),
                 dir: destination.display().to_string(),
+                dir_override: None,
                 logo: None,
                 loader,
                 loader_version,

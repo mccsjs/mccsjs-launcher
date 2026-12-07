@@ -649,6 +649,7 @@ pub fn import(
                 last_played_at: candidate.last_played_ms.map(|ms| ms / 1000),
                 playtime_secs: 0,
                 dir: game_dir.display().to_string(),
+                dir_override: linked.then(|| game_dir.display().to_string()),
                 logo: None,
                 loader: candidate.loader.clone(),
                 loader_version: candidate.loader_version.clone(),

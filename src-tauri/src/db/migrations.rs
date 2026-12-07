@@ -289,6 +289,7 @@ pub(super) fn migrate(conn: &Connection) -> Result<()> {
         ("wrapper_command", "TEXT"),
         ("pre_launch_command", "TEXT"),
         ("post_exit_command", "TEXT"),
+        ("dir_override", "TEXT"),
     ] {
         add_column_if_missing(conn, "instances", column, declaration)?;
     }

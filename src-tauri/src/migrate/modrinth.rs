@@ -354,6 +354,7 @@ pub fn import(
                 last_played_at: profile.last_played,
                 playtime_secs: profile.playtime_secs,
                 dir: destination.display().to_string(),
+                dir_override: None,
                 logo: None,
                 loader: profile.loader.clone(),
                 loader_version: profile.loader.as_ref().and(profile.loader_version.clone()),

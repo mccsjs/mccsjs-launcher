@@ -77,14 +77,17 @@ impl Db {
                     launch_version_id, pack_provider, pack_project_id, pack_version_id,
                     jvm_args, jvm_args_mode, env_vars, env_vars_mode,
                     import_source, import_source_id, banner_id, notes,
-                    wrapper_command, pre_launch_command, post_exit_command
+                    wrapper_command, pre_launch_command, post_exit_command, dir_override
              FROM instances ORDER BY created_at",
         )?;
         let rows = stmt.query_map([], |row| {
             let id: String = row.get(0)?;
             let created_at: String = row.get(3)?;
             Ok(Instance {
-                dir: paths.instance_dir(&id).display().to_string(),
+                dir: row
+                    .get::<_, Option<String>>(26)?
+                    .unwrap_or_else(|| paths.instance_dir(&id).display().to_string()),
+                dir_override: row.get(26)?,
                 logo: crate::meta::media::instance_logo(files, &id),
                 id,
                 name: row.get(1)?,
@@ -203,9 +206,9 @@ impl Db {
                  java_path, last_played_at, playtime_secs, loader, loader_version,
                  launch_version_id, pack_provider, pack_project_id, pack_version_id,
                  jvm_args, jvm_args_mode, env_vars, env_vars_mode,
-                 import_source, import_source_id, banner_id, notes)
+                 import_source, import_source_id, banner_id, notes, dir_override)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-                     ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
+                     ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
             params![
                 instance.id,
                 instance.name,
@@ -230,6 +233,7 @@ impl Db {
                 instance.import_source_id,
                 instance.banner_id,
                 instance.notes,
+                instance.dir_override,
             ],
         )?;
         Ok(())

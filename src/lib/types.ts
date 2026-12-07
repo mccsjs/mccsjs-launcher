@@ -69,6 +69,7 @@ export interface Instance {
   last_played_at: number | null;
   playtime_secs: number;
   dir: string;
+  dir_override: string | null;
   logo: string | null;
   loader: string | null;
   loader_version: string | null;
