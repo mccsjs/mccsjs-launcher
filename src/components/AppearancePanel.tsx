@@ -193,7 +193,9 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [removingSkin, setRemovingSkin] = useState<SkinEntry | null>(null);
   const bumpSkinRevision = useStore((s) => s.bumpSkinRevision);
-  const isMicrosoft = useStore((s) => s.accounts.find((a) => a.active)?.account_type === "microsoft");
+  const accountType = useStore((s) => s.accounts.find((a) => a.active)?.account_type);
+  const isMicrosoft = accountType === "microsoft";
+  const hasOnlineCapes = accountType === "microsoft" || accountType === "yggdrasil";
   const setSkinHead = useStore((s) => s.setSkinHead);
 
   const previewSkin = skins.find((s) => s.id === previewId) ?? null;
@@ -493,7 +495,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
             )}
           </section>
 
-          {isMicrosoft && <section>
+          {hasOnlineCapes && <section>
             <SectionLabel title="披风" />
             {loading ? (
               <div className="flex flex-wrap gap-2">
@@ -511,7 +513,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => void run(() => api.setCape(null))}
-                  disabled={busy}
+                  disabled={busy || !isMicrosoft}
                   className={cn(
                     "flex w-18 flex-col items-center gap-2 rounded-xl border p-2 transition-colors disabled:opacity-50",
                     !appearance.active_cape_id
@@ -528,7 +530,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                   <button
                     key={cape.id}
                     onClick={() => void run(() => api.setCape(cape.id))}
-                    disabled={busy}
+                    disabled={busy || !isMicrosoft}
                     title={cape.alias}
                     className={cn(
                       "flex w-18 flex-col items-center gap-2 rounded-xl border p-2 transition-colors disabled:opacity-50",

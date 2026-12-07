@@ -190,6 +190,11 @@ pub async fn appearance(state: &AppState) -> Result<Appearance> {
         let token = token(state).await?;
         return current(state, &token).await;
     }
+    if account.account_type == crate::auth::account::AccountType::Yggdrasil {
+        if let Some(appearance) = yggdrasil_appearance(state, &account).await {
+            return Ok(appearance);
+        }
+    }
     Ok(local_appearance(state, &account))
 }
 
@@ -256,6 +261,69 @@ pub fn is_skin_shaped(width: u32, height: u32) -> bool {
     }
     let scale = width / 64;
     height == 32 * scale || height == 64 * scale
+}
+
+async fn yggdrasil_appearance(
+    state: &AppState,
+    account: &crate::auth::account::Account,
+) -> Option<Appearance> {
+    let api_root = account.api_root.as_deref()?;
+    let key = format!("yggtex:{}:{}", api_root, account.id);
+    let now = chrono::Utc::now().timestamp();
+    let textures = if let Some(cached) = state.db.cache_get(&key, now).ok().flatten() {
+        match serde_json::from_str::<crate::auth::yggdrasil::Textures>(&cached.body) {
+            Ok(textures) if cached.fresh => textures,
+            _ => fetch_and_cache_textures(state, api_root, &account.id, &key, now).await?,
+        }
+    } else {
+        fetch_and_cache_textures(state, api_root, &account.id, &key, now).await?
+    };
+
+    let worn = worn_skin(state, &account.id).ok().flatten();
+    let has_cape = textures.cape_url.is_some();
+    let capes: Vec<CapeEntry> = textures
+        .cape_url
+        .map(|url| CapeEntry {
+            id: "yggdrasil-cape".to_string(),
+            alias: "皮肤站披风".to_string(),
+            url,
+            active: true,
+        })
+        .into_iter()
+        .collect();
+
+    Some(Appearance {
+        uuid: account.id.clone(),
+        name: account.name.clone(),
+        skin_url: textures.skin_url.or_else(|| worn.as_ref().map(|skin| skin.data_url.clone())),
+        variant: textures
+            .variant
+            .or_else(|| worn.as_ref().map(|skin| skin.variant.clone()))
+            .unwrap_or_else(|| "classic".to_string()),
+        capes,
+        active_cape_id: if has_cape {
+            Some("yggdrasil-cape".to_string())
+        } else {
+            None
+        },
+        library_id: worn.map(|skin| skin.id),
+    })
+}
+
+async fn fetch_and_cache_textures(
+    state: &AppState,
+    api_root: &str,
+    profile_id: &str,
+    key: &str,
+    now: i64,
+) -> Option<crate::auth::yggdrasil::Textures> {
+    let textures = crate::auth::yggdrasil::fetch_textures(&state.network, api_root, profile_id)
+        .await
+        .ok()?;
+    if let Ok(body) = serde_json::to_string(&textures) {
+        let _ = state.db.cache_put(key, &body, None, now, 300);
+    }
+    Some(textures)
 }
 
 fn validate_png(bytes: &[u8]) -> Result<()> {

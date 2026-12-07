@@ -178,3 +178,101 @@ async fn parse_error(response: crate::network::ManagedResponse) -> Error {
         .unwrap_or_else(|| format!("skin server returned {status}"));
     Error::other(message)
 }
+
+/// 皮肤站角色的纹理（皮肤 URL + 模型 + 披风 URL）。
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct Textures {
+    pub skin_url: Option<String>,
+    pub variant: Option<String>,
+    pub cape_url: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct SessionProfile {
+    #[serde(default)]
+    properties: Vec<SessionProperty>,
+}
+
+#[derive(serde::Deserialize)]
+struct SessionProperty {
+    name: String,
+    value: String,
+}
+
+#[derive(serde::Deserialize)]
+struct TexturePayload {
+    #[serde(default)]
+    textures: TextureMap,
+}
+
+#[derive(serde::Deserialize, Default)]
+struct TextureMap {
+    #[serde(rename = "SKIN")]
+    skin: Option<TextureEntry>,
+    #[serde(rename = "CAPE")]
+    cape: Option<TextureEntry>,
+}
+
+#[derive(serde::Deserialize)]
+struct TextureEntry {
+    url: String,
+    #[serde(default)]
+    metadata: TextureMetadata,
+}
+
+#[derive(serde::Deserialize, Default)]
+struct TextureMetadata {
+    model: Option<String>,
+}
+
+/// 从皮肤站拉取角色纹理。
+pub async fn fetch_textures(
+    network: &NetworkManager,
+    api_root: &str,
+    profile_id: &str,
+) -> crate::error::Result<Textures> {
+    use base64::Engine;
+    let url = format!("{api_root}/sessionserver/session/minecraft/profile/{profile_id}");
+    let response = network.send_once(network.get(&url)).await?;
+    if response.status() == reqwest::StatusCode::NO_CONTENT {
+        return Ok(Textures {
+            skin_url: None,
+            variant: None,
+            cape_url: None,
+        });
+    }
+    if !response.status().is_success() {
+        return Err(Error::other(format!(
+            "skin server profile returned {}",
+            response.status()
+        )));
+    }
+    let bytes = response.bytes().await?;
+    let profile: SessionProfile = serde_json::from_slice(&bytes)
+        .map_err(|e| Error::other(format!("invalid session profile: {e}")))?;
+    let encoded = profile
+        .properties
+        .iter()
+        .find(|property| property.name == "textures")
+        .map(|property| property.value.as_str())
+        .ok_or_else(|| Error::other("session profile has no textures property"))?;
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(encoded))
+        .map_err(|e| Error::other(format!("invalid textures Base64: {e}")))?;
+    let payload: TexturePayload = serde_json::from_slice(&decoded)
+        .map_err(|e| Error::other(format!("invalid textures JSON: {e}")))?;
+    let skin = payload.textures.skin;
+    let cape = payload.textures.cape;
+    Ok(Textures {
+        skin_url: skin.as_ref().map(|skin| skin.url.clone()),
+        variant: skin.as_ref().map(|skin| {
+            if skin.metadata.model.as_deref() == Some("slim") {
+                "slim".to_string()
+            } else {
+                "classic".to_string()
+            }
+        }),
+        cape_url: cape.map(|cape| cape.url),
+    })
+}
