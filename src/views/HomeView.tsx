@@ -39,7 +39,7 @@ function GridFallback() {
   return (
     <div className="hero-breathe absolute inset-0">
       <img
-        src="/bg.png"
+        src="/bg.webp"
         alt=""
         draggable={false}
         className="absolute inset-0 h-full w-full object-cover"

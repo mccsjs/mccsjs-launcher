@@ -12,7 +12,7 @@ interface HeroImage {
   pixelated: boolean;
 }
 
-const DEFAULT_BACKDROP = "/bg.png";
+const DEFAULT_BACKDROP = "/bg.webp";
 
 function GridFallback() {
   return (
