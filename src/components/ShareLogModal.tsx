@@ -145,7 +145,7 @@ export function ShareLogModal({
             disabled={uploading}
             className="rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content disabled:opacity-50"
           >
-            {link ? "Done" : "Cancel"}
+            {link ? "完成" : "取消"}
           </button>
           {link ? (
             <button
@@ -153,7 +153,7 @@ export function ShareLogModal({
               className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-              {copied ? "Copied" : "复制链接"}
+              {copied ? "已复制" : "复制链接"}
             </button>
           ) : (
             <button

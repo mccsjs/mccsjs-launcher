@@ -232,7 +232,7 @@ function RecentSessions({
           disabled={loading}
           className="rounded-lg border border-border-soft bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-content-muted transition-colors hover:border-border hover:text-content disabled:opacity-50"
         >
-          {loading ? "Loading" : `Show ${Math.min(remaining, PAGE_SIZE)} more`}
+          {loading ? "加载中" : `再显示 ${Math.min(remaining, PAGE_SIZE)} 条`}
         </button>
       )}
     </div>

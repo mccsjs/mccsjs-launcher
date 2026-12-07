@@ -640,7 +640,7 @@ export function InstancesView() {
               onClick={leaveSelecting}
               className="rounded-lg px-3 py-1.5 text-xs font-medium text-content-muted transition-colors hover:text-content"
             >
-              Done
+              完成
             </button>
             <button
               onClick={(event) => openMenu(event, moveMenu(), "移动到", { below: true })}

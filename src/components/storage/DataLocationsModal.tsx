@@ -21,7 +21,7 @@ export function DataLocationsModal({ open, onClose }: { open: boolean; onClose: 
           onClick={onClose}
           className="rounded-lg border border-border bg-surface-2 px-3.5 py-2 text-xs font-medium text-content transition-colors hover:bg-surface-3"
         >
-          Done
+          完成
         </button>
       </ModalFooter>
     </Modal>

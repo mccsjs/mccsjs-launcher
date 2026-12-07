@@ -1030,7 +1030,7 @@ export function EditInstanceModal({
             className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-black shadow-lg shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy && <Loader2 className="size-4 animate-spin" />}
-            Save
+            保存
           </button>
         </div>
       </div>

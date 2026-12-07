@@ -335,7 +335,7 @@ export function LogsView() {
           }
         >
           {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
-          {copied ? "Copied" : narrowed ? `Copy ${copyCount}` : "全部复制"}
+          {copied ? "已复制" : narrowed ? `复制 ${copyCount} 行` : "全部复制"}
         </ToolButton>
 
         {selection.kind === "launcher" && (

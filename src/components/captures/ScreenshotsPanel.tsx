@@ -381,7 +381,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
               >
                 <Copy className="size-3.5" />
-                Copy
+                复制
               </button>
               <button
                 onClick={() => openFile(open.path)}

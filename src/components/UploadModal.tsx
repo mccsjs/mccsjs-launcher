@@ -29,7 +29,7 @@ export function UploadModal({
   multiple = false,
   allowDirectories = false,
   directoryLabel = "选择文件夹",
-  confirmLabel = "Add",
+  confirmLabel = "添加",
   nested = false,
   busy = false,
   error,

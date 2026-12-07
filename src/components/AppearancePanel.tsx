@@ -115,7 +115,7 @@ function SkinTile({
     >
       <button
         onClick={onSelect}
-        title={`Preview ${skin.name}`}
+        title={`预览 ${skin.name}`}
         className="flex w-full min-w-0 flex-col items-center gap-2"
       >
         <TextureCrop
@@ -163,14 +163,14 @@ function SkinTile({
       <div className="absolute right-1.5 top-1.5 flex gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
         <button
           onClick={() => setEditing(true)}
-          title={`Rename ${skin.name}`}
+          title={`重命名 ${skin.name}`}
           className="grid size-6 place-items-center rounded text-content-faint hover:bg-surface-3 hover:text-content"
         >
           <Pencil className="size-3.5" />
         </button>
         <button
           onClick={onDelete}
-          title={`Remove ${skin.name}`}
+          title={`移除 ${skin.name}`}
           className="grid size-6 place-items-center rounded text-content-faint hover:bg-danger/15 hover:text-danger"
         >
           <Trash2 className="size-3.5" />
@@ -350,7 +350,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
             {previewSkin ? (
               <div className="flex items-center gap-2 rounded-lg border border-(--accent)/30 bg-(--accent-glow)/20 px-3 py-2">
                 <span className="min-w-0 flex-1 truncate text-xs text-content-muted">
-                  Previewing {previewSkin.name}
+                  预览 {previewSkin.name}
                 </span>
                 <button
                   onClick={() => setPreviewId(null)}
@@ -412,7 +412,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                   ) : (
                     <Upload className="size-3.5" />
                   )}
-                  Upload PNG
+                  上传 PNG
                 </button>
                 <button
                   onClick={() => void run(() => api.resetSkin())}
@@ -464,7 +464,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                 ) : (
                   <Search className="size-3.5" />
                 )}
-                Import
+                导入
               </button>
             </div>
 
@@ -559,7 +559,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
 
       <ConfirmDialog
         open={!!removingSkin}
-        title={removingSkin ? `Delete ${removingSkin.name}?` : ""}
+        title={removingSkin ? `删除 ${removingSkin.name}？` : ""}
         description="皮肤文件将从库中移除。当前正在使用该皮肤的人会保留到更换为止。"
         confirmLabel="删除皮肤"
         onConfirm={async () => {

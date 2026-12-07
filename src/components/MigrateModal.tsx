@@ -403,7 +403,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
               disabled={importing}
               className="rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content disabled:opacity-50"
             >
-              {outcome ? "Done" : "Cancel"}
+              {outcome ? "完成" : "取消"}
             </button>
             {!outcome && (
               <button

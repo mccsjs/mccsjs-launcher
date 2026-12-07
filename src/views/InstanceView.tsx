@@ -1260,7 +1260,7 @@ export function InstanceView() {
             ? `Remove ${removal.orphans.length + 1} files`
             : removal && removal.plan.dependents.length > 0
               ? "仍要移除"
-              : "Remove"
+              : "移除"
         }
         onConfirm={async () => {
           if (removal) await remove(removal.item, removal.orphans);

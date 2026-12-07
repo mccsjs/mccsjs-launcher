@@ -770,7 +770,7 @@ export function DiscoverView() {
                     disabled={pageIndex >= lastPage}
                     className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30"
                   >
-                    Next
+                    下一页
                     <ChevronRight className="size-3.5" />
                   </button>
                 </div>

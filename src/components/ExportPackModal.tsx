@@ -156,7 +156,7 @@ export function ExportPackModal({
           disabled={busy}
           className="rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content disabled:opacity-50"
         >
-          {result ? "Done" : "Cancel"}
+          {result ? "完成" : "取消"}
         </button>
         {!result && (
           <button

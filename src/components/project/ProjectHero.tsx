@@ -102,7 +102,7 @@ export function ProjectHero({
         <div className="min-w-0 flex-1 pt-0.5">
           <div className="flex min-w-0 items-baseline gap-2.5">
             <h1 className="truncate font-display text-2xl font-bold tracking-tight text-white">
-              {details ? localizedName(details.slug, details.title) : loading ? "Loading" : "Project"}
+              {details ? localizedName(details.slug, details.title) : loading ? "加载中" : "项目"}
             </h1>
             {details?.author && (
               <span className="shrink-0 truncate text-sm font-medium text-white/55">

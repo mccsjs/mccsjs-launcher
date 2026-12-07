@@ -255,7 +255,7 @@ export function LinkModpackModal({
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-content-muted transition-colors hover:text-content disabled:opacity-50"
             >
               <ArrowLeft className="size-3.5" />
-              Back
+              返回
             </button>
           )}
           <button
