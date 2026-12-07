@@ -60,6 +60,7 @@ pub fn run() {
                 let _ = window.set_icon(icon);
             }
             let paths = Paths::resolve(app.handle())?;
+            tracing::info!(versions = %paths.versions().display(), "resolved data roots");
             let unavailable = paths.unavailable();
             if !unavailable.is_empty() {
                 let listed = unavailable

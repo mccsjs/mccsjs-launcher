@@ -15,11 +15,15 @@ use crate::{
 #[tracing::instrument(skip(state), err)]
 pub async fn load_version_json(state: &AppState, version_id: &str) -> Result<VersionJson> {
     let path = state.paths.version_json(version_id);
-    if let Ok(bytes) = state.files.read_async(&path).await {
-        if let Ok(parsed) = serde_json::from_slice(&bytes) {
-            tracing::debug!("version json read from cache");
-            return Ok(parsed);
-        }
+    match state.files.read_async(&path).await {
+        Ok(bytes) => match serde_json::from_slice(&bytes) {
+            Ok(parsed) => {
+                tracing::debug!("version json read from cache");
+                return Ok(parsed);
+            }
+            Err(error) => tracing::warn!(path = %path.display(), %error, "version json is invalid"),
+        },
+        Err(error) => tracing::warn!(path = %path.display(), %error, "version json could not be read"),
     }
     tracing::debug!("version json not cached, fetching from mojang");
 
