@@ -84,6 +84,37 @@ pub fn reorder_group_instances(
         .reorder_group_instances(group_id.as_deref(), &instance_ids)
 }
 
+fn game_dir_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_control() || "<>:\"/\\|?*".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_matches('.').trim();
+    if trimmed.is_empty() {
+        "instance".to_string()
+    } else {
+        trimmed.chars().take(64).collect()
+    }
+}
+
+fn unique_game_dir(paths: &crate::paths::Paths, name: &str) -> std::path::PathBuf {
+    let base = paths.versions();
+    let stem = game_dir_name(name);
+    let mut candidate = base.join(&stem);
+    let mut suffix = 2;
+    while candidate.exists() {
+        candidate = base.join(format!("{stem}-{suffix}"));
+        suffix += 1;
+    }
+    candidate
+}
+
 #[tauri::command]
 #[tracing::instrument(skip(state), err)]
 pub fn create_instance(
@@ -100,9 +131,10 @@ pub fn create_instance(
         }
     }
     let id = uuid::Uuid::new_v4().to_string();
+    let game_dir = unique_game_dir(&state.paths, &name);
     let instance = Instance {
-        dir: state.paths.instance_dir(&id).display().to_string(),
-        dir_override: None,
+        dir: game_dir.display().to_string(),
+        dir_override: Some(game_dir.display().to_string()),
         logo: None,
         id,
         name,
@@ -131,9 +163,7 @@ pub fn create_instance(
         pack_project_id: None,
         pack_version_id: None,
     };
-    state
-        .files
-        .ensure_dir(state.paths.instance_dir(&instance.id))?;
+    state.files.ensure_dir(&game_dir)?;
     state.db.insert_instance(&instance)?;
     tracing::info!(
         instance_id = %instance.id,
@@ -262,8 +292,21 @@ pub fn set_instance_notes(
 #[tracing::instrument(skip(state), err)]
 pub async fn delete_instance(state: State<'_, AppState>, instance_id: String) -> Result<()> {
     crate::snapshots::ensure_no_pending_restore(&state, &instance_id)?;
+    let owned = state
+        .db
+        .list_instances(&state.files)?
+        .into_iter()
+        .find(|instance| instance.id == instance_id)
+        .filter(|instance| instance.import_source.is_none())
+        .and_then(|instance| instance.dir_override);
     state.db.delete_instance(&instance_id)?;
     state.files.remove_instance_dir(&instance_id)?;
+    if let Some(dir) = owned {
+        let path = std::path::PathBuf::from(dir);
+        if path.starts_with(state.paths.versions()) {
+            let _ = state.files.remove_dir_all_if_exists(&path);
+        }
+    }
     crate::snapshots::delete_instance_data(&state, &instance_id).await?;
     media::clear_custom_banner(&state.files, &instance_id).await;
     state.media_cache.lock().unwrap().remove(&instance_id);

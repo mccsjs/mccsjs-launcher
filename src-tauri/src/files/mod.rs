@@ -400,7 +400,7 @@ impl FileManager {
         Ok(())
     }
 
-    fn remove_dir_all_if_exists(&self, path: impl AsRef<Path>) -> Result<bool> {
+    pub fn remove_dir_all_if_exists(&self, path: impl AsRef<Path>) -> Result<bool> {
         let (dir, path) = self.resolve(path.as_ref())?;
         if path == Path::new(".") {
             return Err(Error::other("refusing to remove a managed root"));

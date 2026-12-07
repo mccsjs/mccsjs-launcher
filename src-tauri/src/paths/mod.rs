@@ -9,7 +9,7 @@ use tauri::{AppHandle, Manager};
 use crate::error::Result;
 
 pub const OVERRIDES_FILE: &str = "paths.json";
-pub const PORTABLE_DIR: &str = ".mccsjs";
+pub const PORTABLE_DIR: &str = "mcl";
 const DATA_DIR_ENV: &str = "MCCSJS_DATA_DIR";
 const DB_FILE: &str = "mccsjs.db";
 
@@ -108,6 +108,7 @@ fn resolve_root(app: &AppHandle) -> Result<PathBuf> {
         if let Some(dir) = portable_root() {
             adopt_portable(app, &dir);
             if std::fs::create_dir_all(&dir).is_ok() {
+                seed_portable(&dir);
                 return Ok(dir);
             }
             tracing::warn!(dir = %dir.display(), "could not create the portable directory");
@@ -172,6 +173,28 @@ fn adopt_portable(app: &AppHandle, target: &Path) {
         }
     }
     tracing::info!(from = %legacy.display(), to = %target.display(), "copied essential data next to the executable");
+}
+
+fn seed_portable(root: &Path) {
+    let Some(base) = root.parent() else {
+        return;
+    };
+    let game = base.join(".minecraft");
+    let _ = std::fs::create_dir_all(&game);
+    if root.join(OVERRIDES_FILE).exists() {
+        return;
+    }
+    let mut overrides = BTreeMap::new();
+    for (kind, sub) in [
+        (DataRoot::Versions, "versions"),
+        (DataRoot::Libraries, "libraries"),
+        (DataRoot::Assets, "assets"),
+    ] {
+        overrides.insert(kind, game.join(sub));
+    }
+    if let Err(error) = write_overrides(root, &overrides) {
+        tracing::warn!(%error, "could not seed the portable paths file");
+    }
 }
 
 fn copy_tree(source: &Path, target: &Path) -> std::io::Result<()> {
