@@ -68,8 +68,6 @@ pub struct LauncherSettings {
     #[serde(default)]
     pub download_source_mode: DownloadSourceMode,
     #[serde(default)]
-    pub translate_descriptions: bool,
-    #[serde(default)]
     pub pack_content_updates: bool,
     #[serde(default)]
     pub minimize_on_launch: bool,
@@ -174,7 +172,6 @@ impl Default for LauncherSettings {
             danger_color: default_danger_color(),
             show_suggestions: true,
             download_source_mode: DownloadSourceMode::default(),
-            translate_descriptions: false,
             pack_content_updates: false,
             minimize_on_launch: false,
             wrapper_command: String::new(),

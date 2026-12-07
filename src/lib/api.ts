@@ -473,7 +473,6 @@ export const api = {
   resetLauncher: (deep: boolean) => call<void>("reset_launcher", { deep }),
   testNetwork: (url?: string) => call<NetworkProbe>("test_network", { url: url ?? null }),
   getAboutLinks: () => call<AboutLinks>("get_about_links"),
-  translateText: (text: string, target: string) => call<string>("translate_text", { text, target }),
   scanStorage: (force = false) => call<StorageReport>("scan_storage", { force }),
   reclaimStorage: (targets: string[]) =>
     call<ReclaimOutcome>("reclaim_storage", { targets }),

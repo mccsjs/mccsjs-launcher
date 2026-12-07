@@ -283,7 +283,6 @@ pub fn run() {
             commands::app::open_folder,
             commands::app::open_file,
             commands::app::get_lan_address,
-            commands::translation::translate_text,
             commands::app::get_system_stats,
             commands::app::get_system_usage,
             commands::app::preview_launch_args,

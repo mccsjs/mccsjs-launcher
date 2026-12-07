@@ -27,7 +27,6 @@ export interface LauncherSettings {
   warn_color: string;
   danger_color: string;
   download_source_mode: DownloadSourceMode;
-  translate_descriptions: boolean;
   show_suggestions: boolean;
   pack_content_updates: boolean;
   minimize_on_launch: boolean;

@@ -448,18 +448,6 @@ export function SettingsView() {
               </button>
             </Row>
           </Section>
-          <Section
-            title="资源翻译"
-            description="自动翻译搜索结果的描述。常用模组名称优先显示内置中文名。"
-          >
-            <Row label="翻译描述" hint="翻译结果会缓存，不会重复请求">
-              <Toggle
-                label="翻译描述"
-                checked={draft.translate_descriptions}
-                onChange={(v) => set({ translate_descriptions: v })}
-              />
-            </Row>
-          </Section>
           </div>
           </div>
 
