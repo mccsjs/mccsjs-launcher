@@ -193,10 +193,10 @@ export function VersionBrowser({
             value={channel}
             onChange={setChannel}
             options={[
-              { id: "all", label: "All" },
-              { id: "release", label: "Release" },
-              { id: "beta", label: "Beta" },
-              { id: "alpha", label: "Alpha" },
+              { id: "all", label: "全部" },
+              { id: "release", label: "正式版" },
+              { id: "beta", label: "测试版" },
+              { id: "alpha", label: "预览版" },
             ]}
           />
         </FilterGroup>
@@ -206,8 +206,8 @@ export function VersionBrowser({
             value={sortBy}
             onChange={setSortBy}
             options={[
-              { id: "newest", label: "Newest" },
-              { id: "downloads", label: "Popular" },
+              { id: "newest", label: "最新发布" },
+              { id: "downloads", label: "下载量" },
             ]}
           />
         </FilterGroup>
