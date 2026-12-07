@@ -53,7 +53,7 @@ const KINDS: Array<{ id: ContentKind; label: string }> = [
   { id: "mods", label: "模组" },
   { id: "modpacks", label: "整合包" },
   { id: "resourcepacks", label: "资源包" },
-  { id: "shaderpacks", label: "光影" },
+  { id: "shaderpacks", label: "光影包" },
   { id: "datapacks", label: "数据包" },
 ];
 

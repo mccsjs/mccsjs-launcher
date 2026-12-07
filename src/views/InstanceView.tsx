@@ -72,7 +72,7 @@ type InstanceTab = ContentKind | "worlds" | "screenshots";
 const TABS: Array<{ kind: ContentKind; label: string; extensions: string[] }> = [
   { kind: "mods", label: "模组", extensions: ["jar"] },
   { kind: "resourcepacks", label: "资源包", extensions: ["zip"] },
-  { kind: "shaderpacks", label: "光影", extensions: ["zip"] },
+  { kind: "shaderpacks", label: "光影包", extensions: ["zip"] },
 ];
 
 const SCHEMATICS_TAB = {
