@@ -571,7 +571,7 @@ export function SettingsView() {
                   >
                     {javaInstallError ??
                       (installedJava
-                        ? `Java ${installedJava.major} is ready and available above.`
+                        ? `Java ${installedJava.major} 已就绪，可在上方选择。`
                         : "下载会经过校验，中断后可续传。")}
                   </span>
                   <button

@@ -922,7 +922,7 @@ export function InstanceView() {
               <button
                 onClick={() => void openPackUpgrade(packUpgrade.target_version_id)}
                 disabled={checkingPackUpgrade || busyWithTask || gameRunning}
-                title={`${packUpgrade.target_name} ${packUpgrade.version_number} was released`}
+                title={`${packUpgrade.target_name} ${packUpgrade.version_number} 已发布`}
                 className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold text-black shadow-lg shadow-(color:--accent-glow) transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))]"
               >
                 {checkingPackUpgrade ? (

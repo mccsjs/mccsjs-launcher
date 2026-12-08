@@ -53,7 +53,7 @@ export function notifyTaskFinished(task: Task) {
         <Thumb task={task} tone={success ? "success" : "error"} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold text-content">
-            {success ? task.title : `${task.title} failed`}
+            {success ? task.title : `${task.title} 失败`}
           </div>
           {description && (
             <div
@@ -148,11 +148,11 @@ export function notifyPackImported(instance: Instance, onOpen: () => void) {
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold text-content">
-            {instance.name} was imported
+            {instance.name} 已导入
           </div>
           <div className="mt-0.5 truncate text-[11px] text-content-muted">
             {instance.version_id}
-            {instance.loader ? ` · ${instance.loader}` : ""} · downloading in the background
+            {instance.loader ? ` · ${instance.loader}` : ""} · 正在后台下载
           </div>
         </div>
         <span className="h-9 w-1 shrink-0 rounded-full bg-ok/60" />
