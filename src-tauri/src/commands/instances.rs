@@ -641,6 +641,14 @@ pub async fn install_instance(
     .await;
 
     task.finish(&result);
+    if let Err(error) = &result {
+        if instance.launch_version_id.is_none() {
+            let _ = state.db.delete_instance_content_files(&instance.id);
+            let _ = state.db.delete_instance(&instance.id);
+            let _ = state.files.remove_instance_dir(&instance.id);
+            tracing::info!(instance_id = %instance.id, %error, "failed install removed instance");
+        }
+    }
     result
 }
 
