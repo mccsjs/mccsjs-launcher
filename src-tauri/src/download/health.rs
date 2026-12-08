@@ -15,6 +15,8 @@ struct Health {
     #[serde(skip)]
     cooldown_until: Option<Instant>,
     throughput: Option<f64>,
+    #[serde(default)]
+    connect_avg_ms: Option<u64>,
 }
 
 type HealthKey = (ResourceClass, String, String);
@@ -33,6 +35,11 @@ const EWMA_ALPHA: f64 = 0.25;
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
 const SLOW_THRESHOLD: f64 = 50.0 * 1024.0;
 const SLOW_COOLDOWN: Duration = Duration::from_secs(30);
+const CONNECT_EWMA_ALPHA: f64 = 0.25;
+const FIRST_BYTE_FLOOR: u64 = 15_000;
+const FIRST_BYTE_CAP: u64 = 30_000;
+const TOTAL_FLOOR: u64 = 45_000;
+const TOTAL_CAP: u64 = 120_000;
 
 fn maybe_save() {
     if SAVE_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % SAVE_EVERY != 0 {
@@ -125,6 +132,40 @@ pub fn set_throughput(class: ResourceClass, source: &str, host: &str, rate: f64)
         Some(current) => current * (1.0 - EWMA_ALPHA) + rate * EWMA_ALPHA,
         None => rate,
     });
+}
+
+pub fn record_connect_ms(route: &Route, class: ResourceClass, ms: u64) {
+    let mut map = HEALTH.lock().unwrap();
+    let entry = map.entry(key(route, class)).or_default();
+    entry.connect_avg_ms = Some(match entry.connect_avg_ms {
+        Some(current) => (current as f64 * (1.0 - CONNECT_EWMA_ALPHA) + ms as f64 * CONNECT_EWMA_ALPHA) as u64,
+        None => ms,
+    });
+}
+
+pub fn source_timeouts(route: &Route, class: ResourceClass) -> (Duration, Duration) {
+    let map = HEALTH.lock().unwrap();
+    let lookup = map.get(&key(route, class)).or_else(|| {
+        map.iter()
+            .find_map(|(key, health)| {
+            (key.0 == class && key.2 == super::mirror::host_of(&route.url)).then_some(health)
+        })
+    });
+    let (avg_ms, failures) = match lookup {
+        Some(health) => (health.connect_avg_ms, health.failures),
+        None => (None, 0),
+    };
+    let stretch = 1 + failures.min(4) as u64;
+    let first = avg_ms
+        .map(|avg| (((avg as f64 * 2.0).max(FIRST_BYTE_FLOOR as f64)) * stretch as f64).min(FIRST_BYTE_CAP as f64) as u64)
+        .unwrap_or(FIRST_BYTE_FLOOR);
+    let total = avg_ms
+        .map(|avg| (((avg as f64 * 3.0).max(TOTAL_FLOOR as f64)) * stretch as f64).min(TOTAL_CAP as f64) as u64)
+        .unwrap_or(TOTAL_FLOOR);
+    (
+        Duration::from_millis(first),
+        Duration::from_millis(total),
+    )
 }
 
 pub fn record_failure(route: &Route, class: ResourceClass, retry_after: Option<Duration>) {

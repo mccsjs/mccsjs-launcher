@@ -488,34 +488,33 @@ async fn download_small(
     on_bytes: ByteHook<'_>,
 ) -> Result<bool> {
     let mode = client.source_mode();
+    let class = mirror::resource_class(&spec.url);
     let mut routes = mirror::resolve_routes(&spec.url, mode);
-    health::sort_routes(
-        &mut routes,
-        mirror::resource_class(&spec.url),
-        mode,
-    );
+    health::sort_routes(&mut routes, class, mode);
     let mut last_error = None;
     for route in routes {
-        let outcome = tokio::time::timeout(
-            Duration::from_secs(45),
-            async {
-                let response = client.send(client.get(&route.url)).await?;
-                let response = response.error_for_status()?;
-                let bytes = response.bytes().await?;
-                if let Some(expected) = &spec.sha1 {
-                    let actual = sha1_hex(&bytes);
-                    if &actual != expected {
-                        return Err(Error::Checksum {
-                            path: spec.dest.display().to_string(),
-                            expected: expected.clone(),
-                            actual,
-                        });
-                    }
+        let (first_timeout, total_timeout) = health::source_timeouts(&route, class);
+        let started = std::time::Instant::now();
+        let outcome = tokio::time::timeout(total_timeout, async {
+            let response = tokio::time::timeout(first_timeout, client.send(client.get(&route.url)))
+                .await
+                .map_err(|_| Error::other("connect timed out"))??;
+            health::record_connect_ms(&route, class, started.elapsed().as_millis() as u64);
+            let response = response.error_for_status()?;
+            let bytes = response.bytes().await?;
+            if let Some(expected) = &spec.sha1 {
+                let actual = sha1_hex(&bytes);
+                if &actual != expected {
+                    return Err(Error::Checksum {
+                        path: spec.dest.display().to_string(),
+                        expected: expected.clone(),
+                        actual,
+                    });
                 }
-                files.write_atomic_async(&spec.dest, &bytes).await?;
-                Ok::<u64, Error>(bytes.len() as u64)
-            },
-        )
+            }
+            files.write_atomic_async(&spec.dest, &bytes).await?;
+            Ok::<u64, Error>(bytes.len() as u64)
+        })
         .await;
         match outcome {
             Ok(Ok(len)) => {
