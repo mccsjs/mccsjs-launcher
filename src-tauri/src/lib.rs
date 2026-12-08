@@ -154,6 +154,13 @@ pub fn run() {
             if let Err(e) = snapshots::recover_interrupted(&state) {
                 tracing::warn!(error = %e, "could not recover interrupted snapshot restores");
             }
+            match state.db.prune_incomplete_instances(&state.files) {
+                Ok(ids) if !ids.is_empty() => {
+                    tracing::info!(count = ids.len(), "pruned incomplete instances");
+                }
+                Err(e) => tracing::warn!(error = %e, "could not prune incomplete instances"),
+                _ => {}
+            }
             if let Err(e) = modpack::recover_interrupted_upgrades(&state) {
                 tracing::warn!(error = %e, "could not recover interrupted modpack upgrades");
             }

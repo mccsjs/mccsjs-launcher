@@ -124,6 +124,25 @@ impl Db {
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
     }
 
+    pub fn prune_incomplete_instances(&self, files: &FileManager) -> Result<Vec<String>> {
+        let instances = self.list_instances(files)?;
+        let mut removed = Vec::new();
+        for instance in instances {
+            if instance.launch_version_id.is_some() {
+                continue;
+            }
+            let dir = std::path::PathBuf::from(&instance.dir);
+            let empty = !dir.exists()
+                || files.read_dir(&dir).map(|entries| entries.is_empty()).unwrap_or(true);
+            if empty {
+                let _ = self.delete_instance_content_files(&instance.id);
+                let _ = self.delete_instance(&instance.id);
+                removed.push(instance.id);
+            }
+        }
+        Ok(removed)
+    }
+
     pub fn set_instance_launch_tools(
         &self,
         instance_id: &str,
