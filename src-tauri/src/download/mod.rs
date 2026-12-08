@@ -336,6 +336,7 @@ async fn send_download_range(
     let mut last_error = None;
     let total = routes.len();
     for (index, route) in routes.iter().enumerate() {
+        tracing::info!(i = index, url = %route.url, "download route start");
         let permit = budget::acquire(route, client.download_concurrency()).await;
         let started = std::time::Instant::now();
         let mut request = client

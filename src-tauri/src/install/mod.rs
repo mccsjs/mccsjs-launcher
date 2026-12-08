@@ -111,6 +111,7 @@ async fn load_asset_index(
         .assets_indexes()
         .join(format!("{}.json", asset_index.id));
     tracing::info!(id = %asset_index.id, url = %asset_index.url, "downloading asset index");
+    tracing::info!(url = %asset_index.url, "asset index request start");
     download::download_one_reporting(
         &state.network,
         &state.files,
@@ -124,7 +125,12 @@ async fn load_asset_index(
         Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
         None,
     )
-    .await?;
+    .await
+    .map_err(|error| {
+        tracing::error!(error = %error, "asset index download failed");
+        error
+    })?;
+    tracing::info!("asset index request done");
     let bytes = state.files.read_async(&path).await?;
     Ok(serde_json::from_slice(&bytes)?)
 }
