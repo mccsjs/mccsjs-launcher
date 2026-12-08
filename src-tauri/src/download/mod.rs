@@ -626,6 +626,33 @@ async fn download_segmented(
     Ok(true)
 }
 
+async fn reuse_global(files: &FileManager, spec: &DownloadSpec) -> Result<bool> {
+    let class = mirror::resource_class(&spec.url);
+    if !matches!(
+        class,
+        mirror::ResourceClass::MinecraftAsset | mirror::ResourceClass::MinecraftLibrary
+    ) {
+        return Ok(false);
+    }
+    let Ok(parsed) = reqwest::Url::parse(&spec.url) else {
+        return Ok(false);
+    };
+    let relative = parsed.path().trim_start_matches('/').to_string();
+    let candidate = match class {
+        mirror::ResourceClass::MinecraftAsset => {
+            let stripped =
+                relative.strip_prefix("assets/").unwrap_or(&relative).to_string();
+            files.paths().assets_objects().join(stripped)
+        }
+        _ => files.paths().libraries().join(relative),
+    };
+    if !files.is_file(&candidate).unwrap_or(false) {
+        return Ok(false);
+    }
+    copy_verified(files, &candidate, &spec.dest, spec.sha1.as_deref(), spec.size).await?;
+    Ok(true)
+}
+
 async fn download_once(
     client: &NetworkManager,
     files: &FileManager,
@@ -643,6 +670,11 @@ async fn download_once(
         }
         tracing::trace!(dest = %spec.dest.display(), "already on disk, skipped");
         return Ok(false);
+    }
+
+    if reuse_global(files, spec).await? {
+        tracing::trace!(dest = %spec.dest.display(), "reused from global store");
+        return Ok(true);
     }
 
     if spec.size.is_none_or(|size| size < 4 * 1024 * 1024) {
