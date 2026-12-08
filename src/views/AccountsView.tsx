@@ -39,6 +39,7 @@ function AccountCard({
         <PlayerHead
           uuid={id}
           name={name}
+          accountType={accountType}
           size={52}
           className={cn(
             "shrink-0 rounded-xl",

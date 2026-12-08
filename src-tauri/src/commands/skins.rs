@@ -13,6 +13,15 @@ pub async fn get_appearance(state: State<'_, AppState>) -> Result<Appearance> {
 }
 
 #[tauri::command]
+#[tracing::instrument(skip(state), err)]
+pub async fn get_account_skin_url(
+    state: State<'_, AppState>,
+    account_id: String,
+) -> Result<Option<String>> {
+    skin::account_skin_url(&state, &account_id).await
+}
+
+#[tauri::command]
 #[tracing::instrument(skip_all, err)]
 pub fn list_skins(state: State<AppState>) -> Result<Vec<SkinEntry>> {
     skin::library(&state)

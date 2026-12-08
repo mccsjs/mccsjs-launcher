@@ -191,11 +191,28 @@ pub async fn appearance(state: &AppState) -> Result<Appearance> {
         return current(state, &token).await;
     }
     if account.account_type == crate::auth::account::AccountType::Yggdrasil {
-        if let Some(appearance) = yggdrasil_appearance(state, &account).await {
+        if let Some(appearance) = ygg_appearance(state, &account).await {
             return Ok(appearance);
         }
     }
     Ok(local_appearance(state, &account))
+}
+
+/// 取账户皮肤纹理地址
+pub async fn account_skin_url(
+    state: &AppState,
+    account_id: &str,
+) -> Result<Option<String>> {
+    let account = state
+        .db
+        .load_account_by_id(&state.credentials, account_id)?
+        .ok_or_else(|| Error::other("账户不存在"))?;
+    if account.account_type != crate::auth::account::AccountType::Yggdrasil {
+        return Ok(None);
+    }
+    Ok(ygg_appearance(state, &account)
+        .await
+        .and_then(|appearance| appearance.skin_url))
 }
 
 fn local_appearance(state: &AppState, account: &crate::auth::account::Account) -> Appearance {
@@ -263,7 +280,7 @@ pub fn is_skin_shaped(width: u32, height: u32) -> bool {
     height == 32 * scale || height == 64 * scale
 }
 
-async fn yggdrasil_appearance(
+async fn ygg_appearance(
     state: &AppState,
     account: &crate::auth::account::Account,
 ) -> Option<Appearance> {
@@ -273,10 +290,10 @@ async fn yggdrasil_appearance(
     let textures = if let Some(cached) = state.db.cache_get(&key, now).ok().flatten() {
         match serde_json::from_str::<crate::auth::yggdrasil::Textures>(&cached.body) {
             Ok(textures) if cached.fresh => textures,
-            _ => fetch_and_cache_textures(state, api_root, &account.id, &key, now).await?,
+            _ => fetch_textures_cached(state, api_root, &account.id, &key, now).await?,
         }
     } else {
-        fetch_and_cache_textures(state, api_root, &account.id, &key, now).await?
+        fetch_textures_cached(state, api_root, &account.id, &key, now).await?
     };
 
     let worn = worn_skin(state, &account.id).ok().flatten();
@@ -312,7 +329,7 @@ async fn yggdrasil_appearance(
     })
 }
 
-async fn fetch_and_cache_textures(
+async fn fetch_textures_cached(
     state: &AppState,
     api_root: &str,
     profile_id: &str,

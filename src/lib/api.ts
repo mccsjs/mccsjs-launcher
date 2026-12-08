@@ -540,6 +540,8 @@ export const api = {
   previewLaunchArgs: (settings: LauncherSettings) =>
     call<LaunchPreview>("preview_launch_args", { settings }),
   getAppearance: () => call<Appearance>("get_appearance"),
+  getAccountSkinUrl: (accountId: string) =>
+    call<string | null>("get_account_skin_url", { accountId }),
   listSkins: () => call<SkinEntry[]>("list_skins"),
   addSkinFromFile: (path: string, name: string | null, variant: string) =>
     call<SkinEntry>("add_skin_from_file", { path, name, variant }),

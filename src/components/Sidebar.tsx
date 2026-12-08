@@ -470,7 +470,7 @@ export function Sidebar() {
           onClick={() => setView("accounts")}
         >
           {activeAccount ? (
-            <PlayerHead uuid={activeAccount.id} name={activeAccount.name} size={28} />
+            <PlayerHead uuid={activeAccount.id} name={activeAccount.name} accountType={activeAccount.account_type} size={28} />
           ) : (
             <UserCircle2 className="size-5" />
           )}

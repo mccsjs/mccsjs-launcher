@@ -343,6 +343,7 @@ pub fn run() {
             commands::locations::inspect_data_location,
             commands::locations::set_data_location,
             commands::skins::get_appearance,
+            commands::skins::get_account_skin_url,
             commands::skins::list_skins,
             commands::skins::add_skin_from_file,
             commands::skins::add_skin_from_reference,

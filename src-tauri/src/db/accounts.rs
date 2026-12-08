@@ -39,6 +39,37 @@ impl Db {
             .transpose()
     }
 
+    pub fn load_account_by_id(
+        &self,
+        credentials: &CredentialStore,
+        id: &str,
+    ) -> Result<Option<Account>> {
+        let account = {
+            let conn = self.0.lock().unwrap();
+            conn.query_row(
+                "SELECT id, name, expires_at, account_type, api_root
+                 FROM accounts WHERE id = ?1",
+                [id],
+                |row| {
+                    let type_text: String = row.get(3)?;
+                    Ok(Account {
+                        id: row.get(0)?,
+                        name: row.get(1)?,
+                        account_type: parse_account_type(&type_text),
+                        mc_access_token: String::new(),
+                        refresh_token: String::new(),
+                        expires_at: row.get(2)?,
+                        api_root: row.get(4)?,
+                    })
+                },
+            )
+            .optional()?
+        };
+        account
+            .map(|account| hydrate_account(credentials, account))
+            .transpose()
+    }
+
     pub fn save_account(
         &self,
         credentials: &CredentialStore,

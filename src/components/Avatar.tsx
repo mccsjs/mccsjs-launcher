@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { useStore } from "../store";
 import { FACE, FACE_OVERLAY, TextureCrop } from "./TextureCrop";
@@ -7,26 +8,46 @@ import { FACE, FACE_OVERLAY, TextureCrop } from "./TextureCrop";
 export function PlayerHead({
   uuid,
   name,
+  accountType,
   size = 28,
   className,
 }: {
   uuid: string;
   name: string;
+  accountType?: string;
   size?: number;
   className?: string;
 }) {
   const revision = useStore((s) => s.skinRevision);
   const localSkin = useStore((s) => s.skinHeads[uuid]);
+  const [remoteSkin, setRemoteSkin] = useState<string | null>(null);
   const sources = [
     `https://mc-heads.net/avatar/${uuid}/${size * 2}?v=${revision}`,
     `https://minotar.net/helm/${uuid}/${size * 2}.png?v=${revision}`,
   ];
   const [sourceIndex, setSourceIndex] = useState(0);
 
-  if (localSkin) {
+  useEffect(() => {
+    if (accountType !== "yggdrasil") {
+      setRemoteSkin(null);
+      return;
+    }
+    let live = true;
+    setRemoteSkin(null);
+    api
+      .getAccountSkinUrl(uuid)
+      .then((url) => live && setRemoteSkin(url))
+      .catch(() => live && setRemoteSkin(null));
+    return () => {
+      live = false;
+    };
+  }, [uuid, accountType, revision]);
+
+  const skin = localSkin ?? remoteSkin;
+  if (skin) {
     return (
       <TextureCrop
-        url={localSkin}
+        url={skin}
         crop={FACE}
         overlay={FACE_OVERLAY}
         className={cn("rounded-md", className)}
