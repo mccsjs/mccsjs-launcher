@@ -11,8 +11,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::error::{Error, Result};
 
-const REQUESTS_PER_MINUTE: usize = 250;
-const MAX_CONCURRENT_REQUESTS: usize = 8;
+const REQUESTS_PER_MINUTE: usize = 1200;
+const MAX_CONCURRENT_REQUESTS: usize = 16;
 const MAX_ATTEMPTS: u32 = 10;
 const BASE_BACKOFF_MS: u64 = 400;
 const MAX_BACKOFF: Duration = Duration::from_secs(20);
