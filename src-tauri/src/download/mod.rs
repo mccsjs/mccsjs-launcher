@@ -496,44 +496,41 @@ async fn download_small(
     );
     let mut last_error = None;
     for route in routes {
-        let response = client.send(client.get(&route.url)).await;
-        let response = match response {
-            Ok(response) => response,
-            Err(error) => {
-                last_error = Some(error);
-                continue;
+        let outcome = tokio::time::timeout(
+            Duration::from_secs(45),
+            async {
+                let response = client.send(client.get(&route.url)).await?;
+                let response = response.error_for_status()?;
+                let bytes = response.bytes().await?;
+                if let Some(expected) = &spec.sha1 {
+                    let actual = sha1_hex(&bytes);
+                    if &actual != expected {
+                        return Err(Error::Checksum {
+                            path: spec.dest.display().to_string(),
+                            expected: expected.clone(),
+                            actual,
+                        });
+                    }
+                }
+                files.write_atomic_async(&spec.dest, &bytes).await?;
+                Ok::<u64, Error>(bytes.len() as u64)
+            },
+        )
+        .await;
+        match outcome {
+            Ok(Ok(len)) => {
+                if let Some(hook) = on_bytes {
+                    hook(len);
+                }
+                return Ok(true);
             }
-        };
-        let response = match response.error_for_status() {
-            Ok(response) => response,
-            Err(error) => {
+            Ok(Err(error)) => {
                 last_error = Some(error);
-                continue;
             }
-        };
-        let bytes = match response.bytes().await {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                last_error = Some(error);
-                continue;
-            }
-        };
-        if let Some(expected) = &spec.sha1 {
-            let actual = sha1_hex(&bytes);
-            if &actual != expected {
-                last_error = Some(Error::Checksum {
-                    path: spec.dest.display().to_string(),
-                    expected: expected.clone(),
-                    actual,
-                });
-                continue;
+            Err(_) => {
+                last_error = Some(Error::other("small download timed out"));
             }
         }
-        files.write_atomic_async(&spec.dest, &bytes).await?;
-        if let Some(hook) = on_bytes {
-            hook(bytes.len() as u64);
-        }
-        return Ok(true);
     }
     Err(last_error.unwrap_or_else(|| Error::other("no download source available")))
 }
