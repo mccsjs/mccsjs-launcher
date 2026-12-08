@@ -1,4 +1,6 @@
+use futures::stream::{self, StreamExt};
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 
 use super::{cache, model::*};
 use crate::{
@@ -10,6 +12,8 @@ const API: &str = "https://api.curseforge.com/v1";
 const GAME_MINECRAFT: u32 = 432;
 const PAGE_SIZE_MAX: u32 = 50;
 const SEARCH_INDEX_MAX: u32 = 10_000;
+const META_CHUNK: usize = 50;
+const META_CONCURRENCY: usize = 4;
 
 const BUKKIT_PLUGINS: u32 = 5;
 
@@ -619,23 +623,48 @@ pub async fn version(state: &AppState, project_id: &str, version_id: &str) -> Re
     Ok(response.data)
 }
 
+fn ids_key(prefix: &str, ids: &[String]) -> String {
+    let mut sorted: Vec<&str> = ids.iter().map(String::as_str).collect();
+    sorted.sort_unstable();
+    let mut hasher = Sha256::new();
+    for id in sorted {
+        hasher.update(id.as_bytes());
+        hasher.update([0u8]);
+    }
+    format!("{prefix}:{}", hex::encode(hasher.finalize()))
+}
+
 pub async fn files(state: &AppState, file_ids: &[i64]) -> Result<Vec<File>> {
     if file_ids.is_empty() {
         return Ok(Vec::new());
     }
     let api_key = key(state)?;
+    let chunks: Vec<Vec<i64>> = file_ids.chunks(META_CHUNK).map(<[i64]>::to_vec).collect();
+    let results = stream::iter(chunks)
+        .map(|chunk| {
+            let api_key = api_key.clone();
+            async move {
+                let ids: Vec<String> = chunk.iter().map(i64::to_string).collect();
+                let response: Paged<File> = cache::post_cached(
+                    state,
+                    &ids_key("cf:files", &ids),
+                    cache::TTL_FILES,
+                    state
+                        .network
+                        .post(format!("{API}/mods/files"))
+                        .header("x-api-key", &api_key)
+                        .json(&serde_json::json!({ "fileIds": chunk })),
+                )
+                .await?;
+                Ok::<Vec<File>, Error>(response.data)
+            }
+        })
+        .buffer_unordered(META_CONCURRENCY)
+        .collect::<Vec<Result<Vec<File>>>>()
+        .await;
     let mut collected = Vec::with_capacity(file_ids.len());
-    for chunk in file_ids.chunks(200) {
-        let response: Paged<File> = cache::post(
-            state,
-            state
-                .network
-                .post(format!("{API}/mods/files"))
-                .header("x-api-key", &api_key)
-                .json(&serde_json::json!({ "fileIds": chunk })),
-        )
-        .await?;
-        collected.extend(response.data);
+    for result in results {
+        collected.extend(result?);
     }
     Ok(collected)
 }
@@ -646,18 +675,32 @@ pub(crate) async fn projects_by_ids(state: &AppState, ids: &[String]) -> Result<
     }
     let api_key = key(state)?;
     let mod_ids: Vec<u64> = ids.iter().filter_map(|id| id.parse().ok()).collect();
+    let chunks: Vec<Vec<u64>> = mod_ids.chunks(META_CHUNK).map(<[u64]>::to_vec).collect();
+    let results = stream::iter(chunks)
+        .map(|chunk| {
+            let api_key = api_key.clone();
+            async move {
+                let ids: Vec<String> = chunk.iter().map(u64::to_string).collect();
+                let response: Paged<Mod> = cache::post_cached(
+                    state,
+                    &ids_key("cf:mods", &ids),
+                    cache::TTL_PROJECT,
+                    state
+                        .network
+                        .post(format!("{API}/mods"))
+                        .header("x-api-key", &api_key)
+                        .json(&serde_json::json!({ "modIds": chunk })),
+                )
+                .await?;
+                Ok::<Vec<Mod>, Error>(response.data)
+            }
+        })
+        .buffer_unordered(META_CONCURRENCY)
+        .collect::<Vec<Result<Vec<Mod>>>>()
+        .await;
     let mut collected = Vec::with_capacity(mod_ids.len());
-    for chunk in mod_ids.chunks(50) {
-        let response: Paged<Mod> = cache::post(
-            state,
-            state
-                .network
-                .post(format!("{API}/mods"))
-                .header("x-api-key", &api_key)
-                .json(&serde_json::json!({ "modIds": chunk })),
-        )
-        .await?;
-        collected.extend(response.data);
+    for result in results {
+        collected.extend(result?);
     }
     Ok(collected)
 }

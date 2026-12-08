@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use reqwest::{header::IF_NONE_MATCH, RequestBuilder, StatusCode};
 use serde::de::DeserializeOwned;
 
@@ -7,8 +9,11 @@ pub const TTL_TAGS: i64 = 60 * 60 * 24;
 pub const TTL_SEARCH: i64 = 60 * 5;
 pub const TTL_PROJECT: i64 = 60 * 60;
 pub const TTL_VERSIONS: i64 = 60 * 15;
+pub const TTL_FILES: i64 = 60 * 60;
 
 pub const MAX_STALE_FALLBACK: i64 = 60 * 60 * 24;
+
+const POST_DEADLINE: Duration = Duration::from_secs(30);
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
@@ -86,6 +91,47 @@ pub async fn post<T: DeserializeOwned>(state: &AppState, request: RequestBuilder
         ));
     }
     Ok(serde_json::from_str(&fetched.body)?)
+}
+
+pub async fn post_cached<T: DeserializeOwned>(
+    state: &AppState,
+    key: &str,
+    ttl_secs: i64,
+    request: RequestBuilder,
+) -> Result<T> {
+    let cached = state.db.cache_get(key, now()).ok().flatten();
+    if let Some(entry) = &cached {
+        if entry.fresh {
+            if let Ok(value) = serde_json::from_str(&entry.body) {
+                return Ok(value);
+            }
+        }
+    }
+
+    let fetched = match state.network.fetch_body_once(request, POST_DEADLINE).await {
+        Ok(fetched) => fetched,
+        Err(error) => match servable_stale(&cached) {
+            Some(entry) => return Ok(serde_json::from_str(&entry.body)?),
+            None => return Err(error),
+        },
+    };
+
+    if !fetched.status.is_success() {
+        let error = crate::error::Error::http_response(fetched.status, fetched.body.as_bytes());
+        if rejects_key(fetched.status) {
+            return Err(error);
+        }
+        return match servable_stale(&cached) {
+            Some(entry) => Ok(serde_json::from_str(&entry.body)?),
+            None => Err(error),
+        };
+    }
+
+    let value = serde_json::from_str(&fetched.body)?;
+    let _ = state
+        .db
+        .cache_put(key, &fetched.body, fetched.etag.as_deref(), now(), ttl_secs);
+    Ok(value)
 }
 
 #[cfg(test)]

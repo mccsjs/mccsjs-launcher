@@ -11,6 +11,8 @@ use super::mirror::{Route, RouteSource};
 const BMCLAPI_LIMIT: usize = 16;
 const MIRROR_LIMIT: usize = 16;
 const DOMESTIC_INTERVAL: Duration = Duration::from_millis(100);
+const WAIT_TIMEOUT: Duration = Duration::from_secs(30);
+const ADMISSION_LOG: Duration = Duration::from_millis(25);
 
 static BUDGETS: LazyLock<Mutex<HashMap<(String, usize), Arc<Semaphore>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -26,20 +28,37 @@ fn limit_for(source: RouteSource, official_concurrency: usize) -> usize {
     }
 }
 
-pub async fn acquire(route: &Route, official_concurrency: usize) -> OwnedSemaphorePermit {
+pub async fn acquire(
+    route: &Route,
+    official_concurrency: usize,
+) -> crate::error::Result<OwnedSemaphorePermit> {
     let host = super::mirror::host_of(&route.url);
     let limit = limit_for(route.source, official_concurrency);
-    let key = (host, limit);
+    let key = (host.clone(), limit);
     let semaphore = {
         let mut map = BUDGETS.lock().unwrap();
         map.entry(key)
             .or_insert_with(|| Arc::new(Semaphore::new(limit)))
             .clone()
     };
-    semaphore
-        .acquire_owned()
+    let started = std::time::Instant::now();
+    let permit = tokio::time::timeout(WAIT_TIMEOUT, semaphore.acquire_owned())
         .await
-        .expect("download budget semaphore closed")
+        .map_err(|_| {
+            tracing::warn!(host = %host, limit, "download budget wait timed out");
+            crate::error::Error::other("download budget wait timed out")
+        })?
+        .expect("download budget semaphore closed");
+    let waited = started.elapsed();
+    if waited > ADMISSION_LOG {
+        tracing::debug!(
+            host = %host,
+            limit,
+            waited_ms = waited.as_millis() as u64,
+            "download budget admission"
+        );
+    }
+    Ok(permit)
 }
 
 pub async fn throttle_domestic(url: &str) {

@@ -24,6 +24,7 @@ type HealthKey = (ResourceClass, String, String);
 static HEALTH: LazyLock<Mutex<HashMap<HealthKey, Health>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static HEALTH_DB: std::sync::OnceLock<crate::db::Db> = std::sync::OnceLock::new();
+static SAVE_TX: std::sync::OnceLock<std::sync::mpsc::Sender<()>> = std::sync::OnceLock::new();
 static SAVE_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 const SAVE_EVERY: u32 = 20;
 
@@ -40,14 +41,89 @@ const FIRST_BYTE_FLOOR: u64 = 15_000;
 const FIRST_BYTE_CAP: u64 = 30_000;
 const TOTAL_FLOOR: u64 = 45_000;
 const TOTAL_CAP: u64 = 120_000;
+const COLD_START_SAMPLES: u32 = 2;
+const PROBE_COOLDOWN: Duration = Duration::from_secs(60);
+
+#[derive(Default)]
+struct ProbeState {
+    last_probed: Option<Instant>,
+    in_flight: bool,
+}
+
+static PROBES: LazyLock<Mutex<HashMap<HealthKey, ProbeState>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+pub struct ProbeGuard {
+    key: HealthKey,
+}
+
+impl Drop for ProbeGuard {
+    fn drop(&mut self) {
+        if let Ok(mut map) = PROBES.lock() {
+            if let Some(state) = map.get_mut(&self.key) {
+                state.in_flight = false;
+            }
+        }
+    }
+}
+
+pub fn try_claim_probe(route: &Route, class: ResourceClass) -> Option<ProbeGuard> {
+    let cold = {
+        let map = HEALTH.lock().unwrap();
+        let samples = map
+            .get(&key(route, class))
+            .or_else(|| {
+                map.iter().find_map(|(k, health)| {
+                    (k.0 == class && k.2 == super::mirror::host_of(&route.url)).then_some(health)
+                })
+            })
+            .map(|health| health.successes)
+            .unwrap_or(0);
+        samples < COLD_START_SAMPLES
+    };
+    if !cold {
+        return None;
+    }
+    let mut map = PROBES.lock().unwrap();
+    let state = map.entry(key(route, class)).or_default();
+    if state.in_flight {
+        return None;
+    }
+    if state
+        .last_probed
+        .is_some_and(|probed| probed.elapsed() < PROBE_COOLDOWN)
+    {
+        return None;
+    }
+    state.in_flight = true;
+    state.last_probed = Some(Instant::now());
+    Some(ProbeGuard {
+        key: key(route, class),
+    })
+}
 
 fn maybe_save() {
     if SAVE_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % SAVE_EVERY != 0 {
         return;
     }
-    if let Some(db) = HEALTH_DB.get() {
-        save(db);
-    }
+    request_save();
+}
+
+fn request_save() {
+    let Some(db) = HEALTH_DB.get() else {
+        return;
+    };
+    let sender = SAVE_TX.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        let db = db.clone();
+        std::thread::spawn(move || {
+            while rx.recv().is_ok() {
+                save(&db);
+            }
+        });
+        tx
+    });
+    let _ = sender.send(());
 }
 
 pub fn load(db: &crate::db::Db) {
@@ -76,6 +152,10 @@ pub fn load(db: &crate::db::Db) {
         };
         map.insert((class, source.to_string(), host.to_string()), health);
     }
+}
+
+pub fn flush() {
+    request_save();
 }
 
 pub fn save(db: &crate::db::Db) {

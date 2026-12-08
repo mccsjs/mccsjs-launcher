@@ -450,6 +450,35 @@ struct Resolved {
     manual_downloads: Vec<ManualDownload>,
 }
 
+fn manifest_index(manifest: &CfManifest) -> MrIndex {
+    let loader = manifest
+        .minecraft
+        .mod_loaders
+        .iter()
+        .find(|entry| entry.primary)
+        .or_else(|| manifest.minecraft.mod_loaders.first())
+        .and_then(|entry| split_loader(&entry.id));
+    let mut dependencies = HashMap::new();
+    dependencies.insert("minecraft".to_string(), manifest.minecraft.version.clone());
+    if let Some((name, version)) = &loader {
+        let key = match name.as_str() {
+            "fabric" => "fabric-loader",
+            "quilt" => "quilt-loader",
+            other => other,
+        };
+        dependencies.insert(key.to_string(), version.clone());
+    }
+    MrIndex {
+        name: if manifest.name.is_empty() {
+            "已导入整合包".to_string()
+        } else {
+            manifest.name.clone()
+        },
+        dependencies,
+        files: Vec::new(),
+    }
+}
+
 async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<Resolved> {
     let loader = manifest
         .minecraft
@@ -587,6 +616,7 @@ pub struct PreparedImport {
     index: MrIndex,
     links: Vec<(String, String, ContentFile)>,
     skipped: Vec<String>,
+    pending_cf: Option<CfManifest>,
     task: crate::tasks::TaskHandle,
 }
 
@@ -599,6 +629,7 @@ struct ResolvedImport {
     index: MrIndex,
     links: Vec<(String, String, ContentFile)>,
     skipped: Vec<String>,
+    pending_cf: Option<CfManifest>,
     origin: ImportOrigin,
 }
 
@@ -634,18 +665,13 @@ pub async fn prepare_import(
     }
 
     let outcome: Result<PreparedImport> = async {
+        let mut pending_cf: Option<CfManifest> = None;
         let (index, links, skipped) = match archive.parsed {
             Parsed::Mrpack(index) => (index, Vec::new(), Vec::new()),
             Parsed::Curseforge(manifest) => {
-                let resolved = resolve_curseforge(state, &manifest).await?;
-                let mut skipped = resolved.skipped;
-                skipped.extend(
-                    resolved
-                        .manual_downloads
-                        .iter()
-                        .map(|download| download.file_name.clone()),
-                );
-                (resolved.index, resolved.links, skipped)
+                let index = manifest_index(&manifest);
+                pending_cf = Some(manifest);
+                (index, Vec::new(), Vec::new())
             }
             Parsed::Mcbbs(manifest) => {
                 let mut warnings = Vec::new();
@@ -713,15 +739,9 @@ pub async fn prepare_import(
                         },
                         files,
                     };
-                    let resolved = resolve_curseforge(state, &manifest).await?;
-                    let mut skipped = resolved.skipped;
-                    skipped.extend(
-                        resolved
-                            .manual_downloads
-                            .iter()
-                            .map(|download| download.file_name.clone()),
-                    );
-                    (resolved.index, resolved.links, skipped)
+                    let index = manifest_index(&manifest);
+                    pending_cf = Some(manifest);
+                    (index, Vec::new(), Vec::new())
                 }
             }
         };
@@ -733,6 +753,7 @@ pub async fn prepare_import(
                 index,
                 links,
                 skipped,
+                pending_cf,
                 origin: ImportOrigin::Archive(import_path.clone()),
             },
             name_override,
@@ -800,6 +821,7 @@ pub async fn prepare_packwiz_import(
             index: resolved.index,
             links: resolved.links,
             skipped: Vec::new(),
+            pending_cf: None,
             origin: ImportOrigin::Packwiz {
                 source: resolved.source,
                 revision: resolved.revision,
@@ -820,6 +842,7 @@ async fn prepare_resolved_import(
         index,
         links,
         skipped,
+        pending_cf,
         origin,
     } = resolved;
     let game_version = index
@@ -931,6 +954,7 @@ async fn prepare_resolved_import(
         index,
         links,
         skipped,
+        pending_cf,
         task,
     })
 }
@@ -943,20 +967,56 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
         index,
         links,
         skipped,
+        pending_cf,
         task,
     } = prepared;
 
-    let outcome = modpack::install_pack_body(
-        app,
-        state,
-        None,
-        &instance,
-        &instance_dir,
-        staged_archive.as_deref(),
-        &index,
-        &task,
-    )
-    .await;
+    let mut links = links;
+    let mut skipped = skipped;
+    let outcome = match pending_cf {
+        Some(manifest) => {
+            let core = modpack::install_pack_core(app, state, &instance, &task);
+            let resolve = resolve_curseforge(state, &manifest);
+            let (core, resolved) = tokio::join!(core, resolve);
+            match (core, resolved) {
+                (Ok(launch_id), Ok(resolved)) => {
+                    links = resolved.links;
+                    skipped = resolved.skipped;
+                    skipped.extend(
+                        resolved
+                            .manual_downloads
+                            .iter()
+                            .map(|download| download.file_name.clone()),
+                    );
+                    modpack::install_pack_files(
+                        state,
+                        None,
+                        &instance,
+                        &instance_dir,
+                        staged_archive.as_deref(),
+                        &resolved.index,
+                        launch_id,
+                        &task,
+                    )
+                    .await
+                }
+                (Err(error), _) | (_, Err(error)) => Err(error),
+            }
+        }
+        None => {
+            modpack::install_pack_body(
+                app,
+                state,
+                None,
+                &instance,
+                &instance_dir,
+                staged_archive.as_deref(),
+                &index,
+                &task,
+            )
+            .await
+        }
+    };
 
     if let Some(staged) = &staged_archive {
         let _ = state.files.remove_file_if_exists(staged);

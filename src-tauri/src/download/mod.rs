@@ -3,7 +3,7 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, AtomicUsize, Ordering},
-    sync::{Arc, Mutex, OnceLock, Weak},
+    sync::{Arc, LazyLock, Mutex, OnceLock, Weak},
     time::Duration,
 };
 
@@ -99,6 +99,60 @@ const RETRY_BASE: Duration = Duration::from_millis(300);
 const RETRY_CEILING: Duration = Duration::from_secs(8);
 pub(crate) const PART_SUFFIX: &str = ".mccsjs-part";
 const IDLE_STALL: Duration = Duration::from_secs(5);
+const SLOW_WINDOW: Duration = Duration::from_secs(10);
+const SLOW_RATE: u64 = 1024;
+const DEST_LOCK_TIMEOUT: Duration = Duration::from_secs(20);
+const ADMISSION_LOG: Duration = Duration::from_millis(25);
+const FAIL_LOG_INTERVAL: Duration = Duration::from_secs(30);
+
+struct SlowGuard {
+    window_start: std::time::Instant,
+    window_bytes: u64,
+}
+
+impl SlowGuard {
+    fn new() -> Self {
+        Self {
+            window_start: std::time::Instant::now(),
+            window_bytes: 0,
+        }
+    }
+
+    fn on_chunk(&mut self, bytes: u64) -> Result<()> {
+        self.window_bytes = self.window_bytes.saturating_add(bytes);
+        let elapsed = self.window_start.elapsed();
+        if elapsed < SLOW_WINDOW {
+            return Ok(());
+        }
+        let rate = self.window_bytes as f64 / elapsed.as_secs_f64();
+        if rate < SLOW_RATE as f64 {
+            return Err(Error::other("download too slow"));
+        }
+        self.window_start = std::time::Instant::now();
+        self.window_bytes = 0;
+        Ok(())
+    }
+}
+
+static SMALL_FAIL_LOG: LazyLock<Mutex<(std::time::Instant, u64)>> =
+    LazyLock::new(|| Mutex::new((std::time::Instant::now(), 0)));
+
+fn log_small_failure(url: &str, reason: &str, elapsed_ms: u64) {
+    let mut state = SMALL_FAIL_LOG.lock().unwrap();
+    if state.0.elapsed() >= FAIL_LOG_INTERVAL {
+        tracing::warn!(
+            url,
+            reason,
+            elapsed_ms,
+            suppressed = state.1,
+            "small download failed"
+        );
+        *state = (std::time::Instant::now(), 0);
+    } else {
+        state.1 = state.1.saturating_add(1);
+        tracing::debug!(url, reason, elapsed_ms, "small download failed");
+    }
+}
 
 static DOWNLOAD_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<AsyncMutex<()>>>>> = OnceLock::new();
 
@@ -111,7 +165,7 @@ fn partial_path(destination: &Path) -> PathBuf {
     destination.with_file_name(name)
 }
 
-async fn destination_lock(destination: &Path) -> OwnedMutexGuard<()> {
+async fn destination_lock(destination: &Path) -> Result<OwnedMutexGuard<()>> {
     let lock = {
         let mut locks = DOWNLOAD_LOCKS
             .get_or_init(|| Mutex::new(HashMap::new()))
@@ -127,7 +181,22 @@ async fn destination_lock(destination: &Path) -> OwnedMutexGuard<()> {
             }
         }
     };
-    lock.lock_owned().await
+    let started = std::time::Instant::now();
+    let guard = tokio::time::timeout(DEST_LOCK_TIMEOUT, lock.lock_owned())
+        .await
+        .map_err(|_| {
+            tracing::warn!(dest = %destination.display(), "destination lock wait timed out");
+            Error::other("destination lock wait timed out")
+        })?;
+    let waited = started.elapsed();
+    if waited > ADMISSION_LOG {
+        tracing::debug!(
+            dest = %destination.display(),
+            waited_ms = waited.as_millis() as u64,
+            "destination lock admission"
+        );
+    }
+    Ok(guard)
 }
 
 fn retryable_status(status: reqwest::StatusCode) -> bool {
@@ -181,7 +250,7 @@ pub async fn download_one_reporting(
     on_retry: RetryHook<'_>,
     on_bytes: ByteHook<'_>,
 ) -> Result<bool> {
-    let _guard = destination_lock(&spec.dest).await;
+    let _guard = destination_lock(&spec.dest).await?;
     let class = mirror::resource_class(&spec.url);
     let attempts = if class == mirror::ResourceClass::Metadata {
         1
@@ -340,7 +409,18 @@ async fn send_download_range(
     for (index, route) in routes.iter().enumerate() {
         tracing::info!(i = index, url = %route.url, "download route start");
         budget::throttle_domestic(&route.url).await;
-        let permit = budget::acquire(route, client.download_concurrency()).await;
+        let permit = match budget::acquire(route, client.download_concurrency()).await {
+            Ok(permit) => permit,
+            Err(error) => {
+                health::record_failure(route, class, None);
+                if index + 1 < total {
+                    tracing::warn!(url = %route.url, error = %error, "source busy, trying next");
+                    continue;
+                }
+                last_error = Some(error);
+                break;
+            }
+        };
         let started = std::time::Instant::now();
         let mut request = client
             .get(&route.url)
@@ -493,6 +573,8 @@ async fn download_small(
     let mut routes = mirror::resolve_routes(&spec.url, mode);
     health::sort_routes(&mut routes, class, mode);
     let mut last_error = None;
+    let started_all = std::time::Instant::now();
+    tracing::debug!(url = %spec.url, dest = %spec.dest.display(), "small download start");
     for route in routes {
         budget::throttle_domestic(&route.url).await;
         let (first_timeout, total_timeout) = health::source_timeouts(&route, class);
@@ -505,6 +587,7 @@ async fn download_small(
             let response = response.error_for_status()?;
             let mut bytes = Vec::new();
             let mut last_progress = std::time::Instant::now();
+            let mut slow = SlowGuard::new();
             let mut stream = response.bytes_stream();
             loop {
                 let idle = IDLE_STALL.saturating_sub(last_progress.elapsed());
@@ -512,6 +595,7 @@ async fn download_small(
                     Ok(Some(Ok(chunk))) => {
                         bytes.extend_from_slice(&chunk);
                         last_progress = std::time::Instant::now();
+                        slow.on_chunk(chunk.len() as u64)?;
                     }
                     Ok(Some(Err(error))) => return Err(Error::Http(error)),
                     Ok(None) => break,
@@ -534,20 +618,35 @@ async fn download_small(
         .await;
         match outcome {
             Ok(Ok(len)) => {
+                health::record_success(&route, class, len, started.elapsed());
                 if let Some(hook) = on_bytes {
                     hook(len);
                 }
+                tracing::debug!(
+                    url = %spec.url,
+                    bytes = len,
+                    elapsed_ms = started_all.elapsed().as_millis() as u64,
+                    "small download done"
+                );
                 return Ok(true);
             }
             Ok(Err(error)) => {
+                tracing::debug!(url = %route.url, error = %error, "small download source failed");
                 last_error = Some(error);
             }
             Err(_) => {
+                tracing::debug!(url = %route.url, "small download source timed out");
                 last_error = Some(Error::other("small download timed out"));
             }
         }
     }
-    Err(last_error.unwrap_or_else(|| Error::other("no download source available")))
+    let error = last_error.unwrap_or_else(|| Error::other("no download source available"));
+    log_small_failure(
+        &spec.url,
+        &short_reason(&error),
+        started_all.elapsed().as_millis() as u64,
+    );
+    Err(error)
 }
 
 async fn download_segmented(
@@ -790,6 +889,7 @@ async fn download_once(
     let mut stream = response.bytes_stream();
     let mut writer = files.open_download_part(&partial, offset > 0).await?;
     let mut downloaded = offset;
+    let mut slow = SlowGuard::new();
 
     loop {
         let next = tokio::time::timeout(Duration::from_secs(10), stream.next()).await;
@@ -806,6 +906,7 @@ async fn download_once(
                     }
                 }
                 writer.write_all(&chunk).await?;
+                slow.on_chunk(chunk.len() as u64)?;
                 if let Some(hook) = on_bytes {
                     hook(downloaded);
                 }
@@ -851,40 +952,73 @@ fn deduplicate_specs(specs: Vec<DownloadSpec>) -> Result<Vec<DownloadSpec>> {
     Ok(specs)
 }
 
-async fn warmup_connections(client: &NetworkManager, specs: &[DownloadSpec]) {
+const PROBE_MAX_HOSTS: usize = 3;
+const PROBE_CONCURRENCY: usize = 2;
+
+fn spawn_warmup(client: &NetworkManager, specs: &[DownloadSpec]) {
     let mode = client.source_mode();
     let mut seen = std::collections::HashSet::new();
-    let probes: Vec<(mirror::ResourceClass, String, String, String)> = specs
-        .iter()
-        .filter_map(|spec| {
-            let routes = mirror::resolve_routes(&spec.url, mode);
-            let route = routes.first()?;
-            let url = route.url.clone();
-            let host = mirror::host_of(&url);
-            seen.insert(host.clone()).then(|| {
-                (
-                    mirror::resource_class(&spec.url),
-                    route.source.as_str().to_string(),
-                    host,
-                    url,
-                )
-            })
-        })
-        .collect();
+    let mut probes: Vec<(mirror::ResourceClass, String, String, String, health::ProbeGuard)> =
+        Vec::new();
+    for spec in specs {
+        if probes.len() >= PROBE_MAX_HOSTS {
+            break;
+        }
+        let Some(route) = mirror::resolve_routes(&spec.url, mode).into_iter().next() else {
+            continue;
+        };
+        let class = mirror::resource_class(&spec.url);
+        let host = mirror::host_of(&route.url);
+        if !seen.insert(host.clone()) {
+            continue;
+        }
+        let Some(guard) = health::try_claim_probe(&route, class) else {
+            tracing::debug!(host = %host, class = class.as_str(), "endpoint probe skipped");
+            continue;
+        };
+        probes.push((
+            class,
+            route.source.as_str().to_string(),
+            host,
+            route.url.clone(),
+            guard,
+        ));
+    }
     if probes.is_empty() {
         return;
     }
-    let results = stream::iter(probes)
-        .map(|(class, source, host, url)| async move {
-            match probe::probe_speed(client, &url).await {
-                Some(rate) => health::set_throughput(class, &source, &host, rate),
-                None => {}
-            }
-        })
-        .buffer_unordered(8)
-        .count()
-        .await;
-    tracing::info!(results, "endpoint probe done");
+    let http = client.client();
+    tokio::spawn(async move {
+        let results = stream::iter(probes)
+            .map(|(class, source, host, url, guard)| {
+                let http = http.clone();
+                async move {
+                    let _keep = guard;
+                    match probe::probe_speed(&http, &url).await {
+                        Some(rate) => {
+                            tracing::info!(
+                                host = %host,
+                                source = %source,
+                                class = class.as_str(),
+                                rate_kbps = (rate / 1024.0) as u64,
+                                "endpoint probe ok"
+                            );
+                            health::set_throughput(class, &source, &host, rate)
+                        }
+                        None => tracing::info!(
+                            host = %host,
+                            source = %source,
+                            class = class.as_str(),
+                            "endpoint probe failed"
+                        ),
+                    }
+                }
+            })
+            .buffer_unordered(PROBE_CONCURRENCY)
+            .count()
+            .await;
+        tracing::info!(results, "endpoint probe done");
+    });
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -903,7 +1037,7 @@ where
 {
     let started = std::time::Instant::now();
     let specs = deduplicate_specs(specs)?;
-    warmup_connections(client, &specs).await;
+    spawn_warmup(client, &specs);
     let total = specs.len();
     let total_bytes: u64 = specs.iter().filter_map(|s| s.size).sum();
     tracing::debug!(total, total_bytes, concurrency, "download batch started");
@@ -990,6 +1124,7 @@ where
         elapsed_ms = started.elapsed().as_millis() as u64,
         "download batch finished"
     );
+    health::flush();
     Ok(())
 }
 

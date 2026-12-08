@@ -1038,26 +1038,32 @@ pub(crate) struct PackInstallArtifacts {
     pub(crate) preserved: HashSet<String>,
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(crate) async fn install_pack_body(
+pub(crate) async fn install_pack_core(
     app: &AppHandle,
+    state: &AppState,
+    instance: &Instance,
+    task: &crate::tasks::TaskHandle,
+) -> Result<String> {
+    let launch_id = if instance.loader.is_some() {
+        loaders::install_loader(app, state, instance, task).await?
+    } else {
+        instance.version_id.clone()
+    };
+    install::install_version(app, state, &instance.id, &launch_id, task).await?;
+    loaders::materialize_adjuncts(state, instance).await?;
+    Ok(launch_id)
+}
+
+pub(crate) async fn install_pack_files(
     state: &AppState,
     icon_source: Option<(Provider, &str)>,
     instance: &Instance,
     instance_dir: &Path,
     archive_path: Option<&Path>,
     index: &MrIndex,
+    launch_id: String,
     task: &crate::tasks::TaskHandle,
 ) -> Result<PackInstallArtifacts> {
-    let launch_id = if instance.loader.is_some() {
-        let launch_id = loaders::install_loader(app, state, instance, task).await?;
-        launch_id
-    } else {
-        instance.version_id.clone()
-    };
-    install::install_version(app, state, &instance.id, &launch_id, task).await?;
-    loaders::materialize_adjuncts(state, instance).await?;
-
     task.stage("modpack-files");
     let mut specs = Vec::new();
     let mut local_specs = Vec::new();
@@ -1199,6 +1205,31 @@ pub(crate) async fn install_pack_body(
         linkable,
         preserved,
     })
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn install_pack_body(
+    app: &AppHandle,
+    state: &AppState,
+    icon_source: Option<(Provider, &str)>,
+    instance: &Instance,
+    instance_dir: &Path,
+    archive_path: Option<&Path>,
+    index: &MrIndex,
+    task: &crate::tasks::TaskHandle,
+) -> Result<PackInstallArtifacts> {
+    let launch_id = install_pack_core(app, state, instance, task).await?;
+    install_pack_files(
+        state,
+        icon_source,
+        instance,
+        instance_dir,
+        archive_path,
+        index,
+        launch_id,
+        task,
+    )
+    .await
 }
 
 #[cfg(test)]

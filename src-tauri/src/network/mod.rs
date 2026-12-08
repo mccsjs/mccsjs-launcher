@@ -110,7 +110,7 @@ impl NetworkManager {
         }
     }
 
-    fn client(&self) -> reqwest::Client {
+    pub(crate) fn client(&self) -> reqwest::Client {
         self.client.read().unwrap().clone()
     }
 
@@ -238,6 +238,26 @@ impl NetworkManager {
             .map(str::to_owned);
         let body = response.text().await?;
         Ok(Fetched { status, etag, body })
+    }
+
+    pub async fn fetch_body_once(
+        &self,
+        request: RequestBuilder,
+        deadline: Duration,
+    ) -> Result<Fetched> {
+        tokio::time::timeout(deadline, async {
+            let response = self.send_once(request).await?;
+            let status = response.status();
+            let etag = response
+                .headers()
+                .get(reqwest::header::ETAG)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned);
+            let body = response.text().await?;
+            Ok(Fetched { status, etag, body })
+        })
+        .await
+        .map_err(|_| Error::other("request timed out"))?
     }
 }
 
