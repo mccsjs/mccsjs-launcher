@@ -471,6 +471,63 @@ async fn verify_partial(files: &FileManager, path: &Path, spec: &DownloadSpec) -
     .map_err(|error| Error::other(format!("download verification task failed: {error}")))?
 }
 
+async fn download_small(
+    client: &NetworkManager,
+    files: &FileManager,
+    spec: &DownloadSpec,
+    on_bytes: ByteHook<'_>,
+) -> Result<bool> {
+    let mode = client.source_mode();
+    let mut routes = mirror::resolve_routes(&spec.url, mode);
+    health::sort_routes(
+        &mut routes,
+        mirror::resource_class(&spec.url),
+        mode,
+    );
+    let mut last_error = None;
+    for route in routes {
+        let response = client.send(client.get(&route.url)).await;
+        let response = match response {
+            Ok(response) => response,
+            Err(error) => {
+                last_error = Some(error);
+                continue;
+            }
+        };
+        let response = match response.error_for_status() {
+            Ok(response) => response,
+            Err(error) => {
+                last_error = Some(error);
+                continue;
+            }
+        };
+        let bytes = match response.bytes().await {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                last_error = Some(error);
+                continue;
+            }
+        };
+        if let Some(expected) = &spec.sha1 {
+            let actual = sha1_hex(&bytes);
+            if &actual != expected {
+                last_error = Some(Error::Checksum {
+                    path: spec.dest.display().to_string(),
+                    expected: expected.clone(),
+                    actual,
+                });
+                continue;
+            }
+        }
+        files.write_atomic_async(&spec.dest, &bytes).await?;
+        if let Some(hook) = on_bytes {
+            hook(bytes.len() as u64);
+        }
+        return Ok(true);
+    }
+    Err(last_error.unwrap_or_else(|| Error::other("no download source available")))
+}
+
 async fn download_segmented(
     client: &NetworkManager,
     files: &FileManager,
@@ -576,6 +633,10 @@ async fn download_once(
         }
         tracing::trace!(dest = %spec.dest.display(), "already on disk, skipped");
         return Ok(false);
+    }
+
+    if spec.size.is_none_or(|size| size < 8 * 1024 * 1024) {
+        return download_small(client, files, spec, on_bytes).await;
     }
 
     if let Some(size) = spec.size {
