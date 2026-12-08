@@ -341,10 +341,8 @@ async fn send_download_range(
         let started = std::time::Instant::now();
         let mut request = client
             .get(&route.url)
-            .header(reqwest::header::ACCEPT_ENCODING, "identity");
-        if class == mirror::ResourceClass::Metadata {
-            request = request.timeout(Duration::from_secs(10));
-        }
+            .header(reqwest::header::ACCEPT_ENCODING, "identity")
+            .timeout(Duration::from_secs(30));
         let range = match end {
             Some(last) => format!("bytes={offset}-{last}"),
             None if offset > 0 => format!("bytes={offset}-"),
