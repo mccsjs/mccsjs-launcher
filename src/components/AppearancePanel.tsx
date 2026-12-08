@@ -20,8 +20,6 @@ import { log } from "../lib/log";
 import { useStore } from "../store";
 import type { Appearance, SkinEntry, SkinVariant } from "../lib/types";
 import { SkinViewer } from "./SkinViewer";
-import { ArmorPanel } from "./ArmorPanel";
-import { defaultArmorConfig, type ArmorConfig } from "../lib/armor";
 import { CAPE_FRONT, FACE, FACE_OVERLAY, TextureCrop } from "./TextureCrop";
 
 const VARIANTS: Array<{ id: SkinVariant; label: string }> = [
@@ -192,7 +190,6 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
   const [player, setPlayer] = useState("");
   const [importing, setImporting] = useState(false);
   const [walking, setWalking] = useState(true);
-  const [armor, setArmor] = useState<ArmorConfig>(defaultArmorConfig);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [removingSkin, setRemovingSkin] = useState<SkinEntry | null>(null);
   const bumpSkinRevision = useStore((s) => s.bumpSkinRevision);
@@ -340,7 +337,6 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
                 capeUrl={activeCape?.url ?? null}
                 slim={shownSlim}
                 walking={walking}
-                armor={armor}
                 className="h-full"
               />
             )}
@@ -351,8 +347,6 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
               {walking ? "行走" : "待机"}
             </button>
           </div>
-
-          <ArmorPanel config={armor} onChange={setArmor} />
 
           <div className="relative flex flex-col gap-2 border-t border-border-soft p-3">
             {previewSkin ? (

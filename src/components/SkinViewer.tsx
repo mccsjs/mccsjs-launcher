@@ -2,22 +2,18 @@ import { useEffect, useRef } from "react";
 import { IdleAnimation, SkinViewer as Viewer, WalkingAnimation } from "skinview3d";
 
 import { cn } from "../lib/cn";
-import type { ArmorConfig } from "../lib/armor";
-import { applyArmor, removeArmor } from "../lib/armor-render";
 
 export function SkinViewer({
   skinUrl,
   capeUrl,
   slim,
   walking,
-  armor,
   className,
 }: {
   skinUrl: string | null;
   capeUrl?: string | null;
   slim: boolean;
   walking?: boolean;
-  armor?: ArmorConfig | null;
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -79,16 +75,6 @@ export function SkinViewer({
     if (!viewer) return;
     viewer.animation = walking ? new WalkingAnimation() : new IdleAnimation();
   }, [walking]);
-
-  useEffect(() => {
-    const viewer = viewerRef.current;
-    if (!viewer) return;
-    if (armor) {
-      void applyArmor(viewer.playerObject, armor);
-    } else {
-      removeArmor(viewer.playerObject);
-    }
-  }, [armor]);
 
   return (
     <div className={cn("relative w-full", className)}>
