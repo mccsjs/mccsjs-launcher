@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import {
   Check,
@@ -19,8 +19,11 @@ import { cn } from "../lib/cn";
 import { log } from "../lib/log";
 import { useStore } from "../store";
 import type { Appearance, SkinEntry, SkinVariant } from "../lib/types";
-import { SkinViewer } from "./SkinViewer";
 import { CAPE_FRONT, FACE, FACE_OVERLAY, TextureCrop } from "./TextureCrop";
+
+const SkinViewer = lazy(() =>
+  import("./SkinViewer").then((module) => ({ default: module.SkinViewer })),
+);
 
 const VARIANTS: Array<{ id: SkinVariant; label: string }> = [
   { id: "classic", label: "经典" },
@@ -332,13 +335,15 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
             {loading ? (
               <CharacterShimmer />
             ) : (
-              <SkinViewer
-                skinUrl={shownSkin}
-                capeUrl={activeCape?.url ?? null}
-                slim={shownSlim}
-                walking={walking}
-                className="h-full"
-              />
+              <Suspense fallback={<CharacterShimmer />}>
+                <SkinViewer
+                  skinUrl={shownSkin}
+                  capeUrl={activeCape?.url ?? null}
+                  slim={shownSlim}
+                  walking={walking}
+                  className="h-full"
+                />
+              </Suspense>
             )}
             <button
               onClick={() => setWalking((v) => !v)}
