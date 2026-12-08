@@ -806,6 +806,30 @@ fn deduplicate_specs(specs: Vec<DownloadSpec>) -> Result<Vec<DownloadSpec>> {
     Ok(specs)
 }
 
+async fn warmup_connections(client: &NetworkManager, specs: &[DownloadSpec]) {
+    let mode = client.source_mode();
+    let mut seen = std::collections::HashSet::new();
+    let probes: Vec<reqwest::RequestBuilder> = specs
+        .iter()
+        .filter_map(|spec| {
+            let routes = mirror::resolve_routes(&spec.url, mode);
+            let url = routes.first()?.url.as_str();
+            seen.insert(mirror::host_of(url)).then(|| client.get(url))
+        })
+        .collect();
+    if probes.is_empty() {
+        return;
+    }
+    let hosts = stream::iter(probes)
+        .map(|builder| async move {
+            let _ = client.send_download_once(builder).await;
+        })
+        .buffer_unordered(8)
+        .count()
+        .await;
+    tracing::info!(hosts, "connection warmup done");
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn download_many_cancellable<F>(
     client: &NetworkManager,
@@ -822,6 +846,7 @@ where
 {
     let started = std::time::Instant::now();
     let specs = deduplicate_specs(specs)?;
+    warmup_connections(client, &specs).await;
     let total = specs.len();
     let total_bytes: u64 = specs.iter().filter_map(|s| s.size).sum();
     tracing::debug!(total, total_bytes, concurrency, "download batch started");

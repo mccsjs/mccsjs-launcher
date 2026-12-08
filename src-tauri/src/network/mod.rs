@@ -41,7 +41,8 @@ pub fn build_client(settings: &crate::config::LauncherSettings) -> Result<reqwes
             .user_agent(USER_AGENT)
             .timeout(Duration::from_secs(
                 settings.request_timeout_secs.clamp(5, 600),
-            ));
+            ))
+            .pool_max_idle_per_host(64);
 
     if settings.allow_insecure_tls {
         builder = builder.danger_accept_invalid_certs(true);
