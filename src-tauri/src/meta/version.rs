@@ -56,6 +56,7 @@ pub enum ArgValue {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]  // 来自官方 json，代码未读
 pub struct AssetIndexRef {
     pub id: String,
     pub sha1: String,

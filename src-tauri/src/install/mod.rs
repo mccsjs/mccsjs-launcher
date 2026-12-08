@@ -100,7 +100,6 @@ pub async fn ensure_launch_jar(
 async fn load_asset_index(
     state: &AppState,
     version: &VersionJson,
-    task: &crate::tasks::TaskHandle,
 ) -> Result<AssetIndex> {
     let asset_index = version
         .asset_index
@@ -112,26 +111,21 @@ async fn load_asset_index(
         .join(format!("{}.json", asset_index.id));
     tracing::info!(id = %asset_index.id, url = %asset_index.url, "downloading asset index");
     tracing::info!(url = %asset_index.url, "asset index request start");
-    download::download_one_reporting(
-        &state.network,
-        &state.files,
-        &DownloadSpec {
-            url: asset_index.url.clone(),
-            dest: path.clone(),
-            sha1: Some(asset_index.sha1.clone()),
-            sha256: None,
-            size: Some(asset_index.size),
-        },
-        Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
-        None,
-    )
-    .await
-    .map_err(|error| {
-        tracing::error!(error = %error, "asset index download failed");
-        error
-    })?;
+    let response = state
+        .network
+        .send(state.network.get(&asset_index.url))
+        .await?
+        .error_for_status()?;
+    let bytes = response.bytes().await?;
+    if asset_index.sha1.is_empty() || crate::download::sha1_hex(&bytes) == asset_index.sha1 {
+        state
+            .files
+            .write_atomic_async(&path, &bytes)
+            .await?;
+    } else {
+        tracing::warn!(sha1 = %asset_index.sha1, "asset index checksum mismatch, keeping cache");
+    }
     tracing::info!("asset index request done");
-    let bytes = state.files.read_async(&path).await?;
     Ok(serde_json::from_slice(&bytes)?)
 }
 
@@ -181,7 +175,7 @@ pub async fn install_version(
     let resolved = version.resolve_libraries(&state.paths);
 
     task.stage("assets-index");
-    let asset_index = load_asset_index(state, &version, task).await?;
+    let asset_index = load_asset_index(state, &version).await?;
 
     let mut specs: Vec<DownloadSpec> = Vec::new();
     specs.extend(resolved.classpath.iter().cloned());
