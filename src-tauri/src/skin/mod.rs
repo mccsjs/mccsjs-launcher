@@ -210,9 +210,19 @@ pub async fn account_skin_url(
     if account.account_type != crate::auth::account::AccountType::Yggdrasil {
         return Ok(None);
     }
-    Ok(ygg_appearance(state, &account)
+    let url = ygg_appearance(state, &account)
         .await
-        .and_then(|appearance| appearance.skin_url))
+        .and_then(|appearance| appearance.skin_url);
+    match url {
+        Some(url) if url.starts_with("data:") => Ok(Some(url)),
+        Some(url) => {
+            let bytes = download(state, &url)
+                .await
+                .map_err(|error| Error::other(format!("下载皮肤失败：{error}")))?;
+            Ok(Some(data_url(&bytes)))
+        }
+        None => Ok(None),
+    }
 }
 
 fn local_appearance(state: &AppState, account: &crate::auth::account::Account) -> Appearance {

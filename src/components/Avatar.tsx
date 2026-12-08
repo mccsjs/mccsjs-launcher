@@ -2,17 +2,8 @@ import { useEffect, useState } from "react";
 
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
+import { FACE, FACE_OVERLAY, TextureCrop } from "./TextureCrop";
 import { useStore } from "../store";
-
-function skinHeadUrl(texture: string): string {
-  const escaped = texture
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 8 8" shape-rendering="crispEdges"><image href="${escaped}" x="-8" y="-8" width="64" height="64" style="image-rendering:pixelated"/><image href="${escaped}" x="-40" y="-8" width="64" height="64" style="image-rendering:pixelated"/></svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
 
 export function PlayerHead({
   uuid,
@@ -55,12 +46,12 @@ export function PlayerHead({
   const skin = localSkin ?? remoteSkin;
   if (skin) {
     return (
-      <img
-        src={skinHeadUrl(skin)}
-        alt={name}
-        className={cn("rounded-md [image-rendering:pixelated]", className)}
+      <TextureCrop
+        url={skin}
+        crop={FACE}
+        overlay={FACE_OVERLAY}
+        className={cn("rounded-md", className)}
         style={{ width: size, height: size }}
-        draggable={false}
       />
     );
   }
