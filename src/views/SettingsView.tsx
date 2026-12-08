@@ -133,7 +133,7 @@ const SOURCE_LABELS: Record<DownloadSourceMode, string> = {
 };
 
 const PROXY_LABELS: Record<ProxyMode, string> = {
-  system: "使用系统设置",
+  system: "跟随环境变量",
   none: "Direct, no proxy",
   http: "HTTP 代理",
   socks5: "SOCKS5 代理",
@@ -997,7 +997,7 @@ export function SettingsView() {
             title="代理"
             description="代理 mccsjs 发出的所有请求。游戏本身不受影响。"
           >
-            <Row label="模式" hint="系统跟随环境变量">
+            <Row label="模式" hint="system 模式读取 HTTP_PROXY 等环境变量">
               <div className="w-44">
                 <Select
                   compact
