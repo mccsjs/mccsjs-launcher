@@ -97,7 +97,11 @@ pub async fn ensure_launch_jar(
 }
 
 #[tracing::instrument(skip_all, fields(version_id = %version.id), err)]
-async fn load_asset_index(state: &AppState, version: &VersionJson) -> Result<AssetIndex> {
+async fn load_asset_index(
+    state: &AppState,
+    version: &VersionJson,
+    task: &crate::tasks::TaskHandle,
+) -> Result<AssetIndex> {
     let asset_index = version
         .asset_index
         .as_ref()
@@ -106,7 +110,8 @@ async fn load_asset_index(state: &AppState, version: &VersionJson) -> Result<Ass
         .paths
         .assets_indexes()
         .join(format!("{}.json", asset_index.id));
-    download::download_one(
+    tracing::info!(id = %asset_index.id, url = %asset_index.url, "downloading asset index");
+    download::download_one_reporting(
         &state.network,
         &state.files,
         &DownloadSpec {
@@ -116,6 +121,8 @@ async fn load_asset_index(state: &AppState, version: &VersionJson) -> Result<Ass
             sha256: None,
             size: Some(asset_index.size),
         },
+        Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
+        None,
     )
     .await?;
     let bytes = state.files.read_async(&path).await?;
@@ -168,7 +175,7 @@ pub async fn install_version(
     let resolved = version.resolve_libraries(&state.paths);
 
     task.stage("assets-index");
-    let asset_index = load_asset_index(state, &version).await?;
+    let asset_index = load_asset_index(state, &version, task).await?;
 
     let mut specs: Vec<DownloadSpec> = Vec::new();
     specs.extend(resolved.classpath.iter().cloned());
