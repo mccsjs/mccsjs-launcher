@@ -2,7 +2,7 @@ use rusqlite::{params, Connection};
 
 use crate::error::Result;
 
-pub(super) const SCHEMA_VERSION: i64 = 18;
+pub(super) const SCHEMA_VERSION: i64 = 19;
 
 fn column_exists(conn: &Connection, table: &str, column: &str) -> Result<bool> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
@@ -303,6 +303,7 @@ pub(super) fn migrate(conn: &Connection) -> Result<()> {
         "TEXT NOT NULL DEFAULT 'microsoft'",
     )?;
     add_column_if_missing(conn, "accounts", "api_root", "TEXT")?;
+    add_column_if_missing(conn, "instances", "adjunct_loaders", "TEXT")?;
 
     add_column_if_missing(
         conn,

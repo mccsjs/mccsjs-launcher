@@ -218,6 +218,7 @@ mod tests {
             wrapper_command: None,
             pre_launch_command: None,
             post_exit_command: None,
+            adjunct_loaders: None,
         }
     }
 

@@ -77,7 +77,8 @@ impl Db {
                     launch_version_id, pack_provider, pack_project_id, pack_version_id,
                     jvm_args, jvm_args_mode, env_vars, env_vars_mode,
                     import_source, import_source_id, banner_id, notes,
-                    wrapper_command, pre_launch_command, post_exit_command, dir_override
+                    wrapper_command, pre_launch_command, post_exit_command, dir_override,
+                    adjunct_loaders
              FROM instances ORDER BY created_at",
         )?;
         let rows = stmt.query_map([], |row| {
@@ -117,6 +118,7 @@ impl Db {
                 wrapper_command: row.get(23)?,
                 pre_launch_command: row.get(24)?,
                 post_exit_command: row.get(25)?,
+                adjunct_loaders: row.get(27)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
@@ -206,9 +208,10 @@ impl Db {
                  java_path, last_played_at, playtime_secs, loader, loader_version,
                  launch_version_id, pack_provider, pack_project_id, pack_version_id,
                  jvm_args, jvm_args_mode, env_vars, env_vars_mode,
-                 import_source, import_source_id, banner_id, notes, dir_override)
+                 import_source, import_source_id, banner_id, notes, dir_override,
+                 adjunct_loaders)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-                     ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
+                     ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)",
             params![
                 instance.id,
                 instance.name,
@@ -234,6 +237,7 @@ impl Db {
                 instance.banner_id,
                 instance.notes,
                 instance.dir_override,
+                instance.adjunct_loaders,
             ],
         )?;
         Ok(())

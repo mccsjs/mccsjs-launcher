@@ -159,6 +159,7 @@ fn import_folder(state: &AppState, dir: &Path, name: &str) -> Result<bool> {
         wrapper_command: None,
         pre_launch_command: None,
         post_exit_command: None,
+        adjunct_loaders: None,
     };
     state.db.insert_instance(&instance)?;
     Ok(true)

@@ -1,3 +1,5 @@
+pub mod liteloader;
+
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -26,6 +28,7 @@ pub enum Loader {
     LegacyFabric,
     Babric,
     Cleanroom,
+    LiteLoader,
 }
 
 impl Loader {
@@ -38,6 +41,7 @@ impl Loader {
             "legacyfabric" => Ok(Loader::LegacyFabric),
             "babric" => Ok(Loader::Babric),
             "cleanroom" => Ok(Loader::Cleanroom),
+            "liteloader" => Ok(Loader::LiteLoader),
             other => Err(Error::other(format!("未知的加载器 {other}"))),
         }
     }
@@ -164,6 +168,7 @@ pub async fn list_loader_versions(
             }
             Ok(cleanroom_versions(client).await)
         }
+        Loader::LiteLoader => liteloader::list_versions(client, game_version).await,
         Loader::Babric => {
             if game_version != "b1.7.3" {
                 return Ok(Vec::new());
@@ -566,20 +571,63 @@ pub async fn install_loader(
     instance: &Instance,
     task: &crate::tasks::TaskHandle,
 ) -> Result<String> {
-    let loader = Loader::parse(
-        instance
-            .loader
-            .as_deref()
-            .ok_or_else(|| Error::other("实例未设置加载器。"))?,
-    )?;
-    let loader_version = instance
-        .loader_version
-        .clone()
-        .ok_or_else(|| Error::other("实例未设置加载器版本。"))?;
     let game = &instance.version_id;
-
     task.stage("loader-profile");
 
+    let base_id = match instance.loader.as_deref() {
+        None => {
+            // 无主加载器：仅装 LiteLoader 附加层
+            match adjunct_version(instance, "liteloader") {
+                Some(version) => liteloader::build_profile(state, game, &version, game).await?,
+                None => return Ok(game.clone()),
+            }
+        }
+        Some(name) => {
+            let loader = Loader::parse(name)?;
+            let loader_version = instance
+                .loader_version
+                .clone()
+                .ok_or_else(|| Error::other("实例未设置加载器版本。"))?;
+            match loader {
+                Loader::LiteLoader => {
+                    liteloader::build_profile(state, game, &loader_version, game).await?
+                }
+                other => {
+                    install_primary_loader(app, state, instance, other, &loader_version, game, task)
+                        .await?
+                }
+            }
+        }
+    };
+
+    // 主加载器之上追加 LiteLoader 附加层。
+    if let Some(version) = adjunct_version(instance, "liteloader") {
+        if instance.loader.as_deref() != Some("liteloader") {
+            return liteloader::build_profile(state, game, &version, &base_id).await;
+        }
+    }
+    Ok(base_id)
+}
+
+fn adjunct_version(instance: &Instance, kind: &str) -> Option<String> {
+    let raw = instance.adjunct_loaders.as_deref()?;
+    let parsed: serde_json::Value = serde_json::from_str(raw).ok()?;
+    parsed
+        .get(kind)
+        .and_then(|value| value.as_str())
+        .map(|value| value.to_string())
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn install_primary_loader(
+    app: &AppHandle,
+    state: &AppState,
+    instance: &Instance,
+    loader: Loader,
+    loader_version: &str,
+    game: &str,
+    task: &crate::tasks::TaskHandle,
+) -> Result<String> {
     match loader {
         Loader::Fabric => {
             let url = format!(
@@ -629,6 +677,7 @@ pub async fn install_loader(
             let name = format!("cleanroom-{loader_version}-installer.jar");
             run_cleanroom_installer(app, state, instance, &url, &name, task).await
         }
+        Loader::LiteLoader => liteloader::build_profile(state, game, loader_version, game).await,
     }
 }
 

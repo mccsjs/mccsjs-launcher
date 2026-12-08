@@ -8,6 +8,7 @@ export const LOADERS: Array<{ id: LoaderKind; label: string }> = [
   { id: "legacyfabric", label: "Legacy Fabric" },
   { id: "babric", label: "Babric" },
   { id: "cleanroom", label: "Cleanroom" },
+  { id: "liteloader", label: "LiteLoader" },
 ];
 
 export function loaderLabel(instance: Instance): string {
@@ -54,6 +55,9 @@ export function isLoaderCompatible(loader: LoaderKind, version: string): boolean
   if (loader === "babric") return version === "b1.7.3";
   if (loader === "cleanroom") return version === "1.12.2";
   const rel = parseRelease(version);
+  if (loader === "liteloader") {
+    return rel !== null && rel[0] === 1 && rel[1] >= 4 && rel[1] <= 12;
+  }
   if (loader === "neoforge") {
     return (
       rel !== null &&

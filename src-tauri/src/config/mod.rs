@@ -212,4 +212,6 @@ pub struct Instance {
     pub pre_launch_command: Option<String>,
     #[serde(default)]
     pub post_exit_command: Option<String>,
+    #[serde(default)]
+    pub adjunct_loaders: Option<String>,
 }
