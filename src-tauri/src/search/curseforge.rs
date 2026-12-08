@@ -128,7 +128,7 @@ pub(crate) struct Mod {
     #[serde(default)]
     logo: Option<Logo>,
     #[serde(rename = "classId", default)]
-    pub(crate) class_id: Option<u32>,
+    class_id: Option<u32>,
     #[serde(rename = "downloadCount", default)]
     download_count: f64,
     #[serde(rename = "thumbsUpCount", default)]
@@ -261,52 +261,6 @@ fn request(state: &AppState, url: String, api_key: &str) -> reqwest::RequestBuil
     state.network.get(url).header("x-api-key", api_key)
 }
 
-pub(crate) fn summary(item: Mod) -> ProjectSummary {
-    let mut game_versions: Vec<String> = item
-        .latest_files_indexes
-        .iter()
-        .map(|i| i.game_version.clone())
-        .filter(|v| !v.is_empty())
-        .collect();
-    game_versions.sort();
-    game_versions.dedup();
-
-    let mut loaders: Vec<String> = item
-        .latest_files_indexes
-        .iter()
-        .filter_map(|i| i.mod_loader)
-        .filter_map(loader_name)
-        .map(str::to_owned)
-        .collect();
-    loaders.sort();
-    loaders.dedup();
-
-    ProjectSummary {
-        id: item.id.to_string(),
-        slug: item.slug,
-        title: item.name,
-        description: item.summary,
-        icon_url: item.logo.and_then(|l| l.thumbnail_url),
-        downloads: item.download_count as u64,
-        follows: item.thumbs_up_count,
-        author: item
-            .authors
-            .first()
-            .map(|a| a.name.clone())
-            .unwrap_or_default(),
-        categories: item
-            .categories
-            .into_iter()
-            .filter(|c| !c.is_class)
-            .map(|c| c.name)
-            .collect(),
-        game_versions,
-        loaders,
-        updated: item.date_modified,
-        color: None,
-    }
-}
-
 pub async fn search(
     state: &AppState,
     kind: ContentKind,
@@ -363,6 +317,52 @@ pub async fn search(
         offset: index,
         limit,
     })
+}
+
+fn summary(item: Mod) -> ProjectSummary {
+    let mut game_versions: Vec<String> = item
+        .latest_files_indexes
+        .iter()
+        .map(|i| i.game_version.clone())
+        .filter(|v| !v.is_empty())
+        .collect();
+    game_versions.sort();
+    game_versions.dedup();
+
+    let mut loaders: Vec<String> = item
+        .latest_files_indexes
+        .iter()
+        .filter_map(|i| i.mod_loader)
+        .filter_map(loader_name)
+        .map(str::to_owned)
+        .collect();
+    loaders.sort();
+    loaders.dedup();
+
+    ProjectSummary {
+        id: item.id.to_string(),
+        slug: item.slug,
+        title: item.name,
+        description: item.summary,
+        icon_url: item.logo.and_then(|l| l.thumbnail_url),
+        downloads: item.download_count as u64,
+        follows: item.thumbs_up_count,
+        author: item
+            .authors
+            .first()
+            .map(|a| a.name.clone())
+            .unwrap_or_default(),
+        categories: item
+            .categories
+            .into_iter()
+            .filter(|c| !c.is_class)
+            .map(|c| c.name)
+            .collect(),
+        game_versions,
+        loaders,
+        updated: item.date_modified,
+        color: None,
+    }
 }
 
 pub async fn project_details(state: &AppState, project_id: &str) -> Result<ProjectDetails> {

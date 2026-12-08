@@ -471,39 +471,16 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
     }
 
     let file_ids: Vec<i64> = manifest.files.iter().map(|file| file.file_id).collect();
-    let project_ids: Vec<String> = manifest
-        .files
-        .iter()
-        .map(|file| file.project_id.to_string())
-        .collect();
 
-    let (resolved, projects) = tokio::join!(
-        curseforge::files(state, &file_ids),
-        curseforge::projects_by_ids(state, &project_ids),
-    );
-    let resolved = resolved?;
-    let projects = projects.unwrap_or_default();
+    let resolved = curseforge::files(state, &file_ids).await?;
     let by_id: HashMap<u64, &curseforge::File> =
         resolved.iter().map(|file| (file.id, file)).collect();
-    let mut classes = HashMap::new();
-    let mut download_pages = HashMap::new();
-    let mut project_info = HashMap::new();
-    for item in projects {
-        let id = item.id.to_string();
-        if let Some(class) = item.class_id {
-            classes.insert(id.clone(), class);
-        }
-        if let Some(url) = item.links.as_ref().and_then(|links| links.website_url.clone()) {
-            download_pages.insert(id.clone(), url);
-        }
-        project_info.insert(id, curseforge::summary(item));
-    }
 
     let now = chrono::Utc::now().timestamp();
     let mut files = Vec::new();
     let mut links = Vec::new();
     let mut skipped = Vec::new();
-    let mut manual_downloads = Vec::new();
+    let manual_downloads = Vec::new();
 
     for entry in &manifest.files {
         let Some(file) = by_id.get(&(entry.file_id as u64)) else {
@@ -518,12 +495,8 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
             .iter()
             .find(|hash| hash.algo == 1)
             .map(|hash| hash.value.clone());
-        let kind = directory_for(
-            classes.get(&entry.project_id.to_string()).copied(),
-            &file.file_name,
-        );
+        let kind = directory_for(None, &file.file_name);
         let path = format!("{kind}/{}", file.file_name);
-        let info = project_info.get(&entry.project_id.to_string());
 
         links.push((
             kind.to_string(),
@@ -534,10 +507,8 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
                 provider: Some("curseforge".to_string()),
                 project_id: Some(entry.project_id.to_string()),
                 version_id: Some(entry.file_id.to_string()),
-                title: info
-                    .map(|project| project.title.clone())
-                    .or_else(|| Some(file.display_name.clone())),
-                icon_url: info.and_then(|project| project.icon_url.clone()),
+                title: Some(file.display_name.clone()),
+                icon_url: None,
                 origin: "pack".to_string(),
                 installed_at: now,
                 ..Default::default()
@@ -556,21 +527,6 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
                 env: None,
                 local_source: None,
                 preserve: false,
-            });
-        } else if let Some(page) = download_pages.get(&entry.project_id.to_string()) {
-            manual_downloads.push(ManualDownload {
-                project_id: entry.project_id.to_string(),
-                file_id: entry.file_id.to_string(),
-                file_name: file.file_name.clone(),
-                download_page_url: format!(
-                    "{}/download/{}",
-                    page.trim_end_matches('/'),
-                    entry.file_id
-                ),
-                sha1,
-                size: file.file_length,
-                instance_path: path,
-                pack_archive: false,
             });
         } else {
             skipped.push(format!(
