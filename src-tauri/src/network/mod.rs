@@ -12,7 +12,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use crate::error::{Error, Result};
 
 const REQUESTS_PER_MINUTE: usize = 1200;
-const MAX_CONCURRENT_REQUESTS: usize = 16;
+const MAX_CONCURRENT_REQUESTS: usize = 64;
 const MAX_ATTEMPTS: u32 = 10;
 const BASE_BACKOFF_MS: u64 = 400;
 const MAX_BACKOFF: Duration = Duration::from_secs(20);
@@ -100,7 +100,7 @@ impl NetworkManager {
             client: std::sync::RwLock::new(client),
             max_attempts: std::sync::atomic::AtomicU32::new(MAX_ATTEMPTS),
             source_mode: std::sync::RwLock::new(crate::config::DownloadSourceMode::default()),
-            download_concurrency: std::sync::atomic::AtomicUsize::new(16),
+            download_concurrency: std::sync::atomic::AtomicUsize::new(64),
             limiter: RateLimiter::new(
                 REQUESTS_PER_MINUTE,
                 Duration::from_secs(60),

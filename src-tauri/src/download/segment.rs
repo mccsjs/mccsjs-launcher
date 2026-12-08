@@ -4,7 +4,7 @@ use tokio::io::AsyncWriteExt;
 
 use crate::{error::Result, files::FileManager};
 
-const THRESHOLD: u64 = 8 * 1024 * 1024;
+const THRESHOLD: u64 = 4 * 1024 * 1024;
 const MIN_SIZE: u64 = 2 * 1024 * 1024;
 
 #[derive(Clone, Debug)]

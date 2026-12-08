@@ -643,7 +643,7 @@ async fn download_once(
         return Ok(false);
     }
 
-    if spec.size.is_none_or(|size| size < 8 * 1024 * 1024) {
+    if spec.size.is_none_or(|size| size < 4 * 1024 * 1024) {
         return download_small(client, files, spec, on_bytes).await;
     }
 

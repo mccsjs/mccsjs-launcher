@@ -125,7 +125,7 @@ impl Default for LauncherSettings {
             auto_memory: true,
             optimize_before_launch: false,
             java_path: None,
-            concurrent_downloads: 16,
+            concurrent_downloads: 64,
             curseforge_api_key: None,
             log_level: crate::logging::DEFAULT_LEVEL.to_string(),
             jvm_args: DEFAULT_JVM_ARGS.to_string(),

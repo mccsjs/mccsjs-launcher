@@ -7,7 +7,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use super::mirror::{Route, RouteSource};
 
-const BMCLAPI_LIMIT: usize = 8;
+const BMCLAPI_LIMIT: usize = 16;
 const MIRROR_LIMIT: usize = 16;
 
 static BUDGETS: LazyLock<Mutex<HashMap<(String, usize), Arc<Semaphore>>>> =
