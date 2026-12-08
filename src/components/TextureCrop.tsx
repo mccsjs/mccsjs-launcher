@@ -15,60 +15,16 @@ export const FACE: CropRect = { x: 8, y: 8, w: 8, h: 8 };
 export const FACE_OVERLAY: CropRect = { x: 40, y: 8, w: 8, h: 8 };
 export const CAPE_FRONT: CropRect = { x: 1, y: 1, w: 10, h: 16 };
 
-function isFilledWithOneColour(
-  image: HTMLImageElement,
-  rect: CropRect,
-  scale: number,
-) {
-  const probe = document.createElement("canvas");
-  probe.width = rect.w;
-  probe.height = rect.h;
-  const probeCtx = probe.getContext("2d", { willReadFrequently: true });
-  if (!probeCtx) return false;
-  probeCtx.imageSmoothingEnabled = false;
-  probeCtx.drawImage(
-    image,
-    rect.x * scale,
-    rect.y * scale,
-    rect.w * scale,
-    rect.h * scale,
-    0,
-    0,
-    rect.w,
-    rect.h,
-  );
-
-  let pixels: Uint8ClampedArray;
-  try {
-    pixels = probeCtx.getImageData(0, 0, rect.w, rect.h).data;
-  } catch {
-    return false;
-  }
-  for (let i = 4; i < pixels.length; i += 4) {
-    if (
-      pixels[i] !== pixels[0] ||
-      pixels[i + 1] !== pixels[1] ||
-      pixels[i + 2] !== pixels[2] ||
-      pixels[i + 3] !== pixels[3]
-    ) {
-      return false;
-    }
-  }
-  return pixels[3] === 255;
-}
-
 export function TextureCrop({
   url,
   crop,
   overlay,
-  crossOrigin = true,
   className,
   style,
 }: {
   url: string;
   crop: CropRect;
   overlay?: CropRect;
-  crossOrigin?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }) {
@@ -80,7 +36,6 @@ export function TextureCrop({
     let cancelled = false;
 
     const image = new Image();
-    if (crossOrigin) image.crossOrigin = "anonymous";
     image.onload = () => {
       if (cancelled) return;
       const scale = image.naturalWidth / REFERENCE_WIDTH || 1;
@@ -103,8 +58,7 @@ export function TextureCrop({
           crop.h,
         );
       draw(crop);
-      const hasOverlay = overlay && image.naturalHeight >= image.naturalWidth;
-      if (hasOverlay && overlay && (!crossOrigin || !isFilledWithOneColour(image, overlay, scale))) {
+      if (overlay && image.naturalHeight >= image.naturalWidth) {
         draw(overlay);
       }
     };
@@ -113,7 +67,7 @@ export function TextureCrop({
     return () => {
       cancelled = true;
     };
-  }, [url, crop, overlay, crossOrigin]);
+  }, [url, crop, overlay]);
 
   return (
     <canvas
