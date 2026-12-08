@@ -1,13 +1,14 @@
 import * as THREE from 'three'
+import type { ArmorSlot } from './armor'
 
 export type ArmorGeometryLayer = 'outer' | 'leggings'
 export type ArmorBodyPart = 'head' | 'body' | 'rightArm' | 'leftArm' | 'rightLeg' | 'leftLeg'
 
-const MODEL_PIXEL_SIZE = 1 / 16
+const MODEL_PIXEL_SIZE = 1
 const OUTER_ARMOR_DILATION = MODEL_PIXEL_SIZE
 const LEGGINGS_ARMOR_DILATION = MODEL_PIXEL_SIZE / 2
 const LEG_DEFORMATION_REDUCTION = MODEL_PIXEL_SIZE / 10
-const CLASSIC_ARM_WIDTH = 4 * MODEL_PIXEL_SIZE
+const CLASSIC_ARM_WIDTH = 4.5 * MODEL_PIXEL_SIZE
 
 interface UvBounds {
     minU: number
@@ -23,22 +24,6 @@ const ARMOR_ARM_UV_RECTS: Record<string, UvBounds> = {
     '0,1,0': { minU: 44, maxU: 48, minV: 16, maxV: 20 },
     '-1,0,0': { minU: 48, maxU: 52, minV: 20, maxV: 32 },
     '1,0,0': { minU: 40, maxU: 44, minV: 20, maxV: 32 },
-}
-
-const ARMOR_LEG_UV_RECTS: Record<string, UvBounds> = {
-    '0,0,-1': { minU: 4, maxU: 8, minV: 0, maxV: 0 },
-    '0,0,1': { minU: 12, maxU: 16, minV: 0, maxV: 0 },
-    '0,-1,0': { minU: 8, maxU: 12, minV: 0, maxV: 0 },
-    '0,1,0': { minU: 4, maxU: 8, minV: 0, maxV: 0 },
-    '-1,0,0': { minU: 8, maxU: 12, minV: 0, maxV: 0 },
-    '1,0,0': { minU: 0, maxU: 4, minV: 0, maxV: 0 },
-}
-
-function armorLegUvRect(normal: string, bodyPart: ArmorBodyPart): UvBounds | undefined {
-    if (bodyPart !== 'leftLeg') return ARMOR_LEG_UV_RECTS[normal]
-    if (normal === '-1,0,0') return ARMOR_LEG_UV_RECTS['1,0,0']
-    if (normal === '1,0,0') return ARMOR_LEG_UV_RECTS['-1,0,0']
-    return ARMOR_LEG_UV_RECTS[normal]
 }
 
 function armorArmUvRect(normal: string, bodyPart: ArmorBodyPart): UvBounds | undefined {
@@ -104,60 +89,73 @@ function remapArmUv(
     uv.needsUpdate = true
 }
 
+function remapUvByFace(
+    uv: THREE.BufferAttribute,
+    normal: THREE.BufferAttribute | undefined,
+    targetFor: (key: string) => UvBounds | undefined,
+    mirror: boolean,
+): void {
+    const bounds = new Map<string, UvBounds>()
+    for (let index = 0; index < uv.count; index++) {
+        const key = normal ? normalKey(normal, index) : 'all'
+        if (!targetFor(key)) continue
+        const u = uv.getX(index)
+        const v = uv.getY(index)
+        const found = bounds.get(key)
+        if (found) {
+            found.minU = Math.min(found.minU, u)
+            found.maxU = Math.max(found.maxU, u)
+            found.minV = Math.min(found.minV, v)
+            found.maxV = Math.max(found.maxV, v)
+        } else {
+            bounds.set(key, { minU: u, maxU: u, minV: v, maxV: v })
+        }
+    }
+    for (let index = 0; index < uv.count; index++) {
+        const key = normal ? normalKey(normal, index) : 'all'
+        const source = bounds.get(key)
+        const target = targetFor(key)
+        if (!source || !target) continue
+        const uRatio = source.maxU > source.minU ? (uv.getX(index) - source.minU) / (source.maxU - source.minU) : 0
+        const vRatio = source.maxV > source.minV ? (uv.getY(index) - source.minV) / (source.maxV - source.minV) : 0
+        const finalU = mirror ? 1 - uRatio : uRatio
+        uv.setXY(
+            index,
+            THREE.MathUtils.lerp(target.minU, target.maxU, finalU) / 64,
+            THREE.MathUtils.lerp(target.minV, target.maxV, vRatio) / 32,
+        )
+    }
+    uv.needsUpdate = true
+}
+
+const HEAD_UV: UvBounds = { minU: 32, maxU: 40, minV: 0, maxV: 16 }
+const BODY_UV: UvBounds = { minU: 16, maxU: 24, minV: 16, maxV: 40 }
+const LEG_UV: UvBounds = { minU: 4, maxU: 12, minV: 16, maxV: 40 }
+const BOOT_UV: UvBounds = { minU: 4, maxU: 12, minV: 0, maxV: 16 }
+
 function remapArmorUv(
     uv: THREE.BufferAttribute,
     normal: THREE.BufferAttribute | undefined,
     bodyPart: ArmorBodyPart,
+    slot: ArmorSlot,
 ): void {
-    if (isArm(bodyPart) && normal) {
-        remapArmUv(uv, normal, bodyPart)
+    if (isArm(bodyPart)) {
+        remapArmUv(uv, normal!, bodyPart)
         return
     }
-    const leftLegSourceBounds = new Map<string, UvBounds>()
-    if (bodyPart === 'leftLeg' && normal) {
-        for (let index = 0; index < uv.count; index++) {
-            const key = normalKey(normal, index)
-            if (!ARMOR_LEG_UV_RECTS[key]) continue
-            const u = uv.getX(index) - 16 / 64
-            const v = uv.getY(index) - 32 / 64
-            const bounds = leftLegSourceBounds.get(key)
-            if (bounds) {
-                bounds.minU = Math.min(bounds.minU, u)
-                bounds.maxU = Math.max(bounds.maxU, u)
-                bounds.minV = Math.min(bounds.minV, v)
-                bounds.maxV = Math.max(bounds.maxV, v)
-            } else {
-                leftLegSourceBounds.set(key, { minU: u, maxU: u, minV: v, maxV: v })
-            }
-        }
+    if (bodyPart === 'head') {
+        remapUvByFace(uv, normal, () => HEAD_UV, false)
+        return
     }
-
-    for (let index = 0; index < uv.count; index++) {
-        let u = uv.getX(index)
-        let v = uv.getY(index)
-
-        if (bodyPart === 'leftLeg') {
-            u -= 16 / 64
-            v -= 32 / 64
-            const normalKeyValue = normal ? normalKey(normal, index) : undefined
-            const target = normalKeyValue && armorLegUvRect(normalKeyValue, bodyPart)
-            const source = normalKeyValue && leftLegSourceBounds.get(normalKeyValue)
-            if (target && source) {
-                const ratio =
-                    source.maxU > source.minU ? (u - source.minU) / (source.maxU - source.minU) : 0
-                u = (target.minU + (1 - ratio) * (target.maxU - target.minU)) / 64
-            }
-        }
-
-        uv.setXY(index, u, v * 2)
-    }
-    uv.needsUpdate = true
+    const target = slot === 'boots' ? BOOT_UV : slot === 'leggings' ? LEG_UV : BODY_UV
+    remapUvByFace(uv, normal, () => target, bodyPart === 'leftLeg')
 }
 
 export function createArmorGeometry(
     source: THREE.BufferGeometry,
     layer: ArmorGeometryLayer,
     bodyPart: ArmorBodyPart,
+    slot: ArmorSlot,
 ): THREE.BufferGeometry {
     const geometry = source.clone()
     const position = geometry.getAttribute('position') as THREE.BufferAttribute | undefined
@@ -195,7 +193,7 @@ export function createArmorGeometry(
 
     const uv = geometry.getAttribute('uv') as THREE.BufferAttribute | undefined
     const normal = geometry.getAttribute('normal') as THREE.BufferAttribute | undefined
-    if (uv) remapArmorUv(uv, normal, bodyPart)
+    if (uv) remapArmorUv(uv, normal, bodyPart, slot)
 
     geometry.computeBoundingBox()
     geometry.computeBoundingSphere()

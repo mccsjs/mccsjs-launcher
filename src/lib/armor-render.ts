@@ -212,7 +212,6 @@ function attach(source: THREE.Mesh, geometry: THREE.BufferGeometry, texture: THR
   const mesh = new THREE.Mesh(geometry, material(texture, color, offset));
   mesh.position.copy(source.position);
   mesh.quaternion.copy(source.quaternion);
-  mesh.scale.copy(source.scale);
   mesh.userData[MARKER] = true;
   source.parent?.add(mesh);
 }
@@ -247,10 +246,12 @@ export async function applyArmor(root: THREE.Object3D, config: ArmorConfig): Pro
       if (!bodyPart) continue;
       const outer = bodyPart.getObjectByName("outer") as THREE.Mesh | undefined;
       if (!outer?.isMesh || !outer.parent) continue;
+      const baked = outer.geometry.clone().scale(outer.scale.x, outer.scale.y, outer.scale.z);
       const geometry = createArmorGeometry(
-        outer.geometry,
+        baked,
         layer === "leggings" ? "leggings" : "outer",
         part as ArmorBodyPart,
+        slot,
       );
       attach(outer, geometry, prepared.base, prepared.color);
       if (prepared.overlay) attach(outer, geometry.clone(), prepared.overlay, undefined, -1);
