@@ -331,7 +331,7 @@ export function Sidebar() {
               }
             })
             .catch((error) => {
-              if (!/cancelled/i.test(String(error))) {
+              if (!/cancelled|已取消/i.test(String(error))) {
                 toast.error(`无法修复 ${instance.name}`, {
                   description: String(error),
                 });

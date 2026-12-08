@@ -16,6 +16,7 @@ pub fn project_type(kind: ContentKind) -> &'static str {
         ContentKind::DataPack => "datapack",
         ContentKind::World => "world",
         ContentKind::Server => "minecraft_java_server",
+        ContentKind::Schematics => "mod",
     }
 }
 
@@ -281,9 +282,9 @@ pub async fn project_details(state: &AppState, project_id: &str) -> Result<Proje
 
     let mut links = Vec::new();
     for (label, url) in [
-        ("Report issues", &project.issues_url),
-        ("View source", &project.source_url),
-        ("Visit wiki", &project.wiki_url),
+        ("报告问题", &project.issues_url),
+        ("查看源码", &project.source_url),
+        ("访问 Wiki", &project.wiki_url),
     ] {
         if let Some(url) = url.as_ref().filter(|u| !u.is_empty()) {
             links.push(ProjectLink {

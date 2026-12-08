@@ -106,7 +106,7 @@ export function notifyInstalled(items: InstalledItem[], into: string) {
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-semibold text-content">{item.title}</div>
             <div className="mt-0.5 truncate text-[11px] text-content-muted">
-              {item.is_dependency ? `Dependency · into ${into}` : `into ${into}`}
+              {item.is_dependency ? `前置 · 安装到 ${into}` : `安装到 ${into}`}
             </div>
           </div>
           <span className="h-9 w-1 shrink-0 rounded-full bg-ok/60" />

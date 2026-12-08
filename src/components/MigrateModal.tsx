@@ -130,11 +130,11 @@ function CandidateRow({
           )}
         </span>
         <span className="block truncate text-[11px] text-content-faint">
-          {candidate.version_id || "unknown version"}
+          {candidate.version_id || "未知版本"}
           {candidate.loader
             ? ` · ${LOADERS.find((l) => l.id === candidate.loader)?.label ?? candidate.loader}`
             : ""}
-          {` · ${candidate.mod_count} mods · ${formatBytes(candidate.total_bytes)}`}
+          {` · ${candidate.mod_count} 个模组 · ${formatBytes(candidate.total_bytes)}`}
           {candidate.last_played_ms
             ? ` · 游玩于 ${relativeTime(Math.floor(candidate.last_played_ms / 1000))}`
             : ""}
@@ -154,7 +154,15 @@ function CandidateRow({
   );
 }
 
-export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function MigrateModal({
+  open,
+  onClose,
+  initial = null,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initial?: LauncherSource | null;
+}) {
   const refreshInstances = useStore((s) => s.refreshInstances);
   const instances = useStore((s) => s.instances);
 
@@ -176,6 +184,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
       : await api.scanLauncher(next.kind, next.root);
     setCandidates(result.candidates);
     setSelected(new Set());
+    return result.candidates;
   }, []);
 
   const scan = useCallback(async () => {
@@ -183,6 +192,15 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
     setError(null);
     setOutcome(null);
     try {
+      if (initial) {
+        setSources([initial]);
+        const candidates = await load(initial);
+        const importable = candidates.filter((candidate) => candidate.importable);
+        if (importable.length === 1) {
+          setSelected(new Set([importable[0].id]));
+        }
+        return;
+      }
       const found = await api.detectLaunchers();
       setSources(found);
       const first = found[0] ?? null;
@@ -198,7 +216,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
     } finally {
       setScanning(false);
     }
-  }, [load]);
+  }, [initial, load]);
 
   useEffect(() => {
     if (open) void scan();
@@ -363,7 +381,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
                 }
                 className="shrink-0 text-[11px] font-medium text-content-muted transition-colors hover:text-content"
               >
-                {selected.size > 0 ? "Clear" : "全选"}
+                {selected.size > 0 ? "清空" : "全选"}
               </button>
             </div>
             <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
@@ -467,7 +485,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
           <span className="text-xs text-content-faint">
             {outcome
               ? ""
-              : `${selected.size} selected · ${formatBytes(totalBytes)} to ${mode === "copy" ? "copy" : "link"}`}
+              : `已选 ${selected.size} 个 · 共 ${formatBytes(totalBytes)}，将${mode === "copy" ? "复制" : "链接"}`}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -484,7 +502,7 @@ export function MigrateModal({ open, onClose }: { open: boolean; onClose: () => 
                 className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {importing && <Loader2 className="size-3.5 animate-spin" />}
-                Import {selected.size === 1 ? "instance" : `${selected.size} instances`}
+                导入 {selected.size} 个实例
               </button>
             )}
           </div>

@@ -305,7 +305,7 @@ export function InstancesView() {
     }
     leaveSelecting();
     if (failures.length > 0) {
-      toast.error(`Could not move ${failures.length} instances`, {
+      toast.error(`无法移动 ${failures.length} 个实例`, {
         description: failures.join("\n"),
       });
     }
@@ -317,7 +317,7 @@ export function InstancesView() {
     setRemovingPicked(false);
     leaveSelecting();
     if (failures.length > 0) {
-      toast.error(`Could not delete ${failures.length} of ${ids.length}`, {
+      toast.error(`无法删除 ${ids.length} 个实例中的 ${failures.length} 个`, {
         description: failures.join("\n"),
       });
     }
@@ -400,7 +400,7 @@ export function InstancesView() {
               onSelect: () => void move(instance, null),
             },
             ...groups.map((group) => ({
-              label: `Move to ${group.name}`,
+              label: `移到 ${group.name}`,
               icon: Folder,
               disabled: current === group.id,
               onSelect: () => void move(instance, group.id),
@@ -451,7 +451,7 @@ export function InstancesView() {
     try {
       await duplicateInstance(instance.id);
     } catch (error) {
-      toast.error(`Could not duplicate ${instance.name}`, { description: String(error) });
+      toast.error(`无法复制 ${instance.name}`, { description: String(error) });
     }
   };
 
@@ -459,7 +459,7 @@ export function InstancesView() {
     try {
       await moveInstanceToGroup(instance.id, groupId);
     } catch (error) {
-      toast.error(`Could not move ${instance.name}`, { description: String(error) });
+      toast.error(`无法移动 ${instance.name}`, { description: String(error) });
       throw error;
     }
   };
@@ -632,7 +632,7 @@ export function InstancesView() {
             onClick={() => setPicked(new Set(shown.map((instance) => instance.id)))}
             className="text-xs text-content-muted transition-colors hover:text-content"
           >
-            Select all {shown.length}
+            全选 {shown.length} 个
           </button>
           {picked.size > 0 && (
             <button
@@ -692,7 +692,7 @@ export function InstancesView() {
         <EmptyState
           icon={<SearchX className="size-6" />}
           title="没有匹配的实例"
-          description={`Nothing matches “${query.trim()}”.`}
+          description={`没有匹配“${query.trim()}”的实例。`}
           action={
             <Button variant="ghost" onClick={() => setQuery("")}>
               清除搜索
@@ -704,9 +704,9 @@ export function InstancesView() {
           {(groups.length > 0 || creatingGroup) && (
             <div className="sticky top-0 z-10 -mx-8 flex flex-wrap items-center gap-1.5 bg-void/95 px-8 py-3 backdrop-blur">
               {[
-                { id: "all", name: "All", group: undefined as InstanceGroup | undefined },
+                { id: "all", name: "全部", group: undefined as InstanceGroup | undefined },
                 ...groups.map((group) => ({ id: group.id, name: group.name, group })),
-                { id: "ungrouped", name: "Ungrouped", group: undefined },
+                { id: "ungrouped", name: "未分组", group: undefined },
               ].map((chip) => {
                 const selected = active === chip.id;
                 const count =
@@ -971,7 +971,7 @@ export function InstancesView() {
         title="导入整合包"
         subtitle=".mrpack、CurseForge zip 或本地 pack.toml"
         extensions={["mrpack", "zip", "toml"]}
-        filterName="Modpack"
+        filterName="整合包"
         confirmLabel="导入"
         onConfirm={(paths) => {
           setPicking(false);
@@ -987,7 +987,7 @@ export function InstancesView() {
 
       <ConfirmDialog
         open={!!removingGroup}
-        title={removingGroup ? `Delete ${removingGroup.name}?` : ""}
+        title={removingGroup ? `删除 ${removingGroup.name}？` : ""}
         description="此分组中的实例将移回未分组。实例文件不会被删除。"
         confirmLabel="删除分组"
         onConfirm={async () => {

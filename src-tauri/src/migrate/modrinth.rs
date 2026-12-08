@@ -69,7 +69,7 @@ fn open(root: &Path) -> Result<Connection> {
         database(root),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
     )
-    .map_err(|error| Error::other(format!("reading the Modrinth database: {error}")))
+    .map_err(|error| Error::other(format!("读取 Modrinth 数据库失败：{error}")))
 }
 
 fn read_profiles(root: &Path) -> Result<Vec<Profile>> {
@@ -86,7 +86,7 @@ fn read_profiles(root: &Path) -> Result<Vec<Profile>> {
                     ON l.instance_id = i.id AND l.link_kind = 'modrinth_modpack'
              GROUP BY i.id",
         )
-        .map_err(|error| Error::other(format!("reading Modrinth instances: {error}")))?;
+        .map_err(|error| Error::other(format!("读取 Modrinth 实例失败：{error}")))?;
 
     let rows = statement
         .query_map([], |row| {
@@ -105,17 +105,17 @@ fn read_profiles(root: &Path) -> Result<Vec<Profile>> {
                 pack_version: row.get(10)?,
             })
         })
-        .map_err(|error| Error::other(format!("reading Modrinth instances: {error}")))?;
+        .map_err(|error| Error::other(format!("读取 Modrinth 实例失败：{error}")))?;
 
     rows.collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|error| Error::other(format!("reading a Modrinth instance row: {error}")))
+        .map_err(|error| Error::other(format!("读取 Modrinth 实例记录失败：{error}")))
 }
 
 fn read_files(root: &Path, instance_id: &str) -> Result<Vec<(String, String, bool)>> {
     let conn = open(root)?;
     let mut statement = conn
         .prepare("SELECT relative_path, sha1, enabled FROM instance_files WHERE instance_id = ?1")
-        .map_err(|error| Error::other(format!("reading Modrinth instance files: {error}")))?;
+        .map_err(|error| Error::other(format!("读取 Modrinth 实例文件失败：{error}")))?;
     let rows = statement
         .query_map([instance_id], |row| {
             Ok((
@@ -124,9 +124,9 @@ fn read_files(root: &Path, instance_id: &str) -> Result<Vec<(String, String, boo
                 row.get::<_, i64>(2)? != 0,
             ))
         })
-        .map_err(|error| Error::other(format!("reading Modrinth instance files: {error}")))?;
+        .map_err(|error| Error::other(format!("读取 Modrinth 实例文件失败：{error}")))?;
     rows.collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|error| Error::other(format!("reading a Modrinth instance file row: {error}")))
+        .map_err(|error| Error::other(format!("读取 Modrinth 实例文件记录失败：{error}")))
 }
 
 fn read_icon(files: &FileManager, icon: Option<&str>) -> Option<String> {
@@ -194,10 +194,10 @@ pub fn scan(files: &FileManager, root: &Path) -> Result<MigrationScan> {
             };
             let mut warnings = Vec::new();
             if !present {
-                warnings.push("The profile folder is missing.".to_string());
+                warnings.push("配置文件夹不存在。".to_string());
             }
             if profile.game_version.is_empty() {
-                warnings.push("No Minecraft version recorded.".to_string());
+                warnings.push("未记录 Minecraft 版本。".to_string());
             }
 
             let mod_count = read_files(root, &profile.id)?
@@ -296,11 +296,11 @@ pub fn import(
         let profile = known
             .iter()
             .find(|profile| &profile.id == id)
-            .ok_or_else(|| Error::other(format!("unknown Modrinth instance {id}")))?
+            .ok_or_else(|| Error::other(format!("未知的 Modrinth 实例 {id}")))?
             .clone();
         let source = profiles_root.join(&profile.path);
         if relative_within(&profiles_root, &source).is_none() {
-            return Err(Error::other(format!("not a profile folder: {id}")));
+            return Err(Error::other(format!("不是配置文件夹：{id}")));
         }
         let entries = walk_files(files, &source, &|_| false)?;
         total_bytes += entries.iter().map(|(_, size)| size).sum::<u64>();
@@ -340,7 +340,7 @@ pub fn import(
             }
 
             if profile.game_version.is_empty() {
-                return Err(Error::other("instance has no Minecraft version"));
+                return Err(Error::other("实例未记录 Minecraft 版本。"));
             }
 
             let instance = Instance {

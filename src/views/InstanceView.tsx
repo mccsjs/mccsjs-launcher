@@ -253,6 +253,8 @@ export function InstanceView() {
     [instance?.id, tab, refreshContentSources],
   );
 
+  const dropEpoch = useStore((s) => s.dropEpoch);
+
   useEffect(() => {
     if (!instance) return;
     const id = instance.id;
@@ -285,7 +287,7 @@ export function InstanceView() {
     return () => {
       live = false;
     };
-  }, [instance?.id, refreshContentSources]);
+  }, [instance?.id, refreshContentSources, dropEpoch]);
 
   useEffect(() => {
     setTab(instance?.loader ? "mods" : "resourcepacks");
@@ -583,7 +585,7 @@ export function InstanceView() {
         "content_update",
         item?.source?.title ?? update.latest_name,
         {
-          subtitle: `Updating ${instance.name}`,
+          subtitle: `正在更新 ${instance.name}`,
           iconUrl: item?.source?.icon_url ?? null,
           instanceId: instance.id,
           projectId: item?.source?.project_id ?? null,
@@ -612,7 +614,7 @@ export function InstanceView() {
           if (!(await applyAvailableUpdate(update))) break;
           done += 1;
         } catch (e) {
-          toast.error(`Could not update ${update.latest_name}`, { description: String(e) });
+          toast.error(`无法更新 ${update.latest_name}`, { description: String(e) });
         }
       }
       await refresh();
@@ -630,7 +632,7 @@ export function InstanceView() {
     try {
       await applyAvailableUpdate(item.update);
     } catch (e) {
-      toast.error(`Could not update ${item.source?.title ?? item.file_name}`, {
+      toast.error(`无法更新 ${item.source?.title ?? item.file_name}`, {
         description: String(e),
       });
     } finally {
@@ -654,7 +656,7 @@ export function InstanceView() {
         const key = `pack-update-seen:${instance.id}`;
         if (localStorage.getItem(key) === update.target_version_id) return;
         localStorage.setItem(key, update.target_version_id);
-        toast.info(`Modpack update ${update.version_number} is out`, {
+        toast.info(`整合包更新 ${update.version_number} 已发布`, {
           description: "从实例中打开以查看更改后再应用。",
         });
       })
@@ -669,7 +671,7 @@ export function InstanceView() {
       ? [
           {
             label: packUpgrade
-              ? `Upgrade to ${packUpgrade.version_number}`
+              ? `升级到 ${packUpgrade.version_number}`
               : checkingPackUpgrade
                 ? "正在检查整合包更新"
                 : "检查整合包更新",
@@ -715,7 +717,7 @@ export function InstanceView() {
       disabled: gameRunning || busyWithTask,
       onSelect: () => {
         duplicateInstance(instance.id).catch((error) =>
-          toast.error(`Could not duplicate ${instance.name}`, { description: String(error) }),
+          toast.error(`无法复制 ${instance.name}`, { description: String(error) }),
         );
       },
     },
@@ -797,13 +799,13 @@ export function InstanceView() {
     const { plan, sources } = dialog;
     setUpgradingPack(true);
     setDialog(null);
-    toast.info(`Upgrading to ${plan.update.version_number}`, {
+    toast.info(`正在升级到 ${plan.update.version_number}`, {
       description: snapshotFirst
         ? "将先创建快照，再应用整合包。"
         : "将直接应用整合包，不创建快照。",
     });
-    const optimistic = beginOptimisticTask("modpack_upgrade", `Upgrade ${instance.name}`, {
-      subtitle: `Preparing ${plan.update.version_number}`,
+    const optimistic = beginOptimisticTask("modpack_upgrade", `升级 ${instance.name}`, {
+      subtitle: `正在准备 ${plan.update.version_number}`,
       instanceId: instance.id,
       projectId: instance.pack_project_id,
     });
@@ -815,15 +817,15 @@ export function InstanceView() {
         snapshotFirst,
       );
       toast.success(`Upgraded ${instance.name}`, {
-        description: `${plan.update.version_number} is ready. Your previous state is available in Snapshots.`,
+        description: `${plan.update.version_number} 已就绪。之前的状态可在快照中恢复。`,
       });
       setPackUpgrade(null);
       await refreshInstances();
       await refresh();
     } catch (error) {
-      if (!/cancelled/i.test(String(error))) {
-        toast.error(`Could not upgrade ${instance.name}`, {
-          description: `${String(error)} The existing instance was kept unchanged.`,
+      if (!/cancelled|已取消/i.test(String(error))) {
+        toast.error(`无法升级 ${instance.name}`, {
+          description: `${String(error)} 现有实例保持不变。`,
         });
       }
     } finally {
@@ -838,21 +840,21 @@ export function InstanceView() {
       const report = await repairInstance(instance.id);
       if (report.unresolved.length > 0) {
         toast.warning(
-          `Repair finished with ${report.unresolved.length} unresolved ${report.unresolved.length === 1 ? "file" : "files"}`,
+          `修复完成，仍有 ${report.unresolved.length} 个未解决的文件`,
           { description: report.unresolved.slice(0, 3).join(" · ") },
         );
       } else {
         toast.success("实例已校验", {
           description:
             report.repaired_content > 0
-              ? `Repaired ${report.repaired_content} tracked ${report.repaired_content === 1 ? "file" : "files"}.`
-              : `Game files and ${report.checked_content} tracked content files are healthy.`,
+              ? `已修复 ${report.repaired_content} 个受跟踪的文件。`
+              : `游戏文件与 ${report.checked_content} 个受跟踪的内容文件均正常。`,
         });
       }
       await refresh();
     } catch (error) {
-      if (!/cancelled/i.test(String(error))) {
-        toast.error(`Could not repair ${instance.name}`, { description: String(error) });
+      if (!/cancelled|已取消/i.test(String(error))) {
+        toast.error(`无法修复 ${instance.name}`, { description: String(error) });
       }
     } finally {
       setRepairing(false);
@@ -928,7 +930,7 @@ export function InstanceView() {
                 ) : (
                   <ArrowUpCircle className="size-4" />
                 )}
-                Update to {packUpgrade.version_number}
+                更新到 {packUpgrade.version_number}
               </button>
             )}
             <div className="ml-1">
@@ -989,7 +991,7 @@ export function InstanceView() {
                   ) : (
                     <ArrowUpCircle className="size-3.5" />
                   )}
-                  Update all ({tabUpdates.length})
+                  全部更新（{tabUpdates.length}）
                 </button>
               )}
             </>
@@ -1039,7 +1041,7 @@ export function InstanceView() {
         {tab === "datapacks" ? (
           <DatapacksPanel
             instance={instance}
-            refreshToken={worldRefresh}
+            refreshToken={worldRefresh + dropEpoch}
             addFor={datapackAdd}
             onAddHandled={() => setDatapackAdd(0)}
           />
@@ -1051,7 +1053,7 @@ export function InstanceView() {
             running={gameRunning}
             importOpen={dialog?.kind === "worldImport"}
             onImportOpenChange={(open) => setDialog(open ? { kind: "worldImport" } : null)}
-            refreshToken={worldRefresh}
+            refreshToken={worldRefresh + dropEpoch}
             onLoadingChange={setWorldsLoading}
           />
         ) : (
@@ -1165,11 +1167,11 @@ export function InstanceView() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium text-content">
-                    Nothing installed matches “{filter}”
+                    没有已安装内容匹配“{filter}”
                   </div>
                   <div className="mt-0.5 text-xs text-content-faint">
                     {items.length === 0
-                      ? `This instance has no ${tabMeta.label.toLowerCase()} yet.`
+                      ? `此实例还没有${tabMeta.label}。`
                       : `Searched ${items.length} installed ${
                           items.length === 1 ? "file" : "files"
                         }${listView === "all" ? "" : ` in ${listView}`}.`}
@@ -1248,8 +1250,7 @@ export function InstanceView() {
                 <span className="font-medium text-danger">
                   {removal.plan.dependents.join(", ")}
                 </span>{" "}
-                {removal.plan.dependents.length === 1 ? "requires" : "require"} this file.
-                Removing it will likely break the game.
+                需要此文件。移除它很可能导致游戏无法启动。
               </>
             ) : removal.plan.from_pack ? (
               "此文件来自整合包。移除它可能破坏整合包。"
@@ -1276,7 +1277,7 @@ export function InstanceView() {
             <div className="text-xs font-medium text-content">
               {removal.plan.orphans.length === 1
                 ? "安装了一个没有其他内容需要的依赖"
-                : `It installed ${removal.plan.orphans.length} dependencies that nothing else needs`}
+                : `它安装了 ${removal.plan.orphans.length} 个没有其他内容需要的依赖`}
             </div>
             <div className="mt-2.5 flex flex-col gap-1">
               {removal.plan.orphans.map((orphan) => {
@@ -1390,7 +1391,7 @@ export function InstanceView() {
         }}
         error={addingError}
         title={`Add ${tabMeta.label.toLowerCase()}`}
-        subtitle={`Copied into ${instance.name}`}
+        subtitle={`已复制到 ${instance.name}`}
         extensions={tabMeta.extensions}
         filterName={tabMeta.label}
         multiple

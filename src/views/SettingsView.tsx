@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { GcArgsField } from "../components/gc/GcArgsField";
 import { MemoryRange } from "../components/MemoryRange";
 import { MigrateModal } from "../components/MigrateModal";
 import { Select } from "../components/Select";
@@ -52,7 +53,6 @@ const TABS = [
   { id: "general", label: "通用" },
   { id: "java", label: "Java" },
   { id: "game", label: "游戏" },
-  { id: "servers", label: "服务器" },
   { id: "integrations", label: "集成" },
   { id: "network", label: "网络" },
   { id: "appearance", label: "外观" },
@@ -141,20 +141,11 @@ const PROXY_LABELS: Record<ProxyMode, string> = {
 
 
 
-const AUTO_DETECT = "Auto-detect";
+const AUTO_DETECT = "自动检测";
 const CUSTOM_PATH = "自定义路径";
 
 const inputCls =
   "rounded-lg border border-border bg-void px-3 py-2 text-sm text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent)";
-
-const AIKAR_FLAGS =
-  "-Xms{{min_ram}}M -Xmx{{max_ram}}M -XX:+UseG1GC -XX:+ParallelRefProcEnabled " +
-  "-XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC " +
-  "-XX:+AlwaysPreTouch -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 " +
-  "-XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 " +
-  "-XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 " +
-  "-XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 " +
-  "-XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1";
 
 const numberCls =
   "w-24 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
@@ -323,9 +314,9 @@ export function SettingsView() {
   const memoryHint = draft.auto_memory
     ? "自动模式每次启动按可用内存重新计算；实例单独设置优先"
     : installedMb > 0 && draft.max_memory_mb > installedMb
-      ? `more memory than this system has (${formatMegabytes(installedMb)})`
+      ? `超过本机内存总量（${formatMegabytes(installedMb)}）`
       : availableMb > 0 && draft.max_memory_mb > availableMb
-        ? `more than is free right now (${formatMegabytes(availableMb)})`
+        ? `超过当前可用内存（${formatMegabytes(availableMb)}）`
         : "JVM 堆内存上限";
 
   const optimizeMemory = async () => {
@@ -419,7 +410,7 @@ export function SettingsView() {
                   mccsjs
                 </h2>
                 <p className="mt-1 text-sm text-content-muted">
-                  A fast, native Minecraft launcher.
+                  快速、原生的 Minecraft 启动器。
                 </p>
                 <div className="mt-3.5 flex flex-wrap items-center gap-2">
                   <span className={chipCls}>
@@ -501,7 +492,7 @@ export function SettingsView() {
               label="运行时"
               hint={
                 javas.length > 0
-                  ? `${javas.length} detected on this system`
+                  ? `已在此系统检测到 ${javas.length} 个运行时`
                   : "未检测到运行时"
               }
               stacked
@@ -565,7 +556,7 @@ export function SettingsView() {
                     ) : (
                       <HardDriveDownload className="size-3.5" />
                     )}
-                    {installingJava ? "Downloading" : `Download Java ${javaMajor}`}
+                    {installingJava ? "正在下载" : `下载 Java ${javaMajor}`}
                   </button>
                 </div>
                 <div className="flex items-center justify-between gap-3 text-[11px]">
@@ -611,12 +602,11 @@ export function SettingsView() {
               }
             >
               <div className="w-full">
-                <textarea
+                <GcArgsField
                   value={draft.jvm_args}
-                  onChange={(e) => set({ jvm_args: e.target.value })}
-                  spellCheck={false}
+                  onChange={(jvm_args) => set({ jvm_args })}
                   rows={4}
-                  placeholder={appInfo?.default_jvm_args ?? ""}
+                  placeholder="-Xms{{min_ram}}M -Xmx{{max_ram}}M"
                   className={cn(inputCls, "w-full resize-y font-mono text-xs leading-relaxed")}
                 />
                 {(appInfo?.jvm_placeholders ?? []).length > 0 && (
@@ -625,7 +615,7 @@ export function SettingsView() {
                     {(appInfo?.jvm_placeholders ?? []).map((name) => (
                       <button
                         key={name}
-                        title={`Insert {{${name}}} at the end`}
+                        title={`在末尾插入 {{${name}}}`}
                         onClick={() =>
                           set({ jvm_args: `${draft.jvm_args} {{${name}}}`.trim() })
                         }
@@ -862,7 +852,7 @@ export function SettingsView() {
           </Section>
           <Section
             title="启动前后"
-            description="Commands mccsjs runs for you. Placeholders like {{instance_name}} and {{game_dir}} work here."
+            description="mccsjs 为你执行的命令。支持 {{instance_name}}、{{game_dir}} 等占位符。"
           >
             <Row
               label="包装命令"
@@ -899,7 +889,7 @@ export function SettingsView() {
                 value={draft.post_exit_command}
                 onChange={(e) => set({ post_exit_command: e.target.value })}
                 spellCheck={false}
-                placeholder="notify-send 'Minecraft closed'"
+                placeholder="notify-send 'Minecraft 已关闭'"
                 className={cn(inputCls, "w-full font-mono text-xs")}
               />
             </Row>
@@ -931,7 +921,7 @@ export function SettingsView() {
                   />
                   <button
                     onClick={() => removeEnvVar(index)}
-                    title={`Remove ${entry.key || "variable"}`}
+                    title={`移除 ${entry.key || "变量"}`}
                     className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger"
                   >
                     <Trash2 className="size-4" />
@@ -950,89 +940,6 @@ export function SettingsView() {
           </div>
         )}
 
-        {tab === "servers" && (
-          <div className="gap-6 [column-fill:balance] lg:columns-2">
-          <Section
-            title="内存"
-            description="除非服务器单独设置，否则对所有服务器生效。"
-          >
-            <div className="px-5 py-5">
-              <div className="mb-2 flex items-end justify-between gap-4">
-                <div>
-                  <div className="text-[11px] font-medium text-content-muted">最小值</div>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      value={draft.server_min_memory_mb}
-                      onChange={(e) =>
-                        set({ server_min_memory_mb: parseNum(e.target.value, 512) })
-                      }
-                      className={cn(inputCls, numberCls)}
-                    />
-                    <span className="text-xs text-content-faint">MB</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[11px] font-medium text-content-muted">最大值</div>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      value={draft.server_max_memory_mb}
-                      onChange={(e) =>
-                        set({ server_max_memory_mb: parseNum(e.target.value, 4096) })
-                      }
-                      className={cn(inputCls, numberCls)}
-                    />
-                    <span className="text-xs text-content-faint">MB</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="px-1 pt-3">
-                <MemoryRange
-                  min={draft.server_min_memory_mb}
-                  max={draft.server_max_memory_mb}
-                  ceiling={Math.max(4096, stats?.total_memory_mb ?? 16384)}
-                  available={stats?.available_memory_mb}
-                  onChange={(low, high) =>
-                    set({ server_min_memory_mb: low, server_max_memory_mb: high })
-                  }
-                />
-              </div>
-
-              <div className="mt-4 border-t border-border-soft pt-3 text-[11px] text-content-faint">
-                无论是否有人在线，服务器都会占用这些资源，请为同机上运行的游戏预留空间。
-              </div>
-            </div>
-          </Section>
-
-          <Section
-            title="Java 参数"
-            description="所有服务器的基础参数。实例参数不会应用于服务器。"
-          >
-            <Row label="参数" hint="{{min_ram}} and {{max_ram}} are filled in" stacked>
-              <textarea
-                value={draft.server_jvm_args}
-                onChange={(e) => set({ server_jvm_args: e.target.value })}
-                rows={3}
-                spellCheck={false}
-                placeholder="-Xms{{min_ram}}M -Xmx{{max_ram}}M"
-                className={cn(inputCls, "w-full resize-y font-mono text-xs")}
-              />
-            </Row>
-            <Row label="Aikar 参数" hint="公开服务器的常用调优" stacked>
-              <button
-                onClick={() => set({ server_jvm_args: AIKAR_FLAGS })}
-                className={chipCls}
-              >
-                使用它们
-              </button>
-            </Row>
-          </Section>
-
-          </div>
-        )}
-
         {tab === "integrations" && (
           <div>
           <Section
@@ -1041,7 +948,7 @@ export function SettingsView() {
           >
             <Row
               label="CurseForge API 密钥"
-              hint={draft.curseforge_api_key ? "key set" : "not set, CurseForge search disabled"}
+              hint={draft.curseforge_api_key ? "已设置" : "未设置，CurseForge 搜索已禁用"}
               stacked
             >
               <input
@@ -1150,7 +1057,7 @@ export function SettingsView() {
               hint={
                 probe
                   ? probe.ok
-                    ? `Reached Modrinth in ${probe.millis} ms${probe.via_proxy ? " through the proxy" : ""}`
+                    ? `已连接 Modrinth，用时 ${probe.millis} ms${probe.via_proxy ? "（经由代理）" : ""}`
                     : (probe.error ?? "请求失败")
                   : "先保存，再向 Modrinth 请求少量数据"
               }
@@ -1168,7 +1075,7 @@ export function SettingsView() {
                     ) : (
                       <TriangleAlert className="size-3.5" />
                     )}
-                    {probe.ok ? "Reachable" : "无响应"}
+                    {probe.ok ? "可访问" : "无响应"}
                   </span>
                 )
               }
@@ -1200,7 +1107,7 @@ export function SettingsView() {
                 ) : (
                   <Radio className="size-3.5" />
                 )}
-                Test connection
+                测试连接
               </button>
             </Row>
           </Section>
@@ -1386,7 +1293,7 @@ export function SettingsView() {
               label="截图级别"
               hint={
                 logConfig?.env_override
-                  ? `overridden by MCL_LOG=${logConfig.env_override}`
+                  ? `已被 MCL_LOG=${logConfig.env_override} 覆盖`
                   : "写入日志文件的详细程度"
               }
             >
@@ -1398,7 +1305,7 @@ export function SettingsView() {
                 />
               </div>
             </Row>
-            <Row label="日志文件" hint={logConfig?.file ?? "resolving"} stacked>
+            <Row label="日志文件" hint={logConfig?.file ?? "正在解析"} stacked>
               <button onClick={() => setView("logs")} className={actionCls}>
                 <ScrollText className="size-3.5" />
                 查看日志
@@ -1424,7 +1331,7 @@ export function SettingsView() {
                   数据目录
                 </p>
                 <p className="selectable mt-0.5 break-all font-mono text-[11px] text-content-muted">
-                  {appInfo?.data_dir ?? "resolving"}
+                  {appInfo?.data_dir ?? "正在解析"}
                 </p>
               </div>
               <button

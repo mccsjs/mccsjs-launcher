@@ -47,6 +47,7 @@ chrono = { version = "0.4.45", features = ["serde"] }
 uuid = { version = "1.29.3", features = ["v3", "v4", "serde"] }
 
 zip = { version = "9.9.0", default-features = false, features = ["deflate", "zstd"] }
+encoding_rs = "0.8"
 flate2 = "1.1.11"
 zstd = "0.14.5"
 tar = "0.4.46"

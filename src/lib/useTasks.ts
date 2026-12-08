@@ -90,13 +90,52 @@ export function taskFraction(task: Task): number | null {
   return null;
 }
 
+const STAGE_LABELS: Record<string, string> = {
+  preparing: "准备中",
+  metadata: "读取元数据",
+  "assets-index": "获取资源索引",
+  downloading: "下载中",
+  "version-jar": "下载版本核心",
+  natives: "解压原生库",
+  "loader-profile": "读取加载器配置",
+  "loader-installer": "安装加载器",
+  "game-files": "校验游戏文件",
+  "content-files": "校验内容文件",
+  "safety-snapshot": "创建安全快照",
+  "copying-instance": "复制实例",
+  "activating-upgrade": "应用升级",
+  "modpack-files": "下载整合包文件",
+  "modpack-overrides": "应用整合包覆盖",
+  "java-metadata": "读取 Java 信息",
+  "java-download": "下载 Java",
+  "java-extract": "解压 Java",
+  copying: "复制文件",
+  hashing: "计算校验值",
+  compressing: "压缩文件",
+  indexing: "建立索引",
+  "verifying-and-staging": "校验并暂存",
+  "activating-restore": "应用还原",
+  validating: "校验中",
+  importing: "导入中",
+  recording: "记录中",
+  instances: "统计实例",
+  caches: "统计缓存",
+  snapshots: "统计快照",
+  unreferenced: "统计无引用文件",
+  done: "就绪",
+};
+
+export function stageLabel(stage: string): string {
+  return STAGE_LABELS[stage] ?? stage.replace(/-/g, " ");
+}
+
 export function instanceTaskLabel(task: Task): string {
-  if (task.kind === "instance_repair") return "Repairing";
-  if (task.kind === "instance_duplicate") return "Duplicating";
+  if (task.kind === "instance_repair") return "正在修复实例";
+  if (task.kind === "instance_duplicate") return "正在复制实例";
   if (task.kind === "modpack_upgrade") return "正在升级整合包";
   if (task.kind === "snapshot_create") return "正在创建快照";
   if (task.kind === "snapshot_restore") return "正在还原快照";
-  return task.stage.replace(/-/g, " ");
+  return stageLabel(task.stage);
 }
 
 export function aggregateFraction(tasks: Task[]): number | null {

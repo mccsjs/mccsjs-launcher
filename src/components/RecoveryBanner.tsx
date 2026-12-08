@@ -24,10 +24,10 @@ export function RecoveryBanner() {
         <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium text-warn">
-            mccsjs closed during {count} {count === 1 ? "download" : "downloads"}
+            mccsjs 关闭时有 {count} 个下载未完成
           </div>
           <div className="mt-0.5 text-xs text-warn/80">
-            Partial files were removed.
+            部分文件已被删除。
             {packs.length > 0 &&
               ` ${packs.length === 1 ? "整合包实例已" : "这些整合包实例已"}删除：${packs
                 .map((p) => p.title)

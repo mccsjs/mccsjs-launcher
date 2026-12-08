@@ -116,7 +116,7 @@ export function WorldTargetPicker({
 
             {worlds.length === 0 && (
               <p className="px-2.5 py-3 text-xs text-content-faint">
-                This instance has no worlds yet.
+                此实例还没有世界。
               </p>
             )}
           </div>,

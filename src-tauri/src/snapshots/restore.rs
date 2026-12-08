@@ -69,7 +69,7 @@ fn collect_volatile_entries(
         let metadata = files.symlink_metadata(&path)?;
         if metadata.file_type().is_symlink() {
             return Err(Error::other(format!(
-                "Cannot preserve a symbolic link during restore: {}",
+                "还原时无法保留符号链接：{}",
                 path.display()
             )));
         }
@@ -121,10 +121,10 @@ pub(super) fn restore_blob(
     let blob = state
         .paths
         .snapshot_blob(&entry.sha256)
-        .ok_or_else(|| Error::other("snapshot contains an invalid blob hash"))?;
+        .ok_or_else(|| Error::other("快照包含无效的数据块哈希。"))?;
     if !state.files.is_file(&blob)? {
         return Err(Error::other(format!(
-            "Snapshot data is missing for {}.",
+            "缺少 {} 的快照数据。",
             entry.path.display()
         )));
     }
@@ -135,7 +135,7 @@ pub(super) fn restore_blob(
         .is_symlink()
     {
         return Err(Error::other(format!(
-            "Snapshot blob is an unsafe symbolic link for {}.",
+            "{} 的快照数据是不安全的符号链接。",
             entry.path.display()
         )));
     }
@@ -154,7 +154,7 @@ pub(super) fn restore_blob(
         restored = restored.saturating_add(read as u64);
         if restored > entry.size {
             return Err(Error::other(format!(
-                "Snapshot data expanded beyond its expected size for {}.",
+                "{} 的快照数据超出预期大小。",
                 entry.path.display()
             )));
         }
@@ -165,7 +165,7 @@ pub(super) fn restore_blob(
     writer.sync_all()?;
     if restored != entry.size || hex_digest(&hasher.finalize()) != entry.sha256 {
         return Err(Error::other(format!(
-            "Snapshot integrity check failed for {}.",
+            "{} 的快照完整性校验失败。",
             entry.path.display()
         )));
     }
@@ -233,7 +233,7 @@ fn restore_database_from_manifest(
 pub(super) fn recover_journal(state: &SnapshotStore, path: &Path) -> Result<()> {
     if state.files.symlink_metadata(path)?.file_type().is_symlink() {
         return Err(Error::other(format!(
-            "Restore journal is an unsafe symbolic link: {}",
+            "还原日志是不安全的符号链接：{}",
             path.display()
         )));
     }
@@ -255,7 +255,7 @@ pub(super) fn recover_journal(state: &SnapshotStore, path: &Path) -> Result<()> 
         || uuid::Uuid::parse_str(&journal.nonce).is_err()
     {
         return Err(Error::other(format!(
-            "Restore journal is invalid: {}",
+            "还原日志无效：{}",
             path.display()
         )));
     }
@@ -268,7 +268,7 @@ pub(super) fn recover_journal(state: &SnapshotStore, path: &Path) -> Result<()> 
     let target = read_manifest(&state.files, &target_path)?;
     let safety = read_manifest(&state.files, &safety_path)?;
     if target.instance.id != journal.instance_id || safety.instance.id != journal.instance_id {
-        return Err(Error::other("Restore journal references another instance."));
+        return Err(Error::other("还原日志引用了另一个实例。"));
     }
     let (live, staging, backup) = restore_paths(&state.paths, &journal.instance_id, &journal.nonce);
     let live_exists = state.files.exists(&live)?;
@@ -285,7 +285,7 @@ pub(super) fn recover_journal(state: &SnapshotStore, path: &Path) -> Result<()> 
             if let Err(rollback) = state.files.rename(&backup, &live) {
                 let _ = state.files.rename(&failed, &live);
                 return Err(Error::other(format!(
-                    "could not finish recovered snapshot metadata: {error}; filesystem rollback failed: {rollback}"
+                    "无法写入已恢复快照的元数据：{error}；文件系统回滚也失败：{rollback}"
                 )));
             }
             restore_database_from_manifest(state, &journal.instance_id, &safety)?;
@@ -305,7 +305,7 @@ pub(super) fn recover_journal(state: &SnapshotStore, path: &Path) -> Result<()> 
         restore_database_from_manifest(state, &journal.instance_id, &target)?;
     } else {
         return Err(Error::other(format!(
-            "Cannot recover restore for {} because both the live instance and backup are missing.",
+            "无法恢复 {} 的还原，因为实时实例和备份都不存在。",
             journal.instance_id
         )));
     }
@@ -367,19 +367,19 @@ pub(crate) async fn restore(
     super::ensure_no_pending_restore(state, &instance.id)?;
     if instance_busy(state, &instance.id) {
         return Err(Error::other(
-            "Stop the instance and wait for its current task before restoring a snapshot.",
+            "请先停止实例并等待当前任务完成，再还原快照。",
         ));
     }
     let snapshot_path = state
         .paths
         .snapshot_dir_checked(&instance.id, snapshot_id)
-        .ok_or_else(|| Error::other("invalid snapshot id"))?;
+        .ok_or_else(|| Error::other("快照标识无效。"))?;
     let snapshot_id = snapshot_id.to_string();
     let task = Arc::new(state.tasks.start(
         app,
         TaskKind::SnapshotRestore,
         TaskSpec {
-            title: format!("Restore {}", instance.name),
+            title: format!("还原 {}", instance.name),
             instance_id: Some(instance.id.clone()),
             ..Default::default()
         },
@@ -392,21 +392,21 @@ pub(crate) async fn restore(
             let _guard = store_guard()?;
             let manifest = read_manifest(&store.files, &snapshot_path)?;
             if manifest.instance.id != instance.id || manifest.id != snapshot_id {
-                return Err(Error::other("Snapshot identity does not match its location."));
+                return Err(Error::other("快照标识与所在位置不匹配。"));
             }
 
             let journal_path = store
                 .paths
                 .snapshot_restore_journal_checked(&instance.id)
-                .ok_or_else(|| Error::other("invalid instance id for restore journal"))?;
+                .ok_or_else(|| Error::other("还原日志的实例标识无效。"))?;
             if store.files.exists(&journal_path)? {
                 return Err(Error::other(
-                    "This instance has an interrupted restore that must be recovered first.",
+                    "此实例有中断的还原操作，必须先恢复。",
                 ));
             }
 
             task.stage("safety-snapshot");
-            let safety_name = format!("Before restoring {}", manifest.name)
+            let safety_name = format!("还原 {} 之前", manifest.name)
                 .chars()
                 .take(80)
                 .collect::<String>();
@@ -467,7 +467,7 @@ pub(crate) async fn restore(
                         Err(error)
                     }
                     Err(rollback) => Err(Error::other(format!(
-                        "restore activation failed: {error}; restoring the original folder also failed: {rollback}"
+                        "启用还原失败：{error}；恢复原文件夹也失败：{rollback}"
                     ))),
                 };
             }
@@ -484,7 +484,7 @@ pub(crate) async fn restore(
                         Err(error)
                     }
                     Err(rollback) => Err(Error::other(format!(
-                        "snapshot metadata failed: {error}; restoring the original folder also failed: {rollback}"
+                        "写入快照元数据失败：{error}；恢复原文件夹也失败：{rollback}"
                     ))),
                 };
             }
@@ -505,7 +505,7 @@ pub(crate) async fn restore(
     .await
     {
         Ok(result) => result,
-        Err(error) => Err(Error::other(format!("snapshot restore task failed: {error}"))),
+        Err(error) => Err(Error::other(format!("快照还原任务失败：{error}"))),
     };
     task.finish(&result);
     if result.is_ok() {

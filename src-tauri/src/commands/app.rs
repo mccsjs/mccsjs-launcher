@@ -63,7 +63,7 @@ pub async fn install_java_runtime(
     instance_id: Option<String>,
 ) -> Result<java::JavaInfo> {
     if !(8..=99).contains(&major) {
-        return Err(Error::other("Java major version must be between 8 and 99."));
+        return Err(Error::other("Java 主版本必须在 8 到 99 之间。"));
     }
     let platform = format!("{} · {}", std::env::consts::OS, std::env::consts::ARCH);
     let task = state.tasks.start(
@@ -210,7 +210,7 @@ pub fn reset_launcher(app: AppHandle, state: State<AppState>, deep: bool) -> Res
         .values()
         .any(|handle| handle.status.lock().unwrap().state == "running");
     if running {
-        return Err(Error::other("Close the game before resetting mccsjs."));
+        return Err(Error::other("请先关闭游戏，再重置 mccsjs。"));
     }
 
     let paths = state.files.paths().clone();
@@ -291,7 +291,7 @@ pub fn open_file(app: AppHandle, state: State<AppState>, path: String) -> Result
 fn reveal(app: &AppHandle, target: &Path) -> Result<()> {
     tauri_plugin_opener::OpenerExt::opener(app)
         .open_path(target.to_string_lossy().into_owned(), None::<&str>)
-        .map_err(|error| Error::other(format!("could not open {}: {error}", target.display())))
+        .map_err(|error| Error::other(format!("无法打开 {}：{error}", target.display())))
 }
 
 const MAX_INSPECTED_PATHS: usize = 256;
@@ -308,7 +308,7 @@ pub struct PathKind {
 pub fn inspect_paths(paths: Vec<String>) -> Result<Vec<PathKind>> {
     if paths.len() > MAX_INSPECTED_PATHS {
         return Err(Error::other(format!(
-            "That is more than {MAX_INSPECTED_PATHS} paths at once."
+            "一次最多只能检查 {MAX_INSPECTED_PATHS} 个路径。"
         )));
     }
 

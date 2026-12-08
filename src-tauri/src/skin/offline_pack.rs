@@ -15,7 +15,7 @@ fn add_file(
         path,
         SimpleFileOptions::default().compression_method(CompressionMethod::Deflated),
     )
-    .map_err(|e| Error::other(format!("skin pack error: {e}")))?;
+    .map_err(|e| Error::other(format!("皮肤资源包生成失败：{e}")))?;
     zip.write_all(texture)?;
     Ok(())
 }
@@ -68,7 +68,7 @@ pub fn ensure_offline_skin_pack(
     }
     let bytes = zip
         .finish()
-        .map_err(|e| Error::other(format!("skin pack finalize error: {e}")))?
+        .map_err(|e| Error::other(format!("皮肤资源包收尾失败：{e}")))?
         .into_inner();
     state.files.write_atomic(&path, &bytes)?;
     Ok(())

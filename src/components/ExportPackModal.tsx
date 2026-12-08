@@ -82,8 +82,7 @@ export function ExportPackModal({
             <div>
               <div className="font-display text-xl font-semibold text-content">整合包作者</div>
               <p className="mt-1 text-xs text-content-muted">
-                {result.linked} {result.linked === 1 ? "个模组已列出" : "个模组已列出"} by link ·{" "}
-                {result.bundled} {result.bundled === 1 ? "file" : "files"} bundled ·{" "}
+                {result.linked} 个模组通过链接列出 · 已打包 {result.bundled} 个文件 ·{" "}
                 {formatBytes(result.bytes)}
               </p>
             </div>
@@ -135,9 +134,8 @@ export function ExportPackModal({
             </div>
 
             <p className="text-[11px] text-content-faint">
-              Worlds, logs, screenshots and backups stay out of the file. Anything a{" "}
-              {active?.label} link cannot describe travels inside it, so configs and local mods
-              come along.
+              世界、日志、截图和备份不会写入文件。{active?.label} 链接无法描述的内容会一并打包，
+              因此配置和本地模组也会包含在内。
             </p>
           </>
         )}
@@ -165,7 +163,7 @@ export function ExportPackModal({
             className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {busy && <Loader2 className="size-3.5 animate-spin" />}
-            Choose a location
+            选择位置
           </button>
         )}
       </ModalFooter>

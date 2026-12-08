@@ -93,11 +93,11 @@ pub async fn migrate_instances(
         TaskKind::InstanceImport,
         TaskSpec {
             title: if ids.len() == 1 {
-                "Importing instance".to_string()
+                "正在导入实例".to_string()
             } else {
-                format!("Importing {} instances", ids.len())
+                format!("正在导入 {} 个实例", ids.len())
             },
-            subtitle: Some(format!("From {}", kind.label())),
+            subtitle: Some(format!("来自 {}", kind.label())),
             ..Default::default()
         },
     )?;

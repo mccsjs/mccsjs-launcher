@@ -175,8 +175,13 @@ interface AppStore {
   tasks: Record<string, Task>;
   taskOrder: string[];
   selectedInstanceId: string | null;
+  dropEpoch: number;
+  dropLock: number;
 
   setView: (view: View) => void;
+  bumpDropEpoch: () => void;
+  lockDrop: () => void;
+  unlockDrop: () => void;
   creatingInstance: boolean;
   startInstanceCreate: () => void;
   endInstanceCreate: () => void;
@@ -432,6 +437,8 @@ export const useStore = create<AppStore>((set) => ({
   logsTab: "launcher",
   media: {},
   selectedInstanceId: null,
+  dropEpoch: 0,
+  dropLock: 0,
   detailInstanceId: null,
   detailServerId: null,
   viewStack: [],
@@ -449,6 +456,9 @@ export const useStore = create<AppStore>((set) => ({
   taskOrder: [],
 
   setView: (view) => set({ view, viewStack: [] }),
+  bumpDropEpoch: () => set((s) => ({ dropEpoch: s.dropEpoch + 1 })),
+  lockDrop: () => set((s) => ({ dropLock: s.dropLock + 1 })),
+  unlockDrop: () => set((s) => ({ dropLock: Math.max(0, s.dropLock - 1) })),
 
   creatingInstance: false,
   startInstanceCreate: () =>
@@ -1031,7 +1041,7 @@ export const useStore = create<AppStore>((set) => ({
   removeAccount: async (id) => {
     const name = useStore.getState().accounts.find((a) => a.id === id)?.name;
     await api.removeAccount(id);
-    notifyRemoved(name ? `Signed out ${name}` : "账户已移除");
+    notifyRemoved(name ? `已退出 ${name}` : "账户已移除");
     await useStore.getState().refreshAccounts();
   },
 
@@ -1119,7 +1129,7 @@ export const useStore = create<AppStore>((set) => ({
     const file = await openFileDialog({
       multiple: false,
       directory: false,
-      filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
+      filters: [{ name: "图片", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
     });
     if (typeof file !== "string") return;
     const media = await api.setInstanceBanner(instanceId, file);
@@ -1148,7 +1158,7 @@ export const useStore = create<AppStore>((set) => ({
     const file = await openFileDialog({
       multiple: false,
       directory: false,
-      filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
+      filters: [{ name: "图片", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
     });
     if (typeof file !== "string") return;
     const logo = await api.setInstanceLogo(instanceId, file);
@@ -1330,7 +1340,7 @@ export const useStore = create<AppStore>((set) => ({
   deleteInstance: async (id) => {
     const name = useStore.getState().instances.find((i) => i.id === id)?.name;
     await api.deleteInstance(id);
-    notifyRemoved(name ? `Deleted ${name}` : "实例已删除", "其文件已从磁盘删除");
+    notifyRemoved(name ? `已删除 ${name}` : "实例已删除", "其文件已从磁盘删除");
     set(pruneInstances([id]));
   },
 
@@ -1349,7 +1359,7 @@ export const useStore = create<AppStore>((set) => ({
     }
     if (removed.length > 0) {
       notifyRemoved(
-        `Deleted ${removed.length} ${removed.length === 1 ? "instance" : "instances"}`,
+        `已删除 ${removed.length} 个实例`,
         "其文件已从磁盘删除",
       );
     }
@@ -1381,7 +1391,7 @@ export const useStore = create<AppStore>((set) => ({
       await api.installInstance(id);
     } catch (e) {
       const message = String(e);
-      if (/cancelled/i.test(message)) return;
+      if (/cancelled|已取消/i.test(message)) return;
       const name = useStore.getState().instances.find((i) => i.id === id)?.name;
       toast.error(name ? `无法安装 ${name}` : "安装失败", {
         description: message,

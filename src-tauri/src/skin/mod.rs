@@ -285,7 +285,7 @@ async fn yggdrasil_appearance(
         .cape_url
         .map(|url| CapeEntry {
             id: "yggdrasil-cape".to_string(),
-            alias: "皮肤站披风".to_string(),
+            alias: "第三方披风".to_string(),
             url,
             active: true,
         })
@@ -331,17 +331,17 @@ async fn fetch_and_cache_textures(
 fn validate_png(bytes: &[u8]) -> Result<()> {
     const PNG_MAGIC: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
     if bytes.len() as u64 > MAX_SKIN_BYTES {
-        return Err(Error::other("That skin file is too large."));
+        return Err(Error::other("皮肤文件过大。"));
     }
     if !bytes.starts_with(PNG_MAGIC) {
-        return Err(Error::other("A skin must be a PNG image."));
+        return Err(Error::other("皮肤必须是 PNG 图片。"));
     }
     let decoded =
-        image::load_from_memory(bytes).map_err(|_| Error::other("That PNG could not be read."))?;
+        image::load_from_memory(bytes).map_err(|_| Error::other("无法读取该 PNG。"))?;
     let (width, height) = (decoded.width(), decoded.height());
     if !is_skin_shaped(width, height) {
         return Err(Error::other(format!(
-            "A skin must be 64x64 or 64x32 pixels, but that image is {width}x{height}."
+            "皮肤必须是 64x64 或 64x32 像素，但该图片为 {width}x{height}。"
         )));
     }
     Ok(())
@@ -355,7 +355,7 @@ pub async fn upload(state: &AppState, bytes: Vec<u8>, variant: Variant) -> Resul
     let part = reqwest::multipart::Part::bytes(bytes)
         .file_name("skin.png")
         .mime_str("image/png")
-        .map_err(|e| Error::other(format!("could not build skin upload: {e}")))?;
+        .map_err(|e| Error::other(format!("无法构建皮肤上传请求：{e}")))?;
     let form = reqwest::multipart::Form::new()
         .text("variant", variant.as_str())
         .part("file", part);
@@ -375,7 +375,7 @@ pub async fn upload(state: &AppState, bytes: Vec<u8>, variant: Variant) -> Resul
         let detail = response.text().await.unwrap_or_default();
         tracing::error!(%status, detail, "skin upload rejected");
         return Err(Error::other(format!(
-            "Mojang rejected the skin ({status})."
+            "Mojang 拒绝了该皮肤（{status}）。"
         )));
     }
 
@@ -495,10 +495,10 @@ fn textures_from(session: SessionProfile, label: &str) -> Result<ResolvedPlayer>
         .properties
         .iter()
         .find(|p| p.name == "textures")
-        .ok_or_else(|| Error::other("That profile has no textures."))?;
+        .ok_or_else(|| Error::other("该档案没有皮肤纹理。"))?;
     let decoded = base64::engine::general_purpose::STANDARD
         .decode(&encoded.value)
-        .map_err(|e| Error::other(format!("could not decode textures: {e}")))?;
+        .map_err(|e| Error::other(format!("无法解码皮肤纹理：{e}")))?;
     let payload: TexturePayload = serde_json::from_slice(&decoded)?;
     let name = payload
         .profile_name
@@ -507,7 +507,7 @@ fn textures_from(session: SessionProfile, label: &str) -> Result<ResolvedPlayer>
     let skin = payload
         .textures
         .skin
-        .ok_or_else(|| Error::other(format!("{name} has no custom skin.")))?;
+        .ok_or_else(|| Error::other(format!("{name} 没有自定义皮肤。")))?;
     let variant = skin
         .metadata
         .as_ref()
@@ -524,7 +524,7 @@ fn textures_from(session: SessionProfile, label: &str) -> Result<ResolvedPlayer>
 pub async fn resolve_player(state: &AppState, name: &str) -> Result<ResolvedPlayer> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(Error::other("Enter a player name."));
+        return Err(Error::other("请输入玩家名。"));
     }
 
     let response = state
@@ -537,7 +537,7 @@ pub async fn resolve_player(state: &AppState, name: &str) -> Result<ResolvedPlay
     if response.status() == reqwest::StatusCode::NOT_FOUND
         || response.status() == reqwest::StatusCode::NO_CONTENT
     {
-        return Err(Error::NotFound(format!("No player named {name}")));
+        return Err(Error::NotFound(format!("未找到名为 {name} 的玩家")));
     }
     let looked_up: NameLookup = response.error_for_status()?.json().await?;
 
@@ -623,7 +623,7 @@ fn normalized_uuid(value: &str) -> Option<String> {
 pub fn parse_reference(input: &str) -> Result<SkinRef> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
-        return Err(Error::other("Enter a name, UUID or skin link."));
+        return Err(Error::other("请输入玩家名、UUID 或皮肤链接。"));
     }
 
     if let Some(hash) = hex_run_after(trimmed, TEXTURE_MARKER, 64) {
@@ -779,7 +779,7 @@ fn store(
     state.db.insert_skin(&record)?;
     tracing::info!(name = %record.name, variant = variant.as_str(), "skin saved to library");
 
-    entry_for(&state.files, record).ok_or_else(|| Error::other("skin vanished after saving"))
+    entry_for(&state.files, record).ok_or_else(|| Error::other("保存后皮肤消失。"))
 }
 
 #[tracing::instrument(skip(state), err)]
@@ -793,7 +793,7 @@ pub fn add_from_file(
     let fallback = std::path::Path::new(path)
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Skin".to_string());
+        .unwrap_or_else(|| "皮肤".to_string());
     let label = name.map(str::to_string).unwrap_or(fallback);
     store(state, &bytes, &label, Variant::parse(variant), Some("file"))
 }
@@ -801,7 +801,7 @@ pub fn add_from_file(
 async fn download(state: &AppState, url: &str) -> Result<Vec<u8>> {
     let response = state.network.send(state.network.get(url)).await?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
-        return Err(Error::NotFound(format!("no skin at {url}")));
+        return Err(Error::NotFound(format!("{url} 处没有皮肤")));
     }
     Ok(response.error_for_status()?.bytes().await?.to_vec())
 }
@@ -985,10 +985,10 @@ pub fn reconcile_library(state: &AppState) -> Result<usize> {
 pub fn rename(state: &AppState, id: &str, name: &str) -> Result<SkinEntry> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(Error::other("Give the skin a name."));
+        return Err(Error::other("请为皮肤命名。"));
     }
     if name.chars().count() > 48 {
-        return Err(Error::other("That name is too long."));
+        return Err(Error::other("名称过长。"));
     }
     state.db.rename_skin(id, name)?;
     let record = state
@@ -996,7 +996,7 @@ pub fn rename(state: &AppState, id: &str, name: &str) -> Result<SkinEntry> {
         .find_skin(id)?
         .ok_or_else(|| Error::NotFound(format!("skin {id}")))?;
     tracing::info!(name, "skin renamed");
-    entry_for(&state.files, record).ok_or_else(|| Error::other("skin file is missing"))
+    entry_for(&state.files, record).ok_or_else(|| Error::other("皮肤文件缺失。"))
 }
 
 #[cfg(test)]

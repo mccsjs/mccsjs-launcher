@@ -200,7 +200,7 @@ fn instance_breakdown(
 
     children.sort_by_key(|entry| std::cmp::Reverse(entry.bytes));
     if loose > 0 {
-        children.push(Entry::leaf("loose", "Loose files", loose, None));
+        children.push(Entry::leaf("loose", "散落文件", loose, None));
     }
     (total, children)
 }
@@ -442,13 +442,13 @@ pub fn reclaim(store: &Store, targets: &[String]) -> Result<ReclaimOutcome> {
         let instances = store.db.list_instances(files)?;
         if instances.is_empty() {
             return Err(crate::error::Error::other(
-                "mccsjs will not call anything unused while there are no instances.",
+                "没有实例时，mccsjs 不会清理任何未使用内容。",
             ));
         }
         match graph::resolve(files, paths, &instances)? {
             graph::Graph::Unavailable(reason) => {
                 return Err(crate::error::Error::other(format!(
-                    "Nothing was removed. {reason}"
+                    "未移除任何内容。{reason}"
                 )))
             }
             graph::Graph::Resolved(live) => Some(live),

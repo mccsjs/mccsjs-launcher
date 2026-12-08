@@ -234,7 +234,7 @@ pub fn spawn_process(
     let process_started_at =
         spawned_process_start(pid, &Identity::marker(running_id)).ok_or_else(|| {
             let _ = child.start_kill();
-            Error::other("could not verify the launched game process")
+            Error::other("无法确认已启动的游戏进程。")
         })?;
     if let Err(error) = db.save_active_run(&ActiveRun {
         running_id: running_id.to_string(),

@@ -139,8 +139,8 @@ pub async fn fetch_version(
                 project_versions(state, provider, project_id, kind, game_version, loader).await?;
             pick_best(versions).ok_or_else(|| {
                 Error::other(format!(
-                    "No version of this project supports {game_version}{}.",
-                    loader.map(|l| format!(" with {l}")).unwrap_or_default()
+                    "此项目没有支持 {game_version} 的版本{}。",
+                    loader.map(|l| format!("（加载器 {l}）")).unwrap_or_default()
                 ))
             })
         }
@@ -150,10 +150,10 @@ pub async fn fetch_version(
 pub fn download_url(version: &ProjectVersion) -> Result<(String, VersionFile)> {
     let file = version
         .primary_file()
-        .ok_or_else(|| Error::other("This version has no downloadable file."))?;
+        .ok_or_else(|| Error::other("此版本没有可下载的文件。"))?;
     let url = file.url.clone().ok_or_else(|| {
         Error::other(format!(
-            "{} cannot be downloaded automatically. The author disabled third-party downloads, so it has to be fetched from the project page.",
+            "{} 无法自动下载。作者已关闭第三方下载，需要到项目页面手动获取。",
             file.file_name
         ))
     })?;

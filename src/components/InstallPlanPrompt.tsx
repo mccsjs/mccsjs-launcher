@@ -11,7 +11,7 @@ import {
 import { cn } from "../lib/cn";
 import { Modal } from "./Modal";
 import type { InstallPlan, PlannedFile, Task } from "../lib/types";
-import { taskFraction } from "../lib/useTasks";
+import { stageLabel, taskFraction } from "../lib/useTasks";
 import { formatBytes } from "../lib/format";
 
 
@@ -88,11 +88,11 @@ export function InstallPlanPrompt({
             <div className="flex items-start justify-between gap-3 border-b border-border-soft px-5 py-4">
               <div className="min-w-0">
                 <h2 className="truncate font-display text-[1rem] font-semibold text-content">
-                  {replacing.length > 0 ? "Replace" : "安装"}{" "}
-                  {plan.primary?.title ?? "content"}
+                  {replacing.length > 0 ? "替换" : "安装"}{" "}
+                  {plan.primary?.title ?? "内容"}
                 </h2>
                 <div className="mt-0.5 text-xs text-content-muted">
-                  {total} {total === 1 ? "file" : "files"}
+                  {total} 个文件
                   {plan.total_bytes > 0 && ` · ${formatBytes(plan.total_bytes)}`}
                   {deps.length > 0 &&
                     ` · ${deps.length} 个依赖`}
@@ -130,9 +130,9 @@ export function InstallPlanPrompt({
                   </div>
                   {replacing.map((file) => (
                     <div key={file.project_id} className="py-0.5 text-xs text-warn">
-                      <span className="font-mono opacity-80">{file.replaces}</span> is removed
-                      first, so only one copy of{" "}
-                      <span className="font-medium">{file.title}</span> stays in the instance.
+                      <span className="font-mono opacity-80">{file.replaces}</span> 会先被移除，
+                      因此实例中只保留一份{" "}
+                      <span className="font-medium">{file.title}</span>。
                     </div>
                   ))}
                 </div>
@@ -183,7 +183,7 @@ export function InstallPlanPrompt({
             {busy && progress && (
               <div className="border-t border-border-soft px-5 py-2.5">
                 <div className="mb-1.5 flex items-center justify-between text-[11px] text-content-muted">
-                  <span className="truncate capitalize">{progress.stage}</span>
+                  <span className="truncate">{stageLabel(progress.stage)}</span>
                   {progress.total > 0 && (
                     <span className="shrink-0 tabular-nums">
                       {progress.completed}/{progress.total}

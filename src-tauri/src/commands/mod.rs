@@ -9,6 +9,8 @@ pub(crate) mod app;
 pub(crate) mod captures;
 pub(crate) mod content_commands;
 pub(crate) mod datapacks;
+pub(crate) mod drop_commands;
+pub(crate) mod gc_commands;
 pub(crate) mod instances;
 pub(crate) mod launch_commands;
 pub(crate) mod locations;
@@ -22,11 +24,11 @@ pub(crate) mod storage;
 pub(crate) mod tasks;
 pub(crate) mod worlds;
 
-fn find_instance(state: &AppState, instance_id: &str) -> Result<Instance> {
+pub(crate) fn find_instance(state: &AppState, instance_id: &str) -> Result<Instance> {
     state
         .db
         .list_instances(&state.files)?
         .into_iter()
         .find(|i| i.id == instance_id)
-        .ok_or_else(|| Error::NotFound(format!("instance {instance_id}")))
+        .ok_or_else(|| Error::NotFound(format!("实例 {instance_id}")))
 }

@@ -3,6 +3,7 @@ import {
   Check,
   CircleStop,
   Copy,
+  FileArchive,
   FolderOpen,
   Search,
   Share2,
@@ -22,6 +23,8 @@ import { LogSourceTree, type LogSelection } from "../components/logs/LogSourceTr
 import { ShareLogModal } from "../components/ShareLogModal";
 import type { LineLevel } from "../components/logs/lines";
 import { api } from "../lib/api";
+import { save as saveFileDialog } from "@tauri-apps/plugin-dialog";
+import { notifySummary } from "../lib/notify";
 import { useUptime } from "../lib/useUptime";
 import { Select } from "../components/Select";
 import { cn } from "../lib/cn";
@@ -204,6 +207,21 @@ export function LogsView() {
         ? `${runInstance?.name ?? "本次运行"} output`
         : "启动器日志";
 
+  const exportZip = async () => {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const chosen = await saveFileDialog({
+      defaultPath: `mccsjs-logs-${stamp}.zip`,
+      filters: [{ name: "ZIP", extensions: ["zip"] }],
+    });
+    if (!chosen) return;
+    try {
+      await api.exportLogsZip(chosen);
+      notifySummary("日志已导出");
+    } catch (e) {
+      log.warn("logs", `export failed: ${String(e)}`);
+    }
+  };
+
   const loadShareText = useCallback(() => {
     if (selection.kind === "file")
       return api.redactInstanceLog(selection.instanceId, selection.name, selection.crash);
@@ -233,7 +251,7 @@ export function LogsView() {
               {selection.kind === "launcher"
                 ? "Launcher"
                 : selection.kind === "run"
-                  ? (runInstance?.name ?? "Instance")
+                  ? (runInstance?.name ?? "实例")
                   : selection.name}
             </span>
             {selection.kind === "run" && run && (
@@ -321,6 +339,11 @@ export function LogsView() {
           </button>
         )}
 
+        <ToolButton onClick={() => void exportZip()} title="导出日志压缩包">
+          <FileArchive className="size-3.5" />
+          导出
+        </ToolButton>
+
         <ToolButton onClick={() => setSharing(true)} title="上传脱敏副本到 mclo.gs">
           <Share2 className="size-3.5" />
           分享
@@ -330,8 +353,8 @@ export function LogsView() {
           onClick={copy}
           title={
             narrowed
-              ? `Copy the ${copyCount} lines matching this filter`
-              : `Copy all ${copyCount} lines`
+              ? `复制匹配筛选条件的 ${copyCount} 行`
+              : `复制全部 ${copyCount} 行`
           }
         >
           {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
@@ -361,7 +384,7 @@ export function LogsView() {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-danger transition-colors hover:bg-danger/20"
               >
                 <CircleStop className="size-3.5" />
-                Stop
+                停止
               </button>
             ) : (
               <ToolButton
@@ -424,7 +447,7 @@ export function LogsView() {
 
         {selection.kind === "launcher" && config?.env_override && (
           <div className="border-b border-border-soft bg-warn/5 px-4 py-1.5 text-[11px] text-warn">
-            MCL_LOG={config.env_override} overrides the capture level for this session.
+            MCL_LOG={config.env_override} 覆盖了本次会话的捕获级别。
           </div>
         )}
 
@@ -439,9 +462,9 @@ export function LogsView() {
             />
             <div className="flex items-center gap-4 border-t border-border-soft px-4 py-1.5 text-[11px] text-content-faint">
               <span>
-                {filtered.length} of {records.length} lines
+                {filtered.length} / {records.length} 行
               </span>
-              <span>capture {config?.level ?? "info"}</span>
+              <span>捕获级别 {config?.level ?? "info"}</span>
             </div>
           </>
         )}
@@ -456,7 +479,7 @@ export function LogsView() {
             />
           ) : (
             <div className="grid flex-1 place-items-center bg-void text-sm text-content-muted">
-              That run is gone.
+              该次运行记录已不存在。
             </div>
           ))}
 

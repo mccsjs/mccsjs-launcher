@@ -134,18 +134,20 @@ export function ImportPackModal({
                         ? "Modrinth"
                         : preview.format === "packwiz"
                           ? "packwiz"
-                          : "CurseForge"}
+                          : preview.format === "mcbbs"
+                            ? "MCBBS"
+                            : "CurseForge"}
                     </span>
                   </div>
                   <div className="mt-0.5 truncate text-[11px] text-content-faint">
-                    {preview.version ? `Version ${preview.version}` : "未列出版本"}
-                    {preview.author ? ` · by ${preview.author}` : ""}
+                    {preview.version ? `版本 ${preview.version}` : "未列出版本"}
+                    {preview.author ? ` · 作者：${preview.author}` : ""}
                   </div>
                 </div>
               </div>
 
               <div className="mt-4 grid grid-cols-4 gap-3">
-                <Detail label="Minecraft" value={preview.game_version || "unknown"} />
+                <Detail label="Minecraft" value={preview.game_version || "未知"} />
                 <Detail
                   label="加载器"
                   value={
@@ -154,13 +156,13 @@ export function ImportPackModal({
                       : loaderLabel
                   }
                 />
-                <Detail label="下载" value={`${preview.declared_files} files`} />
+                <Detail label="下载" value={`${preview.declared_files} 个文件`} />
                 <Detail
                   label="内置"
                   value={
                     preview.override_files > 0
-                      ? `${preview.override_files} files · ${formatBytes(preview.override_bytes)}`
-                      : "nothing"
+                      ? `${preview.override_files} 个文件 · ${formatBytes(preview.override_bytes)}`
+                      : "无"
                   }
                 />
               </div>
@@ -226,7 +228,7 @@ export function ImportPackModal({
             )}
           >
             {importing && <Loader2 className="size-3.5 animate-spin" />}
-            Import pack
+            导入整合包
           </button>
         </div>
       </ModalFooter>

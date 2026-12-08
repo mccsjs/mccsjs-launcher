@@ -35,9 +35,6 @@ export interface LauncherSettings {
   wrapper_command: string;
   pre_launch_command: string;
   post_exit_command: string;
-  server_min_memory_mb: number;
-  server_max_memory_mb: number;
-  server_jvm_args: string;
 }
 
 export type DownloadSourceMode = "mirror_preferred" | "official_preferred" | "official_only";
@@ -109,9 +106,10 @@ export interface InstanceOrganization {
   placements: InstancePlacement[];
 }
 
-export type LoaderKind = "fabric" | "quilt" | "neoforge" | "forge";
+export type LoaderKind = "fabric" | "quilt" | "neoforge" | "forge" | "legacyfabric" | "babric";
 
 export type ContentKind =
+  | "vanilla"
   | "mods"
   | "resourcepacks"
   | "shaderpacks"
@@ -383,7 +381,7 @@ export interface MigrationOutcome {
 }
 
 export type PackFormat = "mrpack" | "curseforge";
-export type PackPreviewFormat = PackFormat | "packwiz";
+export type PackPreviewFormat = PackFormat | "packwiz" | "mcbbs";
 
 export interface PackPreview {
   format: PackPreviewFormat;
@@ -633,6 +631,80 @@ export interface AppInfo {
   arch: string;
   install_source: InstallSource;
   bundled_curseforge_key: boolean;
+}
+
+export interface GcContextView {
+  java_major: number | null;
+  allocated_mb: number;
+  physical_cores: number;
+  logical_processors: number;
+  mod_count: number;
+  loader: string | null;
+}
+
+export interface GcPreview {
+  resolved: string;
+  resolved_args: string[];
+  reason_chain: string[];
+  context: GcContextView;
+}
+
+export interface GcLaunchReport {
+  active_preset: string;
+  preferred_strategy: string;
+  chosen_strategy: string;
+  chosen_args: string[];
+  pruned_args: string[];
+  reason_chain: string[];
+  fell_back: boolean;
+}
+
+export type DropKind = "pack" | "launcher" | "instance" | "content" | "unknown";
+
+export interface DropLauncher {
+  kind: string;
+  label: string;
+  root: string;
+}
+
+export interface DropInstance {
+  source: string;
+  archive: boolean;
+  name: string;
+  version_id: string;
+  loader: string | null;
+  loader_version: string | null;
+  mod_count: number;
+  file_count: number;
+  total_bytes: number;
+  warnings: string[];
+}
+
+export interface DropNested {
+  outer: string;
+  entry: string;
+  size: number;
+}
+
+export interface DroppedPath {
+  path: string;
+  name: string;
+  kind: DropKind;
+  pack_format: string | null;
+  launcher: DropLauncher | null;
+  instance: DropInstance | null;
+  content_kind: string | null;
+  content_candidates: string[];
+  content_folder: boolean;
+  nested: DropNested | null;
+  message: string | null;
+}
+
+export interface ModCompatibility {
+  compatible: boolean;
+  mod_loader: string | null;
+  instance_loader: string | null;
+  reason: string | null;
 }
 
 export interface JavaStatus {

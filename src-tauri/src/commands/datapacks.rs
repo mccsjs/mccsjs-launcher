@@ -106,13 +106,13 @@ pub async fn apply_datapack_update(
     let row = recorded
         .into_iter()
         .find(|entry| entry.file_name == file_name)
-        .ok_or_else(|| crate::error::Error::NotFound(format!("datapack {file_name}")))?;
+        .ok_or_else(|| crate::error::Error::NotFound(format!("数据包 {file_name}")))?;
 
     let (Some(provider), Some(project_id), Some(latest)) =
         (row.provider, row.project_id, row.latest_version_id)
     else {
         return Err(crate::error::Error::other(
-            "mccsjs does not know where this datapack came from.",
+            "mccsjs 不知道该数据包来自哪里。",
         ));
     };
 

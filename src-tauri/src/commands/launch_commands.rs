@@ -23,7 +23,7 @@ pub async fn launch_instance(
         .has_active(&instance_id, crate::tasks::TaskKind::WorldImport)
     {
         return Err(crate::error::Error::other(
-            "Wait for the world import to finish before launching this instance.",
+            "请等待世界导入完成，再启动此实例。",
         ));
     }
     let instance = find_instance(&state, &instance_id)?;

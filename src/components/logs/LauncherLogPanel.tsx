@@ -162,7 +162,7 @@ export function LauncherLogPanel({
         <>
           {hidden > 0 && (
             <div className="px-4 py-2 text-content-faint/70">
-              {hidden} older lines hidden. Narrow the filter or open the log file.
+              {hidden} 行较早日志已隐藏。请缩小筛选范围或打开日志文件。
             </div>
           )}
           {visible.map((record) => (

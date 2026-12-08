@@ -256,7 +256,7 @@ pub async fn set_instance_logo(
         .unwrap_or_default();
     if !BANNER_EXTENSIONS.contains(&ext.as_str()) {
         return Err(Error::other(format!(
-            "Unsupported image type .{ext}. Use png, jpg, webp, or gif."
+            "不支持的图片类型 .{ext}。请使用 png、jpg、webp 或 gif。"
         )));
     }
 

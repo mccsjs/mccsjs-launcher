@@ -38,13 +38,13 @@ function versionLabel(versionName: string | null, dataVersion: number | null): s
 function difficultyLabel(difficulty: number | null): string | null {
   switch (difficulty) {
     case 0:
-      return "Peaceful";
+      return "和平";
     case 1:
-      return "Easy";
+      return "简单";
     case 2:
-      return "Normal";
+      return "普通";
     case 3:
-      return "Hard";
+      return "困难";
     default:
       return null;
   }
@@ -319,7 +319,7 @@ function ImportDialog({
                 className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {importing && <Loader2 className="size-3.5 animate-spin" />}
-                Import {selected.size === 1 ? "world" : `${selected.size} worlds`}
+                导入 {selected.size} 个世界
               </button>
             </div>
           </div>
@@ -528,7 +528,7 @@ export function WorldsPanel({
           {worlds.length > 0 && (
             <span className="mr-1 text-xs tabular-nums text-content-faint">
               {shownWorlds.length === worlds.length
-                ? `${worlds.length} ${worlds.length === 1 ? "world" : "worlds"}`
+                ? `${worlds.length} 个世界`
                 : `${shownWorlds.length}/${worlds.length}`}
             </span>
           )}
@@ -564,7 +564,7 @@ export function WorldsPanel({
         </div>
       ) : shownWorlds.length === 0 ? (
         <div className="py-16 text-center text-sm text-content-faint">
-          Nothing matches “{filter}”.
+          没有匹配“{filter}”的世界。
         </div>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">

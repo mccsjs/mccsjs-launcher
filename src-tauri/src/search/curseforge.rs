@@ -29,6 +29,7 @@ pub fn class_id(kind: ContentKind) -> u32 {
         ContentKind::DataPack => 6945,
         ContentKind::World => 17,
         ContentKind::Server => 4471,
+        ContentKind::Schematics => 4471,
     }
 }
 
@@ -93,7 +94,7 @@ pub fn key(state: &AppState) -> Result<String> {
         .or_else(|| crate::build_info::bundled_curseforge_key().map(str::to_string))
         .ok_or_else(|| {
             Error::other(
-                "CurseForge needs an API key. Get a free key at console.curseforge.com and add it in Settings.",
+                "CurseForge 需要 API 密钥。可在 console.curseforge.com 免费申请，然后在设置中填写。",
             )
         })
 }
@@ -393,10 +394,10 @@ pub async fn project_details(state: &AppState, project_id: &str) -> Result<Proje
     let mut links = Vec::new();
     if let Some(l) = &detail.links {
         for (label, url) in [
-            ("Report issues", &l.issues_url),
-            ("View source", &l.source_url),
-            ("Visit wiki", &l.wiki_url),
-            ("Website", &l.website_url),
+            ("报告问题", &l.issues_url),
+            ("查看源码", &l.source_url),
+            ("访问 Wiki", &l.wiki_url),
+            ("官网", &l.website_url),
         ] {
             if let Some(url) = url.as_ref().filter(|u| !u.is_empty()) {
                 links.push(ProjectLink {
@@ -589,7 +590,7 @@ pub async fn server_pack(
     let parent = parent_id.parse::<u64>().ok();
     if file.parent_project_file_id.is_some() && file.parent_project_file_id != parent {
         return Err(Error::other(
-            "That file is not the server pack for this version.",
+            "该文件不是此版本的服务端整合包。",
         ));
     }
     Ok(VersionFile {

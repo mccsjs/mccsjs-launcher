@@ -146,7 +146,7 @@ export function ProjectView() {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-content-muted">
         <Package className="size-6 text-content-faint" />
-        No project selected.
+        未选择项目。
       </div>
     );
   }
@@ -205,15 +205,15 @@ export function ProjectView() {
         gameVersion: into.version_id,
         loader: kind === "mods" ? into.loader : null,
         versionId: target.versionId,
-        title: details ? localizedName(details.slug, details.title) : projectRef.title ?? "Content",
+        title: details ? localizedName(details.slug, details.title) : projectRef.title ?? "内容",
         iconUrl: details?.icon_url ?? null,
       });
       if (!files) return;
       setInstalled((prev) => new Set(prev).add(target.key));
       setNotice(
         files.length > 1
-          ? `Installed ${files[0]?.title ?? "the file"} and ${files.length - 1} more into ${into.name}`
-          : `Installed ${files[0]?.title ?? "the file"} into ${into.name}`,
+          ? `已将 ${files[0]?.title ?? "文件"} 等 ${files.length - 1} 个文件安装到 ${into.name}`
+          : `已将 ${files[0]?.title ?? "文件"} 安装到 ${into.name}`,
       );
     } catch (e) {
       setError(String(e));
@@ -296,9 +296,9 @@ export function ProjectView() {
         provider={projectRef.provider}
         loading={loading}
         isPack={isPack}
-        installedLabel={installedEntry && !isPack ? "Installed" : null}
+        installedLabel={installedEntry && !isPack ? "已安装" : null}
         installedNote={
-          isPack && packInstance && !busyProject ? `Installed as ${packInstance.name}` : null
+          isPack && packInstance && !busyProject ? `已安装为 ${packInstance.name}` : null
         }
         installing={busyProject}
         instances={instances}
@@ -354,7 +354,7 @@ export function ProjectView() {
                 <Markdown body={details.body} format={details.body_format} />
               ) : (
                 <p className="text-sm text-content-faint">
-                  This project has no description.
+                  此项目没有简介。
                 </p>
               )}
             </div>

@@ -16,14 +16,17 @@ import {
 import { cn } from "../lib/cn";
 import { resolveSearchQuery } from "../lib/projectNames";
 import { api } from "../lib/api";
+import { LOADERS, isLoaderCompatible } from "../lib/loader";
 import type {
   Instance,
   ContentKind,
   FilterTaxonomy,
+  LoaderKind,
   ProjectSummary,
   SearchPage,
   SearchProvider,
   SortOrder,
+  VersionEntry,
   WorldSummary,
 } from "../lib/types";
 import {
@@ -43,6 +46,7 @@ import { WorldTargetPicker } from "../components/WorldTargetPicker";
 import { InstanceTargetPicker } from "../components/InstanceTargetPicker";
 import { Select } from "../components/Select";
 import {
+  stageLabel,
   taskFraction,
   useActiveProjectIds,
   useActiveTasksByProject,
@@ -51,6 +55,7 @@ import type { InstallTarget } from "../lib/target";
 import { useStore } from "../store";
 
 const KINDS: Array<{ id: ContentKind; label: string }> = [
+  { id: "vanilla", label: "原版游戏" },
   { id: "mods", label: "模组" },
   { id: "modpacks", label: "整合包" },
   { id: "resourcepacks", label: "资源包" },
@@ -80,6 +85,72 @@ const SORTS: Array<{ id: SortOrder; label: string }> = [
 
 const PAGE_SIZE = 40;
 
+const VANILLA_CATEGORIES = [
+  { id: "release", label: "正式版" },
+  { id: "snapshot", label: "快照版" },
+  { id: "aprilFools", label: "愚人节版" },
+  { id: "ancient", label: "远古版" },
+] as const;
+
+type VanillaCategory = (typeof VANILLA_CATEGORIES)[number]["id"];
+
+const APRIL_FOOLS_IDS = [
+  "15w14a",
+  "1.rv-pre1",
+  "3d shareware v1.34",
+  "20w14infinite",
+  "20w14∞",
+  "22w13oneblockatatime",
+  "23w13a_or_b",
+  "24w14potato",
+  "25w14craftmine",
+  "26w14a",
+];
+
+const APRIL_FOOLS_KEYWORDS = [
+  "april",
+  "shareware",
+  "potato",
+  "craftmine",
+  "oneblockatatime",
+  "infinite",
+];
+
+function isDottedDigits(value: string): boolean {
+  return value.length > 0 && value.split(".").every((seg) => /^\d+$/.test(seg));
+}
+
+function isDigits(value: string): boolean {
+  return value.length > 0 && /^\d+$/.test(value);
+}
+
+function isStandardVersion(id: string): boolean {
+  if (isDottedDigits(id)) return true;
+  if (/^\d\dw\d\d[a-z]$/.test(id)) return true;
+  const cut = id.indexOf("-");
+  if (cut <= 0) return false;
+  const base = id.slice(0, cut);
+  const suffix = id.slice(cut + 1);
+  if (!isDottedDigits(base)) return false;
+  if (suffix.startsWith("pre") || suffix.startsWith("rc") || isDigits(suffix)) return true;
+  return suffix.startsWith("snapshot-") && isDigits(suffix.slice("snapshot-".length));
+}
+
+function isAprilFools(id: string, releaseTime: string): boolean {
+  const lower = id.trim().toLowerCase();
+  if (APRIL_FOOLS_IDS.includes(lower)) return true;
+  if (APRIL_FOOLS_KEYWORDS.some((word) => lower.includes(word))) return true;
+  const inWindow = releaseTime.includes("-03-31T") || releaseTime.includes("-04-01T");
+  return inWindow && !isStandardVersion(lower);
+}
+
+function categoryOf(entry: VersionEntry): VanillaCategory {
+  if (isAprilFools(entry.id, entry.releaseTime)) return "aprilFools";
+  if (entry.type === "release") return "release";
+  if (entry.type === "old_beta" || entry.type === "old_alpha") return "ancient";
+  return "snapshot";
+}
+
 
 
 export function DiscoverView() {
@@ -101,6 +172,7 @@ export function DiscoverView() {
   }, [instances, targetId]);
   const openProject = useStore((s) => s.openProject);
   const openInstance = useStore((s) => s.openInstance);
+  const createInstance = useStore((s) => s.createInstance);
   const activeProjects = useActiveProjectIds();
   const activeTasks = useActiveTasksByProject();
   const allSources = useStore((s) => s.contentSources);
@@ -146,6 +218,25 @@ export function DiscoverView() {
   const [needsTarget, setNeedsTarget] = useState<ProjectSummary | null>(null);
   const contentInstaller = useContentInstaller();
 
+  const [vanillaVersions, setVanillaVersions] = useState<VersionEntry[]>([]);
+  const [vanillaLoading, setVanillaLoading] = useState(false);
+  const [vanillaBusy, setVanillaBusy] = useState(false);
+  const [vanillaCategory, setVanillaCategory] = useState<VanillaCategory>("release");
+  const [vanillaVersion, setVanillaVersion] = useState<string | null>(null);
+  const [vanillaName, setVanillaName] = useState<string | null>(null);
+  const [vanillaLoader, setVanillaLoader] = useState<LoaderKind | null>(null);
+  const [vanillaLoaderVersions, setVanillaLoaderVersions] = useState<string[]>([]);
+  const [vanillaLoaderVersion, setVanillaLoaderVersion] = useState<string | null>(null);
+  const [vanillaLoaderLoading, setVanillaLoaderLoading] = useState(false);
+  const [loaderVersionsCache, setLoaderVersionsCache] = useState<Record<string, string[]>>(() => {
+    try {
+      const raw = localStorage.getItem("loaderVersionsCache");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const requestRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -159,6 +250,7 @@ export function DiscoverView() {
   }, [provider, hasCfKey]);
 
   useEffect(() => {
+    if (kind === "vanilla") return;
     let live = true;
     setTaxonomy(null);
     api
@@ -206,7 +298,102 @@ export function DiscoverView() {
     setOffset(0);
   }, [query, sort, filters]);
 
+  const vanillaByCategory = useMemo(() => {
+    const grouped: Record<VanillaCategory, VersionEntry[]> = {
+      release: [],
+      snapshot: [],
+      aprilFools: [],
+      ancient: [],
+    };
+    for (const entry of vanillaVersions) grouped[categoryOf(entry)].push(entry);
+    return grouped;
+  }, [vanillaVersions]);
+
+  const vanillaCategoryVersions = vanillaByCategory[vanillaCategory];
+
+  const vanillaGameVersion =
+    vanillaVersion && vanillaCategoryVersions.some((v) => v.id === vanillaVersion)
+      ? vanillaVersion
+      : (vanillaCategoryVersions[0]?.id ?? "");
+
+  const vanillaLoaderActive =
+    vanillaLoader && vanillaGameVersion && isLoaderCompatible(vanillaLoader, vanillaGameVersion)
+      ? vanillaLoader
+      : null;
+
+  const vanillaVersionLabels = useMemo(() => {
+    const labels: Record<string, string> = {};
+    const latestRelease = vanillaByCategory.release[0]?.id;
+    const latestSnapshot = vanillaByCategory.snapshot[0]?.id;
+    if (latestRelease) labels[latestRelease] = `${latestRelease} · 最新`;
+    if (latestSnapshot) labels[latestSnapshot] = `${latestSnapshot} · 最新`;
+    return labels;
+  }, [vanillaByCategory]);
+
+  const vanillaAutoName = useMemo(() => {
+    const label = vanillaLoaderActive
+      ? (LOADERS.find((l) => l.id === vanillaLoaderActive)?.label ?? vanillaLoaderActive)
+      : "";
+    if (!vanillaGameVersion) return "";
+    return label
+      ? `${vanillaGameVersion}-${label}${vanillaLoaderVersion ? ` ${vanillaLoaderVersion}` : ""}`
+      : vanillaGameVersion;
+  }, [vanillaGameVersion, vanillaLoaderActive, vanillaLoaderVersion]);
+
+  const vanillaFinalName = (vanillaName ?? vanillaAutoName).trim();
+
   useEffect(() => {
+    try {
+      localStorage.setItem("loaderVersionsCache", JSON.stringify(loaderVersionsCache));
+    } catch {
+      // ignore
+    }
+  }, [loaderVersionsCache]);
+
+  useEffect(() => {
+    setVanillaLoaderVersions([]);
+    setVanillaLoaderVersion(null);
+    if (!vanillaLoaderActive || !vanillaGameVersion) return;
+    const cacheKey = `${vanillaLoaderActive}:${vanillaGameVersion}`;
+    const cached = loaderVersionsCache[cacheKey];
+    if (cached) {
+      setVanillaLoaderVersions(cached);
+      setVanillaLoaderVersion(cached[0] ?? null);
+      return;
+    }
+    let live = true;
+    setVanillaLoaderLoading(true);
+    api
+      .listLoaderVersions(vanillaLoaderActive, vanillaGameVersion)
+      .then((list) => {
+        if (!live) return;
+        setVanillaLoaderVersions(list);
+        setVanillaLoaderVersion(list[0] ?? null);
+        setLoaderVersionsCache((prev) => ({ ...prev, [cacheKey]: list }));
+      })
+      .catch(() => live && setVanillaLoaderVersions([]))
+      .finally(() => live && setVanillaLoaderLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [vanillaLoaderActive, loaderVersionsCache, vanillaGameVersion]);
+
+  useEffect(() => {
+    if (kind === "vanilla") {
+      setVanillaLoading(true);
+      api.listVersions(true).then((v) => {
+        setVanillaVersions(v);
+        const latest = v.find((entry) => entry.type === "release")?.id;
+        if (latest) {
+          LOADERS.forEach((l) => {
+            api.listLoaderVersions(l.id, latest).then((versions) => {
+              setLoaderVersionsCache((prev) => ({ ...prev, [`${l.id}:${latest}`]: versions }));
+            }).catch(() => {});
+          });
+        }
+      }).finally(() => setVanillaLoading(false));
+      return;
+    }
     if (kind === "modpacks") return;
     if (target) {
       void refreshContentSources(target.id, kind);
@@ -230,6 +417,7 @@ export function DiscoverView() {
   const firstRun = useRef(true);
 
   useEffect(() => {
+    if (kind === "vanilla") return;
     const restored = firstRun.current && browse.page !== null && browse.signature === signature;
     firstRun.current = false;
     if (restored) {
@@ -426,6 +614,31 @@ export function DiscoverView() {
   const pageIndex = Math.floor(offset / PAGE_SIZE);
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
 
+  const createVanillaInstance = async () => {
+    if (!vanillaGameVersion || !vanillaFinalName) return;
+    setVanillaBusy(true);
+    try {
+      const instance = await createInstance(
+        vanillaFinalName,
+        vanillaGameVersion,
+        vanillaLoaderActive,
+        vanillaLoaderActive ? vanillaLoaderVersion : null,
+      );
+      openInstance(instance.id);
+      setVanillaName(null);
+      setVanillaLoader(null);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setVanillaBusy(false);
+    }
+  };
+
+  const vanillaReady =
+    !!vanillaGameVersion &&
+    vanillaFinalName !== "" &&
+    (vanillaLoaderActive === null || !!vanillaLoaderVersion);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-3 border-b border-border-soft px-6 pt-5">
@@ -468,6 +681,8 @@ export function DiscoverView() {
           })}
         </div>
         <div className="ml-auto flex items-center gap-2 pb-2">
+          {kind === "vanilla" ? null : (
+            <>
           {kind === "datapacks" && target && (
             <WorldTargetPicker
               worlds={targetWorlds}
@@ -484,10 +699,14 @@ export function DiscoverView() {
               onSelect={(instance) => setTarget(instance?.id ?? null)}
             />
           )}
+            </>
+          )}
         </div>
       </div>
 
-      <div className="flex items-center gap-2 px-6 py-3">
+      <div className={cn("flex items-center gap-2 px-6 py-3", kind === "vanilla" && "hidden")}>
+        {kind !== "vanilla" && (
+          <>
         <button
           onClick={() => setShowFilters((v) => !v)}
           aria-label="切换筛选"
@@ -530,7 +749,11 @@ export function DiscoverView() {
             },
           )}
         </div>
+          </>
+        )}
 
+        {kind !== "vanilla" && (
+          <>
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-content-faint" />
           <input
@@ -553,6 +776,8 @@ export function DiscoverView() {
         </div>
 
         <ResultViewToggle view={resultView} onChange={setResultView} />
+          </>
+        )}
       </div>
 
       {error && (
@@ -568,7 +793,7 @@ export function DiscoverView() {
       )}
 
       <div className="flex min-h-0 flex-1">
-        {showFilters && (
+        {showFilters && kind !== "vanilla" && (
           <FilterRail
             taxonomy={taxonomy}
             filters={filters}
@@ -579,7 +804,143 @@ export function DiscoverView() {
         )}
 
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-          {modsBlocked ? (
+          {kind === "vanilla" ? (
+            <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-2 py-6">
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-content">实例名</span>
+                <input
+                  value={vanillaName ?? ""}
+                  onChange={(e) => setVanillaName(e.target.value)}
+                  onBlur={() => {
+                    if (vanillaName?.trim() === "") setVanillaName(null);
+                  }}
+                  placeholder={vanillaAutoName || "实例名"}
+                  maxLength={48}
+                  className="w-full rounded-lg border border-border bg-void px-3 py-2.5 text-sm text-content outline-none transition-colors placeholder:text-content-faint focus:border-(--accent)"
+                />
+                <span className="text-[11px] leading-relaxed text-content-faint">
+                  名称便于以后识别。不改的话会跟着游戏版本和加载器版本自动起名。
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-content">游戏版本</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {VANILLA_CATEGORIES.map((item) => {
+                    const count = vanillaByCategory[item.id].length;
+                    const selected = vanillaCategory === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => {
+                          setVanillaCategory(item.id);
+                          setVanillaVersion(null);
+                        }}
+                        className={cn(
+                          "relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-lg border pr-2.5 pl-3 text-xs transition-colors",
+                          selected
+                            ? "border-lava/40 bg-lava/10 font-medium text-ember"
+                            : "border-border bg-surface-2 text-content-muted hover:text-content",
+                        )}
+                      >
+                        {selected && (
+                          <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-lava" />
+                        )}
+                        <span className="truncate">{item.label}</span>
+                        {count > 0 && (
+                          <span className="shrink-0 text-[10px] tabular-nums text-content-faint">
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Select
+                  value={vanillaGameVersion || null}
+                  options={vanillaCategoryVersions.map((v) => v.id)}
+                  onChange={setVanillaVersion}
+                  searchable
+                  searchPlaceholder="搜索版本，例如 1.21.1"
+                  emptyText="没有匹配的版本"
+                  labels={vanillaVersionLabels}
+                  placeholder={vanillaLoading ? "正在加载版本" : "选择游戏版本"}
+                />
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-content">模组加载器</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[{ id: null as LoaderKind | null, label: "原版" }, ...LOADERS].map((l) => {
+                    const selected = (vanillaLoaderActive ?? null) === l.id;
+                    const compatible =
+                      l.id === null ||
+                      !vanillaGameVersion ||
+                      isLoaderCompatible(l.id, vanillaGameVersion);
+                    return (
+                      <button
+                        key={l.id ?? "vanilla"}
+                        onClick={() => compatible && setVanillaLoader(l.id)}
+                        disabled={!compatible}
+                        title={compatible ? undefined : "此加载器不支持所选的游戏版本"}
+                        className={cn(
+                          "relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-lg border px-3 text-xs transition-colors",
+                          selected
+                            ? "border-lava/40 bg-lava/10 font-medium text-ember"
+                            : "border-border bg-surface-2 text-content-muted hover:text-content",
+                          !compatible && "cursor-not-allowed opacity-40 hover:text-content-muted",
+                        )}
+                      >
+                        {selected && (
+                          <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-lava" />
+                        )}
+                        <span className="truncate">{l.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {vanillaLoaderActive && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-sm font-medium text-content">加载器版本</span>
+                  <Select
+                    value={vanillaLoaderVersion}
+                    options={vanillaLoaderVersions.slice(0, 300)}
+                    onChange={setVanillaLoaderVersion}
+                    searchable={vanillaLoaderVersions.length > 8}
+                    searchPlaceholder="搜索加载器版本"
+                    emptyText="没有匹配的版本"
+                    placeholder={vanillaLoaderLoading ? "正在加载加载器版本" : "选择加载器版本"}
+                  />
+                  <span className="text-[11px] text-content-faint">
+                    {vanillaLoaderLoading
+                      ? "正在加载加载器版本"
+                      : vanillaLoaderVersions.length === 0
+                        ? "所选游戏版本没有可用的加载器版本。"
+                        : "默认优先选正式版。"}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 border-t border-border-soft pt-4">
+                <button
+                  onClick={() => setKind("mods")}
+                  className="rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-content transition-colors hover:bg-surface-3"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={() => void createVanillaInstance()}
+                  disabled={!vanillaReady || vanillaBusy}
+                  className="inline-flex items-center gap-2 rounded-lg bg-linear-to-b from-lava to-lava-deep px-4 py-2 text-sm font-semibold text-black shadow-lg shadow-lava/20 transition-all hover:from-lava-bright hover:to-lava disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {vanillaBusy && <Loader2 className="size-4 animate-spin" />}
+                  创建实例
+                </button>
+              </div>
+            </div>
+          ) : modsBlocked ? (
             <div className="flex flex-col items-center gap-3 py-20 text-center">
               <div className="grid size-12 place-items-center rounded-2xl border border-warn/30 bg-warn/10 text-warn">
                 <TriangleAlert className="size-6" />
@@ -588,8 +949,8 @@ export function DiscoverView() {
                 原版实例无法使用模组
               </div>
               <p className="max-w-sm text-xs text-content-faint">
-                Add Fabric, Forge, NeoForge, or Quilt to {target?.name ?? "this instance"} before
-                browsing or installing mods.
+                请先为 {target?.name ?? "此实例"} 添加 Fabric、Forge、NeoForge 或 Quilt，
+                然后再浏览或安装模组。
               </p>
             </div>
           ) : searching && hits.length === 0 ? (
@@ -696,18 +1057,18 @@ export function DiscoverView() {
                     project,
                     subline: busy
                       ? liveTask
-                        ? `${liveTask.stage}${
+                        ? `${stageLabel(liveTask.stage)}${
                             liveTask.total > 0
                               ? ` · ${liveTask.completed}/${liveTask.total}`
                               : ""
                           }`
-                        : "Preparing"
+                        : "准备中"
                       : isPack
                         ? packInstance
-                          ? `Installed as ${packInstance.name}`
+                          ? `已安装为 ${packInstance.name}`
                           : undefined
                         : installedFile
-                          ? `Installed · ${installedFile}`
+                          ? `已安装 · ${installedFile}`
                           : alsoIn.length > 0
                             ? `已安装到 ${alsoIn.map((i) => i.name).join("、")}`
                             : undefined,

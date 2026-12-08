@@ -89,14 +89,13 @@ export function ShareLogModal({
       <div className="flex shrink-0 items-start gap-2.5 border-b border-border-soft px-5 py-3">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" />
         <p className="text-[11px] leading-relaxed text-content-muted">
-          Your account tokens, session id, API keys and home folder name are stripped before
-          anything leaves this machine.{" "}
+          你的账户令牌、会话 ID、API 密钥和主目录名都会在离开本机前移除。{" "}
           {removed > 0 && (
             <span className="text-content">
-              {removed} {removed === 1 ? "个值已" : "个值已"} removed below.
+              已移除 {removed} 个值。
             </span>
           )}{" "}
-          What you see here is exactly what gets uploaded, so read it first.
+          这里看到的内容就是将要上传的内容，请先阅读。
         </p>
       </div>
 
@@ -135,7 +134,7 @@ export function ShareLogModal({
           </a>
         ) : (
           <span className="text-[11px] text-content-faint">
-            Pastes on mclo.gs expire after 90 days without a view.
+            mclo.gs 上的粘贴内容在 90 天无人查看后过期。
           </span>
         )}
 
@@ -166,7 +165,7 @@ export function ShareLogModal({
               ) : (
                 <Upload className="size-3.5" />
               )}
-              {uploading ? "Uploading" : "上传到 mclo.gs"}
+              {uploading ? "上传中" : "上传到 mclo.gs"}
             </button>
           )}
         </div>

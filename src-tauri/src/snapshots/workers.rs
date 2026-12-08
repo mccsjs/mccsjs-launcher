@@ -117,7 +117,7 @@ where
         for handle in handles {
             if handle.join().is_err() {
                 stopped.store(true, Ordering::Release);
-                return Err(Error::other("snapshot worker panicked"));
+                return Err(Error::other("快照工作线程崩溃。"));
             }
         }
         Ok(())
@@ -130,7 +130,7 @@ where
         .into_inner()
         .unwrap()
         .into_iter()
-        .map(|result| result.ok_or_else(|| Error::other("snapshot worker stopped early")))
+        .map(|result| result.ok_or_else(|| Error::other("快照工作线程提前结束。")))
         .collect()
 }
 

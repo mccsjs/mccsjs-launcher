@@ -288,12 +288,12 @@ pub fn set_level(level: &str) -> Result<()> {
 
     let handle = RELOAD
         .get()
-        .ok_or_else(|| Error::other("logging is not initialised"))?;
+        .ok_or_else(|| Error::other("日志系统尚未初始化。"))?;
     let filter = EnvFilter::try_new(directives(level))
-        .map_err(|e| Error::other(format!("invalid log filter: {e}")))?;
+        .map_err(|e| Error::other(format!("日志过滤规则无效：{e}")))?;
     handle
         .reload(filter)
-        .map_err(|e| Error::other(format!("could not apply log level: {e}")))?;
+        .map_err(|e| Error::other(format!("无法应用日志级别：{e}")))?;
     tracing::info!(level, "log level changed");
     Ok(())
 }
@@ -346,7 +346,7 @@ pub fn init(app: &AppHandle, files: &FileManager, level: &str, console: bool) ->
         .filename_suffix(FILE_SUFFIX)
         .max_log_files(LOG_FILE_RETENTION)
         .build(&directory)
-        .map_err(|e| Error::other(format!("could not open log file: {e}")))?;
+        .map_err(|e| Error::other(format!("无法打开日志文件：{e}")))?;
     let (writer, guard) = tracing_appender::non_blocking(appender);
     let _ = GUARD.set(guard);
 

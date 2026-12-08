@@ -131,7 +131,7 @@ export function LogSourceTree({
           <Section label="本次游玩" />
           {runs.map((run) => {
             const name =
-              instances.find((i) => i.id === run.instance_id)?.name ?? "Instance";
+              instances.find((i) => i.id === run.instance_id)?.name ?? "实例";
             return (
               <Row
                 key={run.running_id}
@@ -193,7 +193,7 @@ export function LogSourceTree({
               <>
                 {listing?.length === 0 && (
                   <div className="py-1.5 pl-9 pr-3 text-xs text-content-faint">
-                    Nothing here yet.
+                    这里还没有内容。
                   </div>
                 )}
                 {listing?.map((file) => (

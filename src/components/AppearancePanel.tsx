@@ -249,7 +249,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
     const file = await openFileDialog({
       multiple: false,
       directory: false,
-      filters: [{ name: "Skin", extensions: ["png"] }],
+      filters: [{ name: "皮肤", extensions: ["png"] }],
     });
     if (typeof file !== "string") return;
     setBusy(true);

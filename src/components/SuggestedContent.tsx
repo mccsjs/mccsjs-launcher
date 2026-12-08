@@ -153,18 +153,18 @@ export function SuggestedContent({
         {searching ? (
           <>
             <Loader2 className="size-3.5 animate-spin" />
-            Looking for “{needle}” online
+            正在网上搜索“{needle}”
           </>
         ) : shown.length > 0 ? (
           <>
             <span className="font-medium text-content">你是不是要找其中之一？</span>
             <span className="text-content-faint">
-              Compatible with {instance.version_id}
+              兼容 {instance.version_id}
               {kind === "mods" && instance.loader ? ` · ${instance.loader}` : ""}
             </span>
           </>
         ) : (
-          <>Nothing online matches “{needle}” for this instance either.</>
+          <>网上也没有与此实例匹配的“{needle}”。</>
         )}
       </div>
 

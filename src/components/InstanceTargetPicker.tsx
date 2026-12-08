@@ -142,7 +142,7 @@ export function InstanceTargetPicker({
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {ranked.length === 0 ? (
             <div className="px-3 py-8 text-center text-sm text-content-faint">
-              Create an instance first.
+              请先创建实例。
             </div>
           ) : (
             ranked.map((instance) => (
@@ -228,7 +228,7 @@ export function InstanceTargetPicker({
 
             {instances.length === 0 ? (
               <div className="px-3 py-6 text-center text-xs text-content-faint">
-                No instances yet.
+                还没有实例。
               </div>
             ) : (
               instances.map((instance) => (

@@ -78,9 +78,9 @@ fn duplicate_mods(lines: &[&str]) -> Option<Diagnosis> {
     }
     Some(Diagnosis {
         id: "duplicate-mod",
-        title: "The same mod is installed twice".to_string(),
+        title: "同一个模组安装了两次".to_string(),
         detail:
-            "Two copies of one mod are in the mods folder, usually an old file left behind next to a newer one. Minecraft refuses to start until one is removed."
+            "模组文件夹里存在同一个模组的两个副本，通常是旧文件没有删除。Minecraft 需要移除其中一个才能启动。"
                 .to_string(),
         subjects,
         fix: Fix::OpenModsFolder,
@@ -100,12 +100,12 @@ fn java_mismatch(lines: &[&str]) -> Option<Diagnosis> {
         let Some(needs) = needs else { continue };
         return Some(Diagnosis {
             id: "java-version",
-            title: format!("This pack needs Java {needs}"),
+            title: format!("此整合包需要 Java {needs}"),
             detail: match has {
                 Some(has) => format!(
-                    "The instance launched with Java {has}, but its mods were built for Java {needs}."
+                    "实例使用 Java {has} 启动，但其模组是用 Java {needs} 构建的。"
                 ),
-                None => format!("Its mods were built for Java {needs}."),
+                None => format!("其模组是用 Java {needs} 构建的。"),
             },
             subjects: subject.into_iter().collect(),
             fix: Fix::InstallJava { major: needs },
@@ -139,12 +139,12 @@ fn missing_dependency(lines: &[&str]) -> Option<Diagnosis> {
     Some(Diagnosis {
         id: "missing-dependency",
         title: if subjects.len() == 1 {
-            format!("{query} is missing")
+            format!("{query} 缺失")
         } else {
-            format!("{} required mods are missing", subjects.len())
+            format!("缺少 {} 个必需模组", subjects.len())
         },
         detail:
-            "A mod needs another mod that is not installed. Installing it usually fixes the crash on its own."
+            "某个模组依赖另一个尚未安装的模组。安装它通常就能解决崩溃。"
                 .to_string(),
         subjects,
         fix: Fix::FindContent { query },
@@ -174,9 +174,9 @@ fn mixin_failure(lines: &[&str]) -> Option<Diagnosis> {
     }
     Some(Diagnosis {
         id: "mixin-failure",
-        title: "A mod could not patch the game".to_string(),
+        title: "有模组无法修改游戏代码".to_string(),
         detail:
-            "One mod tried to change code that another mod had already changed, or that this Minecraft version no longer has. Updating or removing the mod named below usually clears it."
+            "一个模组尝试修改已被其他模组修改、或当前 Minecraft 版本已不存在的代码。更新或移除下方列出的模组通常可以解决。"
                 .to_string(),
         subjects: dedupe(subjects),
         fix: Fix::None,
@@ -192,9 +192,9 @@ fn out_of_memory(lines: &[&str], context: &Context) -> Option<Diagnosis> {
         .suggested_max_after_oom(context.total_memory_mb);
     Some(Diagnosis {
         id: "out-of-memory",
-        title: "The game ran out of memory".to_string(),
+        title: "游戏内存不足".to_string(),
         detail: format!(
-            "Java gave up while allocating ({reason}). This instance is capped at {} MB.",
+            "Java 分配内存时失败（{reason}）。此实例的内存上限为 {} MB。",
             context.memory.max_mb
         ),
         subjects: Vec::new(),
@@ -243,7 +243,7 @@ mod tests {
         let line = "java.lang.UnsupportedClassVersionError: net/example/Mod has been compiled by a more recent version of the Java Runtime (class file version 65.0), this version of the Java Runtime only recognizes class file versions up to 61.0";
         let found = analyze(line, &context());
         assert_eq!(found[0].id, "java-version");
-        assert_eq!(found[0].title, "This pack needs Java 21");
+        assert_eq!(found[0].title, "此整合包需要 Java 21");
         assert!(found[0].detail.contains("Java 17"));
         assert_eq!(found[0].fix, Fix::InstallJava { major: 21 });
     }

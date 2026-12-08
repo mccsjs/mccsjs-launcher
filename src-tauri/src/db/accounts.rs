@@ -211,7 +211,7 @@ fn hydrate_account(credentials: &CredentialStore, account: Account) -> Result<Ac
 }
 
 fn missing_sign_in() -> Error {
-    Error::other("This account's saved sign-in is missing. Remove the account and sign in again.")
+    Error::other("此账户保存的登录信息已丢失。请移除账户后重新登录。")
 }
 
 #[cfg(test)]

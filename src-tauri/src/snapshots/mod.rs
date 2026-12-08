@@ -151,7 +151,7 @@ fn store_guard() -> Result<MutexGuard<'static, ()>> {
     STORE_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
-        .map_err(|_| Error::other("snapshot store lock was poisoned"))
+        .map_err(|_| Error::other("快照存储锁已失效。"))
 }
 
 fn check_cancelled(task: Option<&TaskHandle>) -> Result<()> {
@@ -165,11 +165,11 @@ fn check_cancelled(task: Option<&TaskHandle>) -> Result<()> {
 fn clean_name(name: &str) -> Result<String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(Error::other("Snapshot name cannot be empty."));
+        return Err(Error::other("快照名称不能为空。"));
     }
     if name.chars().count() > 80 {
         return Err(Error::other(
-            "Snapshot names cannot be longer than 80 characters.",
+            "快照名称不能超过 80 个字符。",
         ));
     }
     Ok(name.to_string())
@@ -179,10 +179,10 @@ pub(crate) fn ensure_no_pending_restore(state: &AppState, instance_id: &str) -> 
     let journal = state
         .paths
         .snapshot_restore_journal_checked(instance_id)
-        .ok_or_else(|| Error::other("invalid instance id"))?;
+        .ok_or_else(|| Error::other("实例标识无效。"))?;
     if state.files.exists(journal)? {
         Err(Error::other(
-            "This instance has an interrupted restore that must be recovered first.",
+            "此实例有中断的还原操作，必须先恢复。",
         ))
     } else {
         Ok(())
@@ -225,13 +225,13 @@ fn collect_entries_excluding(
         let metadata = files.symlink_metadata(&path)?;
         if metadata.file_type().is_symlink() {
             return Err(Error::other(format!(
-                "Cannot snapshot a symbolic link: {}",
+                "无法为符号链接创建快照：{}",
                 path.display()
             )));
         }
         let relative = path
             .strip_prefix(root)
-            .map_err(|_| Error::other("snapshot path escaped its source"))?
+            .map_err(|_| Error::other("快照路径超出了来源目录。"))?
             .to_path_buf();
         if relative.components().count() == 1 {
             if let Some(name) = relative.file_name().and_then(|name| name.to_str()) {
@@ -287,7 +287,7 @@ fn hash_file(
     }
     if read_size != expected_size {
         return Err(Error::other(format!(
-            "File changed while snapshotting: {}",
+            "创建快照时文件发生变化：{}",
             path.display()
         )));
     }
@@ -305,12 +305,12 @@ fn compress_blob(
     let destination = state
         .paths
         .snapshot_blob(hash)
-        .ok_or_else(|| Error::other("invalid snapshot blob hash"))?;
+        .ok_or_else(|| Error::other("快照数据块哈希无效。"))?;
     if state.files.exists(&destination)? {
         let metadata = state.files.symlink_metadata(&destination)?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
             return Err(Error::other(format!(
-                "Snapshot blob path is not a regular file: {}",
+                "快照数据路径不是普通文件：{}",
                 destination.display()
             )));
         }
@@ -325,7 +325,7 @@ fn compress_blob(
     }
     let parent = destination
         .parent()
-        .ok_or_else(|| Error::other("snapshot blob has no parent"))?;
+        .ok_or_else(|| Error::other("快照数据块没有上级目录。"))?;
     state.files.ensure_dir(parent)?;
     let temporary = parent.join(format!(".{}.zst.part", uuid::Uuid::new_v4()));
     let result = (|| {
@@ -353,7 +353,7 @@ fn compress_blob(
         writer.sync_all()?;
         if read_size != expected_size || hex_digest(&hasher.finalize()) != hash {
             return Err(Error::other(format!(
-                "File changed while snapshotting: {}",
+                "创建快照时文件发生变化：{}",
                 source.display()
             )));
         }
@@ -362,7 +362,7 @@ fn compress_blob(
             let metadata = state.files.symlink_metadata(&destination)?;
             if metadata.file_type().is_symlink() || !metadata.is_file() {
                 return Err(Error::other(format!(
-                    "Snapshot blob path is not a regular file: {}",
+                    "快照数据路径不是普通文件：{}",
                     destination.display()
                 )));
             }
@@ -402,20 +402,20 @@ fn compress_blob(
 fn validate_manifest(manifest: &SnapshotManifest) -> Result<()> {
     if manifest.schema_version != SNAPSHOT_SCHEMA {
         return Err(Error::other(format!(
-            "Unsupported snapshot format {}.",
+            "不支持的快照格式 {}。",
             manifest.schema_version
         )));
     }
     if manifest.file_count != manifest.files.len() as u64
         || manifest.size_bytes != manifest.files.iter().map(|file| file.size).sum::<u64>()
     {
-        return Err(Error::other("Snapshot manifest totals are invalid."));
+        return Err(Error::other("快照清单的统计值无效。"));
     }
     let mut paths = HashSet::new();
     for directory in &manifest.directories {
         if !safe_relative(directory) || !paths.insert(directory.clone()) {
             return Err(Error::other(
-                "Snapshot contains an invalid or duplicate path.",
+                "快照包含无效或重复的路径。",
             ));
         }
     }
@@ -424,7 +424,7 @@ fn validate_manifest(manifest: &SnapshotManifest) -> Result<()> {
             || !paths.insert(file.path.clone())
             || !valid_hash(&file.sha256)
         {
-            return Err(Error::other("Snapshot contains an invalid file entry."));
+            return Err(Error::other("快照包含无效的文件条目。"));
         }
     }
     Ok(())
@@ -433,7 +433,7 @@ fn validate_manifest(manifest: &SnapshotManifest) -> Result<()> {
 fn read_manifest(files: &FileManager, path: &Path) -> Result<SnapshotManifest> {
     if files.symlink_metadata(path)?.file_type().is_symlink() {
         return Err(Error::other(format!(
-            "Snapshot manifest is an unsafe symbolic link: {}",
+            "快照清单是不安全的符号链接：{}",
             path.display()
         )));
     }
@@ -633,7 +633,7 @@ fn all_referenced_blobs(state: &SnapshotStore) -> Result<HashSet<String>> {
         let metadata = state.files.symlink_metadata(&instance_dir)?;
         if metadata.file_type().is_symlink() {
             return Err(Error::other(format!(
-                "Refusing to collect snapshot blobs while a symbolic link exists: {}",
+                "存在符号链接，拒绝收集快照数据：{}",
                 instance_dir.display()
             )));
         }
@@ -651,13 +651,13 @@ fn all_referenced_blobs(state: &SnapshotStore) -> Result<HashSet<String>> {
                 .is_symlink()
             {
                 return Err(Error::other(format!(
-                    "Refusing to collect snapshot blobs while a manifest is a symbolic link: {}",
+                    "清单为符号链接，拒绝收集快照数据：{}",
                     path.display()
                 )));
             }
             let manifest = read_manifest(&state.files, &path).map_err(|error| {
                 Error::other(format!(
-                    "Cannot collect snapshot blobs because {} is unreadable: {error}",
+                    "无法收集快照数据，因为 {} 无法读取：{error}",
                     path.display()
                 ))
             })?;
@@ -678,7 +678,7 @@ fn garbage_collect(state: &SnapshotStore) -> Result<u64> {
         let shard_metadata = state.files.symlink_metadata(&shard)?;
         if shard_metadata.file_type().is_symlink() {
             return Err(Error::other(format!(
-                "Refusing to collect snapshot blobs through a symbolic link: {}",
+                "拒绝通过符号链接收集快照数据：{}",
                 shard.display()
             )));
         }
@@ -689,7 +689,7 @@ fn garbage_collect(state: &SnapshotStore) -> Result<u64> {
             let metadata = state.files.symlink_metadata(&path)?;
             if metadata.file_type().is_symlink() {
                 return Err(Error::other(format!(
-                    "Refusing to collect a symbolic-link snapshot blob: {}",
+                    "拒绝收集符号链接形式的快照数据：{}",
                     path.display()
                 )));
             }
@@ -739,7 +739,7 @@ pub async fn list(state: &AppState, instance_id: &str) -> Result<Vec<SnapshotSum
         list_sync(&store, &instance_id)
     })
     .await
-    .map_err(|error| Error::other(format!("snapshot listing task failed: {error}")))?
+    .map_err(|error| Error::other(format!("快照列表任务失败：{error}")))?
 }
 
 pub async fn usage(state: &AppState, instance_id: &str) -> Result<u64> {
@@ -750,7 +750,7 @@ pub async fn usage(state: &AppState, instance_id: &str) -> Result<u64> {
         usage_sync(&store, &instance_id)
     })
     .await
-    .map_err(|error| Error::other(format!("snapshot usage task failed: {error}")))?
+    .map_err(|error| Error::other(format!("快照占用统计任务失败：{error}")))?
 }
 
 pub async fn create(
@@ -763,18 +763,18 @@ pub async fn create(
     ensure_no_pending_restore(state, &instance.id)?;
     if instance_busy(state, &instance.id) {
         return Err(Error::other(
-            "Stop the instance and wait for its current task before creating a snapshot.",
+            "请先停止实例并等待当前任务完成，再创建快照。",
         ));
     }
     let name = match name {
         Some(name) => clean_name(&name)?,
-        None => format!("Snapshot {}", chrono::Local::now().format("%Y-%m-%d %H:%M")),
+        None => format!("快照 {}", chrono::Local::now().format("%Y-%m-%d %H:%M")),
     };
     let task = Arc::new(state.tasks.start(
         app,
         TaskKind::SnapshotCreate,
         TaskSpec {
-            title: format!("Snapshot {}", instance.name),
+            title: format!("创建快照 {}", instance.name),
             subtitle: Some(name.clone()),
             instance_id: Some(instance.id.clone()),
             ..Default::default()
@@ -805,7 +805,7 @@ pub async fn create(
     .await
     {
         Ok(result) => result,
-        Err(error) => Err(Error::other(format!("snapshot task failed: {error}"))),
+        Err(error) => Err(Error::other(format!("快照任务失败：{error}"))),
     };
     task.finish(&result);
     result
@@ -843,7 +843,7 @@ pub(crate) async fn create_automatic(
         result
     })
     .await
-    .map_err(|error| Error::other(format!("automatic snapshot task failed: {error}")))?
+    .map_err(|error| Error::other(format!("自动快照任务失败：{error}")))?
 }
 
 pub async fn rename(
@@ -856,7 +856,7 @@ pub async fn rename(
     let path = state
         .paths
         .snapshot_dir_checked(instance_id, snapshot_id)
-        .ok_or_else(|| Error::other("invalid snapshot id"))?;
+        .ok_or_else(|| Error::other("快照标识无效。"))?;
     let store = SnapshotStore::from_state(state);
     let instance_id = instance_id.to_string();
     let snapshot_id = snapshot_id.to_string();
@@ -865,7 +865,7 @@ pub async fn rename(
         let mut manifest = read_manifest(&store.files, &path)?;
         if manifest.instance.id != instance_id || manifest.id != snapshot_id {
             return Err(Error::other(
-                "Snapshot identity does not match its location.",
+                "快照标识与所在位置不匹配。",
             ));
         }
         manifest.name = name;
@@ -875,7 +875,7 @@ pub async fn rename(
         Ok(manifest.summary())
     })
     .await
-    .map_err(|error| Error::other(format!("snapshot rename task failed: {error}")))?
+    .map_err(|error| Error::other(format!("重命名快照任务失败：{error}")))?
 }
 
 pub async fn delete(state: &AppState, instance_id: &str, snapshot_id: &str) -> Result<()> {
@@ -883,7 +883,7 @@ pub async fn delete(state: &AppState, instance_id: &str, snapshot_id: &str) -> R
     let path = state
         .paths
         .snapshot_dir_checked(instance_id, snapshot_id)
-        .ok_or_else(|| Error::other("invalid snapshot id"))?;
+        .ok_or_else(|| Error::other("快照标识无效。"))?;
     let store = SnapshotStore::from_state(state);
     let instance_id = instance_id.to_string();
     let snapshot_id = snapshot_id.to_string();
@@ -892,7 +892,7 @@ pub async fn delete(state: &AppState, instance_id: &str, snapshot_id: &str) -> R
         let manifest = read_manifest(&store.files, &path)?;
         if manifest.instance.id != instance_id || manifest.id != snapshot_id {
             return Err(Error::other(
-                "Snapshot identity does not match its location.",
+                "快照标识与所在位置不匹配。",
             ));
         }
         store.files.remove_file_if_exists(path)?;
@@ -902,7 +902,7 @@ pub async fn delete(state: &AppState, instance_id: &str, snapshot_id: &str) -> R
         Ok(())
     })
     .await
-    .map_err(|error| Error::other(format!("snapshot deletion task failed: {error}")))?
+    .map_err(|error| Error::other(format!("删除快照任务失败：{error}")))?
 }
 
 pub async fn delete_instance_data(state: &AppState, instance_id: &str) -> Result<()> {
@@ -919,7 +919,7 @@ pub async fn delete_instance_data(state: &AppState, instance_id: &str) -> Result
         Ok(())
     })
     .await
-    .map_err(|error| Error::other(format!("snapshot cleanup task failed: {error}")))?
+    .map_err(|error| Error::other(format!("清理快照任务失败：{error}")))?
 }
 
 #[cfg(test)]

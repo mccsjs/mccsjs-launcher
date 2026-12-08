@@ -54,12 +54,12 @@ struct ErrorResponse {
 
 pub fn normalize_api_root(input: &str) -> crate::error::Result<String> {
     let mut url = Url::parse(input.trim())
-        .map_err(|e| Error::other(format!("invalid skin server URL: {e}")))?;
+        .map_err(|e| Error::other(format!("第三方 URL 无效：{e}")))?;
     if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
-        return Err(Error::other("skin server URL must be HTTP or HTTPS"));
+        return Err(Error::other("第三方 URL 必须使用 HTTP 或 HTTPS。"));
     }
     if url.username() != "" || url.password().is_some() {
-        return Err(Error::other("skin server URL cannot contain credentials"));
+        return Err(Error::other("第三方 URL 不能包含凭据。"));
     }
     url.set_query(None);
     url.set_fragment(None);
@@ -75,13 +75,13 @@ pub async fn fetch_metadata(
     let response = network.send_once(network.get(api_root)).await?;
     if !response.status().is_success() {
         return Err(Error::other(format!(
-            "skin server returned {}",
+            "第三方返回了 {}",
             response.status()
         )));
     }
     let body = response.bytes().await?;
     let document: MetadataDocument = serde_json::from_slice(&body)
-        .map_err(|e| Error::other(format!("invalid skin server metadata: {e}")))?;
+        .map_err(|e| Error::other(format!("第三方元数据无效：{e}")))?;
     let fallback = Url::parse(api_root)
         .ok()
         .and_then(|url| url.host_str().map(str::to_string))
@@ -117,7 +117,7 @@ pub async fn authenticate(
     }
     let body = response.bytes().await?;
     let result: AuthResponse = serde_json::from_slice(&body)
-        .map_err(|e| Error::other(format!("invalid authentication response: {e}")))?;
+        .map_err(|e| Error::other(format!("认证响应无效：{e}")))?;
     let mut profiles = result.available_profiles;
     if let Some(selected) = result.selected_profile {
         if !profiles.iter().any(|profile| profile.id == selected.id) {
@@ -125,7 +125,7 @@ pub async fn authenticate(
         }
     }
     if profiles.is_empty() {
-        return Err(Error::other("skin server returned no characters"));
+        return Err(Error::other("第三方未返回任何角色。"));
     }
     Ok(Authenticated {
         access_token: result.access_token,
@@ -153,10 +153,10 @@ pub async fn refresh(
     }
     let body = response.bytes().await?;
     let result: AuthResponse = serde_json::from_slice(&body)
-        .map_err(|e| Error::other(format!("invalid refresh response: {e}")))?;
+        .map_err(|e| Error::other(format!("刷新响应无效：{e}")))?;
     let profiles = result.available_profiles;
     if profiles.is_empty() {
-        return Err(Error::other("skin server returned no characters"));
+        return Err(Error::other("第三方未返回任何角色。"));
     }
     Ok(Authenticated {
         access_token: result.access_token,
@@ -175,11 +175,11 @@ async fn parse_error(response: crate::network::ManagedResponse) -> Error {
     let message = body
         .error_message
         .or(body.error)
-        .unwrap_or_else(|| format!("skin server returned {status}"));
+        .unwrap_or_else(|| format!("第三方返回了 {status}"));
     Error::other(message)
 }
 
-/// 皮肤站角色的纹理（皮肤 URL + 模型 + 披风 URL）。
+/// 第三方角色的纹理（皮肤 URL + 模型 + 披风 URL）。
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Textures {
     pub skin_url: Option<String>,
@@ -225,7 +225,7 @@ struct TextureMetadata {
     model: Option<String>,
 }
 
-/// 从皮肤站拉取角色纹理。
+/// 从第三方拉取角色纹理。
 pub async fn fetch_textures(
     network: &NetworkManager,
     api_root: &str,
@@ -243,25 +243,25 @@ pub async fn fetch_textures(
     }
     if !response.status().is_success() {
         return Err(Error::other(format!(
-            "skin server profile returned {}",
+            "第三方角色资料返回了 {}",
             response.status()
         )));
     }
     let bytes = response.bytes().await?;
     let profile: SessionProfile = serde_json::from_slice(&bytes)
-        .map_err(|e| Error::other(format!("invalid session profile: {e}")))?;
+        .map_err(|e| Error::other(format!("会话资料无效：{e}")))?;
     let encoded = profile
         .properties
         .iter()
         .find(|property| property.name == "textures")
         .map(|property| property.value.as_str())
-        .ok_or_else(|| Error::other("session profile has no textures property"))?;
+        .ok_or_else(|| Error::other("会话资料缺少纹理属性。"))?;
     let decoded = base64::engine::general_purpose::STANDARD
         .decode(encoded)
         .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(encoded))
-        .map_err(|e| Error::other(format!("invalid textures Base64: {e}")))?;
+        .map_err(|e| Error::other(format!("纹理 Base64 无效：{e}")))?;
     let payload: TexturePayload = serde_json::from_slice(&decoded)
-        .map_err(|e| Error::other(format!("invalid textures JSON: {e}")))?;
+        .map_err(|e| Error::other(format!("纹理 JSON 无效：{e}")))?;
     let skin = payload.textures.skin;
     let cape = payload.textures.cape;
     Ok(Textures {

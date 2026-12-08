@@ -77,7 +77,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
       toast.success(`${location.label} moved`, { description: path ?? location.default_path });
       await load();
     } catch (cause) {
-      toast.error(`${location.label} stayed where it was`, { description: String(cause) });
+      toast.error(`${location.label} 未移动`, { description: String(cause) });
     } finally {
       setBusy(null);
     }
@@ -102,7 +102,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
           </h3>
           {disks.length > 1 && (
             <span className="text-xs text-content-faint">
-              spread across {disks.length} drives
+              分布在 {disks.length} 个磁盘
             </span>
           )}
         </div>
@@ -180,7 +180,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
       <ConfirmDialog
         open={pending != null}
         tone="warn"
-        title={pending ? `Move ${pending.location.label.toLowerCase()}?` : ""}
+        title={pending ? `移动${pending.location.label}？` : ""}
         confirmLabel="移动"
         description={
           pending && (

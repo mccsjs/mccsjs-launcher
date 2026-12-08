@@ -8,6 +8,8 @@ use crate::{
 
 use super::{cache::CURSEFORGE_CACHE_PREFIX, Db};
 
+const LEGACY_DEFAULT_JVM_ARGS: &str = "-Xms{{min_ram}}M -Xmx{{max_ram}}M";
+
 impl Db {
     pub fn load_settings(&self) -> Result<LauncherSettings> {
         let conn = self.0.lock().unwrap();
@@ -22,7 +24,9 @@ impl Db {
             Some(json) => serde_json::from_str(&json)?,
             None => LauncherSettings::default(),
         };
-        if settings.jvm_args.trim().is_empty() {
+        if settings.jvm_args.trim().is_empty()
+            || settings.jvm_args.trim() == LEGACY_DEFAULT_JVM_ARGS
+        {
             settings.jvm_args = crate::config::DEFAULT_JVM_ARGS.to_string();
         }
         Ok(settings)

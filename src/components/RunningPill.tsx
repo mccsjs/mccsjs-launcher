@@ -70,7 +70,7 @@ export function RunningPill({ immersive }: { immersive?: boolean }) {
     .filter((run) => run.state === "running")
     .map((run) => ({
       id: run.running_id,
-      name: instances.find((instance) => instance.id === run.instance_id)?.name ?? "Instance",
+      name: instances.find((instance) => instance.id === run.instance_id)?.name ?? "实例",
       startedAt: run.started_at,
     }))
     .sort((a, b) => a.startedAt - b.startedAt);

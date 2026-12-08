@@ -202,7 +202,7 @@ export function LinkModpackModal({
           </div>
         ) : hits.length === 0 ? (
           <div className="flex flex-1 items-center justify-center text-sm text-content-faint">
-            Nothing matches that search.
+            没有匹配该搜索的结果。
           </div>
         ) : (
           hits.map((hit) => (
@@ -245,7 +245,7 @@ export function LinkModpackModal({
 
       <ModalFooter className="justify-between">
         <span className="text-[11px] text-content-faint">
-          Linking only records which pack this follows. No files are downloaded or removed.
+          关联只记录此实例跟随的整合包，不会下载或删除任何文件。
         </span>
         <div className="flex items-center gap-2">
           {picked && (

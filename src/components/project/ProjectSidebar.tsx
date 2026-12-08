@@ -37,8 +37,8 @@ function Chip({
 
 function environmentLabel(clientSide: string | null, serverSide: string | null): string | null {
   if (!clientSide && !serverSide) return null;
-  if (clientSide === "required" && serverSide === "unsupported") return "Client-side";
-  if (serverSide === "required" && clientSide === "unsupported") return "Server-side";
+  if (clientSide === "required" && serverSide === "unsupported") return "仅客户端";
+  if (serverSide === "required" && clientSide === "unsupported") return "仅服务端";
   return "客户端与服务端";
 }
 
@@ -109,15 +109,15 @@ export function ProjectSidebar({
 
       <SideCard title="详情">
         <div className="flex flex-col gap-1.5 text-xs text-content-muted">
-          {details.license && <div>Licensed {details.license}</div>}
+          {details.license && <div>许可证：{details.license}</div>}
           {details.published && (
             <div>
-              Published {relativeTime(Math.floor(new Date(details.published).getTime() / 1000))}
+              发布于 {relativeTime(Math.floor(new Date(details.published).getTime() / 1000))}
             </div>
           )}
           {details.updated && (
             <div>
-              Updated {relativeTime(Math.floor(new Date(details.updated).getTime() / 1000))}
+              更新于 {relativeTime(Math.floor(new Date(details.updated).getTime() / 1000))}
             </div>
           )}
         </div>

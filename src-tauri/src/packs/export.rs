@@ -117,7 +117,7 @@ pub async fn export_instance(
         )
     })
     .await
-    .map_err(|error| Error::other(format!("export task failed: {error}")))?
+    .map_err(|error| Error::other(format!("导出任务失败：{error}")))?
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -253,7 +253,7 @@ fn write_pack(
             continue;
         };
         zip.start_file(format!("overrides/{relative}"), options)
-            .map_err(|error| Error::other(format!("writing the pack: {error}")))?;
+            .map_err(|error| Error::other(format!("写入整合包失败：{error}")))?;
         let mut buffer = vec![0u8; 64 * 1024];
         loop {
             let read = source.read(&mut buffer)?;
@@ -266,7 +266,7 @@ fn write_pack(
     }
 
     zip.finish()
-        .map_err(|error| Error::other(format!("finishing the pack: {error}")))?;
+        .map_err(|error| Error::other(format!("完成整合包写入失败：{error}")))?;
 
     Ok(PackExport {
         path: destination.display().to_string(),
@@ -284,7 +284,7 @@ fn write_entry(
     body: &[u8],
 ) -> Result<()> {
     zip.start_file(name, options)
-        .map_err(|error| Error::other(format!("writing the pack: {error}")))?;
+        .map_err(|error| Error::other(format!("写入整合包失败：{error}")))?;
     zip.write_all(body)?;
     Ok(())
 }

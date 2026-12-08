@@ -6,6 +6,7 @@ import { FileUp, Folder, FolderOpen, Loader2, TriangleAlert, X } from "lucide-re
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { log } from "../lib/log";
+import { useStore } from "../store";
 import { Modal, ModalFooter, ModalHeader } from "./Modal";
 
 function baseName(path: string) {
@@ -53,6 +54,14 @@ export function UploadModal({
   const [picked, setPicked] = useState<string[]>([]);
   const [hovering, setHovering] = useState(false);
   const [rejected, setRejected] = useState(0);
+  const lockDrop = useStore((s) => s.lockDrop);
+  const unlockDrop = useStore((s) => s.unlockDrop);
+
+  useEffect(() => {
+    if (!open) return;
+    lockDrop();
+    return () => unlockDrop();
+  }, [open, lockDrop, unlockDrop]);
 
   useEffect(() => {
     if (!open) return;
@@ -213,7 +222,7 @@ export function UploadModal({
           <div className="mt-4">
             <div className="flex items-baseline justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-content-faint">
-                {multiple ? `${picked.length} selected` : "Selected"}
+                {multiple ? `已选 ${picked.length} 个` : "已选择"}
               </span>
               {multiple && picked.length > 1 && (
                 <button
@@ -243,7 +252,7 @@ export function UploadModal({
                   <button
                     onClick={() => remove(path)}
                     disabled={busy}
-                    aria-label={`Remove ${baseName(path)}`}
+                    aria-label={`移除 ${baseName(path)}`}
                     className="grid size-6 shrink-0 place-items-center rounded-md text-content-faint transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
                   >
                     <X className="size-3.5" />

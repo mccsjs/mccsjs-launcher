@@ -29,6 +29,7 @@ const STAGE_LABEL: Record<string, string> = {
   metadata: "正在读取元数据",
   "assets-index": "正在获取资源索引",
   downloading: "正在下载",
+  "version-jar": "正在下载版本核心",
   natives: "正在解压原生库",
   "loader-profile": "正在获取加载器",
   "loader-installer": "正在配置加载器",
@@ -214,8 +215,8 @@ export function HomeView() {
             <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-warn/40 bg-black/75 p-2 pl-3 text-xs font-medium text-warn shadow-xl backdrop-blur">
               <TriangleAlert className="size-4 shrink-0" />
               <span className="mr-1">
-                Java {java.required_major} needed
-                {java.found ? ` · found ${java.found.major}` : " · none found"}
+                需要 Java {java.required_major}
+                {java.found ? ` · 已找到 ${java.found.major}` : " · 未找到"}
               </span>
               <button
                 onClick={() => void downloadJava()}

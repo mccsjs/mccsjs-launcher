@@ -32,8 +32,8 @@ export function Breadcrumbs({ immersive }: { immersive?: boolean }) {
   const instance = instances.find((i) => i.id === detailInstanceId);
 
   const labelFor = (entry: View) => {
-    if (entry === "instance") return instance?.name ?? "Instance";
-    if (entry === "project") return projectRef?.title ?? "Project";
+    if (entry === "instance") return instance?.name ?? "实例";
+    if (entry === "project") return projectRef?.title ?? "项目";
     if (entry === "discover") return `发现${translateCategoryName(discoverKind)}`;
     return LABELS[entry];
   };

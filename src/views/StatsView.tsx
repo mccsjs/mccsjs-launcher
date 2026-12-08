@@ -84,7 +84,7 @@ function ChartTooltip({
       <div className="text-[11px] font-medium text-content">{title(row)}</div>
       <div className="mt-0.5 text-[11px] tabular-nums text-content-muted">
         {formatDuration(secs)}
-        {sessions > 0 && ` · ${sessions} session${sessions === 1 ? "" : "s"}`}
+        {sessions > 0 && ` · ${sessions} 次游玩`}
       </div>
     </div>
   );
@@ -181,7 +181,7 @@ function SessionRow({ session }: { session: PlaySession }) {
         )}
       </div>
       <div className="truncate font-pixel text-[10px] tracking-wider text-content-faint">
-        {session.version_id || "unknown"}
+        {session.version_id || "未知"}
         {session.loader && ` \u00b7 ${session.loader}`}
       </div>
       <div className="text-right text-content-faint">
@@ -222,8 +222,8 @@ function RecentSessions({
     <div className="mt-3 flex items-center gap-3">
       <span className="text-[11px] text-content-faint">
         {remaining > 0
-          ? `${sessions.length.toLocaleString()} of ${total.toLocaleString()} sessions`
-          : `${total.toLocaleString()} sessions in this range`}
+          ? `已显示 ${sessions.length.toLocaleString()} / ${total.toLocaleString()} 次游玩`
+          : `此范围内共 ${total.toLocaleString()} 次游玩`}
       </span>
       {remaining > 0 && (
         <button
@@ -367,7 +367,7 @@ export function StatsView() {
           title={stats.lifetime_secs > 0 ? "暂无游玩记录" : "暂无游玩时长"}
           description={
             stats.lifetime_secs > 0
-              ? `mccsjs has ${formatDuration(stats.lifetime_secs)} of playtime on record from before it tracked individual sessions. The breakdowns start filling in with your next launch.`
+              ? `mccsjs 记录了 ${formatDuration(stats.lifetime_secs)} 的游玩时长，但尚未按单次游玩拆分。下次启动后就会开始填充细分统计。`
               : "启动实例后，游玩记录将显示在此处。"
           }
         />
@@ -375,7 +375,7 @@ export function StatsView() {
     );
   }
 
-  const rangeLabel = RANGES.find((range) => range.days === days)?.label ?? "all time";
+  const rangeLabel = RANGES.find((range) => range.days === days)?.label ?? "全部时间";
   const hero = durationParts(stats.window_secs);
   const minecraftDays = Math.round(stats.window_secs / MINECRAFT_DAY_SECS);
   const topLifetimeSecs = Math.max(...stats.instances.map((row) => row.lifetime_secs), 0);
@@ -402,7 +402,7 @@ export function StatsView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <StatsHeader subtitle={`Since ${relativeTime(stats.tracked_since)}`}>
+      <StatsHeader subtitle={`自 ${relativeTime(stats.tracked_since)} 起`}>
         <div className="flex flex-wrap items-center gap-1.5">
           {RANGES.map((range) => (
             <button
@@ -444,8 +444,7 @@ export function StatsView() {
           </div>
           {minecraftDays >= 1 && (
             <div className="mt-3.5 font-pixel text-[11px] tracking-wider text-(--accent)">
-              {minecraftDays.toLocaleString()} Minecraft{" "}
-              {minecraftDays === 1 ? "day" : "days"}
+              {minecraftDays.toLocaleString()} 个 Minecraft 天
             </div>
           )}
 
@@ -460,12 +459,12 @@ export function StatsView() {
               <span>
                 <span className="tabular-nums text-danger">{stats.crash_count}</span>{" "}
                 <span className="text-content-faint">
-                  {stats.crash_count === 1 ? "crash" : "crashes"}
+                  次崩溃
                 </span>
               </span>
             )}
             <span className="text-content-faint">
-              {formatDuration(stats.lifetime_secs)} all time
+              {formatDuration(stats.lifetime_secs)} 总计
             </span>
           </div>
 
@@ -539,7 +538,7 @@ export function StatsView() {
                       </td>
                       <td className="w-px whitespace-nowrap py-2.5 pl-8 text-right align-middle text-content-faint">
                         {row.last_played_at === null
-                          ? "never"
+                          ? "从未"
                           : relativeTime(row.last_played_at)}
                       </td>
                     </tr>

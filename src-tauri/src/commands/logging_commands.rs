@@ -1,9 +1,10 @@
 use std::{
-    io::{Read, Seek, SeekFrom},
+    io::{Read, Seek, SeekFrom, Write},
     path::PathBuf,
 };
 
 use tauri::State;
+use zip::write::SimpleFileOptions;
 
 use crate::{
     error::{Error, Result},
@@ -413,7 +414,7 @@ pub fn redact_text(state: State<AppState>, text: String) -> Result<String> {
 #[tracing::instrument(skip(state, text), err)]
 pub async fn share_log(state: State<'_, AppState>, text: String) -> Result<String> {
     if text.trim().is_empty() {
-        return Err(Error::other("There is nothing in this log to share."));
+        return Err(Error::other("此日志中没有可分享的内容。"));
     }
 
     let response = state
@@ -422,36 +423,36 @@ pub async fn share_log(state: State<'_, AppState>, text: String) -> Result<Strin
         .form(&[("content", text.as_str())])
         .send()
         .await
-        .map_err(|error| Error::other(format!("mclo.gs could not be reached: {error}")))?;
+        .map_err(|error| Error::other(format!("无法连接 mclo.gs：{error}")))?;
 
     let status = response.status();
     let body: serde_json::Value = response
         .json()
         .await
-        .map_err(|error| Error::other(format!("mclo.gs answered oddly: {error}")))?;
+        .map_err(|error| Error::other(format!("mclo.gs 返回了异常的响应：{error}")))?;
 
     if !status.is_success() || body["success"] != serde_json::Value::Bool(true) {
         let reason = body["error"]
             .as_str()
-            .unwrap_or("mclo.gs refused the upload");
+            .unwrap_or("mclo.gs 拒绝了本次上传");
         return Err(Error::other(reason.to_string()));
     }
 
     body["url"]
         .as_str()
         .map(str::to_string)
-        .ok_or_else(|| Error::other("mclo.gs did not return a link"))
+        .ok_or_else(|| Error::other("mclo.gs 未返回链接。"))
 }
 
 fn log_path(state: &AppState, instance_id: &str, name: &str, crash: bool) -> Result<PathBuf> {
     if !is_log_name(name) || name.contains('/') || name.contains('\\') || name.contains("..") {
-        return Err(Error::other(format!("not a log file: {name}")));
+        return Err(Error::other(format!("不是日志文件：{name}")));
     }
 
     let dir = instance_logs_dir(state, instance_id, crash)?;
     let path = dir.join(name);
     if path.parent() != Some(dir.as_path()) {
-        return Err(Error::other(format!("not a log file: {name}")));
+        return Err(Error::other(format!("不是日志文件：{name}")));
     }
     Ok(path)
 }
@@ -491,6 +492,141 @@ pub fn frontend_log(
 ) -> Result<()> {
     logging::record_frontend(&level, &scope, &message, data.as_deref());
     Ok(())
+}
+
+const EXPORT_INSTANCE_TAIL: u64 = 512 * 1024;
+
+fn collect_launcher_logs(dir: &std::path::Path) -> Vec<(String, PathBuf)> {
+    let mut files = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return files;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.starts_with("mccsjs.") || !name.ends_with(".log") {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        files.push((name, entry.path()));
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    files
+}
+
+fn read_tail(path: &PathBuf, max: u64) -> Vec<u8> {
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let len = file.metadata().map(|m| m.len()).unwrap_or(0);
+    if len > max {
+        let _ = file.seek(SeekFrom::Start(len - max));
+    }
+    let mut buf = Vec::new();
+    let _ = file.read_to_end(&mut buf);
+    buf
+}
+
+fn redact_bytes(bytes: &[u8], secrets: &[String]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(bytes);
+    crate::diagnose::redact::redact(&text, secrets).into_bytes()
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state), err)]
+pub fn export_logs_zip(state: State<AppState>, destination: String) -> Result<()> {
+    let secrets = known_secrets(&state);
+    let logs_dir = state.paths.logs();
+
+    let launcher_files = collect_launcher_logs(&logs_dir);
+
+    let instances = state.db.list_instances(&state.files)?;
+    let mut instance_files: Vec<(String, PathBuf)> = Vec::new();
+    for instance in &instances {
+        let folder_label = if instance.name.is_empty() {
+            sanitize(&instance.id)
+        } else {
+            sanitize(&instance.name)
+        };
+        for crash in [false, true] {
+            let folder = if crash { "crash-reports" } else { "logs" };
+            let dir = PathBuf::from(&instance.dir).join(folder);
+            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let lower = name.to_ascii_lowercase();
+                if !lower.ends_with(".log") && !lower.ends_with(".txt") {
+                    continue;
+                }
+                let Ok(meta) = entry.metadata() else { continue };
+                if !meta.is_file() {
+                    continue;
+                }
+                let path = entry.path();
+                let zip_name = format!(
+                    "instances/{}/{}/{}",
+                    folder_label,
+                    folder,
+                    sanitize(&name)
+                );
+                instance_files.push((zip_name, path));
+            }
+        }
+    }
+    instance_files.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let file = std::fs::File::create(&destination)?;
+    let mut zip = zip::ZipWriter::new(file);
+    let opts = SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+
+    let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC").to_string();
+    let manifest = format!(
+        "mccsjs Launcher Log Export\nExported: {now}\n\nLauncher log files: {}\nInstance log files: {}\n",
+        launcher_files.len(),
+        instance_files.len()
+    );
+    zip.start_file("manifest.txt", opts)?;
+    zip.write_all(manifest.as_bytes())?;
+
+    let stats = crate::sysinfo_probe::collect(&state.paths);
+    zip.start_file("system-info.txt", opts)?;
+    let sys_text = format!(
+        "OS: {}\nKernel: {}\nCPU: {} ({} cores)\nMemory: {} MB total, {} MB available\n",
+        stats.os,
+        stats.kernel.as_deref().unwrap_or("unknown"),
+        stats.cpu,
+        stats.cores,
+        stats.total_memory_mb,
+        stats.available_memory_mb
+    );
+    zip.write_all(sys_text.as_bytes())?;
+
+    for (name, path) in &launcher_files {
+        let bytes = read_tail(path, MAX_LOG_BYTES);
+        let redacted = redact_bytes(&bytes, &secrets);
+        zip.start_file(name, opts)?;
+        zip.write_all(&redacted)?;
+    }
+
+    for (zip_name, path) in &instance_files {
+        let bytes = read_tail(path, EXPORT_INSTANCE_TAIL);
+        let redacted = redact_bytes(&bytes, &secrets);
+        zip.start_file(zip_name, opts)?;
+        zip.write_all(&redacted)?;
+    }
+
+    zip.finish()?;
+    tracing::info!(path = %destination, "logs exported to zip");
+    Ok(())
+}
+
+fn sanitize(name: &str) -> String {
+    name.chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '_' })
+        .collect()
 }
 
 #[cfg(test)]

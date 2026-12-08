@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 
 import { cn } from "../lib/cn";
 
-const MENU_MAX_HEIGHT = 240;
+const MENU_MAX_HEIGHT = 280;
 
 export function Select({
   value,
@@ -13,6 +13,10 @@ export function Select({
   placeholder = "请选择",
   label,
   compact,
+  searchable,
+  searchPlaceholder = "搜索",
+  emptyText = "没有匹配项",
+  labels,
 }: {
   value: string | null;
   options: string[];
@@ -20,18 +24,38 @@ export function Select({
   placeholder?: string;
   label?: string;
   compact?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  emptyText?: string;
+  labels?: Record<string, string>;
 }) {
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [query, setQuery] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const shown = useMemo(() => {
+    if (!searchable) return options;
+    const needle = query.trim().toLowerCase();
+    if (!needle) return options;
+    return options.filter((option) => option.toLowerCase().includes(needle));
+  }, [options, searchable, query]);
 
   const toggle = () => {
     if (!open && triggerRef.current) {
       setRect(triggerRef.current.getBoundingClientRect());
     }
+    if (!open) setQuery("");
     setOpen((v) => !v);
   };
+
+  useEffect(() => {
+    if (!open || !searchable) return;
+    const frame = requestAnimationFrame(() => searchRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open, searchable]);
 
   useEffect(() => {
     if (!open) return;
@@ -75,7 +99,7 @@ export function Select({
         <span className="flex min-w-0 items-center gap-1.5">
           {label && <span className="shrink-0 text-content-faint">{label}</span>}
           <span className={cn("truncate", !value && "text-content-faint")}>
-            {value ?? placeholder}
+            {value ? (labels?.[value] ?? value) : placeholder}
           </span>
         </span>
         <ChevronDown
@@ -101,33 +125,53 @@ export function Select({
                 ? { bottom: window.innerHeight - rect.top + 4 }
                 : { top: rect.bottom + 4 }),
             }}
-            className="z-100 overflow-y-auto rounded-lg border border-border bg-surface-2 py-1 shadow-2xl shadow-black/50"
+            className="z-100 flex flex-col overflow-hidden rounded-lg border border-border bg-surface-2 shadow-2xl shadow-black/50"
           >
-            {options.map((option) => (
-              <button
-                key={option}
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => {
-                  onChange(option);
-                  setOpen(false);
-                }}
-                className={cn(
-                  "flex w-full items-center justify-between text-left transition-colors",
-                  compact ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm",
-                  option === value
-                    ? "bg-(--accent-glow) text-content"
-                    : "text-content-muted hover:bg-surface-3 hover:text-content",
-                )}
-              >
-                <span className={cn("truncate", compact ? "text-xs" : "font-mono text-xs")}>
-                  {option}
-                </span>
-                {option === value && (
-                  <Check className="size-3.5 shrink-0 text-(--accent)" />
-                )}
-              </button>
-            ))}
+            {searchable && (
+              <div className="flex shrink-0 items-center gap-2 border-b border-border-soft px-2.5 py-2">
+                <Search className="size-3.5 shrink-0 text-content-faint" />
+                <input
+                  ref={searchRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  className="min-w-0 flex-1 bg-transparent text-xs text-content outline-none placeholder:text-content-faint"
+                />
+              </div>
+            )}
+            <div className="min-h-0 flex-1 overflow-y-auto py-1">
+              {shown.length === 0 ? (
+                <div className="px-3 py-3 text-center text-xs text-content-faint">
+                  {emptyText}
+                </div>
+              ) : (
+                shown.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => {
+                      onChange(option);
+                      setOpen(false);
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between text-left transition-colors",
+                      compact ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm",
+                      option === value
+                        ? "bg-(--accent-glow) text-content"
+                        : "text-content-muted hover:bg-surface-3 hover:text-content",
+                    )}
+                  >
+                    <span className={cn("truncate", compact ? "text-xs" : "")}>
+                      {labels?.[option] ?? option}
+                    </span>
+                    {option === value && (
+                      <Check className="size-3.5 shrink-0 text-(--accent)" />
+                    )}
+                  </button>
+                ))
+              )}
+            </div>
           </div>,
           document.body,
         )}

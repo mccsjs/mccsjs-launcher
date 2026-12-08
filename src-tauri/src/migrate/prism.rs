@@ -318,12 +318,12 @@ fn candidate_for(files: &FileManager, root: &Path, dir: &Path) -> MigrationCandi
         None => warnings.push("mmc-pack.json is missing or unreadable.".to_string()),
     }
     if version_id.is_empty() {
-        warnings.push("No Minecraft version recorded.".to_string());
+        warnings.push("未记录 Minecraft 版本。".to_string());
     }
 
     let game = game_dir(files, dir);
     if game.is_none() {
-        warnings.push("No game folder found inside this instance.".to_string());
+        warnings.push("此实例中没有找到游戏目录。".to_string());
     }
     let entries = game
         .as_ref()

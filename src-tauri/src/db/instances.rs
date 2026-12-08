@@ -330,7 +330,7 @@ impl Db {
         )?;
         if changed == 0 {
             return Err(crate::error::Error::NotFound(format!(
-                "instance {instance_id}"
+                "实例 {instance_id}"
             )));
         }
         Ok(())
@@ -380,7 +380,7 @@ impl Db {
         )?;
         if changed == 0 {
             return Err(crate::error::Error::NotFound(format!(
-                "instance {}",
+                "实例 {}",
                 instance.id
             )));
         }

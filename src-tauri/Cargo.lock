@@ -2598,6 +2598,7 @@ dependencies = [
  "cesu8",
  "chrono",
  "clap",
+ "encoding_rs",
  "flate2",
  "futures",
  "hex",

@@ -39,7 +39,7 @@ fn active_account(state: &AppState) -> Result<Account> {
     state
         .db
         .load_active_account(&state.credentials)?
-        .ok_or_else(|| Error::other("No account signed in. Add an account first."))
+        .ok_or_else(|| Error::other("尚未登录账户。请先添加账户。"))
 }
 
 async fn refresh_account(state: &AppState, account: Account) -> Result<Account> {
@@ -295,10 +295,19 @@ pub fn preview(
         .map(str::trim)
         .filter(|p| !p.is_empty());
 
+    let mut jvm = split_args(&render_placeholders(template, &values));
+    if jvm.iter().any(|arg| arg == crate::gc::AUTO_MARKER) {
+        jvm.retain(|arg| arg != crate::gc::AUTO_MARKER);
+        let context = crate::gc::context(None, settings.max_memory_mb, None, 0);
+        let mut resolved = crate::gc::resolve_auto_args(&context);
+        resolved.extend(jvm);
+        jvm = resolved;
+    }
+
     Ok(LaunchPreview {
         java: pinned.unwrap_or("java").to_string(),
         pinned: pinned.is_some(),
-        jvm: split_args(&render_placeholders(template, &values)),
+        jvm,
         game,
     })
 }
@@ -396,7 +405,7 @@ pub async fn launch_instance(
         .await
         .ok_or_else(|| {
             Error::other(format!(
-                "No Java found. Minecraft {} needs Java {required}.",
+                "未找到 Java。Minecraft {} 需要 Java {required}。",
                 version.id
             ))
         })?;
@@ -415,7 +424,7 @@ pub async fn launch_instance(
         );
     } else if java.major < required {
         return Err(Error::other(format!(
-            "Minecraft {} needs Java {required}, but the newest Java found is {} ({}).",
+            "Minecraft {} 需要 Java {required}，但找到的最新 Java 是 {}（{}）。",
             version.id, java.major, java.path
         )));
     }
@@ -506,6 +515,25 @@ pub async fn launch_instance(
             args.push(format!("-javaagent:{}={}", agent_path.display(), api_root));
             args.push("-Dauthlibinjector.side=client".to_string());
         }
+    }
+
+    let gc_context = crate::gc::context(
+        Some(java.major),
+        max_mb,
+        instance.loader.as_deref(),
+        crate::config::memory::count_mods(&game_dir),
+    );
+    if let Some(report) =
+        crate::gc::apply(std::path::Path::new(&java.path), &mut args, &gc_context).await
+    {
+        tracing::info!(
+            active_preset = %report.active_preset,
+            preferred = %report.preferred_strategy,
+            chosen = %report.chosen_strategy,
+            pruned = report.pruned_args.len(),
+            "gc arguments resolved"
+        );
+        *state.gc_report.lock().unwrap() = Some(report);
     }
 
     args.push(identity::run_marker(&running_id));

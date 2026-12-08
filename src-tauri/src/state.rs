@@ -24,6 +24,7 @@ pub struct AppState {
     pub running: Arc<Mutex<HashMap<String, RunningHandle>>>,
     pub patch_notes: Mutex<Option<PatchNotes>>,
     pub media_cache: Mutex<HashMap<String, Option<VersionMedia>>>,
+    pub gc_report: Mutex<Option<crate::gc::GcLaunchReport>>,
     pub tasks: std::sync::Arc<Tasks>,
 }
 
@@ -52,6 +53,7 @@ impl AppState {
             running: Arc::new(Mutex::new(HashMap::new())),
             patch_notes: Mutex::new(None),
             media_cache: Mutex::new(HashMap::new()),
+            gc_report: Mutex::new(None),
             tasks,
         }
     }

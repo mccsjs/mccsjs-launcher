@@ -90,7 +90,7 @@ async fn content_valid(
         Ok(true)
     })
     .await
-    .map_err(|error| Error::other(format!("checksum task failed: {error}")))?
+    .map_err(|error| Error::other(format!("校验任务失败：{error}")))?
 }
 
 async fn repair_content(
@@ -148,16 +148,16 @@ async fn repair_content(
             let provider = Provider::parse(
                 file.provider
                     .as_deref()
-                    .ok_or_else(|| Error::other("file is not linked to a provider"))?,
+                    .ok_or_else(|| Error::other("文件未关联到内容提供方。"))?,
             )?;
             let project_id = file
                 .project_id
                 .as_deref()
-                .ok_or_else(|| Error::other("file has no project identity"))?;
+                .ok_or_else(|| Error::other("文件缺少项目标识。"))?;
             let version_id = file
                 .version_id
                 .as_deref()
-                .ok_or_else(|| Error::other("file has no recorded version"))?;
+                .ok_or_else(|| Error::other("文件缺少已记录的版本。"))?;
             let content_kind = ContentKind::parse(&kind)?;
             let version = search::fetch_version(
                 state,
@@ -201,7 +201,7 @@ async fn repair_content(
             .await?
             {
                 let _ = state.files.remove_file_if_exists(&path);
-                return Err(Error::other("downloaded file failed verification"));
+                return Err(Error::other("下载的文件未通过校验。"));
             }
             Result::<()>::Ok(())
         }
@@ -221,15 +221,15 @@ async fn repair_content(
 pub async fn repair(app: &AppHandle, state: &AppState, instance: Instance) -> Result<RepairReport> {
     if instance_busy(state, &instance.id) {
         return Err(Error::other(
-            "Stop the instance and wait for its current task before repairing it.",
+            "请先停止实例并等待当前任务完成，再修复。",
         ));
     }
     let task = Arc::new(state.tasks.start(
         app,
         TaskKind::InstanceRepair,
         TaskSpec {
-            title: format!("Repair {}", instance.name),
-            subtitle: Some("Verifying game and content files".to_string()),
+            title: format!("修复 {}", instance.name),
+            subtitle: Some("正在校验游戏与内容文件".to_string()),
             instance_id: Some(instance.id.clone()),
             ..Default::default()
         },
@@ -277,7 +277,7 @@ fn collect_copy_files(
         let metadata = files.symlink_metadata(&path)?;
         if metadata.file_type().is_symlink() {
             return Err(Error::other(format!(
-                "Cannot duplicate an instance containing a symbolic link: {}",
+                "无法复制包含符号链接的实例：{}",
                 path.display()
             )));
         }
@@ -342,9 +342,9 @@ fn copy_name(state: &AppState, original: &str) -> Result<String> {
         .collect();
     for index in 1.. {
         let suffix = if index == 1 {
-            "Copy".to_string()
+            "副本".to_string()
         } else {
-            format!("Copy {index}")
+            format!("副本 {index}")
         };
         let candidate = format!("{original} {suffix}");
         if !names
@@ -360,7 +360,7 @@ fn copy_name(state: &AppState, original: &str) -> Result<String> {
 pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> Result<Instance> {
     if instance_busy(state, &source.id) {
         return Err(Error::other(
-            "Stop the instance and wait for its current task before duplicating it.",
+            "请先停止实例并等待当前任务完成，再复制。",
         ));
     }
     let id = uuid::Uuid::new_v4().to_string();
@@ -379,8 +379,8 @@ pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> R
         app,
         TaskKind::InstanceDuplicate,
         TaskSpec {
-            title: format!("Duplicate {}", source.name),
-            subtitle: Some(format!("Creating {}", duplicate.name)),
+            title: format!("复制 {}", source.name),
+            subtitle: Some(format!("正在创建 {}", duplicate.name)),
             instance_id: Some(source.id.clone()),
             ..Default::default()
         },
@@ -396,7 +396,7 @@ pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> R
     .await
     {
         Ok(result) => result,
-        Err(error) => Err(Error::other(format!("instance copy task failed: {error}"))),
+        Err(error) => Err(Error::other(format!("复制实例任务失败：{error}"))),
     };
 
     if let Err(error) = result {
@@ -437,5 +437,5 @@ pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> R
         .list_instances(&state.files)?
         .into_iter()
         .find(|instance| instance.id == id)
-        .ok_or_else(|| Error::NotFound("duplicated instance".to_string()))
+        .ok_or_else(|| Error::NotFound("复制后的实例".to_string()))
 }

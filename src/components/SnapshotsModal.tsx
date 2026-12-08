@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { relativeTime } from "../lib/time";
-import { taskFraction, useInstanceTask } from "../lib/useTasks";
+import { stageLabel, taskFraction, useInstanceTask } from "../lib/useTasks";
 import type { Instance, SnapshotSummary } from "../lib/types";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal, ModalBody, ModalHeader } from "./Modal";
@@ -98,9 +98,9 @@ function SnapshotRow({
           {snapshot.new_size_bytes == null
             ? "无法获取存储占用"
             : snapshot.new_size_bytes > 0
-            ? `Added ${formatBytes(snapshot.new_size_bytes)}`
+            ? `已增加 ${formatBytes(snapshot.new_size_bytes)}`
             : "没有额外存储"} ·{" "}
-          {snapshot.file_count} {snapshot.file_count === 1 ? "file" : "files"}
+          {snapshot.file_count} 个文件
         </div>
       </div>
 
@@ -222,7 +222,7 @@ export function SnapshotsModal({
             : `已为全部 ${snapshot.file_count} 个文件复用现有数据。`,
       });
     } catch (error) {
-      if (!/cancelled/i.test(String(error))) {
+      if (!/cancelled|已取消/i.test(String(error))) {
         toast.error("无法创建快照", { description: String(error) });
       }
     } finally {
@@ -313,7 +313,7 @@ export function SnapshotsModal({
               ) : (
                 <DatabaseBackup className="size-3.5" />
               )}
-              Take snapshot
+              创建快照
             </button>
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-content-faint">
@@ -331,7 +331,7 @@ export function SnapshotsModal({
                 <span className="tabular-nums text-content-faint">
                   {snapshotTask.total > 0
                     ? `${snapshotTask.completed}/${snapshotTask.total} 个文件`
-                    : snapshotTask.stage}
+                    : stageLabel(snapshotTask.stage)}
                 </span>
               </div>
               <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3">
@@ -431,7 +431,7 @@ export function SnapshotsModal({
         open={!!restoring}
         nested
         tone="warn"
-        title={restoring ? `Restore ${restoring.name}?` : "还原快照？"}
+        title={restoring ? `还原 ${restoring.name}？` : "还原快照？"}
         description="此实例中的所有文件都会恢复到原状。mccsjs 会先将当前状态保存为安全副本，方便撤销。"
         confirmLabel="还原"
         confirmIcon={<ArchiveRestore className="size-3.5" />}
@@ -445,11 +445,11 @@ export function SnapshotsModal({
               const restored = await api.restoreInstanceSnapshot(instance.id, target.id);
               await onRestored();
               await load();
-              toast.success(`Restored ${restored.name}`, {
+              toast.success(`已还原 ${restored.name}`, {
                 description: "之前的状态已保存为安全副本。",
               });
             } catch (error) {
-              if (!/cancelled/i.test(String(error))) {
+              if (!/cancelled|已取消/i.test(String(error))) {
                 toast.error(`无法还原 ${target.name}`, {
                   description: String(error),
                 });
@@ -465,7 +465,7 @@ export function SnapshotsModal({
       <ConfirmDialog
         open={!!removing}
         nested
-        title={removing ? `Delete ${removing.name}?` : "删除快照？"}
+        title={removing ? `删除 ${removing.name}？` : "删除快照？"}
         description="此还原点将被移除。仍被其他快照使用的数据会保留，无引用的数据会被清理。实例本身不受影响。"
         confirmLabel="删除快照"
         onConfirm={async () => {

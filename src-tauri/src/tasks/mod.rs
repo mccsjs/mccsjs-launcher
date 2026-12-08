@@ -368,7 +368,7 @@ impl TaskHandle {
     pub fn note_retry(&self, attempt: u32, max: u32, reason: &str) {
         if let Some(task) = self.tasks.mutate(&self.id, |t| {
             t.retries += 1;
-            t.retry_note = Some(format!("Retrying {attempt} of {max}: {reason}"));
+            t.retry_note = Some(format!("正在重试（第 {attempt}/{max} 次）：{reason}"));
         }) {
             self.force_emit();
             emit(&self.app, &task);

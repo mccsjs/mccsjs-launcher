@@ -13,7 +13,10 @@ import type {
   ContentUpdate,
   DeviceCodeInfo,
   Diagnosis,
+  DroppedPath,
   FilterTaxonomy,
+  GcLaunchReport,
+  GcPreview,
   InstallPlan,
   ImportMode,
   InstalledFile,
@@ -24,6 +27,7 @@ import type {
   JavaInfo,
   JavaStatus,
   LauncherSource,
+  ModCompatibility,
   NetworkProbe,
   LaunchPreview,
   MigrationOutcome,
@@ -92,6 +96,9 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   getSettings: () => call<LauncherSettings>("get_settings"),
   getAppInfo: () => call<AppInfo>("get_app_info"),
+  getGcPreview: (instanceId: string | null = null) =>
+    call<GcPreview>("get_gc_preview", { instanceId }),
+  getLastGcReport: () => call<GcLaunchReport | null>("get_last_gc_report"),
   listJavas: () => call<JavaInfo[]>("list_javas"),
   installJavaRuntime: (major: number, instanceId: string | null = null) =>
     call<JavaInfo>("install_java_runtime", { major, instanceId }),
@@ -421,6 +428,22 @@ export const api = {
     call<Instance>("import_pack_file", { path, name }),
   importPackwizUrl: (url: string, name: string | null) =>
     call<Instance>("import_packwiz_url", { url, name }),
+  inspectDropPaths: (paths: string[]) =>
+    call<DroppedPath[]>("inspect_drop_paths", { paths }),
+  importDroppedInstance: (path: string, name: string | null, mode: ImportMode = "copy") =>
+    call<Instance>("import_dropped_instance", { path, name, mode }),
+  checkModCompatibility: (instanceId: string, path: string) =>
+    call<ModCompatibility>("check_mod_compatibility", { instanceId, path }),
+  materializeDropEntry: (outer: string, entry: string) =>
+    call<string>("materialize_drop_entry", { outer, entry }),
+  releaseDropTemp: (path: string) => call<void>("release_drop_temp", { path }),
+  installDropFolderContent: (
+    instanceId: string,
+    kind: string,
+    path: string,
+    world: string | null = null,
+  ) =>
+    call<string>("install_drop_folder_content", { instanceId, kind, path, world }),
   exportInstancePack: (instanceId: string, format: PackFormat, path: string) =>
     call<PackExport>("export_instance_pack", { instanceId, format, path }),
   packExportName: (name: string, format: PackFormat) =>
@@ -484,6 +507,8 @@ export const api = {
     call<string>("redact_instance_log", { instanceId, name, crash }),
   redactText: (text: string) => call<string>("redact_text", { text }),
   shareLog: (text: string) => call<string>("share_log", { text }),
+  exportLogsZip: (destination: string) =>
+    call<void>("export_logs_zip", { destination }),
   deleteInstanceLog: (instanceId: string, name: string, crash: boolean) =>
     call<void>("delete_instance_log", { instanceId, name, crash }),
   listScreenshots: (instanceId: string) =>

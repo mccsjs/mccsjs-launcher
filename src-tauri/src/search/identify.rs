@@ -205,7 +205,8 @@ fn clean(value: Option<String>) -> Option<String> {
 fn read_entry(zip: &mut zip::ZipArchive<std::fs::File>, name: &str) -> Option<String> {
     use std::io::Read;
 
-    let mut entry = zip.by_name(name).ok()?;
+    let index = crate::drops::find_entry_index(zip, name)?;
+    let mut entry = zip.by_index(index).ok()?;
     let mut body = String::new();
     entry.read_to_string(&mut body).ok()?;
     Some(body)
@@ -266,6 +267,26 @@ pub fn read_metadata(
         }
     }
 
+    None
+}
+
+pub fn mod_loader(files: &crate::files::FileManager, path: &Path) -> Option<&'static str> {
+    let file = files.open(path).ok()?;
+    let mut zip = zip::ZipArchive::new(file).ok()?;
+    if read_entry(&mut zip, "fabric.mod.json").is_some() {
+        return Some("fabric");
+    }
+    if read_entry(&mut zip, "quilt.mod.json").is_some() {
+        return Some("quilt");
+    }
+    for name in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
+        if read_entry(&mut zip, name).is_some() {
+            return Some("forge");
+        }
+    }
+    if read_entry(&mut zip, "mcmod.info").is_some() {
+        return Some("forge");
+    }
     None
 }
 

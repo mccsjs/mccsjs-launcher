@@ -13,9 +13,9 @@
       {
         "label": "main",
         "title": "mccsjs Launcher",
-        "width": 1460,
-        "height": 850,
-        "minWidth": 1080,
+        "width": 1280,
+        "height": 800,
+        "minWidth": 1100,
         "minHeight": 700,
         "center": true,
         "decorations": false,

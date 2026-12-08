@@ -14,9 +14,9 @@ use super::find_instance;
 
 fn validate_packwiz_url(value: &str) -> Result<()> {
     let url =
-        Url::parse(value).map_err(|error| Error::other(format!("invalid packwiz URL: {error}")))?;
+        Url::parse(value).map_err(|error| Error::other(format!("packwiz URL 无效：{error}")))?;
     if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
-        return Err(Error::other("packwiz URLs must use HTTP or HTTPS"));
+        return Err(Error::other("packwiz URL 必须使用 HTTP 或 HTTPS。"));
     }
     Ok(())
 }

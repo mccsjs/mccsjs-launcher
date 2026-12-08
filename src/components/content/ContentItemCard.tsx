@@ -18,7 +18,7 @@ function Toggle({
     <button
       onClick={onClick}
       disabled={disabled}
-      aria-label={on ? "Disable" : "Enable"}
+      aria-label={on ? "禁用" : "启用"}
       className={cn(
         "relative h-5 w-9 shrink-0 rounded-full transition-colors duration-300",
         on ? "bg-(--accent)" : "bg-surface-3",
@@ -126,7 +126,7 @@ export function ContentItemCard({
           {source?.title ? `${item.file_name} · ` : ""}
           {source?.mod_version && `v${source.mod_version} · `}
           {formatBytes(item.size)}
-          {!item.enabled && " · disabled"}
+          {!item.enabled && " · 已禁用"}
         </div>
       </div>
 
@@ -134,7 +134,7 @@ export function ContentItemCard({
         <button
           onClick={onUpdate}
           disabled={busy || disabled}
-          title={disabledReason ?? `Update to ${item.update.latest_name}`}
+          title={disabledReason ?? `更新到 ${item.update.latest_name}`}
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-warn/15 px-3 text-xs font-semibold text-warn transition-colors hover:bg-warn/25 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {busy ? (
@@ -142,7 +142,7 @@ export function ContentItemCard({
           ) : (
             <ArrowUpCircle className="size-3.5" />
           )}
-          Update
+          更新
         </button>
       )}
 

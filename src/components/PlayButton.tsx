@@ -99,7 +99,7 @@ export function PlayButton({
       )}
     >
       <Play className={cn(glyph, "fill-black")} />
-      Play
+      开始游戏
     </button>
   );
 }

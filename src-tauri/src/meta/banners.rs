@@ -83,7 +83,7 @@ pub async fn import(files: &FileManager, db: &Db, source: &str) -> Result<Banner
     let size = files.external_symlink_metadata(source_path)?.len();
     if size > MAX_BYTES {
         return Err(Error::other(format!(
-            "That file is {} MB. Banners are capped at {} MB.",
+            "该文件为 {} MB。横幅上限为 {} MB。",
             size / (1024 * 1024),
             MAX_BYTES / (1024 * 1024)
         )));

@@ -16,14 +16,14 @@ pub struct MemoryLimits {
 impl MemoryLimits {
     pub fn new(min_mb: u32, max_mb: u32) -> Result<Self> {
         if min_mb == 0 {
-            return Err(Error::other("Minimum memory must be greater than zero."));
+            return Err(Error::other("最小内存必须大于 0。"));
         }
         if max_mb == 0 {
-            return Err(Error::other("Maximum memory must be greater than zero."));
+            return Err(Error::other("最大内存必须大于 0。"));
         }
         if min_mb > max_mb {
             return Err(Error::other(
-                "Minimum memory cannot be greater than maximum memory.",
+                "最小内存不能大于最大内存。",
             ));
         }
         Ok(Self { min_mb, max_mb })

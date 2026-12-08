@@ -120,7 +120,7 @@ export function BannerLibraryModal({
               </div>
               <div className="text-sm font-medium text-content-muted">暂无上传内容</div>
               <p className="max-w-sm text-xs text-content-faint">
-                Add an image or video and it stays in the library for every instance.
+                添加图片或视频后，它会留在素材库中供所有实例使用。
               </p>
             </div>
           ) : (
@@ -241,9 +241,7 @@ export function BannerLibraryModal({
         title={`删除 ${removing?.original_name ?? "此图片"}？`}
         description={
           removing && removing.in_use_by.length > 0
-            ? `${removing.in_use_by.join(", ")} ${
-                removing.in_use_by.length === 1 ? "uses" : "use"
-              } it and will fall back to the version artwork.`
+            ? `${removing.in_use_by.join(", ")} 正在使用它，删除后将回退到版本插图。`
             : "将从库中移除，文件也会从磁盘删除。"
         }
         confirmLabel="删除"

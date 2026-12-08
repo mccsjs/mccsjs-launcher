@@ -10,6 +10,7 @@ import { RecoveryBanner } from "./components/RecoveryBanner";
 import { TitleBar } from "./components/TitleBar";
 import { WindowFrame } from "./components/WindowFrame";
 import { ContentInstallerProvider } from "./components/CurseForgeDownloadModal";
+import { DropHost } from "./components/DropHost";
 import { Toaster } from "sonner";
 import { AccountsView } from "./views/AccountsView";
 import { HomeView } from "./views/HomeView";
@@ -103,6 +104,7 @@ function App() {
           },
         }}
       />
+      <DropHost />
       {!ready ? (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <TitleBar />

@@ -24,7 +24,7 @@ fn kind_subdir(kind: &str) -> Result<&'static str> {
         "resourcepacks" => Ok("resourcepacks"),
         "shaderpacks" => Ok("shaderpacks"),
         "schematics" => Ok("schematics"),
-        other => Err(Error::other(format!("unknown content kind {other}"))),
+        other => Err(Error::other(format!("未知的内容类型 {other}"))),
     }
 }
 
@@ -34,7 +34,7 @@ fn validate_file_name(file_name: &str) -> Result<()> {
         || file_name.contains('\\')
         || file_name.contains("..")
     {
-        return Err(Error::other("invalid file name"));
+        return Err(Error::other("文件名无效。"));
     }
     Ok(())
 }
@@ -110,7 +110,7 @@ pub fn toggle_in(files: &FileManager, dir: &std::path::Path, file_name: &str) ->
         files.rename(&disabled_path, &enabled_path)?;
         Ok(true)
     } else {
-        Err(Error::NotFound(format!("content file {file_name}")))
+        Err(Error::NotFound(format!("内容文件 {file_name}")))
     }
 }
 

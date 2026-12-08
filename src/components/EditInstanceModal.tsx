@@ -25,6 +25,7 @@ import type { EnvVar, Instance, JavaInfo, ProjectSummary, SystemStats } from "..
 import { Banner } from "./Banner";
 import { BannerLibraryModal } from "./BannerLibraryModal";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { GcArgsField } from "./gc/GcArgsField";
 import { LinkModpackModal } from "./LinkModpackModal";
 import { MemoryRange } from "./MemoryRange";
 import { Modal } from "./Modal";
@@ -35,7 +36,7 @@ import { toast } from "sonner";
 import { useStore } from "../store";
 
 const VANILLA = "vanilla";
-const JAVA_AUTO = "Auto-detect";
+const JAVA_AUTO = "自动检测";
 const JAVA_CUSTOM = "自定义路径";
 
 const APPEND = "追加到默认参数";
@@ -149,7 +150,7 @@ function loaderWarning(
   if (oldLoader && newLoader && oldLoader !== newLoader) {
     return {
       tone: "danger",
-      message: `Mods built for ${oldLoader} will not work on ${newLoader}. You will need to replace them with ${newLoader} builds.`,
+      message: `为 ${oldLoader} 构建的模组无法在 ${newLoader} 上运行。你需要将它们替换为 ${newLoader} 版本。`,
     };
   }
   return {
@@ -325,7 +326,7 @@ export function EditInstanceModal({
   if (versionChanged) {
     warnings.push({
       tone: "warn",
-      message: `Changing the game version to ${gameVersion} requires a reinstall, mods must match the new version, and worlds opened on it may not load on ${instance.version_id} again.`,
+      message: `将游戏版本改为 ${gameVersion} 需要重新安装；模组必须与新版本匹配，且在新版本打开过的世界可能无法再在 ${instance.version_id} 中加载。`,
     });
   }
   const loaderChange = loaderWarning(
@@ -784,7 +785,7 @@ export function EditInstanceModal({
                     {usingDefaults
                       ? "跟随启动器默认设置"
                       : stats && sliderMax > stats.available_memory_mb
-                        ? `More than the ${(stats.available_memory_mb / 1024).toFixed(1)} GB free right now`
+                        ? `超过当前可用空间（${(stats.available_memory_mb / 1024).toFixed(1)} GB）`
                         : `起始 ${(sliderMin / 1024).toFixed(1)} GB，不超过 ${(sliderMax / 1024).toFixed(1)} GB`}
                   </span>
                   {!usingDefaults && (
@@ -873,11 +874,11 @@ export function EditInstanceModal({
                   </div>
                 }
               >
-                <textarea
+                <GcArgsField
                   value={jvmArgs}
-                  onChange={(e) => set({ jvmArgs: e.target.value })}
+                  onChange={(jvm_args) => set({ jvmArgs: jvm_args })}
+                  instanceId={instance.id}
                   rows={2}
-                  spellCheck={false}
                   placeholder="-XX:+UseG1GC -Dsome.flag=true"
                   className={cn(inputCls, "w-full resize-y font-mono text-xs")}
                 />
@@ -982,7 +983,7 @@ export function EditInstanceModal({
                       onClick={() =>
                         set({ envVars: envVars.filter((_, i) => i !== index) })
                       }
-                      title={`Remove ${entry.key || "variable"}`}
+                      title={`移除 ${entry.key || "变量"}`}
                       className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger"
                     >
                       <Trash2 className="size-4" />
@@ -1056,14 +1057,14 @@ export function EditInstanceModal({
         open={unlinking}
         nested
         tone="warn"
-        title={`Stop following ${pack?.title ?? "this modpack"}?`}
+        title={`停止跟随 ${pack?.title ?? "此整合包"}？`}
         description="模组和配置保持原样，但改由你管理。mccsjs 将不再为此实例提供整合包更新。"
         confirmLabel="取消关联"
         onConfirm={async () => {
           try {
             await api.unlinkModpack(instance.id);
             await useStore.getState().refreshInstances();
-            toast.success(`${instance.name} is no longer following a pack`, {
+            toast.success(`${instance.name} 已停止跟随整合包`, {
               description: "其内容现在像普通实例一样更新。",
             });
           } catch (error) {

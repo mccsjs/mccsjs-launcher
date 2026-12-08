@@ -88,8 +88,10 @@ impl LauncherKind {
             Self::Curseforge => "CurseForge App",
             Self::Gdlauncher => "GDLauncher",
             Self::Axolotl => "Axolotl",
+            Self::Atlauncher => "ATLauncher",
+            Self::Prism => "Prism / MultiMC",
+            Self::Modrinth => "Modrinth App",
             Self::Generic => ".minecraft 文件夹",
-            _ => "",
         }
     }
 }

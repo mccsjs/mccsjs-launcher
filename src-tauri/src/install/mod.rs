@@ -34,7 +34,7 @@ pub async fn load_version_json(state: &AppState, version_id: &str) -> Result<Ver
         .versions
         .iter()
         .find(|v| v.id == version_id)
-        .ok_or_else(|| Error::NotFound(format!("version {version_id}")))?;
+        .ok_or_else(|| Error::NotFound(format!("版本 {version_id}")))?;
 
     let bytes = state
         .network
@@ -54,7 +54,7 @@ pub async fn load_merged_version(state: &AppState, version_id: &str) -> Result<V
     while let Some(parent_id) = current.inherits_from.clone() {
         if depth > 5 {
             return Err(Error::other(format!(
-                "version inheritance too deep for {version_id}"
+                "版本继承层级过深：{version_id}"
             )));
         }
         let parent = load_version_json(state, &parent_id).await?;
@@ -103,7 +103,7 @@ async fn load_asset_index(state: &AppState, version: &VersionJson) -> Result<Ass
     let asset_index = version
         .asset_index
         .as_ref()
-        .ok_or_else(|| Error::other(format!("version {} has no asset index", version.id)))?;
+        .ok_or_else(|| Error::other(format!("版本 {} 没有资源索引", version.id)))?;
     let path = state
         .paths
         .assets_indexes()
@@ -134,11 +134,11 @@ fn extract_natives(
     for native in natives {
         let file = files.open(&native.spec.dest)?;
         let mut archive = zip::ZipArchive::new(file)
-            .map_err(|e| Error::other(format!("opening native jar: {e}")))?;
+            .map_err(|e| Error::other(format!("打开本地库压缩包失败：{e}")))?;
         for i in 0..archive.len() {
             let mut entry = archive
                 .by_index(i)
-                .map_err(|e| Error::other(format!("reading native entry: {e}")))?;
+                .map_err(|e| Error::other(format!("读取本地库条目失败：{e}")))?;
             let name = entry.name()?.to_string();
             if entry.is_dir() || name.starts_with("META-INF/") {
                 continue;
@@ -177,7 +177,7 @@ pub async fn install_version(
     specs.extend(resolved.natives.iter().map(|n| n.spec.clone()));
     specs.push(
         version.client_spec(&state.paths).ok_or_else(|| {
-            Error::other(format!("version {} has no client download", version.id))
+            Error::other(format!("版本 {} 没有客户端下载", version.id))
         })?,
     );
     specs.extend(asset_index.specs(&state.paths));
@@ -225,7 +225,7 @@ pub async fn install_version(
     let files = state.files.clone();
     tokio::task::spawn_blocking(move || extract_natives(&files, &natives, &natives_dir))
         .await
-        .map_err(|e| Error::other(format!("native extraction task failed: {e}")))??;
+        .map_err(|e| Error::other(format!("解压本地库任务失败：{e}")))??;
 
     tracing::info!(
         elapsed_ms = started.elapsed().as_millis() as u64,

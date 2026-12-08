@@ -245,7 +245,7 @@ export function VersionBrowser({
 
       {shown.length === 0 ? (
         <div className="py-12 text-center text-sm text-content-faint">
-          Nothing matches these filters.
+          没有符合筛选条件的版本。
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
@@ -378,7 +378,7 @@ export function VersionBrowser({
                       ) : (
                         <>
                           <Download className="size-3.5" />
-                          {isUpdate ? "Update" : "安装"}
+                          {isUpdate ? "更新" : "安装"}
                         </>
                       )}
                     </button>
@@ -576,7 +576,7 @@ export function VersionBrowser({
               onClick={() => setVisible((n) => n + PAGE_SIZE)}
               className="mt-1 rounded-xl border border-border bg-surface-2 py-2.5 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
             >
-              Load more ({sorted.length - visible} remaining)
+              加载更多（剩余 {sorted.length - visible} 个）
             </button>
           )}
         </div>

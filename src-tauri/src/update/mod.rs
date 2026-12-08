@@ -30,8 +30,8 @@ fn source(id: &str, label: &str, policy: UpdatePolicy, update_hint: &str) -> Ins
 pub fn install_source() -> InstallSource {
     source(
         "windows",
-        "Windows installer",
+        "Windows 安装程序",
         UpdatePolicy::SelfManaged,
-        "Updates are managed outside mccsjs.",
+        "更新由 mccsjs 之外的方式管理。",
     )
 }

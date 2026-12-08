@@ -127,7 +127,7 @@ pub fn create_instance(
     if let Some(loader) = loader.as_deref() {
         loaders::Loader::parse(loader)?;
         if loader_version.is_none() {
-            return Err(Error::other("loader version is required"));
+            return Err(Error::other("需要加载器版本"));
         }
     }
     let id = uuid::Uuid::new_v4().to_string();
@@ -206,15 +206,15 @@ pub fn update_instance(
 ) -> Result<Instance> {
     let name = name.trim().to_string();
     if name.is_empty() {
-        return Err(Error::other("Instance name cannot be empty."));
+        return Err(Error::other("实例名称不能为空。"));
     }
     if version_id.trim().is_empty() {
-        return Err(Error::other("Game version cannot be empty."));
+        return Err(Error::other("游戏版本不能为空。"));
     }
     if let Some(loader) = loader.as_deref() {
         loaders::Loader::parse(loader)?;
         if loader_version.is_none() {
-            return Err(Error::other("loader version is required"));
+            return Err(Error::other("需要加载器版本"));
         }
     }
     let existing = find_instance(&state, &instance_id)?;
@@ -225,7 +225,7 @@ pub fn update_instance(
         || existing.version_id != version_id;
     if needs_reset && existing.pack_project_id.is_some() {
         return Err(Error::other(
-            "This instance follows a modpack, which decides its game version and loader. Unlink it first.",
+            "此实例跟随整合包，游戏版本和加载器由整合包决定。请先解除关联。",
         ));
     }
     state.db.update_instance_settings(
@@ -387,7 +387,7 @@ pub async fn set_instance_banner(
         .db
         .set_instance_banner_id(&instance_id, Some(&entry.id))?;
     let media = banners::media_for_instance(&state.files, &state.db, &instance_id)
-        .ok_or_else(|| crate::error::Error::other("the banner vanished after import"))?;
+        .ok_or_else(|| crate::error::Error::other("导入后横幅消失了。"))?;
     state
         .media_cache
         .lock()
@@ -434,7 +434,7 @@ pub async fn apply_banner(
         .db
         .set_instance_banner_id(&instance_id, Some(&banner_id))?;
     let media = banners::media_for_instance(&state.files, &state.db, &instance_id)
-        .ok_or_else(|| crate::error::Error::other("that banner is no longer in the library"))?;
+        .ok_or_else(|| crate::error::Error::other("该横幅已不在素材库中。"))?;
     state
         .media_cache
         .lock()
@@ -474,9 +474,9 @@ pub async fn apply_logo(
     let record = state
         .db
         .banner(&banner_id)?
-        .ok_or_else(|| Error::other("that image is no longer in the library"))?;
+        .ok_or_else(|| Error::other("该图片已不在素材库中。"))?;
     if record.kind != "image" {
-        return Err(Error::other("A logo has to be an image."));
+        return Err(Error::other("图标必须是图片。"));
     }
     let path = banners::library_path(&state.files, &record);
     let extension = path

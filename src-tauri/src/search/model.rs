@@ -20,7 +20,7 @@ impl Provider {
         match value {
             "modrinth" => Ok(Provider::Modrinth),
             "curseforge" => Ok(Provider::Curseforge),
-            other => Err(Error::other(format!("unknown provider {other}"))),
+            other => Err(Error::other(format!("未知的来源 {other}"))),
         }
     }
 }
@@ -34,6 +34,7 @@ pub enum ContentKind {
     DataPack,
     World,
     Server,
+    Schematics,
 }
 
 impl ContentKind {
@@ -46,7 +47,8 @@ impl ContentKind {
             "datapacks" => Ok(ContentKind::DataPack),
             "worlds" => Ok(ContentKind::World),
             "servers" => Ok(ContentKind::Server),
-            other => Err(Error::other(format!("cannot browse {other}"))),
+            "schematics" => Ok(ContentKind::Schematics),
+            other => Err(Error::other(format!("无法浏览 {other}"))),
         }
     }
 
@@ -59,6 +61,7 @@ impl ContentKind {
             ContentKind::DataPack => "datapacks",
             ContentKind::World => "worlds",
             ContentKind::Server => "servers",
+            ContentKind::Schematics => "schematics",
         }
     }
 

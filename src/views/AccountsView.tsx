@@ -58,7 +58,7 @@ function AccountCard({
               {accountType === "offline"
                 ? "离线账户"
                 : accountType === "yggdrasil"
-                  ? "皮肤站账户"
+                  ? "第三方账户"
                   : "微软账户"}
             </div>
           )}
@@ -78,7 +78,7 @@ function AccountCard({
         )}
         <button
           onClick={onRemove}
-          title={`Remove ${name}`}
+          title={`移除 ${name}`}
           className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger"
         >
           <Trash2 className="size-4" />

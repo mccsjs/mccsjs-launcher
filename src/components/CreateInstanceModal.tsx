@@ -244,11 +244,11 @@ export function CreateInstanceModal({
                     </div>
                   ) : !selected ? (
                     <div className="py-1 text-xs text-content-faint">
-                      Pick a game version to list loader builds.
+                      先选择游戏版本，才能列出加载器构建。
                     </div>
                   ) : loaderVersions.length === 0 ? (
                     <div className="py-1 text-xs text-warn">
-                      No {loader} builds for {selected}.
+                      {selected} 没有可用的 {loader} 构建。
                     </div>
                   ) : (
                     <Select

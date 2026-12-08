@@ -70,7 +70,7 @@ function State({ pack }: { pack: Datapack }) {
   if (!pack.enabled) {
     return (
       <span className="shrink-0 rounded border border-border bg-surface-3 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-content-faint">
-        Off
+        已关闭
       </span>
     );
   }
@@ -140,7 +140,7 @@ function PackRow({
                 className="inline-flex items-center gap-1 text-warn"
               >
                 <TriangleAlert className="size-3" />
-                Minecraft {gameVersion} wants format {mismatch.needs}
+                Minecraft {gameVersion} 需要格式 {mismatch.needs}
               </span>
             </>
           )}
@@ -283,8 +283,8 @@ export function DatapacksPanel({
   return (
     <div className="px-6 py-4">
       <p className="mb-3 text-xs text-content-muted">
-        {total} {total === 1 ? "datapack" : "datapacks"} across{" "}
-        {groups.length === 1 ? "one world" : `${groups.length} worlds`}
+        {total} 个数据包，分布在{" "}
+        {groups.length === 1 ? "1 个世界" : `${groups.length} 个世界`}
       </p>
 
       {groups.map((group) => {
@@ -379,10 +379,10 @@ export function DatapacksPanel({
         <UploadModal
           open
           onClose={() => setAdding(null)}
-          title={`Add datapacks to ${adding.display_name}`}
+          title={`向 ${adding.display_name} 添加数据包`}
           subtitle="zip 数据包，直接复制到该世界"
           extensions={["zip"]}
-          filterName="Datapack"
+          filterName="数据包"
           multiple
           busy={busy}
           onConfirm={(paths) => {

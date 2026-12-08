@@ -66,8 +66,14 @@ impl SecretBackend for SystemKeyring {
 
 fn credential_error(action: &str, key: &str, error: keyring::Error) -> Error {
     tracing::warn!(action, credential = key, %error, "OS credential store operation failed");
+    let action = match action {
+        "read" => "读取",
+        "write" => "写入",
+        "delete" => "删除",
+        other => other,
+    };
     Error::other(format!(
-        "Could not {action} a secret in the operating system credential store: {error}"
+        "无法在系统凭据存储中{action}密钥：{error}"
     ))
 }
 

@@ -53,7 +53,7 @@ pub async fn ensure_agent(state: &AppState) -> crate::error::Result<PathBuf> {
     use sha2::Digest;
     let digest = hex::encode(sha2::Sha256::digest(&bytes));
     if !digest.eq_ignore_ascii_case(&info.checksums.sha256) {
-        return Err(Error::other("authlib-injector checksum mismatch"));
+        return Err(Error::other("authlib-injector 校验和不匹配。"));
     }
     state.files.write_atomic(&path, &bytes)?;
     Ok(path)
@@ -71,5 +71,5 @@ async fn fetch_info(state: &AppState) -> crate::error::Result<ArtifactInfo> {
     };
     let bytes = response.bytes().await?;
     serde_json::from_slice(&bytes)
-        .map_err(|e| Error::other(format!("invalid authlib-injector metadata: {e}")))
+        .map_err(|e| Error::other(format!("authlib-injector 元数据无效：{e}")))
 }

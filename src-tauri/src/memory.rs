@@ -228,7 +228,7 @@ fn optimize_windows_memory() -> std::result::Result<(), String> {
         });
 
         if statuses[0] < 0 && statuses[1] < 0 {
-            return Err("Administrator privileges are required".to_string());
+            return Err("需要管理员权限".to_string());
         }
         Ok(())
     })();

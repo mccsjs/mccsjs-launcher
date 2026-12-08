@@ -4,7 +4,8 @@ pub mod memory;
 
 pub use memory::{MemoryLimits, DEFAULT_MAX_MEMORY_MB, DEFAULT_MIN_MEMORY_MB};
 
-pub const DEFAULT_JVM_ARGS: &str = "-Xms{{min_ram}}M -Xmx{{max_ram}}M";
+pub const DEFAULT_JVM_ARGS: &str =
+    "-Xms{{min_ram}}M -Xmx{{max_ram}}M @mccsjs:gc:auto";
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct EnvVar {
@@ -79,16 +80,6 @@ pub struct LauncherSettings {
     pub pre_launch_command: String,
     #[serde(default)]
     pub post_exit_command: String,
-    #[serde(default = "default_min_memory_mb")]
-    pub server_min_memory_mb: u32,
-    #[serde(default = "default_server_max_memory_mb")]
-    pub server_max_memory_mb: u32,
-    #[serde(default)]
-    pub server_jvm_args: String,
-    #[serde(default = "default_server_stop_timeout_secs")]
-    pub server_stop_timeout_secs: u32,
-    #[serde(default = "default_server_console_layout")]
-    pub server_console_layout: String,
 }
 
 pub fn default_proxy_mode() -> String {
@@ -117,22 +108,6 @@ pub fn default_danger_color() -> String {
 
 pub fn default_true() -> bool {
     true
-}
-
-pub fn default_min_memory_mb() -> u32 {
-    DEFAULT_MIN_MEMORY_MB
-}
-
-pub fn default_server_max_memory_mb() -> u32 {
-    4096
-}
-
-pub fn default_server_stop_timeout_secs() -> u32 {
-    60
-}
-
-pub fn default_server_console_layout() -> String {
-    "sidebar".to_string()
 }
 
 pub fn default_timeout_secs() -> u64 {
@@ -181,11 +156,6 @@ impl Default for LauncherSettings {
             wrapper_command: String::new(),
             pre_launch_command: String::new(),
             post_exit_command: String::new(),
-            server_min_memory_mb: default_min_memory_mb(),
-            server_max_memory_mb: default_server_max_memory_mb(),
-            server_jvm_args: String::new(),
-            server_stop_timeout_secs: default_server_stop_timeout_secs(),
-            server_console_layout: default_server_console_layout(),
         }
     }
 }

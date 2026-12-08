@@ -31,7 +31,7 @@ export async function pickPackFile(): Promise<string | null> {
     multiple: false,
     directory: false,
     title: "选择整合包文件",
-    filters: [{ name: "Modpack", extensions: ["mrpack", "zip", "toml"] }],
+    filters: [{ name: "整合包", extensions: ["mrpack", "zip", "toml"] }],
   });
   return typeof chosen === "string" ? chosen : null;
 }
@@ -41,7 +41,7 @@ export async function pickPackwizFile(): Promise<string | null> {
     multiple: false,
     directory: false,
     title: "选择 pack.toml",
-    filters: [{ name: "packwiz pack", extensions: ["toml"] }],
+    filters: [{ name: "packwiz 整合包", extensions: ["toml"] }],
   });
   return typeof chosen === "string" ? chosen : null;
 }
@@ -55,7 +55,7 @@ export async function pickBannerFile(mode: "banner" | "logo"): Promise<string | 
     multiple: false,
     directory: false,
     title: mode === "logo" ? "选择图标" : "选择横幅",
-    filters: [{ name: mode === "logo" ? "Images" : "图片和视频", extensions }],
+    filters: [{ name: mode === "logo" ? "图片" : "图片和视频", extensions }],
   });
   return typeof chosen === "string" ? chosen : null;
 }

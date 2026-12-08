@@ -83,9 +83,9 @@ export function FileLogPanel({
           <span>
             {narrowed
               ? `匹配 ${result.matched_lines}/${result.total_lines} 行`
-              : `${result.total_lines} lines`}
+              : `${result.total_lines} 行`}
           </span>
-          {result.truncated && <span>showing the first {result.hits.length}</span>}
+          {result.truncated && <span>仅显示前 {result.hits.length} 条</span>}
         </div>
       )}
     </div>

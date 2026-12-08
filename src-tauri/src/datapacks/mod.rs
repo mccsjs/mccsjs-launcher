@@ -51,14 +51,14 @@ pub fn world_datapacks_dir(paths: &Paths, instance_id: &str, world: &str) -> Res
         || world.contains('\\')
         || world.contains("..")
     {
-        return Err(Error::other(format!("not a world folder: {world}")));
+        return Err(Error::other(format!("不是世界文件夹：{world}")));
     }
     let saves = paths
         .instance_saves_dir_checked(instance_id)
-        .ok_or_else(|| Error::other("invalid instance id"))?;
+        .ok_or_else(|| Error::other("实例标识无效。"))?;
     let dir = saves.join(world);
     if dir.parent() != Some(saves.as_path()) {
-        return Err(Error::other(format!("not a world folder: {world}")));
+        return Err(Error::other(format!("不是世界文件夹：{world}")));
     }
     Ok(dir.join("datapacks"))
 }
@@ -66,7 +66,7 @@ pub fn world_datapacks_dir(paths: &Paths, instance_id: &str, world: &str) -> Res
 fn loose_datapacks_dir(paths: &Paths, instance_id: &str) -> Result<PathBuf> {
     Ok(paths
         .instance_dir_checked(instance_id)
-        .ok_or_else(|| Error::other("invalid instance id"))?
+        .ok_or_else(|| Error::other("实例标识无效。"))?
         .join("datapacks"))
 }
 
@@ -84,7 +84,7 @@ fn validate_file_name(file_name: &str) -> Result<()> {
         || file_name.contains('\\')
         || file_name.contains("..")
     {
-        return Err(Error::other("invalid file name"));
+        return Err(Error::other("文件名无效。"));
     }
     Ok(())
 }
@@ -241,7 +241,7 @@ pub fn list(files: &FileManager, db: &Db, instance: &Instance) -> Result<Vec<Wor
         if !packs.is_empty() {
             groups.push(WorldPacks {
                 world: String::new(),
-                display_name: "Not in a world".to_string(),
+                display_name: "未放入世界".to_string(),
                 loose: true,
                 packs,
             });
@@ -269,7 +269,7 @@ pub fn toggle(
         files.rename(&disabled, &enabled)?;
         Ok(true)
     } else {
-        Err(Error::NotFound(format!("datapack {file_name}")))
+        Err(Error::NotFound(format!("数据包 {file_name}")))
     }
 }
 
@@ -314,7 +314,7 @@ pub fn add(
         let metadata = files.external_symlink_metadata(&path)?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
             return Err(Error::other(format!(
-                "{name} is not a file mccsjs can copy"
+                "{name} 不是 mccsjs 可复制的文件"
             )));
         }
         let mut reader = files.open_external(&path)?;
@@ -406,7 +406,7 @@ pub async fn install(
     if let Err(error) = outcome {
         resolve::rollback_written(&state.files, &task);
         task.finish::<()>(&Err(error));
-        return Err(Error::other("The datapack could not be downloaded."));
+        return Err(Error::other("数据包无法下载。"));
     }
 
     state.db.record_world_datapack(

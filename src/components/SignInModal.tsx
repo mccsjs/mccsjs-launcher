@@ -11,7 +11,7 @@ export type LoginMode = "microsoft" | "offline" | "yggdrasil";
 const TABS: Array<{ id: LoginMode; label: string }> = [
   { id: "microsoft", label: "微软账户" },
   { id: "offline", label: "离线登录" },
-  { id: "yggdrasil", label: "皮肤站" },
+  { id: "yggdrasil", label: "第三方" },
 ];
 
 const LITTLESKIN = "https://littleskin.cn/api/yggdrasil";
@@ -248,7 +248,7 @@ export function SignInModal({
               <input
                 value={apiRoot}
                 onChange={(e) => setApiRoot(e.target.value)}
-                placeholder="皮肤站 API 地址"
+                placeholder="第三方 API 地址"
                 className="mt-1 w-full rounded-lg border border-border bg-void px-3 py-2 text-sm text-content"
               />
               <label className="mt-3 block text-xs font-medium text-content-muted">账号</label>
@@ -272,7 +272,7 @@ export function SignInModal({
                 onClick={() => void yggdrasilLogin(apiRoot.trim(), username.trim(), password)}
               >
                 {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-                皮肤站登录
+                第三方登录
               </Button>
             </div>
           )}

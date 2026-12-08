@@ -149,7 +149,7 @@ export function MemoryRange({
 
         {available != null && available > FLOOR && available < ceiling && (
           <span
-            title={`${label(available)} free right now`}
+            title={`当前可用 ${label(available)}`}
             style={{ left: `${percent(available)}%` }}
             className={cn(
               "absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors",
@@ -179,7 +179,7 @@ export function MemoryRange({
             key={tick}
             disabled={disabled}
             onClick={() => onChange(Math.min(min, tick - STEP), tick)}
-            title={`Set the ceiling to ${label(tick)}`}
+            title={`将上限设为 ${label(tick)}`}
             style={{ left: `${percent(tick)}%` }}
             className="absolute -translate-x-1/2 text-[10px] tabular-nums text-content-faint transition-colors hover:text-content disabled:cursor-not-allowed disabled:opacity-50"
           >

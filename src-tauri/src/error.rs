@@ -4,54 +4,54 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("io error: {0}")]
+    #[error("IO 错误：{0}")]
     Io(#[from] std::io::Error),
 
-    #[error("http error: {0}")]
+    #[error("HTTP 错误：{0}")]
     Http(#[from] reqwest::Error),
 
-    #[error("http status {0}")]
+    #[error("HTTP 状态 {0}")]
     HttpStatus(reqwest::StatusCode),
 
-    #[error("http status {status}: {message}")]
+    #[error("HTTP 状态 {status}：{message}")]
     HttpResponse {
         status: reqwest::StatusCode,
         message: String,
     },
 
-    #[error("json error: {0}")]
+    #[error("JSON 错误：{0}")]
     Json(#[from] serde_json::Error),
 
-    #[error("database error: {0}")]
+    #[error("数据库错误：{0}")]
     Db(#[from] rusqlite::Error),
 
-    #[error("tauri error: {0}")]
+    #[error("Tauri 错误：{0}")]
     Tauri(#[from] tauri::Error),
 
-    #[error("zip error: {0}")]
+    #[error("压缩包错误：{0}")]
     Zip(#[from] zip::result::ZipError),
 
-    #[error("cancelled")]
+    #[error("已取消")]
     Cancelled,
 
-    #[error("checksum mismatch for {path}: expected {expected}, got {actual}")]
+    #[error("校验和不匹配：{path}（预期 {expected}，实际 {actual}）")]
     Checksum {
         path: String,
         expected: String,
         actual: String,
     },
 
-    #[error("size mismatch for {path}: expected {expected} bytes, got {actual}")]
+    #[error("大小不匹配：{path}（预期 {expected} 字节，实际 {actual} 字节）")]
     SizeMismatch {
         path: String,
         expected: u64,
         actual: u64,
     },
 
-    #[error("response body exceeded the {limit} byte limit after {actual} bytes")]
+    #[error("响应体超过 {limit} 字节上限（已接收 {actual} 字节）")]
     ResponseTooLarge { limit: usize, actual: u64 },
 
-    #[error("not found: {0}")]
+    #[error("未找到：{0}")]
     NotFound(String),
 
     #[error("{0}")]
@@ -166,7 +166,7 @@ mod tests {
         );
         assert_eq!(
             error.to_string(),
-            "http status 403 Forbidden: API key rejected"
+            "HTTP 状态 403 Forbidden：API key rejected"
         );
     }
 
@@ -178,7 +178,7 @@ mod tests {
         );
         assert_eq!(
             error.to_string(),
-            "http status 503 Service Unavailable: service temporarily unavailable"
+            "HTTP 状态 503 Service Unavailable：service temporarily unavailable"
         );
     }
 
@@ -190,7 +190,7 @@ mod tests {
         );
         assert_eq!(
             modrinth.to_string(),
-            "http status 400 Bad Request: Unsupported loader"
+            "HTTP 状态 400 Bad Request：Unsupported loader"
         );
 
         let validation = Error::http_response(
@@ -199,7 +199,7 @@ mod tests {
         );
         assert_eq!(
             validation.to_string(),
-            "http status 422 Unprocessable Entity: Version is required"
+            "HTTP 状态 422 Unprocessable Entity：Version is required"
         );
     }
 
@@ -209,6 +209,6 @@ mod tests {
             StatusCode::BAD_GATEWAY,
             b"<html><title>upstream unavailable</title></html>",
         );
-        assert_eq!(error.to_string(), "http status 502 Bad Gateway");
+        assert_eq!(error.to_string(), "HTTP 状态 502 Bad Gateway");
     }
 }

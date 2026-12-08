@@ -75,7 +75,7 @@ impl ExpectedHash {
     pub(crate) fn parse(format: &str, value: &str) -> Result<Self> {
         let value = value.trim();
         if value.is_empty() {
-            return Err(Error::other("pack declared an empty hash"));
+            return Err(Error::other("整合包声明的哈希为空。"));
         }
         match format.trim().to_ascii_lowercase().as_str() {
             "sha256" => Ok(Self::Sha256(value.to_ascii_lowercase())),
@@ -83,7 +83,7 @@ impl ExpectedHash {
             "sha1" => Ok(Self::Sha1(value.to_ascii_lowercase())),
             "md5" => Ok(Self::Md5(value.to_ascii_lowercase())),
             "murmur2" => Ok(Self::Murmur2(value.to_string())),
-            other => Err(Error::other(format!("unsupported hash format: {other}"))),
+            other => Err(Error::other(format!("不支持的哈希格式：{other}"))),
         }
     }
 
@@ -276,7 +276,7 @@ pub(crate) fn loader_from_dependencies(
     ];
     if let Some(unknown) = deps.keys().find(|k| !known.contains(&k.as_str())) {
         return Err(Error::other(format!(
-            "This pack needs an unsupported loader: {unknown}"
+            "此整合包需要不受支持的加载器：{unknown}"
         )));
     }
     Ok(None)
@@ -284,22 +284,22 @@ pub(crate) fn loader_from_dependencies(
 
 pub(crate) fn sanitize_relative(path: &str) -> Result<PathBuf> {
     if path.contains('\\') {
-        return Err(Error::other(format!("unsafe path in pack: {path}")));
+        return Err(Error::other(format!("整合包中存在不安全的路径：{path}")));
     }
     let p = Path::new(path);
     if p.is_absolute() {
-        return Err(Error::other(format!("unsafe path in pack: {path}")));
+        return Err(Error::other(format!("整合包中存在不安全的路径：{path}")));
     }
     let mut out = PathBuf::new();
     for component in p.components() {
         match component {
             Component::Normal(part) => out.push(part),
             Component::CurDir => {}
-            _ => return Err(Error::other(format!("unsafe path in pack: {path}"))),
+            _ => return Err(Error::other(format!("整合包中存在不安全的路径：{path}"))),
         }
     }
     if out.as_os_str().is_empty() {
-        return Err(Error::other(format!("unsafe path in pack: {path}")));
+        return Err(Error::other(format!("整合包中存在不安全的路径：{path}")));
     }
     Ok(out)
 }
@@ -322,12 +322,11 @@ fn unavailable_curseforge_files(files: &[String]) -> Error {
     let suffix = if remaining == 0 {
         String::new()
     } else {
-        format!(" and {remaining} more")
+        format!("，另有 {remaining} 个")
     };
     Error::other(format!(
-        "CurseForge did not provide downloads for {} pack file{}. Their authors may have disabled third-party downloads, so mccsjs cannot install this pack completely. Use the CurseForge app or choose another pack. Affected: {shown}{suffix}.",
-        files.len(),
-        if files.len() == 1 { "" } else { "s" }
+        "CurseForge 未为 {} 个整合包文件提供下载。其作者可能已关闭第三方下载，因此 mccsjs 无法完整安装此整合包。请改用 CurseForge 客户端或换一个整合包。受影响：{shown}{suffix}。",
+        files.len()
     ))
 }
 
@@ -383,16 +382,16 @@ pub(crate) fn validate_manual_download(
     let path = path.canonicalize()?;
     if path.parent() != Some(downloads_dir.as_path()) {
         return Err(Error::other(
-            "Manual downloads must come from the OS Downloads folder.",
+            "手动下载的文件必须来自系统下载文件夹。",
         ));
     }
     let actual_name = path
         .file_name()
         .and_then(|value| value.to_str())
-        .ok_or_else(|| Error::other("The downloaded file name is not valid UTF-8."))?;
+        .ok_or_else(|| Error::other("下载的文件名不是有效的 UTF-8。"))?;
     if !matches_download_name(&requirement.file_name, actual_name) {
         return Err(Error::other(format!(
-            "Expected {}, found {actual_name}.",
+            "预期 {}，实际为 {actual_name}。",
             requirement.file_name
         )));
     }
@@ -429,13 +428,13 @@ pub(crate) fn extract_overrides(
 ) -> Result<()> {
     let file = files.open(archive_path)?;
     let mut zip = zip::ZipArchive::new(file)
-        .map_err(|e| Error::other(format!("opening modpack archive: {e}")))?;
+        .map_err(|e| Error::other(format!("打开整合包压缩包失败：{e}")))?;
 
     for prefix in prefixes {
         for i in 0..zip.len() {
             let mut entry = zip
                 .by_index(i)
-                .map_err(|e| Error::other(format!("reading modpack entry: {e}")))?;
+                .map_err(|e| Error::other(format!("读取整合包条目失败：{e}")))?;
             let name = entry.name()?.to_string();
             let Some(rest) = name.strip_prefix(prefix) else {
                 continue;
@@ -459,10 +458,12 @@ pub(crate) fn read_index(
 ) -> Result<MrIndex> {
     let file = files.open(archive_path)?;
     let mut zip = zip::ZipArchive::new(file)
-        .map_err(|e| Error::other(format!("opening modpack archive: {e}")))?;
+        .map_err(|e| Error::other(format!("打开整合包压缩包失败：{e}")))?;
+    let index = crate::drops::find_entry_index(&mut zip, "modrinth.index.json")
+        .ok_or_else(|| Error::other("不是 Modrinth 整合包：缺少 modrinth.index.json。"))?;
     let mut entry = zip
-        .by_name("modrinth.index.json")
-        .map_err(|_| Error::other("Not a Modrinth pack: modrinth.index.json missing."))?;
+        .by_index(index)
+        .map_err(|e| Error::other(format!("读取整合包清单失败：{e}")))?;
     let mut raw = String::new();
     entry.read_to_string(&mut raw)?;
     Ok(serde_json::from_str(&raw)?)
@@ -584,7 +585,7 @@ async fn archive_requirement(
     let page = search::curseforge::project_download_pages(state, &[project_id.to_string()])
         .await?
         .remove(project_id)
-        .ok_or_else(|| Error::other("CurseForge did not provide the pack's project page."))?;
+        .ok_or_else(|| Error::other("CurseForge 未提供整合包的项目页面。"))?;
     Ok(ManualDownload {
         project_id: project_id.to_string(),
         file_id: version_id.to_string(),
@@ -619,7 +620,7 @@ pub(super) async fn prepare_pack(
     let archive = target
         .primary_file()
         .cloned()
-        .ok_or_else(|| Error::other("This pack version has no downloadable file."))?;
+        .ok_or_else(|| Error::other("此整合包版本没有可下载的文件。"))?;
     let archive_path = state
         .paths
         .cache()
@@ -678,7 +679,7 @@ pub(super) async fn prepare_pack(
                 tokio::task::spawn_blocking(move || read_index(&files, &path))
                     .await
                     .map_err(|error| {
-                        Error::other(format!("modpack parse task failed: {error}"))
+                        Error::other(format!("解析整合包任务失败：{error}"))
                     })??
             };
             (index, Vec::new(), Vec::new(), Vec::new())
@@ -769,7 +770,7 @@ pub async fn find_manual_download(
         .and_then(|value| value.to_str())
         != Some(requirement.file_name.as_str())
     {
-        return Err(Error::other("CurseForge returned an unsafe file name."));
+        return Err(Error::other("CurseForge 返回了不安全的文件名。"));
     }
     let downloads_dir = app.path().download_dir()?;
     let requirement = requirement.clone();
@@ -802,7 +803,7 @@ pub async fn find_manual_download(
         Ok(None)
     })
     .await
-    .map_err(|error| Error::other(format!("Downloads scan failed: {error}")))?
+    .map_err(|error| Error::other(format!("扫描下载文件夹失败：{error}")))?
 }
 
 #[tracing::instrument(skip(app, state), fields(provider = provider.as_str()), err)]
@@ -826,7 +827,7 @@ pub async fn install_modpack(
     .await?;
     let PreparePackOutcome::Ready(prepared) = outcome else {
         return Err(Error::other(
-            "Download all requested CurseForge files before continuing.",
+            "请先下载所有请求的 CurseForge 文件，再继续。",
         ));
     };
     let PreparedPack {
@@ -841,7 +842,7 @@ pub async fn install_modpack(
         .dependencies
         .get("minecraft")
         .cloned()
-        .ok_or_else(|| Error::other("Pack index does not declare a Minecraft version."))?;
+        .ok_or_else(|| Error::other("整合包索引未声明 Minecraft 版本。"))?;
     let loader = loader_from_dependencies(&index.dependencies)?;
     tracing::info!(
         pack = %index.name,
@@ -994,7 +995,7 @@ pub async fn install_modpack(
         .list_instances(&state.files)?
         .into_iter()
         .find(|i| i.id == instance.id)
-        .ok_or_else(|| Error::other("instance vanished after pack install"))
+        .ok_or_else(|| Error::other("安装整合包后实例消失了。"))
 }
 
 pub(crate) fn unique_instance_name(state: &AppState, base: &str) -> Result<String> {
@@ -1142,7 +1143,7 @@ pub(crate) async fn install_pack_body(
             Result::<()>::Ok(())
         })
         .await
-        .map_err(|error| Error::other(format!("file verification task failed: {error}")))??;
+        .map_err(|error| Error::other(format!("校验文件任务失败：{error}")))??;
     }
 
     if let Some(archive_path) = archive_path {
@@ -1154,7 +1155,7 @@ pub(crate) async fn install_pack_body(
             extract_overrides(&files, &archive, &dest, CLIENT_OVERRIDES)
         })
         .await
-        .map_err(|e| Error::other(format!("override extraction task failed: {e}")))??;
+        .map_err(|e| Error::other(format!("解压覆盖文件任务失败：{e}")))??;
     }
 
     if let Some((provider, project_id)) = icon_source {

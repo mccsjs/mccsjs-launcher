@@ -64,7 +64,7 @@ pub fn recover_interrupted_upgrades(state: &AppState) -> Result<()> {
             .is_symlink()
         {
             return Err(Error::other(format!(
-                "Modpack upgrade journal is an unsafe symbolic link: {}",
+                "整合包升级日志是不安全的符号链接：{}",
                 path.display()
             )));
         }
@@ -78,7 +78,7 @@ pub fn recover_interrupted_upgrades(state: &AppState) -> Result<()> {
                 != Some(path.as_path())
         {
             return Err(Error::other(format!(
-                "Modpack upgrade journal is invalid: {}",
+                "整合包升级日志无效：{}",
                 path.display()
             )));
         }
@@ -153,15 +153,15 @@ fn identity(instance: &Instance) -> Result<(Provider, &str, &str)> {
     let provider = instance
         .pack_provider
         .as_deref()
-        .ok_or_else(|| Error::other("This instance is not linked to a modpack project."))?;
+        .ok_or_else(|| Error::other("此实例未关联整合包项目。"))?;
     let project_id = instance
         .pack_project_id
         .as_deref()
-        .ok_or_else(|| Error::other("This instance is missing its modpack project ID."))?;
+        .ok_or_else(|| Error::other("此实例缺少整合包项目 ID。"))?;
     let version_id = instance
         .pack_version_id
         .as_deref()
-        .ok_or_else(|| Error::other("This instance is missing its installed pack version."))?;
+        .ok_or_else(|| Error::other("此实例缺少已安装的整合包版本。"))?;
     Ok((Provider::parse(provider)?, project_id, version_id))
 }
 
@@ -279,7 +279,7 @@ pub async fn adopt_pack_state(
         PreparePackOutcome::Ready(prepared) => prepared,
         PreparePackOutcome::NeedsDownloads(_) => {
             return Err(Error::other(
-                "This pack version needs files that CurseForge will not hand over automatically, so mccsjs cannot read its baseline.",
+                "此整合包版本需要 CurseForge 不提供自动下载的文件，mccsjs 无法读取其基线。",
             ))
         }
     };
@@ -304,7 +304,7 @@ pub async fn link_modpack(
 ) -> Result<()> {
     if instance_busy(state, &instance.id) {
         return Err(Error::other(
-            "Stop the instance and wait for its current task before linking a modpack.",
+            "请先停止实例并等待当前任务完成，再关联整合包。",
         ));
     }
     adopt_pack_state(app, state, instance, provider, project_id, version_id).await?;
@@ -340,13 +340,13 @@ fn sha1_bytes(bytes: &[u8]) -> String {
 fn archive_overrides(archive_path: &Path) -> Result<Vec<ManagedFile>> {
     let file = std::fs::File::open(archive_path)?;
     let mut archive = zip::ZipArchive::new(file)
-        .map_err(|error| Error::other(format!("opening modpack archive: {error}")))?;
+        .map_err(|error| Error::other(format!("打开整合包压缩包失败：{error}")))?;
     let mut files = BTreeMap::new();
     for prefix in ["overrides/", "client-overrides/"] {
         for index in 0..archive.len() {
             let mut entry = archive
                 .by_index(index)
-                .map_err(|error| Error::other(format!("reading modpack entry: {error}")))?;
+                .map_err(|error| Error::other(format!("读取整合包条目失败：{error}")))?;
             let name = entry.name()?.to_string();
             let Some(relative) = name.strip_prefix(prefix) else {
                 continue;
@@ -530,7 +530,7 @@ pub async fn plan_modpack_upgrade(
 ) -> Result<ModpackUpgradePlan> {
     let mut update = target_update(state, instance, Some(target_version_id))
         .await?
-        .ok_or_else(|| Error::other("That modpack version is already installed or unavailable."))?;
+        .ok_or_else(|| Error::other("该整合包版本已安装或不可用。"))?;
     let (provider, project_id, _) = identity(instance)?;
     let outcome = prepare_pack(
         app,
@@ -593,7 +593,7 @@ fn collect_copy_entries(
         let metadata = files.symlink_metadata(&path)?;
         if metadata.file_type().is_symlink() {
             return Err(Error::other(format!(
-                "Cannot upgrade an instance containing a symbolic link: {}",
+                "无法升级包含符号链接的实例：{}",
                 path.display()
             )));
         }
@@ -724,12 +724,12 @@ pub async fn upgrade_modpack(
 ) -> Result<Instance> {
     if instance_busy(state, &instance.id) {
         return Err(Error::other(
-            "Stop the instance and wait for its current task before upgrading the modpack.",
+            "请先停止实例并等待当前任务完成，再升级整合包。",
         ));
     }
     let update = target_update(state, &instance, Some(target_version_id))
         .await?
-        .ok_or_else(|| Error::other("That modpack version is already installed or unavailable."))?;
+        .ok_or_else(|| Error::other("该整合包版本已安装或不可用。"))?;
     let (provider, project_id, _) = identity(&instance)?;
     let outcome = prepare_pack(
         app,
@@ -743,7 +743,7 @@ pub async fn upgrade_modpack(
     .await?;
     let PreparePackOutcome::Ready(prepared) = outcome else {
         return Err(Error::other(
-            "Download all requested CurseForge files before continuing.",
+            "请先下载所有请求的 CurseForge 文件，再继续。",
         ));
     };
     let prepared = *prepared;
@@ -752,7 +752,7 @@ pub async fn upgrade_modpack(
         .dependencies
         .get("minecraft")
         .cloned()
-        .ok_or_else(|| Error::other("Pack index does not declare a Minecraft version."))?;
+        .ok_or_else(|| Error::other("整合包索引未声明 Minecraft 版本。"))?;
     let loader = loader_from_dependencies(&prepared.index.dependencies)?;
     ensure_pack_state(app, state, &instance).await;
     let old_state = read_pack_state(state, &instance)?;
@@ -763,7 +763,7 @@ pub async fn upgrade_modpack(
         app,
         TaskKind::ModpackUpgrade,
         TaskSpec {
-            title: format!("Upgrade {}", instance.name),
+            title: format!("升级 {}", instance.name),
             subtitle: Some(format!("{} -> {}", instance.version_id, game_version)),
             instance_id: Some(instance.id.clone()),
             project_id: instance.pack_project_id.clone(),
@@ -773,7 +773,7 @@ pub async fn upgrade_modpack(
     let result = async {
         if snapshot_first {
             task.stage("safety-snapshot");
-            let snapshot_name = format!("Before upgrade to {}", update.version_number)
+            let snapshot_name = format!("升级到 {} 之前", update.version_number)
                 .chars()
                 .take(80)
                 .collect();
@@ -798,7 +798,7 @@ pub async fn upgrade_modpack(
             let staging = staging.clone();
             tokio::task::spawn_blocking(move || copy_instance(&files, &live, &staging, &task))
                 .await
-                .map_err(|error| Error::other(format!("upgrade copy task failed: {error}")))?
+                .map_err(|error| Error::other(format!("复制实例任务失败：{error}")))?
         };
         if let Err(error) = copy {
             let _ = state.files.remove_managed_dir_all_if_exists(&staging);
@@ -845,7 +845,7 @@ pub async fn upgrade_modpack(
         let journal_path = state
             .paths
             .modpack_upgrade_journal(&instance.id)
-            .ok_or_else(|| Error::other("invalid instance id for upgrade journal"))?;
+            .ok_or_else(|| Error::other("升级日志的实例标识无效。"))?;
         state.files.write_atomic(
             &journal_path,
             &serde_json::to_vec_pretty(&UpgradeJournal {
@@ -868,7 +868,7 @@ pub async fn upgrade_modpack(
                     Err(error)
                 }
                 Err(rollback) => Err(Error::other(format!(
-                    "upgrade activation failed: {error}; restoring the original folder also failed: {rollback}"
+                    "启用升级失败：{error}；恢复原文件夹也失败：{rollback}"
                 ))),
             };
         }
@@ -906,7 +906,7 @@ pub async fn upgrade_modpack(
                     Err(error)
                 }
                 (filesystem, metadata) => Err(Error::other(format!(
-                    "upgrade metadata failed: {error}; rollback failed: filesystem={filesystem:?}, metadata={metadata:?}"
+                    "写入升级元数据失败：{error}；回滚失败：文件系统={filesystem:?}，元数据={metadata:?}"
                 ))),
             };
         }

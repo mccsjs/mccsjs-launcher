@@ -19,6 +19,7 @@ import { relativeTime } from "../lib/time";
 import type { Task } from "../lib/types";
 import {
   aggregateFraction,
+  stageLabel,
   taskFraction,
   useActiveTasks,
   useFinishedTasks,
@@ -92,7 +93,7 @@ function Row({ task, onCancel }: { task: Task; onCancel: (id: string) => void })
             {cancellable && (
               <button
                 onClick={() => onCancel(task.id)}
-                aria-label={`Cancel ${task.title}`}
+                aria-label={`取消 ${task.title}`}
                 title="取消"
                 className="grid size-5 place-items-center rounded text-content-faint transition-colors hover:bg-danger/15 hover:text-danger"
               >
@@ -110,7 +111,7 @@ function Row({ task, onCancel }: { task: Task; onCancel: (id: string) => void })
           ) : (
             <>
               {!active && task.subtitle && <span>{task.subtitle} · </span>}
-              <span className="capitalize">{task.stage}</span>
+              <span>{stageLabel(task.stage)}</span>
               {active && task.total > 0 && (
                 <span>
                   {" "}

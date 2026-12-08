@@ -28,7 +28,8 @@ fn data_format(value: &serde_json::Value) -> Option<u32> {
 fn format_in_jar(files: &FileManager, jar: &Path) -> Option<u32> {
     let handle = files.open(jar).ok()?;
     let mut archive = zip::ZipArchive::new(handle).ok()?;
-    let entry = archive.by_name("version.json").ok()?;
+    let index = crate::drops::find_entry_index(&mut archive, "version.json")?;
+    let entry = archive.by_index(index).ok()?;
     if entry.size() > MAX_MCMETA_BYTES {
         return None;
     }
@@ -169,7 +170,8 @@ pub fn parse(body: &str) -> PackMeta {
 fn read_from_zip(files: &FileManager, path: &Path) -> Option<PackMeta> {
     let handle = files.open(path).ok()?;
     let mut archive = zip::ZipArchive::new(handle).ok()?;
-    let entry = archive.by_name("pack.mcmeta").ok()?;
+    let index = crate::drops::find_entry_index(&mut archive, "pack.mcmeta")?;
+    let entry = archive.by_index(index).ok()?;
     if entry.size() > MAX_MCMETA_BYTES {
         return None;
     }

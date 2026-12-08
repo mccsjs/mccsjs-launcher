@@ -14,9 +14,9 @@ function fixLabel(fix: DiagnosisFix) {
   if (typeof fix === "object" && "install_java" in fix)
     return { label: `安装 Java ${fix.install_java.major}`, icon: Download };
   if (typeof fix === "object" && "find_content" in fix)
-    return { label: `Find ${fix.find_content.query}`, icon: Search };
+    return { label: `查找 ${fix.find_content.query}`, icon: Search };
   if (typeof fix === "object" && "raise_memory" in fix)
-    return { label: `Raise to ${fix.raise_memory.megabytes} MB`, icon: MemoryStick };
+    return { label: `提升到 ${fix.raise_memory.megabytes} MB`, icon: MemoryStick };
   return null;
 }
 
@@ -65,8 +65,8 @@ export function DiagnosisPanel({
     try {
       if ("install_java" in fix) {
         await api.installJavaRuntime(fix.install_java.major, instance.id);
-        toast.success(`Java ${fix.install_java.major} is ready`, {
-          description: `${instance.name} will use it on the next launch.`,
+        toast.success(`Java ${fix.install_java.major} 已就绪`, {
+          description: `${instance.name} 将在下次启动时使用它。`,
         });
       } else if ("raise_memory" in fix) {
         await api.updateInstance(
@@ -83,7 +83,7 @@ export function DiagnosisPanel({
           instance.env_vars,
           instance.env_vars_mode,
         );
-        toast.success(`${instance.name} can now use ${fix.raise_memory.megabytes} MB`);
+        toast.success(`${instance.name} 现在可使用 ${fix.raise_memory.megabytes} MB`);
       }
       await refreshInstances();
     } catch (cause) {

@@ -37,7 +37,7 @@ impl Location {
     async fn source(state: &AppState, value: &str) -> Result<Self> {
         let value = value.trim();
         if value.is_empty() {
-            return Err(Error::other("Choose a pack.toml file or enter its URL."));
+            return Err(Error::other("请选择 pack.toml 文件或输入其 URL。"));
         }
         let is_url = value
             .get(..7)
@@ -47,11 +47,11 @@ impl Location {
                 .is_some_and(|prefix| prefix.eq_ignore_ascii_case("https://"));
         if is_url {
             let url = Url::parse(value)
-                .map_err(|error| Error::other(format!("invalid packwiz URL: {error}")))?;
+                .map_err(|error| Error::other(format!("packwiz URL 无效：{error}")))?;
             validate_http_url(&url)?;
             let root = url
                 .join(".")
-                .map_err(|error| Error::other(format!("invalid packwiz URL: {error}")))?;
+                .map_err(|error| Error::other(format!("packwiz URL 无效：{error}")))?;
             return Ok(Self::Remote {
                 url,
                 root,
@@ -69,10 +69,10 @@ impl Location {
             Ok(path)
         })
         .await
-        .map_err(|error| Error::other(format!("pack path task failed: {error}")))??;
+        .map_err(|error| Error::other(format!("整合包路径任务失败：{error}")))??;
         let root = path
             .parent()
-            .ok_or_else(|| Error::other("pack.toml has no parent directory"))?
+            .ok_or_else(|| Error::other("pack.toml 没有上级目录。"))?
             .to_path_buf();
         Ok(Self::Local {
             path,
@@ -89,24 +89,24 @@ impl Location {
                 {
                     let mut segments = url
                         .path_segments_mut()
-                        .map_err(|_| Error::other("packwiz URL cannot be used as a base"))?;
+                        .map_err(|_| Error::other("packwiz URL 不能作为基准地址。"))?;
                     segments.pop_if_empty();
                     for component in joined.components() {
                         let std::path::Component::Normal(segment) = component else {
                             return Err(Error::other(format!(
-                                "unsafe path in packwiz pack: {relative}"
+                                "整合包中存在不安全的路径：{relative}"
                             )));
                         };
                         let segment = segment
                             .to_str()
-                            .ok_or_else(|| Error::other("packwiz path is not valid Unicode"))?;
+                            .ok_or_else(|| Error::other("packwiz 路径不是有效的 Unicode。"))?;
                         segments.push(segment);
                     }
                 }
                 validate_http_url(&url)?;
                 if url.origin() != root.origin() || !url.path().starts_with(root.path()) {
                     return Err(Error::other(format!(
-                        "packwiz URL escapes the pack directory: {relative}"
+                        "packwiz URL 超出了整合包目录：{relative}"
                     )));
                 }
                 Ok(Self::Remote {
@@ -122,11 +122,11 @@ impl Location {
                     tokio::task::spawn_blocking(move || files.canonicalize_external(candidate))
                         .await
                         .map_err(|error| {
-                            Error::other(format!("pack path task failed: {error}"))
+                            Error::other(format!("整合包路径任务失败：{error}"))
                         })??;
                 if !path.starts_with(root) || !path.is_file() {
                     return Err(Error::other(format!(
-                        "packwiz path escapes the pack directory: {relative}"
+                        "packwiz 路径超出了整合包目录：{relative}"
                     )));
                 }
                 Ok(Self::Local {
@@ -208,17 +208,17 @@ where
             hash.verify(&bytes, &source)?;
         }
         let text = std::str::from_utf8(&bytes)
-            .map_err(|error| Error::other(format!("{label} is not UTF-8: {error}")))?;
-        toml::from_str(text).map_err(|error| Error::other(format!("invalid {label}: {error}")))
+            .map_err(|error| Error::other(format!("{label} 不是 UTF-8 编码：{error}")))?;
+        toml::from_str(text).map_err(|error| Error::other(format!("{label} 无效：{error}")))
     })
     .await
-    .map_err(|error| Error::other(format!("pack metadata task failed: {error}")))?
+    .map_err(|error| Error::other(format!("整合包元数据任务失败：{error}")))?
 }
 
 fn resolve_pack_path(base_file: &Path, relative: &str) -> Result<PathBuf> {
     if relative.contains('\\') || relative.starts_with("//") || Url::parse(relative).is_ok() {
         return Err(Error::other(format!(
-            "unsafe path in packwiz pack: {relative}"
+            "整合包中存在不安全的路径：{relative}"
         )));
     }
     let normalized = relative.replace("%2e", ".").replace("%2E", ".");
@@ -239,14 +239,14 @@ fn resolve_pack_path(base_file: &Path, relative: &str) -> Result<PathBuf> {
             std::path::Component::ParentDir if resolved.pop() => {}
             _ => {
                 return Err(Error::other(format!(
-                    "packwiz path escapes the pack directory: {relative}"
+                    "packwiz 路径超出了整合包目录：{relative}"
                 )));
             }
         }
     }
     if resolved.as_os_str().is_empty() {
         return Err(Error::other(format!(
-            "unsafe path in packwiz pack: {relative}"
+            "整合包中存在不安全的路径：{relative}"
         )));
     }
     Ok(resolved)
@@ -254,10 +254,10 @@ fn resolve_pack_path(base_file: &Path, relative: &str) -> Result<PathBuf> {
 
 fn validate_http_url(url: &Url) -> Result<()> {
     if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
-        return Err(Error::other("packwiz URLs must use HTTP or HTTPS"));
+        return Err(Error::other("packwiz URL 必须使用 HTTP 或 HTTPS。"));
     }
     if !url.username().is_empty() || url.password().is_some() {
-        return Err(Error::other("packwiz URLs cannot contain credentials"));
+        return Err(Error::other("packwiz URL 不能包含凭据。"));
     }
     Ok(())
 }
@@ -381,12 +381,12 @@ fn validate_pack_format(value: Option<&str>) -> Result<()> {
     let value = value.unwrap_or("packwiz:1.0.0");
     let version = value
         .strip_prefix("packwiz:")
-        .ok_or_else(|| Error::other(format!("unsupported pack format: {value}")))?;
+        .ok_or_else(|| Error::other(format!("不支持的整合包格式：{value}")))?;
     let version = semver::Version::parse(version)
-        .map_err(|error| Error::other(format!("invalid packwiz format version: {error}")))?;
+        .map_err(|error| Error::other(format!("packwiz 格式版本无效：{error}")))?;
     if version.major > 1 {
         return Err(Error::other(format!(
-            "unsupported packwiz format version: {value}"
+            "不支持的 packwiz 格式版本：{value}"
         )));
     }
     Ok(())
@@ -401,7 +401,7 @@ fn dependencies(versions: &HashMap<String, String>) -> Result<HashMap<String, St
             "quilt" => "quilt-loader",
             unsupported => {
                 return Err(Error::other(format!(
-                    "This pack needs an unsupported component: {unsupported}"
+                    "此整合包需要不受支持的组件：{unsupported}"
                 )));
             }
         };
@@ -412,7 +412,7 @@ fn dependencies(versions: &HashMap<String, String>) -> Result<HashMap<String, St
         .filter(|loader| dependencies.contains_key(*loader))
         .count();
     if loader_count > 1 {
-        return Err(Error::other("The pack declares more than one mod loader."));
+        return Err(Error::other("整合包声明了多个模组加载器。"));
     }
     Ok(dependencies)
 }
@@ -521,7 +521,7 @@ async fn load_entry(
         .await?;
         if let Some(side) = metadata.side.as_deref() {
             if !matches!(side, "client" | "server" | "both") {
-                return Err(Error::other(format!("unsupported packwiz side: {side}")));
+                return Err(Error::other(format!("不支持的 packwiz 端类型：{side}")));
             }
         }
         return Ok(LoadedEntry {
@@ -577,7 +577,7 @@ async fn curseforge_downloads(
             .is_some_and(|project_id| project_id != update.project_id)
         {
             return Err(Error::other(format!(
-                "CurseForge file {} is declared for multiple projects",
+                "CurseForge 文件 {} 被声明属于多个项目",
                 update.file_id
             )));
         }
@@ -589,7 +589,7 @@ async fn curseforge_downloads(
         .keys()
         .map(|id| {
             i64::try_from(*id)
-                .map_err(|_| Error::other(format!("CurseForge file ID is too large: {id}")))
+                .map_err(|_| Error::other(format!("CurseForge 文件 ID 过大：{id}")))
         })
         .collect::<Result<Vec<_>>>()?;
     let files = curseforge::files(state, &ids).await?;
@@ -600,13 +600,13 @@ async fn curseforge_downloads(
         };
         if file.mod_id != *project_id {
             return Err(Error::other(format!(
-                "CurseForge file {} belongs to project {}, not {}",
+                "CurseForge 文件 {} 属于项目 {}，而非 {}",
                 file.id, file.mod_id, project_id
             )));
         }
         let url = file.download_url.ok_or_else(|| {
             Error::other(format!(
-                "{} cannot be downloaded through third-party launchers",
+                "{} 无法通过第三方启动器下载",
                 file.file_name
             ))
         })?;
@@ -617,7 +617,7 @@ async fn curseforge_downloads(
         .find(|(file_id, _)| !downloads.contains_key(file_id))
     {
         return Err(Error::other(format!(
-            "CurseForge file {file_id} for project {project_id} was not found"
+            "未找到项目 {project_id} 的 CurseForge 文件 {file_id}"
         )));
     }
     Ok(downloads)
@@ -691,7 +691,7 @@ fn resolve_entry(
     let url = if let Some(url) = metadata.download.url.as_deref() {
         let url = Url::parse(url).map_err(|error| {
             Error::other(format!(
-                "invalid download URL for {}: {error}",
+                "{} 的下载 URL 无效：{error}",
                 metadata.name
             ))
         })?;
@@ -704,7 +704,7 @@ fn resolve_entry(
             .and_then(|update| update.curseforge.as_ref())
             .ok_or_else(|| {
                 Error::other(format!(
-                    "{} uses CurseForge metadata without project and file IDs",
+                    "{} 使用 CurseForge 元数据但缺少项目与文件 ID",
                     metadata.name
                 ))
             })?;
@@ -713,13 +713,13 @@ fn resolve_entry(
             .cloned()
             .ok_or_else(|| {
                 Error::other(format!(
-                    "CurseForge file {} for project {} was not found",
-                    update.file_id, update.project_id
+                    "未找到项目 {} 的 CurseForge 文件 {}",
+                    update.project_id, update.file_id
                 ))
             })?
     } else {
         return Err(Error::other(format!(
-            "{} has no supported download URL",
+            "{} 没有受支持的下载 URL",
             metadata.name
         )));
     };
@@ -837,19 +837,19 @@ pub(crate) async fn resolve(state: &AppState, source: &str) -> Result<ResolvedPa
     let mut warnings = Vec::new();
     if optional > 0 {
         warnings.push(format!(
-            "{optional} optional files use the pack defaults; {disabled_optional} are disabled"
+            "{optional} 个可选文件沿用整合包默认设置，其中 {disabled_optional} 个已禁用"
         ));
     }
     if server_only > 0 {
-        warnings.push(format!("{server_only} server-only files will be skipped"));
+        warnings.push(format!("{server_only} 个仅服务端文件将被跳过"));
     }
     if preserved > 0 {
         warnings.push(format!(
-            "{preserved} files are marked to preserve local changes"
+            "{preserved} 个文件被标记为保留本地更改"
         ));
     }
     if game_version.is_none() {
-        warnings.push("The pack does not declare a Minecraft version.".to_string());
+        warnings.push("整合包未声明 Minecraft 版本。".to_string());
     }
 
     Ok(ResolvedPackwiz {
@@ -1163,7 +1163,7 @@ fabric = "0.16.0"
             .preview
             .warnings
             .iter()
-            .any(|warning| warning.contains("preserve")));
+            .any(|warning| warning.contains("保留")));
 
         drop(state);
         std::fs::remove_dir_all(root).unwrap();

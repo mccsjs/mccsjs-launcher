@@ -200,7 +200,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
     try {
       await api.deleteScreenshots(instance.id, names);
       notifyRemoved(
-        names.length === 1 ? `Deleted ${names[0]}` : `已删除 ${names.length} 张截图`,
+        names.length === 1 ? `已删除 ${names[0]}` : `已删除 ${names.length} 张截图`,
         instance.name,
       );
       setPicked([]);
@@ -315,7 +315,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
 
                     <button
                       onClick={() => toggle(shot.name)}
-                      title={selected ? "Deselect" : "Select"}
+                      title={selected ? "取消选择" : "选择"}
                       className={cn(
                         "absolute left-2 top-2 grid size-6 place-items-center rounded-md border transition-opacity",
                         selected
@@ -388,7 +388,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content"
               >
                 <ExternalLink className="size-3.5" />
-                Open
+                打开
               </button>
               <button
                 onClick={() => setConfirming(true)}
@@ -444,7 +444,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
         open={confirming}
         nested
         title={
-          picked.length > 1 ? `Delete ${picked.length} screenshots?` : "删除此截图？"
+          picked.length > 1 ? `删除 ${picked.length} 张截图？` : "删除此截图？"
         }
         description="文件将从磁盘移除。此操作无法撤销。"
         confirmIcon={<Trash2 className="size-3.5" />}

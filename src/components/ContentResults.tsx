@@ -182,7 +182,7 @@ export function ContentResults({ view, rows }: { view: ResultView; rows: ResultR
               <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                 <span className="truncate text-[10px] text-content-faint">
                   {project.updated &&
-                    `Updated ${relativeTime(
+                    `更新于 ${relativeTime(
                       Math.floor(new Date(project.updated).getTime() / 1000),
                     )}`}
                 </span>
@@ -219,7 +219,7 @@ export function ContentResults({ view, rows }: { view: ResultView; rows: ResultR
               <Tags items={project.categories} max={4} />
               {project.updated && (
                 <span className="shrink-0 text-[10px] text-content-faint">
-                  Updated{" "}
+                  更新于{" "}
                   {relativeTime(Math.floor(new Date(project.updated).getTime() / 1000))}
                 </span>
               )}

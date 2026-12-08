@@ -9,11 +9,11 @@ use super::{Db, InstanceGroup, InstanceOrganization, InstancePlacement};
 fn clean_name(name: &str) -> Result<&str> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(Error::other("Group name cannot be empty."));
+        return Err(Error::other("分组名称不能为空。"));
     }
     if name.chars().count() > 64 {
         return Err(Error::other(
-            "Group names cannot be longer than 64 characters.",
+            "分组名称不能超过 64 个字符。",
         ));
     }
     Ok(name)
@@ -79,7 +79,7 @@ impl Db {
             params![id, name],
         )?;
         if changed == 0 {
-            return Err(Error::NotFound("instance group".to_string()));
+            return Err(Error::NotFound("实例分组".to_string()));
         }
         let sort_order = conn.query_row(
             "SELECT sort_order FROM instance_groups WHERE id = ?1",
@@ -102,7 +102,7 @@ impl Db {
         )?;
         let changed = transaction.execute("DELETE FROM instance_groups WHERE id = ?1", [id])?;
         if changed == 0 {
-            return Err(Error::NotFound("instance group".to_string()));
+            return Err(Error::NotFound("实例分组".to_string()));
         }
         transaction.commit()?;
         Ok(())
@@ -121,7 +121,7 @@ impl Db {
                 .optional()?
                 .is_some();
             if !exists {
-                return Err(Error::NotFound("instance group".to_string()));
+                return Err(Error::NotFound("实例分组".to_string()));
             }
         }
         let order: i64 = transaction.query_row(
@@ -134,7 +134,7 @@ impl Db {
             params![instance_id, group_id, order],
         )?;
         if changed == 0 {
-            return Err(Error::NotFound("instance".to_string()));
+            return Err(Error::NotFound("实例".to_string()));
         }
         transaction.commit()?;
         Ok(())
@@ -142,14 +142,14 @@ impl Db {
 
     pub fn reorder_instance_groups(&self, ids: &[String]) -> Result<()> {
         if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
-            return Err(Error::other("Group order contains duplicates."));
+            return Err(Error::other("分组顺序包含重复项。"));
         }
         let mut conn = self.0.lock().unwrap();
         let transaction = conn.transaction()?;
         let count: i64 =
             transaction.query_row("SELECT COUNT(*) FROM instance_groups", [], |row| row.get(0))?;
         if count != ids.len() as i64 {
-            return Err(Error::other("Group order is incomplete."));
+            return Err(Error::other("分组顺序不完整。"));
         }
         for (order, id) in ids.iter().enumerate() {
             let changed = transaction.execute(
@@ -157,7 +157,7 @@ impl Db {
                 params![id, order as i64],
             )?;
             if changed == 0 {
-                return Err(Error::NotFound("instance group".to_string()));
+                return Err(Error::NotFound("实例分组".to_string()));
             }
         }
         transaction.commit()?;
@@ -166,7 +166,7 @@ impl Db {
 
     pub fn reorder_group_instances(&self, group_id: Option<&str>, ids: &[String]) -> Result<()> {
         if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
-            return Err(Error::other("Instance order contains duplicates."));
+            return Err(Error::other("实例顺序包含重复项。"));
         }
         let mut conn = self.0.lock().unwrap();
         let transaction = conn.transaction()?;
@@ -176,7 +176,7 @@ impl Db {
             |row| row.get(0),
         )?;
         if count != ids.len() as i64 {
-            return Err(Error::other("Instance order is incomplete."));
+            return Err(Error::other("实例顺序不完整。"));
         }
         for (order, id) in ids.iter().enumerate() {
             let changed = transaction.execute(
@@ -184,7 +184,7 @@ impl Db {
                 params![id, order as i64, group_id],
             )?;
             if changed == 0 {
-                return Err(Error::other("An instance is not in that group."));
+                return Err(Error::other("有实例不在该分组中。"));
             }
         }
         transaction.commit()?;

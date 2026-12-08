@@ -129,7 +129,7 @@ function Row({
           <span className="truncate text-sm font-medium text-content">{download.file_name}</span>
           {download.pack_archive && (
             <span className="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-content-faint">
-              pack
+              整合包
             </span>
           )}
         </span>
@@ -139,10 +139,10 @@ function Row({
             : done
               ? "已验证，准备就绪"
               : waiting
-                ? "watching your Downloads folder"
+                ? "正在监视下载文件夹"
                 : active
-                  ? "next up"
-                  : `queued, number ${index + 1}`}
+                  ? "下一个"
+                  : `已排队，第 ${index + 1} 个`}
           {download.size != null && !failed && ` · ${formatBytes(download.size)}`}
         </span>
       </span>
@@ -359,7 +359,7 @@ function ManualDownloadDialog({
 
       <ModalFooter className="justify-between">
         <span className="text-[11px] text-content-faint">
-          Closing this leaves anything you already downloaded where it is.
+          关闭后，已下载的文件会保留在原处。
         </span>
         <button
           type="button"
@@ -495,7 +495,7 @@ export function ContentInstallerProvider({ children }: { children: React.ReactNo
     async (options: ContentInstallOptions) => {
       const taskId = beginOptimisticTask(
         "content_install",
-        options.title ?? "Content",
+        options.title ?? "内容",
         {
           subtitle: "正在规划安装",
           iconUrl: options.iconUrl,

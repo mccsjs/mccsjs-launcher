@@ -74,7 +74,7 @@ pub async fn request_device_code(client: &NetworkManager) -> Result<DeviceCode> 
         let detail = aad_message(&text);
         tracing::error!(%status, detail, "microsoft rejected the device code request");
         return Err(Error::other(format!(
-            "Microsoft rejected the sign-in request ({status}): {detail}"
+            "微软拒绝了登录请求（{status}）：{detail}"
         )));
     }
     Ok(serde_json::from_str(&text)?)
@@ -118,9 +118,9 @@ pub async fn poll_token(client: &NetworkManager, device_code: &str) -> Result<Po
             tracing::debug!("microsoft asked us to slow down polling");
             Ok(PollOutcome::SlowDown)
         }
-        "authorization_declined" => Err(Error::other("Sign-in was declined.")),
-        "expired_token" => Err(Error::other("The sign-in request expired. Try again.")),
-        other => Err(Error::other(format!("Sign-in failed: {other}"))),
+        "authorization_declined" => Err(Error::other("登录已被拒绝。")),
+        "expired_token" => Err(Error::other("登录请求已过期，请重试。")),
+        other => Err(Error::other(format!("登录失败：{other}"))),
     }
 }
 
@@ -177,11 +177,11 @@ struct ProfileResp {
 
 fn xsts_error_message(xerr: i64) -> String {
     match xerr {
-        2148916233 => "This Microsoft account has no Xbox profile. Create one first.".into(),
-        2148916235 => "Xbox Live is not available in your region.".into(),
-        2148916236 | 2148916237 => "Adult verification is required on this account.".into(),
-        2148916238 => "This is a child account. Add it to a family group first.".into(),
-        other => format!("Xbox sign-in failed (code {other})."),
+        2148916233 => "此微软账户尚未创建 Xbox 档案，请先创建。".into(),
+        2148916235 => "Xbox Live 在你所在地区不可用。".into(),
+        2148916236 | 2148916237 => "此账户需要完成成人验证。".into(),
+        2148916238 => "这是儿童账户，请先加入家庭组。".into(),
+        other => format!("Xbox 登录失败（代码 {other}）。"),
     }
 }
 
@@ -229,7 +229,7 @@ pub async fn authenticate_minecraft(
             tracing::error!(xerr = err.xerr, "xsts authorization refused");
             return Err(Error::other(xsts_error_message(err.xerr)));
         }
-        return Err(Error::other("Xbox sign-in failed."));
+        return Err(Error::other("Xbox 登录失败。"));
     }
 
     let xsts: XboxResp = xsts_resp.json().await?;
@@ -238,7 +238,7 @@ pub async fn authenticate_minecraft(
         .xui
         .first()
         .map(|x| x.uhs.clone())
-        .ok_or_else(|| Error::other("Missing Xbox user hash."))?;
+        .ok_or_else(|| Error::other("缺少 Xbox 用户哈希。"))?;
 
     let mc_url = crate::auth::mojang_proxy::resolve_url(MC_LOGIN_URL);
     let mc_request = client
@@ -256,7 +256,7 @@ pub async fn authenticate_minecraft(
     let profile_resp = client.send(profile_request).await?;
     if profile_resp.status() == reqwest::StatusCode::NOT_FOUND {
         return Err(Error::other(
-            "This account does not own Minecraft: Java Edition.",
+            "此账户未拥有 Minecraft: Java 版。",
         ));
     }
     let profile: ProfileResp = profile_resp.error_for_status()?.json().await?;

@@ -18,7 +18,7 @@ const MAX_DEPTH: u8 = 5;
 fn ensure_loader_for(kind: ContentKind, loader: Option<&str>) -> Result<()> {
     if kind == ContentKind::Mod && loader.is_none() {
         return Err(crate::error::Error::other(
-            "Mods cannot be installed to a vanilla instance. Add a mod loader first.",
+            "无法将模组安装到原版实例。请先添加模组加载器。",
         ));
     }
     Ok(())
@@ -47,7 +47,7 @@ impl<'a> Target<'a> {
             .list_instances(&state.files)?
             .into_iter()
             .find(|instance| instance.id == self.0)
-            .ok_or_else(|| crate::error::Error::NotFound(format!("instance {}", self.0)))?;
+            .ok_or_else(|| crate::error::Error::NotFound(format!("实例 {}", self.0)))?;
         ensure_loader_for(kind, instance.loader.as_deref())
     }
 
@@ -383,7 +383,7 @@ pub async fn plan(
                     project_id: dependency.project_id.clone(),
                     title,
                     file_name: Some(existing.file_name.clone()),
-                    reason: "Declared incompatible with this project".to_string(),
+                    reason: "声明与此项目不兼容".to_string(),
                 });
             }
             continue;

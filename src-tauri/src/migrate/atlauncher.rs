@@ -296,11 +296,11 @@ fn read_manifest(files: &FileManager, dir: &Path) -> Result<InstanceFile> {
     let path = dir.join("instance.json");
     let metadata = files.external_symlink_metadata(&path)?;
     if !metadata.is_file() || metadata.len() > MAX_MANIFEST_BYTES {
-        return Err(Error::other("instance.json is not a readable manifest"));
+        return Err(Error::other("instance.json 不是可读的清单文件。"));
     }
     let bytes = files.read_external(&path)?;
     serde_json::from_slice(&bytes)
-        .map_err(|error| Error::other(format!("instance.json could not be read: {error}")))
+        .map_err(|error| Error::other(format!("无法读取 instance.json：{error}")))
 }
 
 fn read_icon(files: &FileManager, dir: &Path) -> Option<String> {
@@ -357,7 +357,7 @@ fn candidate_for(files: &FileManager, dir: &Path) -> MigrationCandidate {
 
     let version_id = manifest.id.clone().unwrap_or_default();
     if version_id.is_empty() {
-        warnings.push("No Minecraft version recorded.".to_string());
+        warnings.push("未记录 Minecraft 版本。".to_string());
     }
 
     let mut loader = None;
@@ -369,8 +369,8 @@ fn candidate_for(files: &FileManager, dir: &Path) -> MigrationCandidate {
                 loader_version = found.version.clone();
             }
             None => warnings.push(format!(
-                "Unsupported loader {}, importing without it.",
-                found.kind.as_deref().unwrap_or("unknown")
+                "不支持的加载器 {}，将不安装它继续导入。",
+                found.kind.as_deref().unwrap_or("未知")
             )),
         }
     }
@@ -407,7 +407,7 @@ pub fn scan(files: &FileManager, root: &Path) -> Result<MigrationScan> {
     let instances = instances_dir(root);
     let entries = files
         .read_external_dir(&instances)
-        .map_err(|_| Error::other(format!("no instances folder under {}", root.display())))?;
+        .map_err(|_| Error::other(format!("{} 下没有 instances 文件夹", root.display())))?;
 
     let mut candidates: Vec<MigrationCandidate> = entries
         .into_iter()
@@ -637,7 +637,7 @@ pub fn import(
     for id in ids {
         let source = instances.join(id);
         if relative_within(&instances, &source).is_none() {
-            return Err(Error::other(format!("not an instance folder: {id}")));
+            return Err(Error::other(format!("不是实例文件夹：{id}")));
         }
         let manifest = read_manifest(files, &source)?;
         let entries = walk_files(files, &source, &skip_entry)?;
@@ -689,7 +689,7 @@ pub fn import(
                 version_id: manifest
                     .id
                     .clone()
-                    .ok_or_else(|| Error::other("instance has no Minecraft version"))?,
+                    .ok_or_else(|| Error::other("实例未记录 Minecraft 版本。"))?,
                 created_at: chrono::Utc::now(),
                 min_memory_mb: None,
                 max_memory_mb: None,

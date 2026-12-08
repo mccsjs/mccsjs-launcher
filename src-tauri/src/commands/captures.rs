@@ -41,7 +41,7 @@ fn thumbnail_for(directory: &Path, source: &Path, modified_ms: i64, size_bytes: 
 
 fn build_thumbnail(source: &Path, destination: &Path) -> Result<()> {
     let image = image::open(source)
-        .map_err(|error| Error::other(format!("could not read the image: {error}")))?;
+        .map_err(|error| Error::other(format!("无法读取图片：{error}")))?;
     let small = image.thumbnail(THUMBNAIL_WIDTH, THUMBNAIL_WIDTH);
 
     if let Some(parent) = destination.parent() {
@@ -51,7 +51,7 @@ fn build_thumbnail(source: &Path, destination: &Path) -> Result<()> {
     small
         .into_rgb8()
         .save_with_format(&staging, image::ImageFormat::Jpeg)
-        .map_err(|error| Error::other(format!("could not write the preview: {error}")))?;
+        .map_err(|error| Error::other(format!("无法写入预览图：{error}")))?;
     std::fs::rename(&staging, destination)?;
     Ok(())
 }
@@ -67,13 +67,13 @@ fn screenshot_path(state: &AppState, instance_id: &str, name: &str) -> Result<Pa
         .iter()
         .any(|extension| lower.ends_with(&format!(".{extension}")));
     if !known || name.contains('/') || name.contains('\\') || name.contains("..") {
-        return Err(Error::other(format!("not a screenshot: {name}")));
+        return Err(Error::other(format!("不是截图文件：{name}")));
     }
 
     let dir = screenshots_dir(state, instance_id)?;
     let path = dir.join(name);
     if path.parent() != Some(dir.as_path()) {
-        return Err(Error::other(format!("not a screenshot: {name}")));
+        return Err(Error::other(format!("不是截图文件：{name}")));
     }
     Ok(path)
 }
@@ -167,10 +167,10 @@ pub fn copy_screenshot(
 ) -> Result<()> {
     let path = screenshot_path(&state, &instance_id, &name)?;
     let image = tauri::image::Image::from_path(&path)
-        .map_err(|error| Error::other(format!("could not read {name}: {error}")))?;
+        .map_err(|error| Error::other(format!("无法读取 {name}：{error}")))?;
     app.clipboard()
         .write_image(&image)
-        .map_err(|error| Error::other(format!("could not reach the clipboard: {error}")))
+        .map_err(|error| Error::other(format!("无法访问剪贴板：{error}")))
 }
 
 #[tauri::command]

@@ -75,7 +75,7 @@ impl Db {
             ],
         )?;
         if changed == 0 {
-            return Err(Error::NotFound("instance".to_string()));
+            return Err(Error::NotFound("实例".to_string()));
         }
         transaction.execute(
             "DELETE FROM content_files WHERE instance_id = ?1",

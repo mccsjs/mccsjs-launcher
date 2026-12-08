@@ -154,9 +154,9 @@ export function ModpackUpgradeModal({
 
   const updatedCount = paired.replaced.length + changes.changed.length;
   const summary = [
-    updatedCount > 0 && `${updatedCount} updated`,
-    paired.added.length > 0 && `${paired.added.length} added`,
-    paired.removed.length > 0 && `${paired.removed.length} removed`,
+    updatedCount > 0 && `${updatedCount} 个已更新`,
+    paired.added.length > 0 && `${paired.added.length} 个已新增`,
+    paired.removed.length > 0 && `${paired.removed.length} 个已移除`,
   ].filter(Boolean) as string[];
 
   return (
@@ -213,13 +213,12 @@ export function ModpackUpgradeModal({
           {summary.length > 0 ? summary.join(" · ") : "没有文件变更"}
         </span>
         {changes.unchanged > 0 && (
-          <span className="text-content-faint">{changes.unchanged} untouched</span>
+          <span className="text-content-faint">{changes.unchanged} 个未改动</span>
         )}
         {changes.preserved.length > 0 && (
           <span className="ml-auto inline-flex items-center gap-1.5 text-ok">
             <ShieldCheck className="size-3.5" />
-            {changes.preserved.length} edited{" "}
-            {changes.preserved.length === 1 ? "个文件保留" : "个文件保留"} as yours
+            {changes.preserved.length} 个已编辑文件按你的版本保留
           </span>
         )}
       </div>
@@ -296,8 +295,8 @@ export function ModpackUpgradeModal({
           <span className="text-[11px] leading-tight text-content-muted">
             <span className="block font-medium text-content">先创建快照</span>
             {snapshotFirst
-              ? "Slower, but you can roll the upgrade back"
-              : "Faster, but this cannot be undone"}
+              ? "较慢，但可以回滚升级"
+              : "较快，但无法撤销"}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -316,7 +315,7 @@ export function ModpackUpgradeModal({
             className="inline-flex h-9 items-center gap-2 rounded-lg px-4 text-xs font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-all [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy && <Loader2 className="size-3.5 animate-spin" />}
-            Upgrade
+            升级
           </button>
         </div>
       </ModalFooter>

@@ -23,6 +23,8 @@ pub enum Loader {
     Quilt,
     Neoforge,
     Forge,
+    LegacyFabric,
+    Babric,
 }
 
 impl Loader {
@@ -32,7 +34,9 @@ impl Loader {
             "quilt" => Ok(Loader::Quilt),
             "neoforge" => Ok(Loader::Neoforge),
             "forge" => Ok(Loader::Forge),
-            other => Err(Error::other(format!("unknown loader {other}"))),
+            "legacyfabric" => Ok(Loader::LegacyFabric),
+            "babric" => Ok(Loader::Babric),
+            other => Err(Error::other(format!("未知的加载器 {other}"))),
         }
     }
 }
@@ -55,6 +59,17 @@ struct NeoforgeVersions {
 #[derive(Deserialize)]
 struct ForgePromotions {
     promos: HashMap<String, String>,
+}
+
+#[derive(Deserialize)]
+struct LegacyFabricMetadata {
+    loader: Vec<LegacyFabricLoaderEntry>,
+}
+
+#[derive(Deserialize)]
+struct LegacyFabricLoaderEntry {
+    version: String,
+    game: Vec<String>,
 }
 
 async fn fetch_json<T: serde::de::DeserializeOwned>(
@@ -126,6 +141,42 @@ pub async fn list_loader_versions(
             }
             Ok(versions)
         }
+        Loader::LegacyFabric => {
+            let data: LegacyFabricMetadata =
+                fetch_json(client, "https://meta.legacyfabric.net/v2/versions/").await?;
+            Ok(data
+                .loader
+                .into_iter()
+                .filter(|entry| entry.game.iter().any(|g| g == game_version))
+                .map(|entry| entry.version)
+                .collect())
+        }
+        Loader::Babric => {
+            if game_version != "b1.7.3" {
+                return Ok(Vec::new());
+            }
+            let url = "https://maven.glass-launcher.net/babric/babric/fabric-loader/maven-metadata.xml";
+            let text = match client.send(client.get(url)).await {
+                Ok(resp) => resp.text().await.unwrap_or_default(),
+                Err(_) => String::new(),
+            };
+            let mut versions: Vec<String> = text
+                .lines()
+                .filter_map(|line| {
+                    let trimmed = line.trim();
+                    trimmed
+                        .strip_prefix("<version>")
+                        .and_then(|v| v.strip_suffix("</version>"))
+                        .map(|s| s.trim().to_string())
+                })
+                .collect();
+            if versions.is_empty() {
+                Ok(vec!["0.15.6-babric.2".to_string()])
+            } else {
+                versions.reverse();
+                Ok(versions)
+            }
+        }
     }
 }
 
@@ -135,7 +186,7 @@ async fn install_profile_json(state: &AppState, url: &str) -> Result<String> {
     let id = profile
         .get("id")
         .and_then(|v| v.as_str())
-        .ok_or_else(|| Error::other("loader profile has no id"))?
+        .ok_or_else(|| Error::other("加载器配置缺少 id。"))?
         .to_string();
     state
         .files
@@ -275,12 +326,12 @@ async fn run_installer(
         stage_installer_target(&files, &paths, &staged_target, &staged_version)
     })
     .await
-    .map_err(|error| Error::other(format!("staging task failed: {error}")))??;
+    .map_err(|error| Error::other(format!("准备任务失败：{error}")))??;
 
     let vanilla = install::load_merged_version(state, &instance.version_id).await?;
     let java = java::find_for_major(&state.files, vanilla.required_java_major(), None)
         .await
-        .ok_or_else(|| Error::other("No Java found to run the loader installer."))?;
+        .ok_or_else(|| Error::other("未找到可用于运行加载器安装器的 Java。"))?;
 
     tracing::info!(java = %java.path, installer = %installer_path.display(), "running loader installer");
     let mut command = tokio::process::Command::new(&java.path);
@@ -301,7 +352,7 @@ async fn run_installer(
         adopt_installer_output(&files, &paths, &target, &installed)
     })
     .await
-    .map_err(|error| Error::other(format!("adoption task failed: {error}")))??;
+    .map_err(|error| Error::other(format!("接管安装结果任务失败：{error}")))??;
 
     if !state.files.is_file(state.paths.version_json(expected_id))? {
         let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -321,7 +372,7 @@ async fn run_installer(
             "loader installer produced no version json:\n{tail}"
         );
         return Err(Error::other(format!(
-            "Loader installer failed for {expected_id}:\n{tail}"
+            "加载器安装失败（{expected_id}）：\n{tail}"
         )));
     }
 
@@ -344,12 +395,12 @@ pub async fn install_loader(
         instance
             .loader
             .as_deref()
-            .ok_or_else(|| Error::other("instance has no loader"))?,
+            .ok_or_else(|| Error::other("实例未设置加载器。"))?,
     )?;
     let loader_version = instance
         .loader_version
         .clone()
-        .ok_or_else(|| Error::other("instance has no loader version"))?;
+        .ok_or_else(|| Error::other("实例未设置加载器版本。"))?;
     let game = &instance.version_id;
 
     task.stage("loader-profile");
@@ -383,6 +434,18 @@ pub async fn install_loader(
             let name = format!("forge-{full}-installer.jar");
             let expected = format!("{game}-forge-{loader_version}");
             run_installer(app, state, instance, &url, &name, &expected, task).await
+        }
+        Loader::LegacyFabric => {
+            let url = format!(
+                "https://meta.legacyfabric.net/v2/versions/loader/{game}/{loader_version}/profile/json"
+            );
+            install_profile_json(state, &url).await
+        }
+        Loader::Babric => {
+            let url = format!(
+                "https://meta.babric.dev/v2/versions/loader/{game}/{loader_version}/profile/json"
+            );
+            install_profile_json(state, &url).await
         }
     }
 }

@@ -43,7 +43,7 @@ impl PackFormat {
         match value {
             "mrpack" | "modrinth" => Ok(Self::Mrpack),
             "curseforge" => Ok(Self::Curseforge),
-            other => Err(Error::other(format!("unknown pack format {other}"))),
+            other => Err(Error::other(format!("未知的整合包格式 {other}"))),
         }
     }
 
@@ -61,6 +61,7 @@ pub enum PackPreviewFormat {
     Mrpack,
     Curseforge,
     Packwiz,
+    Mcbbs,
 }
 
 pub(super) fn loader_dependency_key(loader: &str) -> Option<&'static str> {

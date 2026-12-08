@@ -149,7 +149,7 @@ pub struct YggdrasilLoginResult {
 pub fn create_offline_account(state: State<'_, AppState>, name: String) -> Result<AccountView> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(crate::error::Error::other("player name cannot be empty"));
+        return Err(crate::error::Error::other("玩家名称不能为空。"));
     }
     let id = crate::auth::account::uuid_for_name(name);
     let account = Account {
@@ -228,12 +228,12 @@ pub fn yggdrasil_finish(
         profiles: Vec<crate::auth::yggdrasil::Profile>,
     }
     let pending: Pending = serde_json::from_str(&pending)
-        .map_err(|e| crate::error::Error::other(format!("invalid login state: {e}")))?;
+        .map_err(|e| crate::error::Error::other(format!("登录状态无效：{e}")))?;
     let profile = pending
         .profiles
         .into_iter()
         .find(|profile| profile.id == profile_id)
-        .ok_or_else(|| crate::error::Error::other("character not found"))?;
+        .ok_or_else(|| crate::error::Error::other("未找到该角色。"))?;
     let account = Account {
         account_type: crate::auth::account::AccountType::Yggdrasil,
         api_root: Some(pending.api_root),

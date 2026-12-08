@@ -407,9 +407,9 @@ async fn restricted_update(
     let file = state
         .db
         .content_file(instance_id, kind, file_name)?
-        .ok_or_else(|| Error::other("This file is not linked to a project."))?;
+        .ok_or_else(|| Error::other("此文件未关联项目。"))?;
     let (Some(provider), Some(project_id)) = (file.provider, file.project_id) else {
-        return Err(Error::other("This file is not linked to a project."));
+        return Err(Error::other("此文件未关联项目。"));
     };
     if provider != "curseforge" {
         return Ok(None);
@@ -419,7 +419,7 @@ async fn restricted_update(
         .content_updates(instance_id)?
         .into_iter()
         .find(|update| update.kind == kind && update.file_name == file_name)
-        .ok_or_else(|| Error::other("No update is available for this file."))?;
+        .ok_or_else(|| Error::other("此文件没有可用更新。"))?;
     let version = search::fetch_version(
         state,
         search::Provider::Curseforge,
@@ -433,14 +433,14 @@ async fn restricted_update(
     let archive = version
         .primary_file()
         .cloned()
-        .ok_or_else(|| Error::other("This update has no downloadable file."))?;
+        .ok_or_else(|| Error::other("此更新没有可下载的文件。"))?;
     if archive.url.is_some() {
         return Ok(None);
     }
     let page = search::curseforge::project_download_pages(state, std::slice::from_ref(&project_id))
         .await?
         .remove(&project_id)
-        .ok_or_else(|| Error::other("CurseForge did not provide the project's download page."))?;
+        .ok_or_else(|| Error::other("CurseForge 未提供项目的下载页面。"))?;
     let requirement = crate::modpack::ManualDownload {
         project_id,
         file_id: version.id.clone(),
@@ -486,7 +486,7 @@ pub async fn apply_content_update(
                 source.project_id == requirement.project_id && source.file_id == requirement.file_id
             })
             .ok_or_else(|| {
-                Error::other("Download the requested CurseForge file before continuing.")
+                Error::other("请先下载所请求的 CurseForge 文件，再继续。")
             })?;
         let source_path = std::path::PathBuf::from(&source.path);
         let downloads_dir = app.path().download_dir()?;
@@ -508,10 +508,10 @@ pub async fn apply_content_update(
         let previous = state
             .db
             .content_file(&instance_id, &kind, &file_name)?
-            .ok_or_else(|| Error::other("This file is not linked to a project."))?;
+            .ok_or_else(|| Error::other("此文件未关联项目。"))?;
         let primary = version
             .primary_file()
-            .ok_or_else(|| Error::other("This update has no downloadable file."))?;
+            .ok_or_else(|| Error::other("此更新没有可下载的文件。"))?;
         state.db.record_content_file(
             &instance_id,
             &kind,
@@ -542,17 +542,17 @@ pub async fn apply_content_update(
     let file = state
         .db
         .content_file(&instance_id, &kind, &file_name)?
-        .ok_or_else(|| Error::other("This file is not linked to a project."))?;
+        .ok_or_else(|| Error::other("此文件未关联项目。"))?;
     let (Some(provider), Some(project_id)) = (file.provider.clone(), file.project_id.clone())
     else {
-        return Err(Error::other("This file is not linked to a project."));
+        return Err(Error::other("此文件未关联项目。"));
     };
     let update = state
         .db
         .content_updates(&instance_id)?
         .into_iter()
         .find(|u| u.kind == kind && u.file_name == file_name)
-        .ok_or_else(|| Error::other("No update is available for this file."))?;
+        .ok_or_else(|| Error::other("此文件没有可用更新。"))?;
 
     let provider = search::Provider::parse(&provider)?;
     let plan = search::resolve::plan(

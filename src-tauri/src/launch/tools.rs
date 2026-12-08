@@ -89,13 +89,13 @@ pub async fn run_hook(
     let output = match finished {
         Err(_) => {
             return Err(Error::other(format!(
-                "The {label} command is still running after {} seconds.",
+                "{label} 命令在 {} 秒后仍未结束。",
                 HOOK_TIMEOUT.as_secs()
             )))
         }
         Ok(Err(error)) => {
             return Err(Error::other(format!(
-                "The {label} command could not start: {error}"
+                "{label} 命令无法启动：{error}"
             )))
         }
         Ok(Ok(output)) => output,
@@ -111,9 +111,9 @@ pub async fn run_hook(
     tracing::error!(label, command, "launch hook failed:\n{reported}");
 
     Err(Error::other(if reported.trim().is_empty() {
-        format!("The {label} command failed.")
+        format!("{label} 命令执行失败。")
     } else {
-        format!("The {label} command failed:\n{reported}")
+        format!("{label} 命令执行失败：\n{reported}")
     }))
 }
 

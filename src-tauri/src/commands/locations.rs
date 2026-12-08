@@ -86,7 +86,7 @@ pub async fn set_data_location(
     move_existing: bool,
 ) -> Result<()> {
     if !state.running.lock().unwrap().is_empty() {
-        return Err(Error::other("Close the game before moving data folders."));
+        return Err(Error::other("请先关闭游戏，再移动数据文件夹。"));
     }
     if state
         .tasks
@@ -95,7 +95,7 @@ pub async fn set_data_location(
         .any(|task| !task.state.is_finished())
     {
         return Err(Error::other(
-            "Wait for the downloads to finish before moving data folders.",
+            "请等待下载完成，再移动数据文件夹。",
         ));
     }
 
@@ -124,7 +124,7 @@ pub async fn set_data_location(
         let destination = target.clone();
         let result = tauri::async_runtime::spawn_blocking(move || relocate(&source, &destination))
             .await
-            .map_err(|error| Error::other(format!("move task failed: {error}")))?;
+            .map_err(|error| Error::other(format!("移动任务失败：{error}")))?;
         task.finish(&result);
         result?;
     } else {
@@ -147,29 +147,29 @@ pub async fn set_data_location(
 
 fn validate(paths: &crate::paths::Paths, slot: DataRoot, target: &Path) -> Result<()> {
     if target.as_os_str().is_empty() {
-        return Err(Error::other("Pick a folder first."));
+        return Err(Error::other("请先选择文件夹。"));
     }
     if !target.is_absolute() {
-        return Err(Error::other("Pick a full path, not a relative one."));
+        return Err(Error::other("请选择完整路径，不要使用相对路径。"));
     }
     if target.exists() && !target.is_dir() {
-        return Err(Error::other("That path is a file, not a folder."));
+        return Err(Error::other("该路径是文件，不是文件夹。"));
     }
     if !paths::parent_exists(target) {
         return Err(Error::other(
-            "The drive holding that folder is not mounted right now.",
+            "该文件夹所在的磁盘当前未挂载。",
         ));
     }
     if target.starts_with(&paths.root) && target != paths.default_for(slot) {
         return Err(Error::other(
-            "Pick a folder outside the mccsjs data directory.",
+            "请选择 mccsjs 数据目录之外的文件夹。",
         ));
     }
     for other in DataRoot::ALL.into_iter().filter(|other| *other != slot) {
         let taken = paths.located_at(other);
         if target == taken {
             return Err(Error::other(format!(
-                "{} already lives there.",
+                "{} 已经位于该位置。",
                 other.label()
             )));
         }
@@ -179,7 +179,7 @@ fn validate(paths: &crate::paths::Paths, slot: DataRoot, target: &Path) -> Resul
 
 fn relocate(source: &Path, destination: &Path) -> Result<()> {
     if destination.exists() && destination.read_dir()?.next().is_some() {
-        return Err(Error::other("That folder already has something in it."));
+        return Err(Error::other("该文件夹中已有内容。"));
     }
     if let Some(parent) = destination.parent() {
         std::fs::create_dir_all(parent)?;

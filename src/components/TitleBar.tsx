@@ -92,7 +92,7 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
             : "text-content-faint",
         )}
       >
-        MCCJS
+        mccsjs
       </div>
 
       <div data-tauri-drag-region className="relative flex shrink-0 items-center">

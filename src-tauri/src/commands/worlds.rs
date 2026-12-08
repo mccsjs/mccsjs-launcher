@@ -22,7 +22,7 @@ pub async fn list_instance_worlds(
     tokio::task::spawn_blocking(move || worlds::list(&files, &instance_id))
         .await
         .map_err(|error| {
-            crate::error::Error::other(format!("world listing task failed: {error}"))
+            crate::error::Error::other(format!("列出世界任务失败：{error}"))
         })?
 }
 
@@ -37,7 +37,7 @@ pub async fn inspect_world_source(
     tokio::task::spawn_blocking(move || worlds::inspect_source(&files, &source))
         .await
         .map_err(|error| {
-            crate::error::Error::other(format!("world inspection task failed: {error}"))
+            crate::error::Error::other(format!("检查世界任务失败：{error}"))
         })?
 }
 
@@ -55,11 +55,11 @@ pub async fn import_worlds(
         handle.instance_id == instance_id && handle.status.lock().unwrap().state == "running"
     });
     if running {
-        return Err(Error::other("Stop this instance before importing worlds."));
+        return Err(Error::other("请先停止实例，再导入世界。"));
     }
     if state.tasks.has_active(&instance_id, TaskKind::WorldImport) {
         return Err(Error::other(
-            "Another world import is already running for this instance.",
+            "此实例已有世界导入正在进行。",
         ));
     }
 
@@ -68,9 +68,9 @@ pub async fn import_worlds(
         TaskKind::WorldImport,
         TaskSpec {
             title: if candidate_ids.len() == 1 {
-                "Importing world".to_string()
+                "正在导入世界".to_string()
             } else {
-                format!("Importing {} worlds", candidate_ids.len())
+                format!("正在导入 {} 个世界", candidate_ids.len())
             },
             subtitle: Some(instance.name),
             instance_id: Some(instance_id.clone()),
@@ -91,7 +91,7 @@ pub async fn import_worlds(
         )
     })
     .await
-    .map_err(|error| Error::other(format!("world import task failed: {error}")))?;
+    .map_err(|error| Error::other(format!("导入世界任务失败：{error}")))?;
     task.finish(&result);
     result
 }
@@ -109,7 +109,7 @@ pub async fn delete_instance_world(
         handle.instance_id == instance_id && handle.status.lock().unwrap().state == "running"
     });
     if running {
-        return Err(Error::other("Stop this instance before deleting a world."));
+        return Err(Error::other("请先停止实例，再删除世界。"));
     }
 
     if folder_name.trim().is_empty()
@@ -117,26 +117,26 @@ pub async fn delete_instance_world(
         || folder_name.contains('\\')
         || folder_name.contains("..")
     {
-        return Err(Error::other(format!("not a world folder: {folder_name}")));
+        return Err(Error::other(format!("不是世界文件夹：{folder_name}")));
     }
 
     let saves = state
         .files
         .paths()
         .instance_saves_dir_checked(&instance_id)
-        .ok_or_else(|| Error::other("invalid instance id"))?;
+        .ok_or_else(|| Error::other("实例标识无效。"))?;
     let dir = saves.join(&folder_name);
     if dir.parent() != Some(saves.as_path()) {
-        return Err(Error::other(format!("not a world folder: {folder_name}")));
+        return Err(Error::other(format!("不是世界文件夹：{folder_name}")));
     }
 
     let files = state.files.clone();
     let removed = tokio::task::spawn_blocking(move || files.remove_managed_dir_all_if_exists(&dir))
         .await
-        .map_err(|error| Error::other(format!("world delete task failed: {error}")))??;
+        .map_err(|error| Error::other(format!("删除世界任务失败：{error}")))??;
 
     if !removed {
-        return Err(Error::NotFound(format!("world {folder_name}")));
+        return Err(Error::NotFound(format!("世界 {folder_name}")));
     }
     tracing::info!(world = %folder_name, "world deleted");
     Ok(())

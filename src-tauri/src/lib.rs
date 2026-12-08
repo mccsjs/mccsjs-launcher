@@ -10,8 +10,10 @@ mod datapacks;
 mod db;
 mod diagnose;
 mod download;
+mod drops;
 mod error;
 mod files;
+mod gc;
 mod install;
 mod instance_ops;
 mod java;
@@ -113,6 +115,7 @@ pub fn run() {
             }
 
             let state = AppState::new(files, db);
+            drops::clean_temp(&state.paths.cache());
             if matches!(&launch_request, Ok(cli::Request::List)) {
                 let code = match cli::print_instances(&state) {
                     Ok(()) => 0,
@@ -189,6 +192,8 @@ pub fn run() {
             commands::app::get_app_info,
             commands::app::get_memory_status,
             commands::app::optimize_memory,
+            commands::gc_commands::get_gc_preview,
+            commands::gc_commands::get_last_gc_report,
             commands::app::list_javas,
             commands::app::install_java_runtime,
             commands::instances::list_instances,
@@ -280,6 +285,12 @@ pub fn run() {
             commands::migrate_commands::migrate_instances,
             commands::migrate_commands::link_local_runtime,
             commands::pack_commands::inspect_pack_file,
+            commands::drop_commands::inspect_drop_paths,
+            commands::drop_commands::check_mod_compatibility,
+            commands::drop_commands::import_dropped_instance,
+            commands::drop_commands::materialize_drop_entry,
+            commands::drop_commands::release_drop_temp,
+            commands::drop_commands::install_drop_folder_content,
             commands::pack_commands::inspect_packwiz_url,
             commands::pack_commands::import_pack_file,
             commands::pack_commands::import_packwiz_url,
@@ -317,6 +328,7 @@ pub fn run() {
             commands::logging_commands::list_instance_logs,
             commands::logging_commands::search_instance_log,
             commands::logging_commands::delete_instance_log,
+            commands::logging_commands::export_logs_zip,
             commands::app::test_network,
             commands::app::reset_launcher,
             commands::app::get_about_links,

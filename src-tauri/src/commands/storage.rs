@@ -22,7 +22,7 @@ fn nothing_running(state: &AppState) -> Result<()> {
         .values()
         .any(|handle| handle.status.lock().unwrap().state == "running");
     if playing {
-        return Err(Error::other("Close the game before clearing storage."));
+        return Err(Error::other("请先关闭游戏，再清理存储。"));
     }
     let working = state
         .tasks
@@ -31,7 +31,7 @@ fn nothing_running(state: &AppState) -> Result<()> {
         .any(|task| task.state == crate::tasks::TaskState::Running);
     if working {
         return Err(Error::other(
-            "Wait for the current download to finish before clearing storage.",
+            "请等待当前下载完成，再清理存储。",
         ));
     }
     Ok(())
@@ -54,7 +54,7 @@ pub async fn scan_storage(
         &app,
         TaskKind::StorageScan,
         TaskSpec {
-            title: "Measuring storage".to_string(),
+            title: "正在统计存储".to_string(),
             ..Default::default()
         },
     )?;
@@ -66,7 +66,7 @@ pub async fn scan_storage(
         scanned
     })
     .await
-    .map_err(|error| Error::other(format!("storage scan failed: {error}")))?;
+    .map_err(|error| Error::other(format!("存储扫描失败：{error}")))?;
 
     if let Ok(report) = &result {
         *remembered().lock().unwrap() = Some(report.clone());
@@ -82,13 +82,13 @@ pub async fn reclaim_storage(
 ) -> Result<ReclaimOutcome> {
     nothing_running(&state)?;
     if targets.is_empty() {
-        return Err(Error::other("Nothing was selected."));
+        return Err(Error::other("没有选择任何内容。"));
     }
 
     let store = Store::from_state(&state);
     let outcome = tokio::task::spawn_blocking(move || storage::reclaim(&store, &targets))
         .await
-        .map_err(|error| Error::other(format!("storage cleanup failed: {error}")))??;
+        .map_err(|error| Error::other(format!("存储清理失败：{error}")))??;
 
     *remembered().lock().unwrap() = None;
     Ok(outcome)
