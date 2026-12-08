@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createArmorGeometry, type ArmorBodyPart } from "./armor-geometry";
 
 import {
   type ArmorConfig,
@@ -207,8 +208,8 @@ function material(texture: THREE.Texture, color?: number, offset?: number): THRE
   return result;
 }
 
-function attach(source: THREE.Mesh, texture: THREE.Texture, color: number | undefined, offset?: number) {
-  const mesh = new THREE.Mesh(source.geometry.clone(), material(texture, color, offset));
+function attach(source: THREE.Mesh, geometry: THREE.BufferGeometry, texture: THREE.Texture, color: number | undefined, offset?: number) {
+  const mesh = new THREE.Mesh(geometry, material(texture, color, offset));
   mesh.position.copy(source.position);
   mesh.quaternion.copy(source.quaternion);
   mesh.scale.copy(source.scale);
@@ -241,14 +242,19 @@ export async function applyArmor(root: THREE.Object3D, config: ArmorConfig): Pro
 
   for (const [slot, prepared] of entries) {
     if (!prepared) continue;
-    for (const { part } of SLOT_PARTS[slot]) {
+    for (const { part, layer } of SLOT_PARTS[slot]) {
       const bodyPart = root.getObjectByName(part);
       if (!bodyPart) continue;
       const outer = bodyPart.getObjectByName("outer") as THREE.Mesh | undefined;
       if (!outer?.isMesh || !outer.parent) continue;
-      attach(outer, prepared.base, prepared.color);
-      if (prepared.overlay) attach(outer, prepared.overlay, undefined, -1);
-      if (prepared.trim) attach(outer, prepared.trim, undefined, -2);
+      const geometry = createArmorGeometry(
+        outer.geometry,
+        layer === "leggings" ? "leggings" : "outer",
+        part as ArmorBodyPart,
+      );
+      attach(outer, geometry, prepared.base, prepared.color);
+      if (prepared.overlay) attach(outer, geometry.clone(), prepared.overlay, undefined, -1);
+      if (prepared.trim) attach(outer, geometry.clone(), prepared.trim, undefined, -2);
     }
   }
 }
