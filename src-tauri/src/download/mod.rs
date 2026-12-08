@@ -182,7 +182,7 @@ pub async fn download_one_reporting(
     let _guard = destination_lock(&spec.dest).await;
     let class = mirror::resource_class(&spec.url);
     let attempts = if class == mirror::ResourceClass::Metadata {
-        client.attempts().min(4)
+        1
     } else {
         client.attempts()
     };
