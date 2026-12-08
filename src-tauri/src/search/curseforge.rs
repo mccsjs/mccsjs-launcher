@@ -118,8 +118,8 @@ struct Wrapped<T> {
 }
 
 #[derive(Deserialize)]
-struct Mod {
-    id: u64,
+pub(crate) struct Mod {
+    pub(crate) id: u64,
     name: String,
     #[serde(default)]
     slug: Option<String>,
@@ -128,7 +128,7 @@ struct Mod {
     #[serde(default)]
     logo: Option<Logo>,
     #[serde(rename = "classId", default)]
-    class_id: Option<u32>,
+    pub(crate) class_id: Option<u32>,
     #[serde(rename = "downloadCount", default)]
     download_count: f64,
     #[serde(rename = "thumbsUpCount", default)]
@@ -146,7 +146,7 @@ struct Mod {
     #[serde(default)]
     screenshots: Vec<Screenshot>,
     #[serde(default)]
-    links: Option<Links>,
+    pub(crate) links: Option<Links>,
 }
 
 #[derive(Deserialize)]
@@ -190,9 +190,9 @@ struct Screenshot {
 }
 
 #[derive(Deserialize)]
-struct Links {
+pub(crate) struct Links {
     #[serde(rename = "websiteUrl", default)]
-    website_url: Option<String>,
+    pub(crate) website_url: Option<String>,
     #[serde(rename = "wikiUrl", default)]
     wiki_url: Option<String>,
     #[serde(rename = "issuesUrl", default)]
@@ -261,7 +261,7 @@ fn request(state: &AppState, url: String, api_key: &str) -> reqwest::RequestBuil
     state.network.get(url).header("x-api-key", api_key)
 }
 
-fn summary(item: Mod) -> ProjectSummary {
+pub(crate) fn summary(item: Mod) -> ProjectSummary {
     let mut game_versions: Vec<String> = item
         .latest_files_indexes
         .iter()
@@ -642,7 +642,7 @@ pub async fn files(state: &AppState, file_ids: &[i64]) -> Result<Vec<File>> {
     Ok(collected)
 }
 
-async fn projects_by_ids(state: &AppState, ids: &[String]) -> Result<Vec<Mod>> {
+pub(crate) async fn projects_by_ids(state: &AppState, ids: &[String]) -> Result<Vec<Mod>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -662,20 +662,6 @@ async fn projects_by_ids(state: &AppState, ids: &[String]) -> Result<Vec<Mod>> {
         collected.extend(response.data);
     }
     Ok(collected)
-}
-
-pub async fn project_classes(
-    state: &AppState,
-    ids: &[String],
-) -> Result<std::collections::HashMap<String, u32>> {
-    if ids.is_empty() {
-        return Ok(std::collections::HashMap::new());
-    }
-    Ok(projects_by_ids(state, ids)
-        .await?
-        .into_iter()
-        .filter_map(|item| item.class_id.map(|class| (item.id.to_string(), class)))
-        .collect())
 }
 
 pub async fn project_download_pages(

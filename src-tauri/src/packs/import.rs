@@ -13,7 +13,7 @@ use crate::{
     error::{Error, Result},
     files::FileManager,
     modpack::{self, ManualDownload, MrFile, MrHashes, MrIndex},
-    search::{self, curseforge},
+    search::curseforge,
     state::AppState,
     tasks::{TaskKind, TaskSpec},
 };
@@ -477,22 +477,27 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
         .map(|file| file.project_id.to_string())
         .collect();
 
-    let (resolved, classes, download_pages, project_info) = tokio::join!(
+    let (resolved, projects) = tokio::join!(
         curseforge::files(state, &file_ids),
-        curseforge::project_classes(state, &project_ids),
-        curseforge::project_download_pages(state, &project_ids),
-        curseforge::resolve_projects(state, &project_ids),
+        curseforge::projects_by_ids(state, &project_ids),
     );
     let resolved = resolved?;
+    let projects = projects.unwrap_or_default();
     let by_id: HashMap<u64, &curseforge::File> =
         resolved.iter().map(|file| (file.id, file)).collect();
-    let classes = classes.unwrap_or_default();
-    let download_pages = download_pages.unwrap_or_default();
-    let project_info: HashMap<String, search::ProjectSummary> = project_info
-        .unwrap_or_default()
-        .into_iter()
-        .map(|project| (project.id.clone(), project))
-        .collect();
+    let mut classes = HashMap::new();
+    let mut download_pages = HashMap::new();
+    let mut project_info = HashMap::new();
+    for item in projects {
+        let id = item.id.to_string();
+        if let Some(class) = item.class_id {
+            classes.insert(id.clone(), class);
+        }
+        if let Some(url) = item.links.as_ref().and_then(|links| links.website_url.clone()) {
+            download_pages.insert(id.clone(), url);
+        }
+        project_info.insert(id, curseforge::summary(item));
+    }
 
     let now = chrono::Utc::now().timestamp();
     let mut files = Vec::new();
