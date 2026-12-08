@@ -125,6 +125,9 @@ fn import_folder(state: &AppState, dir: &Path, name: &str) -> Result<bool> {
     if json.get("patches").is_some() && json.get("time").is_none() {
         return Ok(false);
     }
+    if !dir.join(format!("{name}.jar")).is_file() {
+        return Ok(false);
+    }
     let identity = resolve_identity(state, &json, 0);
     if identity.version.is_empty() {
         return Ok(false);

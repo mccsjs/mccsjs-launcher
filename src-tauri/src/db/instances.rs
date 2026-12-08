@@ -134,7 +134,9 @@ impl Db {
             let dir = std::path::PathBuf::from(&instance.dir);
             let empty = !dir.exists()
                 || files.read_dir(&dir).map(|entries| entries.is_empty()).unwrap_or(true);
-            if empty {
+            let local_incomplete = instance.import_source.as_deref() == Some("local")
+                && !dir.join(format!("{}.jar", instance.name)).is_file();
+            if empty || local_incomplete {
                 let _ = self.delete_instance_content_files(&instance.id);
                 let _ = self.delete_instance(&instance.id);
                 removed.push(instance.id);
