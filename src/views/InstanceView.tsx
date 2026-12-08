@@ -32,7 +32,7 @@ import { InstallPlanPrompt } from "../components/InstallPlanPrompt";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { SuggestedContent } from "../components/SuggestedContent";
 import { ContentItemCard } from "../components/content/ContentItemCard";
-import { useCurseforgeDownloads } from "../components/CurseForgeDownloadModal";
+import { useCurseforgeDownloads } from "../components/ContentInstaller";
 import { Select } from "../components/Select";
 import { PlayButton } from "../components/PlayButton";
 import { WorldsPanel } from "../components/worlds/WorldsPanel";
@@ -41,7 +41,7 @@ import { DatapacksPanel } from "../components/datapacks/DatapacksPanel";
 import { UploadModal } from "../components/UploadModal";
 import { ContextMenu, useContextMenu, type MenuItem } from "../components/ContextMenu";
 import { SnapshotsModal } from "../components/SnapshotsModal";
-import { ModpackUpgradeModal } from "../components/ModpackUpgradeModal";
+import { PackUpgrade } from "../components/PackUpgrade";
 import { toast } from "sonner";
 
 import { cn } from "../lib/cn";
@@ -1399,7 +1399,7 @@ export function InstanceView() {
         onConfirm={(paths) => void addFiles(paths)}
       />
 
-      <ModpackUpgradeModal
+      <PackUpgrade
         instance={instance}
         plan={dialog?.kind === "packUpgrade" ? dialog.plan : null}
         busy={upgradingPack}

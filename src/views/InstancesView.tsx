@@ -29,7 +29,7 @@ import { Button, EmptyState } from "../components/ui";
 import { Select } from "../components/Select";
 import { Banner } from "../components/Banner";
 import { ContextMenu, useContextMenu, type MenuItem } from "../components/ContextMenu";
-import { CreateInstanceModal } from "../components/CreateInstanceModal";
+import { CreateInstance } from "../components/CreateInstance";
 import { MigrateModal } from "../components/MigrateModal";
 import { UploadModal } from "../components/UploadModal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -958,7 +958,7 @@ export function InstancesView() {
 
       <ContextMenu menu={menu} onClose={closeMenu} />
 
-      <CreateInstanceModal
+      <CreateInstance
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onCreated={() => {}}

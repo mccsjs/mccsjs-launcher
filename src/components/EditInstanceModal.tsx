@@ -23,7 +23,7 @@ import { openFolder } from "../lib/reveal";
 import { formatPlaytime, relativeTime } from "../lib/time";
 import type { EnvVar, Instance, JavaInfo, ProjectSummary, SystemStats } from "../lib/types";
 import { Banner } from "./Banner";
-import { BannerLibraryModal } from "./BannerLibraryModal";
+import { BannerLibrary } from "./BannerLibrary";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { GcArgsField } from "./gc/GcArgsField";
 import { LinkModpackModal } from "./LinkModpackModal";
@@ -1036,7 +1036,7 @@ export function EditInstanceModal({
         </div>
       </div>
 
-      <BannerLibraryModal
+      <BannerLibrary
         open={library !== null}
         mode={library ?? "banner"}
         currentId={library === "banner" ? instance.banner_id : null}

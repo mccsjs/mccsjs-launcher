@@ -7,14 +7,14 @@ import { api } from "../lib/api";
 import type { DroppedPath, LauncherKind, LauncherSource } from "../lib/types";
 import { useStore } from "../store";
 import { ImportPackModal } from "./ImportPackModal";
-import { ImportInstanceModal } from "./ImportInstanceModal";
-import { InstancePickerModal } from "./InstancePickerModal";
-import { ContentKindPickerModal } from "./ContentKindPickerModal";
-import { NestedArchiveConfirmModal } from "./NestedArchiveConfirmModal";
+import { ImportInstance } from "./ImportInstance";
+import { InstancePicker } from "./InstancePicker";
+import { KindPicker } from "./KindPicker";
+import { ArchiveConfirm } from "./ArchiveConfirm";
 import {
-  ModCompatConfirmModal,
+  ModCompat,
   type IncompatibleMod,
-} from "./ModCompatConfirmModal";
+} from "./ModCompat";
 import { MigrateModal } from "./MigrateModal";
 import { WorldPickerModal } from "./WorldPickerModal";
 
@@ -391,11 +391,11 @@ export function DropHost() {
         onClose={finishItem}
       />
       <MigrateModal open={!!launcher} initial={launcher} onClose={finishItem} />
-      <ImportInstanceModal
+      <ImportInstance
         source={current?.kind === "instance" ? current.instance : null}
         onClose={finishItem}
       />
-      <InstancePickerModal
+      <InstancePicker
         items={pickerItems}
         onSelect={(instanceId) => {
           const items = pickerItems;
@@ -413,7 +413,7 @@ export function DropHost() {
         }}
         onClose={() => setWorldPick(null)}
       />
-      <ContentKindPickerModal
+      <KindPicker
         item={kindPick ? (kindPick.items[kindPick.index] ?? null) : null}
         onSelect={(kind) => {
           const pick = kindPick;
@@ -428,12 +428,12 @@ export function DropHost() {
         }}
         onClose={() => setKindPick(null)}
       />
-      <NestedArchiveConfirmModal
+      <ArchiveConfirm
         nested={nestedConfirm?.nested ?? null}
         onConfirm={() => void confirmNested()}
         onClose={() => setNestedConfirm(null)}
       />
-      <ModCompatConfirmModal
+      <ModCompat
         incompatible={compatPick?.incompatible ?? null}
         onInstallAll={() => void runCompatPick(true)}
         onSkip={() => void runCompatPick(false)}

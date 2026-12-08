@@ -16,7 +16,7 @@ import { loaderLabel } from "../lib/loader";
 import { formatPlaytime, relativeTime } from "../lib/time";
 import { useUptime } from "../lib/useUptime";
 import type { JavaStatus } from "../lib/types";
-import { CreateInstanceModal } from "../components/CreateInstanceModal";
+import { CreateInstance } from "../components/CreateInstance";
 import { HeroArt } from "../components/HeroArt";
 import { UploadModal } from "../components/UploadModal";
 import { ImportPackModal } from "../components/ImportPackModal";
@@ -347,7 +347,7 @@ export function HomeView() {
         onCreate={() => setModalOpen(true)}
       />
 
-      <CreateInstanceModal
+      <CreateInstance
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onCreated={(id) => selectInstance(id)}

@@ -12,7 +12,7 @@ import { relativeTime } from "../../lib/time";
 import { localizedName } from "../../lib/projectNames";
 import type { Instance, ProjectDetails, SearchProvider } from "../../lib/types";
 import { accentFrom, formatCount } from "../ContentResults";
-import { InstanceTargetPicker } from "../InstanceTargetPicker";
+import { TargetPicker } from "../TargetPicker";
 
 function Stat({
   icon: Icon,
@@ -168,7 +168,7 @@ export function ProjectHero({
           )}
 
           {showTargetPicker && (
-            <InstanceTargetPicker
+            <TargetPicker
               instances={instances}
               selected={target}
               onSelect={onSelectTarget}

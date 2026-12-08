@@ -41,10 +41,10 @@ import {
   FilterRail,
   type FilterState,
 } from "../components/FilterRail";
-import { useContentInstaller } from "../components/CurseForgeDownloadModal";
+import { useContentInstaller } from "../components/ContentInstaller";
 import { Modal, ModalHeader } from "../components/Modal";
 import { WorldTargetPicker } from "../components/WorldTargetPicker";
-import { InstanceTargetPicker } from "../components/InstanceTargetPicker";
+import { TargetPicker } from "../components/TargetPicker";
 import { Select } from "../components/Select";
 import {
   stageLabel,
@@ -618,7 +618,7 @@ export function DiscoverView() {
             />
           )}
           {!isPack && (
-            <InstanceTargetPicker
+            <TargetPicker
               instances={
                 kind === "mods" ? instances.filter((instance) => !!instance.loader) : instances
               }
@@ -1069,7 +1069,7 @@ export function DiscoverView() {
       </div>
 
       {needsTarget && (
-        <InstanceTargetPicker
+        <TargetPicker
           instances={instances}
           selected={null}
           modalFor={needsTarget.title}

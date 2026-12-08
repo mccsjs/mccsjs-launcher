@@ -9,7 +9,7 @@ import { Sidebar } from "./components/Sidebar";
 import { RecoveryBanner } from "./components/RecoveryBanner";
 import { TitleBar } from "./components/TitleBar";
 import { WindowFrame } from "./components/WindowFrame";
-import { ContentInstallerProvider } from "./components/CurseForgeDownloadModal";
+import { ContentInstallerProvider } from "./components/ContentInstaller";
 import { DropHost } from "./components/DropHost";
 import { Toaster } from "sonner";
 import { AccountsView } from "./views/AccountsView";

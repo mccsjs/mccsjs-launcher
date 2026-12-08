@@ -11,8 +11,8 @@ import type {
   ProjectSummary,
   ProjectVersion,
 } from "../lib/types";
-import { useContentInstaller } from "../components/CurseForgeDownloadModal";
-import { InstanceTargetPicker } from "../components/InstanceTargetPicker";
+import { useContentInstaller } from "../components/ContentInstaller";
+import { TargetPicker } from "../components/TargetPicker";
 import { Markdown } from "../components/project/Markdown";
 import { ProjectGallery } from "../components/project/ProjectGallery";
 import { ProjectHero } from "../components/project/ProjectHero";
@@ -406,7 +406,7 @@ export function ProjectView() {
 
 
       {(needsTarget || pickingTarget) && (
-        <InstanceTargetPicker
+        <TargetPicker
           instances={instances}
           selected={null}
           modalFor={details?.title ?? "this project"}
