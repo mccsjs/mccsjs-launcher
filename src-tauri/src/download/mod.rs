@@ -18,6 +18,7 @@ use tokio_util::sync::CancellationToken;
 mod budget;
 pub(crate) mod health;
 mod mirror;
+mod probe;
 mod segment;
 
 use crate::{
@@ -809,25 +810,37 @@ fn deduplicate_specs(specs: Vec<DownloadSpec>) -> Result<Vec<DownloadSpec>> {
 async fn warmup_connections(client: &NetworkManager, specs: &[DownloadSpec]) {
     let mode = client.source_mode();
     let mut seen = std::collections::HashSet::new();
-    let probes: Vec<reqwest::RequestBuilder> = specs
+    let probes: Vec<(mirror::ResourceClass, String, String, String)> = specs
         .iter()
         .filter_map(|spec| {
             let routes = mirror::resolve_routes(&spec.url, mode);
-            let url = routes.first()?.url.as_str();
-            seen.insert(mirror::host_of(url)).then(|| client.get(url))
+            let route = routes.first()?;
+            let url = route.url.clone();
+            let host = mirror::host_of(&url);
+            seen.insert(host.clone()).then(|| {
+                (
+                    mirror::resource_class(&spec.url),
+                    route.source.as_str().to_string(),
+                    host,
+                    url,
+                )
+            })
         })
         .collect();
     if probes.is_empty() {
         return;
     }
-    let hosts = stream::iter(probes)
-        .map(|builder| async move {
-            let _ = client.send_download_once(builder).await;
+    let results = stream::iter(probes)
+        .map(|(class, source, host, url)| async move {
+            match probe::probe_speed(client, &url).await {
+                Some(rate) => health::set_throughput(class, &source, &host, rate),
+                None => {}
+            }
         })
         .buffer_unordered(8)
         .count()
         .await;
-    tracing::info!(hosts, "connection warmup done");
+    tracing::info!(results, "endpoint probe done");
 }
 
 #[allow(clippy::too_many_arguments)]

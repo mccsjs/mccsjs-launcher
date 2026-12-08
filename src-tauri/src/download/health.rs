@@ -31,6 +31,8 @@ pub fn init(db: &crate::db::Db) {
 
 const EWMA_ALPHA: f64 = 0.25;
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
+const SLOW_THRESHOLD: f64 = 50.0 * 1024.0;
+const SLOW_COOLDOWN: Duration = Duration::from_secs(30);
 
 fn maybe_save() {
     if SAVE_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % SAVE_EVERY != 0 {
@@ -104,7 +106,25 @@ pub fn record_success(route: &Route, class: ResourceClass, bytes: u64, elapsed: 
             None => rate,
         });
     }
+    if entry.successes >= 3
+        && entry
+            .throughput
+            .is_some_and(|rate| rate < SLOW_THRESHOLD)
+    {
+        entry.cooldown_until = Some(Instant::now() + SLOW_COOLDOWN);
+    }
     maybe_save();
+}
+
+pub fn set_throughput(class: ResourceClass, source: &str, host: &str, rate: f64) {
+    let mut map = HEALTH.lock().unwrap();
+    let entry = map
+        .entry((class, source.to_string(), host.to_string()))
+        .or_default();
+    entry.throughput = Some(match entry.throughput {
+        Some(current) => current * (1.0 - EWMA_ALPHA) + rate * EWMA_ALPHA,
+        None => rate,
+    });
 }
 
 pub fn record_failure(route: &Route, class: ResourceClass, retry_after: Option<Duration>) {
