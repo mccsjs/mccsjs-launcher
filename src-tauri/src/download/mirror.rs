@@ -199,6 +199,16 @@ pub fn host_of(url: &str) -> String {
         .unwrap_or_default()
 }
 
+pub fn is_domestic(url: &str) -> bool {
+    matches!(
+        Url::parse(url)
+            .ok()
+            .and_then(|parsed| parsed.host_str().map(str::to_string))
+            .as_deref(),
+        Some("bmclapi2.bangbang93.com") | Some("mod.mcimirror.top")
+    )
+}
+
 pub fn resolve_routes(url: &str, mode: DownloadSourceMode) -> Vec<Route> {
     let official = Route {
         url: url.to_string(),

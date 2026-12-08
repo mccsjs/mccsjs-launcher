@@ -337,6 +337,7 @@ async fn send_download_range(
     let total = routes.len();
     for (index, route) in routes.iter().enumerate() {
         tracing::info!(i = index, url = %route.url, "download route start");
+        budget::throttle_domestic(&route.url).await;
         let permit = budget::acquire(route, client.download_concurrency()).await;
         let started = std::time::Instant::now();
         let mut request = client
@@ -648,9 +649,13 @@ async fn download_once(
     }
 
     if let Some(size) = spec.size {
-        let segments = segment::plan(size, client.download_concurrency());
-        if !segments.is_empty() {
-            return download_segmented(client, files, spec, &segments, on_bytes).await;
+        if mirror::is_domestic(&spec.url) {
+            // domestic mirrors dislike range multi-threading
+        } else {
+            let segments = segment::plan(size, client.download_concurrency());
+            if !segments.is_empty() {
+                return download_segmented(client, files, spec, &segments, on_bytes).await;
+            }
         }
     }
 
@@ -741,21 +746,30 @@ async fn download_once(
     let mut writer = files.open_download_part(&partial, offset > 0).await?;
     let mut downloaded = offset;
 
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk?;
-        downloaded += chunk.len() as u64;
-        if let Some(expected) = spec.size {
-            if downloaded > expected {
-                return Err(Error::SizeMismatch {
-                    path: spec.dest.display().to_string(),
-                    expected,
-                    actual: downloaded,
-                });
+    loop {
+        let next = tokio::time::timeout(Duration::from_secs(10), stream.next()).await;
+        match next {
+            Ok(Some(Ok(chunk))) => {
+                downloaded += chunk.len() as u64;
+                if let Some(expected) = spec.size {
+                    if downloaded > expected {
+                        return Err(Error::SizeMismatch {
+                            path: spec.dest.display().to_string(),
+                            expected,
+                            actual: downloaded,
+                        });
+                    }
+                }
+                writer.write_all(&chunk).await?;
+                if let Some(hook) = on_bytes {
+                    hook(downloaded);
+                }
             }
-        }
-        writer.write_all(&chunk).await?;
-        if let Some(hook) = on_bytes {
-            hook(downloaded);
+            Ok(Some(Err(error))) => return Err(Error::Http(error)),
+            Ok(None) => break,
+            Err(_) => {
+                return Err(Error::other("download stalled with no data"));
+            }
         }
     }
     writer.flush().await?;
