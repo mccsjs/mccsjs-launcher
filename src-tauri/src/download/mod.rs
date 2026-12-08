@@ -98,6 +98,7 @@ async fn already_valid(files: &FileManager, spec: &DownloadSpec) -> bool {
 const RETRY_BASE: Duration = Duration::from_millis(300);
 const RETRY_CEILING: Duration = Duration::from_secs(8);
 pub(crate) const PART_SUFFIX: &str = ".mccsjs-part";
+const IDLE_STALL: Duration = Duration::from_secs(5);
 
 static DOWNLOAD_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<AsyncMutex<()>>>>> = OnceLock::new();
 
@@ -493,15 +494,30 @@ async fn download_small(
     health::sort_routes(&mut routes, class, mode);
     let mut last_error = None;
     for route in routes {
+        budget::throttle_domestic(&route.url).await;
         let (first_timeout, total_timeout) = health::source_timeouts(&route, class);
         let started = std::time::Instant::now();
         let outcome = tokio::time::timeout(total_timeout, async {
-            let response = tokio::time::timeout(first_timeout, client.send(client.get(&route.url)))
+            let response = tokio::time::timeout(first_timeout, client.send_download_once(client.get(&route.url)))
                 .await
                 .map_err(|_| Error::other("connect timed out"))??;
             health::record_connect_ms(&route, class, started.elapsed().as_millis() as u64);
             let response = response.error_for_status()?;
-            let bytes = response.bytes().await?;
+            let mut bytes = Vec::new();
+            let mut last_progress = std::time::Instant::now();
+            let mut stream = response.bytes_stream();
+            loop {
+                let idle = IDLE_STALL.saturating_sub(last_progress.elapsed());
+                match tokio::time::timeout(idle, stream.next()).await {
+                    Ok(Some(Ok(chunk))) => {
+                        bytes.extend_from_slice(&chunk);
+                        last_progress = std::time::Instant::now();
+                    }
+                    Ok(Some(Err(error))) => return Err(Error::Http(error)),
+                    Ok(None) => break,
+                    Err(_) => return Err(Error::other("download stalled with no data")),
+                }
+            }
             if let Some(expected) = &spec.sha1 {
                 let actual = sha1_hex(&bytes);
                 if &actual != expected {
