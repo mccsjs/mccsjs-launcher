@@ -471,28 +471,28 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
     }
 
     let file_ids: Vec<i64> = manifest.files.iter().map(|file| file.file_id).collect();
-    let resolved = curseforge::files(state, &file_ids).await?;
-    let by_id: HashMap<u64, &curseforge::File> =
-        resolved.iter().map(|file| (file.id, file)).collect();
-
     let project_ids: Vec<String> = manifest
         .files
         .iter()
         .map(|file| file.project_id.to_string())
         .collect();
-    let classes = curseforge::project_classes(state, &project_ids)
-        .await
-        .unwrap_or_default();
-    let download_pages = curseforge::project_download_pages(state, &project_ids)
-        .await
-        .unwrap_or_default();
-    let project_info: HashMap<String, search::ProjectSummary> =
-        curseforge::resolve_projects(state, &project_ids)
-            .await
-            .unwrap_or_default()
-            .into_iter()
-            .map(|project| (project.id.clone(), project))
-            .collect();
+
+    let (resolved, classes, download_pages, project_info) = tokio::join!(
+        curseforge::files(state, &file_ids),
+        curseforge::project_classes(state, &project_ids),
+        curseforge::project_download_pages(state, &project_ids),
+        curseforge::resolve_projects(state, &project_ids),
+    );
+    let resolved = resolved?;
+    let by_id: HashMap<u64, &curseforge::File> =
+        resolved.iter().map(|file| (file.id, file)).collect();
+    let classes = classes.unwrap_or_default();
+    let download_pages = download_pages.unwrap_or_default();
+    let project_info: HashMap<String, search::ProjectSummary> = project_info
+        .unwrap_or_default()
+        .into_iter()
+        .map(|project| (project.id.clone(), project))
+        .collect();
 
     let now = chrono::Utc::now().timestamp();
     let mut files = Vec::new();
