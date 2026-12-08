@@ -83,6 +83,7 @@ struct LegacyFabricMetadata {
 #[derive(Deserialize)]
 struct LegacyFabricLoaderEntry {
     version: String,
+    #[serde(default)]
     game: Vec<String>,
 }
 

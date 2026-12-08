@@ -32,7 +32,10 @@ pub async fn list_versions(
     if !supports_version(game_version) {
         return Ok(Vec::new());
     }
-    let metadata = fetch_metadata(client).await?;
+    let metadata = match fetch_metadata(client).await {
+        Ok(metadata) => metadata,
+        Err(_) => return Ok(Vec::new()),
+    };
     let entry = metadata
         .get("versions")
         .and_then(|versions| versions.get(game_version))
