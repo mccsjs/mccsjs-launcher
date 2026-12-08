@@ -351,7 +351,15 @@ async fn send_download_range(
         if !range.is_empty() {
             request = request.header(reqwest::header::RANGE, range);
         }
-        let result = client.send_download_once(request).await;
+        let result = match tokio::time::timeout(
+            Duration::from_secs(30),
+            client.send_download_once(request),
+        )
+        .await
+        {
+            Ok(result) => result,
+            Err(_) => Err(Error::other("download request timed out")),
+        };
         drop(permit);
 
         match result {
