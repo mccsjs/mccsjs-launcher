@@ -217,7 +217,7 @@ fn is_trailing_noise(part: &str) -> bool {
     }
     matches!(
         part,
-        "fabric" | "forge" | "neoforge" | "quilt" | "mc" | "universal" | "release"
+        "fabric" | "forge" | "neoforge" | "quilt" | "cleanroom" | "mc" | "universal" | "release"
     )
 }
 

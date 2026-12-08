@@ -72,9 +72,7 @@ fn credential_error(action: &str, key: &str, error: keyring::Error) -> Error {
         "delete" => "删除",
         other => other,
     };
-    Error::other(format!(
-        "无法在系统凭据存储中{action}密钥：{error}"
-    ))
+    Error::other(format!("无法在系统凭据存储中{action}密钥：{error}"))
 }
 
 #[derive(Clone)]

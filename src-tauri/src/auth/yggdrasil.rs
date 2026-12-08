@@ -53,8 +53,8 @@ struct ErrorResponse {
 }
 
 pub fn normalize_api_root(input: &str) -> crate::error::Result<String> {
-    let mut url = Url::parse(input.trim())
-        .map_err(|e| Error::other(format!("第三方 URL 无效：{e}")))?;
+    let mut url =
+        Url::parse(input.trim()).map_err(|e| Error::other(format!("第三方 URL 无效：{e}")))?;
     if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
         return Err(Error::other("第三方 URL 必须使用 HTTP 或 HTTPS。"));
     }
@@ -74,10 +74,7 @@ pub async fn fetch_metadata(
 ) -> crate::error::Result<Metadata> {
     let response = network.send_once(network.get(api_root)).await?;
     if !response.status().is_success() {
-        return Err(Error::other(format!(
-            "第三方返回了 {}",
-            response.status()
-        )));
+        return Err(Error::other(format!("第三方返回了 {}", response.status())));
     }
     let body = response.bytes().await?;
     let document: MetadataDocument = serde_json::from_slice(&body)
@@ -116,8 +113,8 @@ pub async fn authenticate(
         return Err(parse_error(response).await);
     }
     let body = response.bytes().await?;
-    let result: AuthResponse = serde_json::from_slice(&body)
-        .map_err(|e| Error::other(format!("认证响应无效：{e}")))?;
+    let result: AuthResponse =
+        serde_json::from_slice(&body).map_err(|e| Error::other(format!("认证响应无效：{e}")))?;
     let mut profiles = result.available_profiles;
     if let Some(selected) = result.selected_profile {
         if !profiles.iter().any(|profile| profile.id == selected.id) {
@@ -152,8 +149,8 @@ pub async fn refresh(
         return Err(parse_error(response).await);
     }
     let body = response.bytes().await?;
-    let result: AuthResponse = serde_json::from_slice(&body)
-        .map_err(|e| Error::other(format!("刷新响应无效：{e}")))?;
+    let result: AuthResponse =
+        serde_json::from_slice(&body).map_err(|e| Error::other(format!("刷新响应无效：{e}")))?;
     let profiles = result.available_profiles;
     if profiles.is_empty() {
         return Err(Error::other("第三方未返回任何角色。"));
@@ -248,8 +245,8 @@ pub async fn fetch_textures(
         )));
     }
     let bytes = response.bytes().await?;
-    let profile: SessionProfile = serde_json::from_slice(&bytes)
-        .map_err(|e| Error::other(format!("会话资料无效：{e}")))?;
+    let profile: SessionProfile =
+        serde_json::from_slice(&bytes).map_err(|e| Error::other(format!("会话资料无效：{e}")))?;
     let encoded = profile
         .properties
         .iter()

@@ -102,9 +102,9 @@ fn java_mismatch(lines: &[&str]) -> Option<Diagnosis> {
             id: "java-version",
             title: format!("此整合包需要 Java {needs}"),
             detail: match has {
-                Some(has) => format!(
-                    "实例使用 Java {has} 启动，但其模组是用 Java {needs} 构建的。"
-                ),
+                Some(has) => {
+                    format!("实例使用 Java {has} 启动，但其模组是用 Java {needs} 构建的。")
+                }
                 None => format!("其模组是用 Java {needs} 构建的。"),
             },
             subjects: subject.into_iter().collect(),
@@ -143,9 +143,7 @@ fn missing_dependency(lines: &[&str]) -> Option<Diagnosis> {
         } else {
             format!("缺少 {} 个必需模组", subjects.len())
         },
-        detail:
-            "某个模组依赖另一个尚未安装的模组。安装它通常就能解决崩溃。"
-                .to_string(),
+        detail: "某个模组依赖另一个尚未安装的模组。安装它通常就能解决崩溃。".to_string(),
         subjects,
         fix: Fix::FindContent { query },
     })

@@ -259,8 +259,7 @@ fn resolve_auto(context: &GcContext) -> GcResolution {
     ));
 
     let low = context.allocated_mb < 6144 || context.physical_cores <= 6;
-    let medium =
-        !low && context.allocated_mb < 10240 && context.physical_cores <= 12;
+    let medium = !low && context.allocated_mb < 10240 && context.physical_cores <= 12;
     if low {
         reasons.push(format!(
             "资源较低（{memory_gb:.1} GB，{} 核）",
@@ -424,10 +423,7 @@ fn find_offending_arg(text: &str, args: &[String]) -> Option<usize> {
         if quoted.len() >= 2 {
             let key = normalize_option_key(quoted);
             if !key.is_empty() {
-                if let Some(index) = args
-                    .iter()
-                    .position(|arg| normalize_option_key(arg) == key)
-                {
+                if let Some(index) = args.iter().position(|arg| normalize_option_key(arg) == key) {
                     return Some(index);
                 }
             }
@@ -575,8 +571,8 @@ pub async fn apply(
         reason_chain: reasons,
         fell_back: false,
     };
-    report.fell_back = report.chosen_strategy != report.preferred_strategy
-        || !report.pruned_args.is_empty();
+    report.fell_back =
+        report.chosen_strategy != report.preferred_strategy || !report.pruned_args.is_empty();
     Some(report)
 }
 

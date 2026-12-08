@@ -255,9 +255,7 @@ pub async fn authenticate_minecraft(
     let profile_request = client.get(&profile_url).bearer_auth(&mc.access_token);
     let profile_resp = client.send(profile_request).await?;
     if profile_resp.status() == reqwest::StatusCode::NOT_FOUND {
-        return Err(Error::other(
-            "此账户未拥有 Minecraft: Java 版。",
-        ));
+        return Err(Error::other("此账户未拥有 Minecraft: Java 版。"));
     }
     let profile: ProfileResp = profile_resp.error_for_status()?.json().await?;
     tracing::info!(name = %profile.name, uuid = %profile.id, "minecraft profile authenticated");

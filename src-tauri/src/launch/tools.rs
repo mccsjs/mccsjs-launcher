@@ -93,11 +93,7 @@ pub async fn run_hook(
                 HOOK_TIMEOUT.as_secs()
             )))
         }
-        Ok(Err(error)) => {
-            return Err(Error::other(format!(
-                "{label} 命令无法启动：{error}"
-            )))
-        }
+        Ok(Err(error)) => return Err(Error::other(format!("{label} 命令无法启动：{error}"))),
         Ok(Ok(output)) => output,
     };
 

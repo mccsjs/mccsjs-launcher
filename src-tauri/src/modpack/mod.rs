@@ -381,9 +381,7 @@ pub(crate) fn validate_manual_download(
     let downloads_dir = downloads_dir.canonicalize()?;
     let path = path.canonicalize()?;
     if path.parent() != Some(downloads_dir.as_path()) {
-        return Err(Error::other(
-            "手动下载的文件必须来自系统下载文件夹。",
-        ));
+        return Err(Error::other("手动下载的文件必须来自系统下载文件夹。"));
     }
     let actual_name = path
         .file_name()
@@ -678,9 +676,7 @@ pub(super) async fn prepare_pack(
                 let files = state.files.clone();
                 tokio::task::spawn_blocking(move || read_index(&files, &path))
                     .await
-                    .map_err(|error| {
-                        Error::other(format!("解析整合包任务失败：{error}"))
-                    })??
+                    .map_err(|error| Error::other(format!("解析整合包任务失败：{error}")))??
             };
             (index, Vec::new(), Vec::new(), Vec::new())
         }
@@ -826,9 +822,7 @@ pub async fn install_modpack(
     )
     .await?;
     let PreparePackOutcome::Ready(prepared) = outcome else {
-        return Err(Error::other(
-            "请先下载所有请求的 CurseForge 文件，再继续。",
-        ));
+        return Err(Error::other("请先下载所有请求的 CurseForge 文件，再继续。"));
     };
     let PreparedPack {
         target,

@@ -140,7 +140,9 @@ pub async fn fetch_version(
             pick_best(versions).ok_or_else(|| {
                 Error::other(format!(
                     "此项目没有支持 {game_version} 的版本{}。",
-                    loader.map(|l| format!("（加载器 {l}）")).unwrap_or_default()
+                    loader
+                        .map(|l| format!("（加载器 {l}）"))
+                        .unwrap_or_default()
                 ))
             })
         }

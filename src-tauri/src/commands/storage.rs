@@ -30,9 +30,7 @@ fn nothing_running(state: &AppState) -> Result<()> {
         .iter()
         .any(|task| task.state == crate::tasks::TaskState::Running);
     if working {
-        return Err(Error::other(
-            "请等待当前下载完成，再清理存储。",
-        ));
+        return Err(Error::other("请等待当前下载完成，再清理存储。"));
     }
     Ok(())
 }

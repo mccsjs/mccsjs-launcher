@@ -94,9 +94,7 @@ pub async fn set_data_location(
         .iter()
         .any(|task| !task.state.is_finished())
     {
-        return Err(Error::other(
-            "请等待下载完成，再移动数据文件夹。",
-        ));
+        return Err(Error::other("请等待下载完成，再移动数据文件夹。"));
     }
 
     let paths = state.files.paths().clone();
@@ -156,22 +154,15 @@ fn validate(paths: &crate::paths::Paths, slot: DataRoot, target: &Path) -> Resul
         return Err(Error::other("该路径是文件，不是文件夹。"));
     }
     if !paths::parent_exists(target) {
-        return Err(Error::other(
-            "该文件夹所在的磁盘当前未挂载。",
-        ));
+        return Err(Error::other("该文件夹所在的磁盘当前未挂载。"));
     }
     if target.starts_with(&paths.root) && target != paths.default_for(slot) {
-        return Err(Error::other(
-            "请选择 mccsjs 数据目录之外的文件夹。",
-        ));
+        return Err(Error::other("请选择 mccsjs 数据目录之外的文件夹。"));
     }
     for other in DataRoot::ALL.into_iter().filter(|other| *other != slot) {
         let taken = paths.located_at(other);
         if target == taken {
-            return Err(Error::other(format!(
-                "{} 已经位于该位置。",
-                other.label()
-            )));
+            return Err(Error::other(format!("{} 已经位于该位置。", other.label())));
         }
     }
     Ok(())

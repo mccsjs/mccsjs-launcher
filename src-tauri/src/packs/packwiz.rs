@@ -121,9 +121,7 @@ impl Location {
                 let path =
                     tokio::task::spawn_blocking(move || files.canonicalize_external(candidate))
                         .await
-                        .map_err(|error| {
-                            Error::other(format!("整合包路径任务失败：{error}"))
-                        })??;
+                        .map_err(|error| Error::other(format!("整合包路径任务失败：{error}")))??;
                 if !path.starts_with(root) || !path.is_file() {
                     return Err(Error::other(format!(
                         "packwiz 路径超出了整合包目录：{relative}"
@@ -385,9 +383,7 @@ fn validate_pack_format(value: Option<&str>) -> Result<()> {
     let version = semver::Version::parse(version)
         .map_err(|error| Error::other(format!("packwiz 格式版本无效：{error}")))?;
     if version.major > 1 {
-        return Err(Error::other(format!(
-            "不支持的 packwiz 格式版本：{value}"
-        )));
+        return Err(Error::other(format!("不支持的 packwiz 格式版本：{value}")));
     }
     Ok(())
 }
@@ -588,8 +584,7 @@ async fn curseforge_downloads(
     let ids = required
         .keys()
         .map(|id| {
-            i64::try_from(*id)
-                .map_err(|_| Error::other(format!("CurseForge 文件 ID 过大：{id}")))
+            i64::try_from(*id).map_err(|_| Error::other(format!("CurseForge 文件 ID 过大：{id}")))
         })
         .collect::<Result<Vec<_>>>()?;
     let files = curseforge::files(state, &ids).await?;
@@ -604,12 +599,9 @@ async fn curseforge_downloads(
                 file.id, file.mod_id, project_id
             )));
         }
-        let url = file.download_url.ok_or_else(|| {
-            Error::other(format!(
-                "{} 无法通过第三方启动器下载",
-                file.file_name
-            ))
-        })?;
+        let url = file
+            .download_url
+            .ok_or_else(|| Error::other(format!("{} 无法通过第三方启动器下载", file.file_name)))?;
         downloads.insert(file.id, url);
     }
     if let Some((file_id, project_id)) = required
@@ -689,12 +681,8 @@ fn resolve_entry(
         )?,
     };
     let url = if let Some(url) = metadata.download.url.as_deref() {
-        let url = Url::parse(url).map_err(|error| {
-            Error::other(format!(
-                "{} 的下载 URL 无效：{error}",
-                metadata.name
-            ))
-        })?;
+        let url = Url::parse(url)
+            .map_err(|error| Error::other(format!("{} 的下载 URL 无效：{error}", metadata.name)))?;
         validate_http_url(&url)?;
         url.to_string()
     } else if metadata.download.mode.as_deref() == Some("metadata:curseforge") {
@@ -844,9 +832,7 @@ pub(crate) async fn resolve(state: &AppState, source: &str) -> Result<ResolvedPa
         warnings.push(format!("{server_only} 个仅服务端文件将被跳过"));
     }
     if preserved > 0 {
-        warnings.push(format!(
-            "{preserved} 个文件被标记为保留本地更改"
-        ));
+        warnings.push(format!("{preserved} 个文件被标记为保留本地更改"));
     }
     if game_version.is_none() {
         warnings.push("整合包未声明 Minecraft 版本。".to_string());

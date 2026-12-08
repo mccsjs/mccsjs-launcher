@@ -53,9 +53,7 @@ pub async fn load_merged_version(state: &AppState, version_id: &str) -> Result<V
     let mut depth = 0;
     while let Some(parent_id) = current.inherits_from.clone() {
         if depth > 5 {
-            return Err(Error::other(format!(
-                "版本继承层级过深：{version_id}"
-            )));
+            return Err(Error::other(format!("版本继承层级过深：{version_id}")));
         }
         let parent = load_version_json(state, &parent_id).await?;
         current = merge_versions(parent, current);
@@ -176,9 +174,9 @@ pub async fn install_version(
     specs.extend(resolved.classpath.iter().cloned());
     specs.extend(resolved.natives.iter().map(|n| n.spec.clone()));
     specs.push(
-        version.client_spec(&state.paths).ok_or_else(|| {
-            Error::other(format!("版本 {} 没有客户端下载", version.id))
-        })?,
+        version
+            .client_spec(&state.paths)
+            .ok_or_else(|| Error::other(format!("版本 {} 没有客户端下载", version.id)))?,
     );
     specs.extend(asset_index.specs(&state.paths));
 

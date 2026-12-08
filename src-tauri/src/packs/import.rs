@@ -289,9 +289,7 @@ fn preview(archive: &Archive, has_curseforge_key: bool) -> PackPreview {
                 .filter(|file| file.downloads.is_empty())
                 .count();
             if unreachable > 0 {
-                warnings.push(format!(
-                    "{unreachable} 个文件没有下载地址，将被跳过"
-                ));
+                warnings.push(format!("{unreachable} 个文件没有下载地址，将被跳过"));
             }
             if game_version.is_none() {
                 warnings.push("整合包未声明 Minecraft 版本。".to_string());
@@ -610,9 +608,7 @@ pub(crate) async fn plan_curseforge_archive(
             .map_err(|error| Error::other(format!("解析整合包任务失败：{error}")))??
     };
     let Parsed::Curseforge(manifest) = archive.parsed else {
-        return Err(Error::other(
-            "所选 CurseForge 版本不是 CurseForge 整合包。",
-        ));
+        return Err(Error::other("所选 CurseForge 版本不是 CurseForge 整合包。"));
     };
     let resolved = resolve_curseforge(state, &manifest).await?;
     Ok((
@@ -677,85 +673,9 @@ pub async fn prepare_import(
     }
 
     let outcome: Result<PreparedImport> = async {
-    let (index, links, skipped) = match archive.parsed {
-        Parsed::Mrpack(index) => (index, Vec::new(), Vec::new()),
-        Parsed::Curseforge(manifest) => {
-            let resolved = resolve_curseforge(state, &manifest).await?;
-            let mut skipped = resolved.skipped;
-            skipped.extend(
-                resolved
-                    .manual_downloads
-                    .iter()
-                    .map(|download| download.file_name.clone()),
-            );
-            (resolved.index, resolved.links, skipped)
-        }
-        Parsed::Mcbbs(manifest) => {
-            let mut warnings = Vec::new();
-            let (game, loader, loader_version) =
-                addon_versions(&manifest.addons, &mut warnings);
-            let game = game.ok_or_else(|| Error::other("整合包未声明 Minecraft 版本。"))?;
-            for warning in warnings {
-                tracing::warn!(%warning, "mcbbs package warning");
-            }
-            let name = manifest.name.unwrap_or_default();
-            let files: Vec<CfEntry> = manifest
-                .files
-                .iter()
-                .filter(|file| {
-                    file.kind
-                        .as_deref()
-                        .is_none_or(|kind| kind.eq_ignore_ascii_case("curse"))
-                })
-                .filter_map(|file| {
-                    Some(CfEntry {
-                        project_id: file.project_id?,
-                        file_id: file.file_id?,
-                        required: true,
-                    })
-                })
-                .collect();
-            if files.is_empty() {
-                let mut dependencies = HashMap::new();
-                dependencies.insert("minecraft".to_string(), game);
-                if let (Some(loader), Some(version)) = (loader, loader_version) {
-                    let key = match loader.as_str() {
-                        "fabric" => "fabric-loader",
-                        "quilt" => "quilt-loader",
-                        other => other,
-                    };
-                    dependencies.insert(key.to_string(), version);
-                }
-                (
-                    MrIndex {
-                        name,
-                        dependencies,
-                        files: Vec::new(),
-                    },
-                    Vec::new(),
-                    Vec::new(),
-                )
-            } else {
-                let manifest = CfManifest {
-                    name,
-                    version: manifest.version,
-                    author: None,
-                    minecraft: CfMinecraft {
-                        version: game,
-                        mod_loaders: loader
-                            .map(|name| {
-                                vec![CfLoader {
-                                    id: format!(
-                                        "{name}-{}",
-                                        loader_version.clone().unwrap_or_default()
-                                    ),
-                                    primary: true,
-                                }]
-                            })
-                            .unwrap_or_default(),
-                    },
-                    files,
-                };
+        let (index, links, skipped) = match archive.parsed {
+            Parsed::Mrpack(index) => (index, Vec::new(), Vec::new()),
+            Parsed::Curseforge(manifest) => {
                 let resolved = resolve_curseforge(state, &manifest).await?;
                 let mut skipped = resolved.skipped;
                 skipped.extend(
@@ -766,21 +686,97 @@ pub async fn prepare_import(
                 );
                 (resolved.index, resolved.links, skipped)
             }
-        }
-    };
+            Parsed::Mcbbs(manifest) => {
+                let mut warnings = Vec::new();
+                let (game, loader, loader_version) =
+                    addon_versions(&manifest.addons, &mut warnings);
+                let game = game.ok_or_else(|| Error::other("整合包未声明 Minecraft 版本。"))?;
+                for warning in warnings {
+                    tracing::warn!(%warning, "mcbbs package warning");
+                }
+                let name = manifest.name.unwrap_or_default();
+                let files: Vec<CfEntry> = manifest
+                    .files
+                    .iter()
+                    .filter(|file| {
+                        file.kind
+                            .as_deref()
+                            .is_none_or(|kind| kind.eq_ignore_ascii_case("curse"))
+                    })
+                    .filter_map(|file| {
+                        Some(CfEntry {
+                            project_id: file.project_id?,
+                            file_id: file.file_id?,
+                            required: true,
+                        })
+                    })
+                    .collect();
+                if files.is_empty() {
+                    let mut dependencies = HashMap::new();
+                    dependencies.insert("minecraft".to_string(), game);
+                    if let (Some(loader), Some(version)) = (loader, loader_version) {
+                        let key = match loader.as_str() {
+                            "fabric" => "fabric-loader",
+                            "quilt" => "quilt-loader",
+                            other => other,
+                        };
+                        dependencies.insert(key.to_string(), version);
+                    }
+                    (
+                        MrIndex {
+                            name,
+                            dependencies,
+                            files: Vec::new(),
+                        },
+                        Vec::new(),
+                        Vec::new(),
+                    )
+                } else {
+                    let manifest = CfManifest {
+                        name,
+                        version: manifest.version,
+                        author: None,
+                        minecraft: CfMinecraft {
+                            version: game,
+                            mod_loaders: loader
+                                .map(|name| {
+                                    vec![CfLoader {
+                                        id: format!(
+                                            "{name}-{}",
+                                            loader_version.clone().unwrap_or_default()
+                                        ),
+                                        primary: true,
+                                    }]
+                                })
+                                .unwrap_or_default(),
+                        },
+                        files,
+                    };
+                    let resolved = resolve_curseforge(state, &manifest).await?;
+                    let mut skipped = resolved.skipped;
+                    skipped.extend(
+                        resolved
+                            .manual_downloads
+                            .iter()
+                            .map(|download| download.file_name.clone()),
+                    );
+                    (resolved.index, resolved.links, skipped)
+                }
+            }
+        };
 
-    prepare_resolved_import(
-        app,
-        state,
-        ResolvedImport {
-            index,
-            links,
-            skipped,
-            origin: ImportOrigin::Archive(import_path.clone()),
-        },
-        name_override,
-    )
-    .await
+        prepare_resolved_import(
+            app,
+            state,
+            ResolvedImport {
+                index,
+                links,
+                skipped,
+                origin: ImportOrigin::Archive(import_path.clone()),
+            },
+            name_override,
+        )
+        .await
     }
     .await;
     if import_path != path {
@@ -802,8 +798,8 @@ fn normalize_archive(files: &FileManager, source: &Path, base: &str) -> Result<P
             .ok_or_else(|| Error::other("整合包临时目录无效。"))?,
     )?;
     let mut writer = zip::ZipWriter::new(files.create(&dest)?);
-    let options =
-        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
     for index in 0..archive.len() {
         let Ok(mut entry) = archive.by_index(index) else {
             continue;
@@ -1087,7 +1083,10 @@ mod tests {
         };
 
         assert_eq!(preview(&mrpack, true).format, PackPreviewFormat::Mrpack);
-        assert_eq!(preview(&curseforge, true).format, PackPreviewFormat::Curseforge);
+        assert_eq!(
+            preview(&curseforge, true).format,
+            PackPreviewFormat::Curseforge
+        );
     }
 
     #[test]

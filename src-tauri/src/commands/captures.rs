@@ -40,8 +40,8 @@ fn thumbnail_for(directory: &Path, source: &Path, modified_ms: i64, size_bytes: 
 }
 
 fn build_thumbnail(source: &Path, destination: &Path) -> Result<()> {
-    let image = image::open(source)
-        .map_err(|error| Error::other(format!("无法读取图片：{error}")))?;
+    let image =
+        image::open(source).map_err(|error| Error::other(format!("无法读取图片：{error}")))?;
     let small = image.thumbnail(THUMBNAIL_WIDTH, THUMBNAIL_WIDTH);
 
     if let Some(parent) = destination.parent() {

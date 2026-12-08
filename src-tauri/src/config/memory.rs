@@ -22,9 +22,7 @@ impl MemoryLimits {
             return Err(Error::other("最大内存必须大于 0。"));
         }
         if min_mb > max_mb {
-            return Err(Error::other(
-                "最小内存不能大于最大内存。",
-            ));
+            return Err(Error::other("最小内存不能大于最大内存。"));
         }
         Ok(Self { min_mb, max_mb })
     }

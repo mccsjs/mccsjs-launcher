@@ -329,9 +329,7 @@ impl Db {
             params![instance_id, java_path],
         )?;
         if changed == 0 {
-            return Err(crate::error::Error::NotFound(format!(
-                "实例 {instance_id}"
-            )));
+            return Err(crate::error::Error::NotFound(format!("实例 {instance_id}")));
         }
         Ok(())
     }

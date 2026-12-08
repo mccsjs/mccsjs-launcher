@@ -485,9 +485,7 @@ pub async fn apply_content_update(
             .find(|source| {
                 source.project_id == requirement.project_id && source.file_id == requirement.file_id
             })
-            .ok_or_else(|| {
-                Error::other("请先下载所请求的 CurseForge 文件，再继续。")
-            })?;
+            .ok_or_else(|| Error::other("请先下载所请求的 CurseForge 文件，再继续。"))?;
         let source_path = std::path::PathBuf::from(&source.path);
         let downloads_dir = app.path().download_dir()?;
         crate::modpack::validate_manual_download(&downloads_dir, &requirement, &source_path)?;

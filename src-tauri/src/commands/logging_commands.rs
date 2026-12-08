@@ -432,9 +432,7 @@ pub async fn share_log(state: State<'_, AppState>, text: String) -> Result<Strin
         .map_err(|error| Error::other(format!("mclo.gs 返回了异常的响应：{error}")))?;
 
     if !status.is_success() || body["success"] != serde_json::Value::Bool(true) {
-        let reason = body["error"]
-            .as_str()
-            .unwrap_or("mclo.gs 拒绝了本次上传");
+        let reason = body["error"].as_str().unwrap_or("mclo.gs 拒绝了本次上传");
         return Err(Error::other(reason.to_string()));
     }
 
@@ -553,7 +551,9 @@ pub fn export_logs_zip(state: State<AppState>, destination: String) -> Result<()
         for crash in [false, true] {
             let folder = if crash { "crash-reports" } else { "logs" };
             let dir = PathBuf::from(&instance.dir).join(folder);
-            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
             for entry in entries.flatten() {
                 let name = entry.file_name().to_string_lossy().into_owned();
                 let lower = name.to_ascii_lowercase();
@@ -565,12 +565,7 @@ pub fn export_logs_zip(state: State<AppState>, destination: String) -> Result<()
                     continue;
                 }
                 let path = entry.path();
-                let zip_name = format!(
-                    "instances/{}/{}/{}",
-                    folder_label,
-                    folder,
-                    sanitize(&name)
-                );
+                let zip_name = format!("instances/{}/{}/{}", folder_label, folder, sanitize(&name));
                 instance_files.push((zip_name, path));
             }
         }
@@ -579,10 +574,11 @@ pub fn export_logs_zip(state: State<AppState>, destination: String) -> Result<()
 
     let file = std::fs::File::create(&destination)?;
     let mut zip = zip::ZipWriter::new(file);
-    let opts = SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
+    let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
-    let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC").to_string();
+    let now = chrono::Utc::now()
+        .format("%Y-%m-%d %H:%M:%S UTC")
+        .to_string();
     let manifest = format!(
         "mccsjs Launcher Log Export\nExported: {now}\n\nLauncher log files: {}\nInstance log files: {}\n",
         launcher_files.len(),
@@ -625,7 +621,13 @@ pub fn export_logs_zip(state: State<AppState>, destination: String) -> Result<()
 
 fn sanitize(name: &str) -> String {
     name.chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 

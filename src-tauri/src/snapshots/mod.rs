@@ -168,9 +168,7 @@ fn clean_name(name: &str) -> Result<String> {
         return Err(Error::other("快照名称不能为空。"));
     }
     if name.chars().count() > 80 {
-        return Err(Error::other(
-            "快照名称不能超过 80 个字符。",
-        ));
+        return Err(Error::other("快照名称不能超过 80 个字符。"));
     }
     Ok(name.to_string())
 }
@@ -181,9 +179,7 @@ pub(crate) fn ensure_no_pending_restore(state: &AppState, instance_id: &str) -> 
         .snapshot_restore_journal_checked(instance_id)
         .ok_or_else(|| Error::other("实例标识无效。"))?;
     if state.files.exists(journal)? {
-        Err(Error::other(
-            "此实例有中断的还原操作，必须先恢复。",
-        ))
+        Err(Error::other("此实例有中断的还原操作，必须先恢复。"))
     } else {
         Ok(())
     }
@@ -414,9 +410,7 @@ fn validate_manifest(manifest: &SnapshotManifest) -> Result<()> {
     let mut paths = HashSet::new();
     for directory in &manifest.directories {
         if !safe_relative(directory) || !paths.insert(directory.clone()) {
-            return Err(Error::other(
-                "快照包含无效或重复的路径。",
-            ));
+            return Err(Error::other("快照包含无效或重复的路径。"));
         }
     }
     for file in &manifest.files {
@@ -762,9 +756,7 @@ pub async fn create(
 ) -> Result<SnapshotSummary> {
     ensure_no_pending_restore(state, &instance.id)?;
     if instance_busy(state, &instance.id) {
-        return Err(Error::other(
-            "请先停止实例并等待当前任务完成，再创建快照。",
-        ));
+        return Err(Error::other("请先停止实例并等待当前任务完成，再创建快照。"));
     }
     let name = match name {
         Some(name) => clean_name(&name)?,
@@ -864,9 +856,7 @@ pub async fn rename(
         let _guard = store_guard()?;
         let mut manifest = read_manifest(&store.files, &path)?;
         if manifest.instance.id != instance_id || manifest.id != snapshot_id {
-            return Err(Error::other(
-                "快照标识与所在位置不匹配。",
-            ));
+            return Err(Error::other("快照标识与所在位置不匹配。"));
         }
         manifest.name = name;
         store
@@ -891,9 +881,7 @@ pub async fn delete(state: &AppState, instance_id: &str, snapshot_id: &str) -> R
         let _guard = store_guard()?;
         let manifest = read_manifest(&store.files, &path)?;
         if manifest.instance.id != instance_id || manifest.id != snapshot_id {
-            return Err(Error::other(
-                "快照标识与所在位置不匹配。",
-            ));
+            return Err(Error::other("快照标识与所在位置不匹配。"));
         }
         store.files.remove_file_if_exists(path)?;
         if let Err(error) = garbage_collect(&store) {

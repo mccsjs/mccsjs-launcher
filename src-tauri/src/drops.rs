@@ -185,16 +185,13 @@ fn resolve_lnk(path: &Path) -> Option<PathBuf> {
         return None;
     }
     let bytes = std::fs::read(path).ok()?;
-    if bytes.len() < 0x4C
-        || u32::from_le_bytes(bytes.get(0..4)?.try_into().ok()?) != 0x4C
-    {
+    if bytes.len() < 0x4C || u32::from_le_bytes(bytes.get(0..4)?.try_into().ok()?) != 0x4C {
         return None;
     }
     let flags = u32::from_le_bytes(bytes.get(20..24)?.try_into().ok()?);
     let mut offset = 0x4Cusize;
     if flags & 0x1 != 0 {
-        let size =
-            u16::from_le_bytes(bytes.get(offset..offset + 2)?.try_into().ok()?) as usize;
+        let size = u16::from_le_bytes(bytes.get(offset..offset + 2)?.try_into().ok()?) as usize;
         offset = offset.checked_add(2 + size)?;
     }
     if flags & 0x2 == 0 {
@@ -210,8 +207,7 @@ fn resolve_lnk(path: &Path) -> Option<PathBuf> {
     if info_flags & 0x1 == 0 {
         return None;
     }
-    let ansi_base =
-        u32::from_le_bytes(bytes.get(info + 16..info + 20)?.try_into().ok()?) as usize;
+    let ansi_base = u32::from_le_bytes(bytes.get(info + 16..info + 20)?.try_into().ok()?) as usize;
     let ansi_suffix =
         u32::from_le_bytes(bytes.get(info + 24..info + 28)?.try_into().ok()?) as usize;
     let unicode = header >= 0x24;
@@ -267,11 +263,7 @@ fn read_ansi(bytes: &[u8], start: usize) -> Option<String> {
     (!value.is_empty()).then_some(value)
 }
 
-fn inspect_file(
-    files: &FileManager,
-    entry: DroppedPath,
-    path: &Path,
-) -> Vec<DroppedPath> {
+fn inspect_file(files: &FileManager, entry: DroppedPath, path: &Path) -> Vec<DroppedPath> {
     let extension = path
         .extension()
         .and_then(|value| value.to_str())
@@ -443,14 +435,18 @@ fn inspect_zip(files: &FileManager, entry: DroppedPath, path: &Path) -> Vec<Drop
                 } else {
                     data_prefix(&names, &base)
                 };
-                return vec![instance_zip_entry(files, entry, path, &names, &base, &prefix)];
+                return vec![instance_zip_entry(
+                    files, entry, path, &names, &base, &prefix,
+                )];
             }
         }
     }
 
     let prefix = data_prefix(&names, &base);
     if looks_like_instance(&names, &base, &prefix) {
-        return vec![instance_zip_entry(files, entry, path, &names, &base, &prefix)];
+        return vec![instance_zip_entry(
+            files, entry, path, &names, &base, &prefix,
+        )];
     }
 
     if has(&names, &prefix, "level.dat") {
@@ -632,10 +628,7 @@ fn inspect_dir(
             instance: Some(DropInstance {
                 source: entry.path.clone(),
                 archive: false,
-                name: meta
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| entry.name.clone()),
+                name: meta.name.clone().unwrap_or_else(|| entry.name.clone()),
                 version_id: meta.version_id,
                 loader: meta.loader,
                 loader_version: meta.loader_version,
@@ -761,7 +754,10 @@ fn launcher_root(files: &FileManager, dir: &Path) -> Option<(&'static str, PathB
     if files.is_external_dir(dir.join(".minecraft").join("versions")) {
         return Some(("generic", dir.join(".minecraft")));
     }
-    let hmcl = dir.join(".hmcl").join("config").join("launcher-settings.json");
+    let hmcl = dir
+        .join(".hmcl")
+        .join("config")
+        .join("launcher-settings.json");
     if files.is_external_file(&hmcl) {
         let data = if files.is_external_dir(dir.join(".minecraft")) {
             dir.join(".minecraft")
@@ -803,9 +799,10 @@ fn has_instance_marker(files: &FileManager, instances: &Path) -> bool {
     let Ok(entries) = files.read_external_dir(instances) else {
         return false;
     };
-    entries.iter().take(8).any(|path| {
-        path.join("mmc-pack.json").is_file() || path.join("instance.cfg").is_file()
-    })
+    entries
+        .iter()
+        .take(8)
+        .any(|path| path.join("mmc-pack.json").is_file() || path.join("instance.cfg").is_file())
 }
 
 fn is_instance_dir(files: &FileManager, dir: &Path) -> bool {
@@ -956,8 +953,7 @@ fn apply_dependencies(
         }
     }
     if meta.loader.is_none() {
-        if let Ok(Some((loader, version))) =
-            crate::modpack::loader_from_dependencies(&dependencies)
+        if let Ok(Some((loader, version))) = crate::modpack::loader_from_dependencies(&dependencies)
         {
             meta.loader = Some(loader);
             meta.loader_version = Some(version);
@@ -966,7 +962,9 @@ fn apply_dependencies(
 }
 
 fn meta_curseforge(files: &FileManager, dir: &Path) -> Option<InstanceMeta> {
-    let bytes = files.read_external(dir.join("minecraftinstance.json")).ok()?;
+    let bytes = files
+        .read_external(dir.join("minecraftinstance.json"))
+        .ok()?;
     #[derive(Default, Deserialize)]
     struct Doc {
         #[serde(default)]
@@ -1103,7 +1101,11 @@ fn meta_atlauncher(files: &FileManager, dir: &Path) -> Option<InstanceMeta> {
         ..Default::default()
     };
     if let Some(loader) = doc.launcher.loader_version {
-        meta.loader = loader.kind.as_deref().and_then(loader_name).map(str::to_string);
+        meta.loader = loader
+            .kind
+            .as_deref()
+            .and_then(loader_name)
+            .map(str::to_string);
         meta.loader_version = loader.version;
     }
     Some(meta)
@@ -1248,7 +1250,8 @@ fn zip_dependencies(
 ) -> Option<std::collections::HashMap<String, String>> {
     let mut archive = zip::ZipArchive::new(files.open_external(path).ok()?).ok()?;
     for candidate in [prefix, base, ""] {
-        let Ok(bytes) = read_entry_bytes(&mut archive, &format!("{candidate}modrinth.index.json")) else {
+        let Ok(bytes) = read_entry_bytes(&mut archive, &format!("{candidate}modrinth.index.json"))
+        else {
             continue;
         };
         #[derive(Default, Deserialize)]
@@ -1478,9 +1481,7 @@ fn has_mods_jar(names: &[String], prefix: &str) -> bool {
             return false;
         };
         let parts: Vec<&str> = rest.split('/').collect();
-        parts.len() == 2
-            && parts[0] == "mods"
-            && parts[1].to_ascii_lowercase().ends_with(".jar")
+        parts.len() == 2 && parts[0] == "mods" && parts[1].to_ascii_lowercase().ends_with(".jar")
     })
 }
 
@@ -1536,15 +1537,14 @@ fn meta_from_zip(
     let mut archive = zip::ZipArchive::new(files.open_external(path).ok()?).ok()?;
     let mut prefixes: Vec<&str> = vec![prefix, base, ""];
     prefixes.dedup();
-    let read_meta =
-        |archive: &mut zip::ZipArchive<std::fs::File>, name: &str| -> Option<Vec<u8>> {
-            for candidate in &prefixes {
-                if let Ok(bytes) = read_entry_bytes(archive, &format!("{candidate}{name}")) {
-                    return Some(bytes);
-                }
+    let read_meta = |archive: &mut zip::ZipArchive<std::fs::File>, name: &str| -> Option<Vec<u8>> {
+        for candidate in &prefixes {
+            if let Ok(bytes) = read_entry_bytes(archive, &format!("{candidate}{name}")) {
+                return Some(bytes);
             }
-            None
-        };
+        }
+        None
+    };
 
     if let Some(bytes) = read_meta(&mut archive, "modpack.json") {
         if let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&bytes) {
@@ -1580,8 +1580,14 @@ fn meta_from_zip(
                     .to_string(),
                 ..Default::default()
             };
-            if let Some(loader) = doc.get("baseModLoader").or_else(|| doc.get("loaderVersion")) {
-                let name = loader.get("name").and_then(|entry| entry.as_str()).unwrap_or("");
+            if let Some(loader) = doc
+                .get("baseModLoader")
+                .or_else(|| doc.get("loaderVersion"))
+            {
+                let name = loader
+                    .get("name")
+                    .and_then(|entry| entry.as_str())
+                    .unwrap_or("");
                 meta.loader = loader_name(name).map(str::to_string);
                 meta.loader_version = loader
                     .get("version")
@@ -1826,7 +1832,11 @@ fn import_folder(
             copy_version_metadata(files, &data, &managed, &meta.version_id)?;
         }
 
-        let game_dir = if linked { data.clone() } else { managed.clone() };
+        let game_dir = if linked {
+            data.clone()
+        } else {
+            managed.clone()
+        };
         let instance = Instance {
             id: instance_id.clone(),
             name: name.clone(),

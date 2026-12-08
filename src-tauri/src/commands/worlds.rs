@@ -21,9 +21,7 @@ pub async fn list_instance_worlds(
     let files = state.files.clone();
     tokio::task::spawn_blocking(move || worlds::list(&files, &instance_id))
         .await
-        .map_err(|error| {
-            crate::error::Error::other(format!("列出世界任务失败：{error}"))
-        })?
+        .map_err(|error| crate::error::Error::other(format!("列出世界任务失败：{error}")))?
 }
 
 #[tauri::command]
@@ -36,9 +34,7 @@ pub async fn inspect_world_source(
     let source = PathBuf::from(source_path);
     tokio::task::spawn_blocking(move || worlds::inspect_source(&files, &source))
         .await
-        .map_err(|error| {
-            crate::error::Error::other(format!("检查世界任务失败：{error}"))
-        })?
+        .map_err(|error| crate::error::Error::other(format!("检查世界任务失败：{error}")))?
 }
 
 #[tauri::command]
@@ -58,9 +54,7 @@ pub async fn import_worlds(
         return Err(Error::other("请先停止实例，再导入世界。"));
     }
     if state.tasks.has_active(&instance_id, TaskKind::WorldImport) {
-        return Err(Error::other(
-            "此实例已有世界导入正在进行。",
-        ));
+        return Err(Error::other("此实例已有世界导入正在进行。"));
     }
 
     let task = Arc::new(state.tasks.start(

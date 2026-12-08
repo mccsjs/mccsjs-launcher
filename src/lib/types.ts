@@ -106,7 +106,7 @@ export interface InstanceOrganization {
   placements: InstancePlacement[];
 }
 
-export type LoaderKind = "fabric" | "quilt" | "neoforge" | "forge" | "legacyfabric" | "babric";
+export type LoaderKind = "fabric" | "quilt" | "neoforge" | "forge" | "legacyfabric" | "babric" | "cleanroom";
 
 export type ContentKind =
   | "vanilla"

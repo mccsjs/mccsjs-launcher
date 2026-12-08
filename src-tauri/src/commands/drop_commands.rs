@@ -165,15 +165,8 @@ pub async fn import_dropped_instance(
     let files = state.files.clone();
     let db = state.db.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let result = drops::import_instance(
-            &files,
-            &db,
-            Path::new(&path),
-            name,
-            mode,
-            archive,
-            &task,
-        );
+        let result =
+            drops::import_instance(&files, &db, Path::new(&path), name, mode, archive, &task);
         task.finish(&result);
         result
     })

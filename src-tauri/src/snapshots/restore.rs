@@ -254,10 +254,7 @@ pub(super) fn recover_journal(state: &SnapshotStore, path: &Path) -> Result<()> 
             .is_none()
         || uuid::Uuid::parse_str(&journal.nonce).is_err()
     {
-        return Err(Error::other(format!(
-            "还原日志无效：{}",
-            path.display()
-        )));
+        return Err(Error::other(format!("还原日志无效：{}", path.display())));
     }
     let target_path = state
         .paths
@@ -366,9 +363,7 @@ pub(crate) async fn restore(
 ) -> Result<SnapshotSummary> {
     super::ensure_no_pending_restore(state, &instance.id)?;
     if instance_busy(state, &instance.id) {
-        return Err(Error::other(
-            "请先停止实例并等待当前任务完成，再还原快照。",
-        ));
+        return Err(Error::other("请先停止实例并等待当前任务完成，再还原快照。"));
     }
     let snapshot_path = state
         .paths

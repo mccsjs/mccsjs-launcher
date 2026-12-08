@@ -589,9 +589,7 @@ pub async fn server_pack(
     let file = version(state, project_id, file_id).await?;
     let parent = parent_id.parse::<u64>().ok();
     if file.parent_project_file_id.is_some() && file.parent_project_file_id != parent {
-        return Err(Error::other(
-            "该文件不是此版本的服务端整合包。",
-        ));
+        return Err(Error::other("该文件不是此版本的服务端整合包。"));
     }
     Ok(VersionFile {
         url: file.download_url.clone(),

@@ -12,9 +12,7 @@ fn clean_name(name: &str) -> Result<&str> {
         return Err(Error::other("分组名称不能为空。"));
     }
     if name.chars().count() > 64 {
-        return Err(Error::other(
-            "分组名称不能超过 64 个字符。",
-        ));
+        return Err(Error::other("分组名称不能超过 64 个字符。"));
     }
     Ok(name)
 }

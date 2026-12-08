@@ -4,8 +4,7 @@ pub mod memory;
 
 pub use memory::{MemoryLimits, DEFAULT_MAX_MEMORY_MB, DEFAULT_MIN_MEMORY_MB};
 
-pub const DEFAULT_JVM_ARGS: &str =
-    "-Xms{{min_ram}}M -Xmx{{max_ram}}M @mccsjs:gc:auto";
+pub const DEFAULT_JVM_ARGS: &str = "-Xms{{min_ram}}M -Xmx{{max_ram}}M @mccsjs:gc:auto";
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct EnvVar {

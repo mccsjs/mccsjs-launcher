@@ -273,16 +273,15 @@ pub async fn adopt_pack_state(
     project_id: &str,
     version_id: &str,
 ) -> Result<()> {
-    let prepared = match prepare_pack(app, state, provider, project_id, version_id, &[], false)
-        .await?
-    {
-        PreparePackOutcome::Ready(prepared) => prepared,
-        PreparePackOutcome::NeedsDownloads(_) => {
-            return Err(Error::other(
-                "此整合包版本需要 CurseForge 不提供自动下载的文件，mccsjs 无法读取其基线。",
-            ))
-        }
-    };
+    let prepared =
+        match prepare_pack(app, state, provider, project_id, version_id, &[], false).await? {
+            PreparePackOutcome::Ready(prepared) => prepared,
+            PreparePackOutcome::NeedsDownloads(_) => {
+                return Err(Error::other(
+                    "此整合包版本需要 CurseForge 不提供自动下载的文件，mccsjs 无法读取其基线。",
+                ))
+            }
+        };
     let instance_dir = state.paths.instance_dir(&instance.id);
     write_pack_state(
         state,
@@ -742,9 +741,7 @@ pub async fn upgrade_modpack(
     )
     .await?;
     let PreparePackOutcome::Ready(prepared) = outcome else {
-        return Err(Error::other(
-            "请先下载所有请求的 CurseForge 文件，再继续。",
-        ));
+        return Err(Error::other("请先下载所有请求的 CurseForge 文件，再继续。"));
     };
     let prepared = *prepared;
     let game_version = prepared

@@ -336,8 +336,7 @@ fn validate_png(bytes: &[u8]) -> Result<()> {
     if !bytes.starts_with(PNG_MAGIC) {
         return Err(Error::other("皮肤必须是 PNG 图片。"));
     }
-    let decoded =
-        image::load_from_memory(bytes).map_err(|_| Error::other("无法读取该 PNG。"))?;
+    let decoded = image::load_from_memory(bytes).map_err(|_| Error::other("无法读取该 PNG。"))?;
     let (width, height) = (decoded.width(), decoded.height());
     if !is_skin_shaped(width, height) {
         return Err(Error::other(format!(
@@ -374,9 +373,7 @@ pub async fn upload(state: &AppState, bytes: Vec<u8>, variant: Variant) -> Resul
         let status = response.status();
         let detail = response.text().await.unwrap_or_default();
         tracing::error!(%status, detail, "skin upload rejected");
-        return Err(Error::other(format!(
-            "Mojang 拒绝了该皮肤（{status}）。"
-        )));
+        return Err(Error::other(format!("Mojang 拒绝了该皮肤（{status}）。")));
     }
 
     tracing::info!("skin applied");

@@ -25,6 +25,7 @@ pub enum Loader {
     Forge,
     LegacyFabric,
     Babric,
+    Cleanroom,
 }
 
 impl Loader {
@@ -36,10 +37,16 @@ impl Loader {
             "forge" => Ok(Loader::Forge),
             "legacyfabric" => Ok(Loader::LegacyFabric),
             "babric" => Ok(Loader::Babric),
+            "cleanroom" => Ok(Loader::Cleanroom),
             other => Err(Error::other(format!("未知的加载器 {other}"))),
         }
     }
 }
+
+const CLEANROOM_MAVEN: &str =
+    "https://repo.cleanroommc.com/releases/com/cleanroommc/cleanroom/maven-metadata.xml";
+const CLEANROOM_RELEASES: &str =
+    "https://api.github.com/repos/CleanroomMC/Cleanroom/releases?per_page=100";
 
 #[derive(Deserialize)]
 struct FabricLoaderEntry {
@@ -151,11 +158,18 @@ pub async fn list_loader_versions(
                 .map(|entry| entry.version)
                 .collect())
         }
+        Loader::Cleanroom => {
+            if game_version != "1.12.2" {
+                return Ok(Vec::new());
+            }
+            Ok(cleanroom_versions(client).await)
+        }
         Loader::Babric => {
             if game_version != "b1.7.3" {
                 return Ok(Vec::new());
             }
-            let url = "https://maven.glass-launcher.net/babric/babric/fabric-loader/maven-metadata.xml";
+            let url =
+                "https://maven.glass-launcher.net/babric/babric/fabric-loader/maven-metadata.xml";
             let text = match client.send(client.get(url)).await {
                 Ok(resp) => resp.text().await.unwrap_or_default(),
                 Err(_) => String::new(),
@@ -288,6 +302,130 @@ fn adopt_installer_output(
     Ok(())
 }
 
+#[tracing::instrument(skip_all, fields(installer = installer_name), err)]
+async fn run_cleanroom_installer(
+    app: &AppHandle,
+    state: &AppState,
+    instance: &Instance,
+    installer_url: &str,
+    installer_name: &str,
+    task: &crate::tasks::TaskHandle,
+) -> Result<String> {
+    install::install_version(app, state, &instance.id, &instance.version_id, task).await?;
+    task.stage("loader-installer");
+
+    let installer_dir = state.paths.cache().join("installers");
+    let installer_path = installer_dir.join(installer_name);
+    download::download_one(
+        &state.network,
+        &state.files,
+        &DownloadSpec {
+            url: installer_url.to_string(),
+            dest: installer_path.clone(),
+            sha1: None,
+            sha256: None,
+            size: None,
+        },
+    )
+    .await?;
+
+    let target = installer_target(&state.paths, installer_name);
+    let files = state.files.clone();
+    let paths = state.paths.clone();
+    let staged_target = target.clone();
+    let staged_version = instance.version_id.clone();
+    tokio::task::spawn_blocking(move || {
+        stage_installer_target(&files, &paths, &staged_target, &staged_version)
+    })
+    .await
+    .map_err(|error| Error::other(format!("准备任务失败：{error}")))??;
+
+    // Cleanroom 需要 Java 25；回退到可用的最高版本。
+    let mut java = None;
+    for major in [25, 21, 17, 8] {
+        if let Some(found) = java::find_for_major(&state.files, major, None).await {
+            java = Some(found);
+            break;
+        }
+    }
+    let java = java.ok_or_else(|| Error::other("未找到可运行 Cleanroom 安装器的 Java。"))?;
+
+    let mut command = tokio::process::Command::new(&java.path);
+    crate::process::hide_window(&mut command);
+    let output = command
+        .arg("-jar")
+        .arg(&installer_path)
+        .arg("--installClient")
+        .arg(&target)
+        .current_dir(&installer_dir)
+        .output()
+        .await?;
+
+    let found = find_installed_version(&state.files, &target, &instance.version_id)?;
+    let version_id = found.ok_or_else(|| {
+        let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        Error::other(format!("Cleanroom 安装失败：{text}"))
+    })?;
+
+    let files = state.files.clone();
+    let paths = state.paths.clone();
+    let installed = version_id.clone();
+    let adopt_target = target.clone();
+    tokio::task::spawn_blocking(move || {
+        adopt_installer_output(&files, &paths, &adopt_target, &installed)
+    })
+    .await
+    .map_err(|error| Error::other(format!("接管安装结果任务失败：{error}")))??;
+
+    tracing::info!(version_id = %version_id, "cleanroom installed");
+    Ok(version_id)
+}
+
+/// 在 installer 产物目录里查找继承指定原版版本的加载器版本。
+fn find_installed_version(
+    files: &FileManager,
+    target: &Path,
+    game_version: &str,
+) -> Result<Option<String>> {
+    let versions = target.join("versions");
+    if !files.exists(&versions)? {
+        return Ok(None);
+    }
+    for entry in files.read_dir(&versions)? {
+        let Some(name) = entry.file_name() else {
+            continue;
+        };
+        if name == game_version {
+            continue;
+        }
+        let text_name = name.to_string_lossy();
+        let json_path = versions.join(&name).join(format!("{text_name}.json"));
+        if !files.is_file(&json_path)? {
+            continue;
+        }
+        let Ok(bytes) = files.read(&json_path) else {
+            continue;
+        };
+        #[derive(Deserialize)]
+        struct Partial {
+            #[serde(default)]
+            id: String,
+            #[serde(default)]
+            inherits_from: Option<String>,
+        }
+        let Ok(parsed) = serde_json::from_slice::<Partial>(&bytes) else {
+            continue;
+        };
+        let inherits = parsed.inherits_from.as_deref() == Some(game_version);
+        let cleanroom = parsed.id.to_ascii_lowercase().contains("cleanroom");
+        if inherits || cleanroom {
+            return Ok(Some(text_name.into_owned()));
+        }
+    }
+    Ok(None)
+}
+
 #[tracing::instrument(skip_all, fields(installer = installer_name, expected_id), err)]
 async fn run_installer(
     app: &AppHandle,
@@ -380,6 +518,43 @@ async fn run_installer(
     Ok(expected_id.to_string())
 }
 
+async fn cleanroom_versions(client: &NetworkManager) -> Vec<String> {
+    let text = match client.send(client.get(CLEANROOM_MAVEN)).await {
+        Ok(response) => response.text().await.unwrap_or_default(),
+        Err(_) => String::new(),
+    };
+    let mut versions: Vec<String> = text
+        .lines()
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("<version>")
+                .and_then(|value| value.strip_suffix("</version>"))
+                .map(|value| value.trim().to_string())
+        })
+        .filter(|value| !value.is_empty())
+        .collect();
+    if versions.is_empty() {
+        let releases = match client.send(client.get(CLEANROOM_RELEASES)).await {
+            Ok(response) => response.text().await.unwrap_or_default(),
+            Err(_) => String::new(),
+        };
+        #[derive(Deserialize)]
+        struct Release {
+            tag_name: String,
+            draft: bool,
+        }
+        if let Ok(parsed) = serde_json::from_str::<Vec<Release>>(&releases) {
+            versions = parsed
+                .into_iter()
+                .filter(|release| !release.draft)
+                .map(|release| release.tag_name)
+                .collect();
+        }
+    }
+    versions.reverse();
+    versions
+}
+
 #[tracing::instrument(
     skip_all,
     fields(instance_id = %instance.id, loader = ?instance.loader, loader_version = ?instance.loader_version),
@@ -446,6 +621,13 @@ pub async fn install_loader(
                 "https://meta.babric.dev/v2/versions/loader/{game}/{loader_version}/profile/json"
             );
             install_profile_json(state, &url).await
+        }
+        Loader::Cleanroom => {
+            let url = format!(
+                "https://repo.cleanroommc.com/releases/com/cleanroommc/cleanroom/{loader_version}/cleanroom-{loader_version}-installer.jar"
+            );
+            let name = format!("cleanroom-{loader_version}-installer.jar");
+            run_cleanroom_installer(app, state, instance, &url, &name, task).await
         }
     }
 }

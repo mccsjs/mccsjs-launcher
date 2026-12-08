@@ -313,9 +313,7 @@ pub fn add(
         validate_file_name(&name)?;
         let metadata = files.external_symlink_metadata(&path)?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
-            return Err(Error::other(format!(
-                "{name} 不是 mccsjs 可复制的文件"
-            )));
+            return Err(Error::other(format!("{name} 不是 mccsjs 可复制的文件")));
         }
         let mut reader = files.open_external(&path)?;
         files.copy_reader_into_sync(&mut reader, dir.join(&name))?;

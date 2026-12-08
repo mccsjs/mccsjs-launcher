@@ -220,9 +220,7 @@ async fn repair_content(
 
 pub async fn repair(app: &AppHandle, state: &AppState, instance: Instance) -> Result<RepairReport> {
     if instance_busy(state, &instance.id) {
-        return Err(Error::other(
-            "请先停止实例并等待当前任务完成，再修复。",
-        ));
+        return Err(Error::other("请先停止实例并等待当前任务完成，再修复。"));
     }
     let task = Arc::new(state.tasks.start(
         app,
@@ -359,9 +357,7 @@ fn copy_name(state: &AppState, original: &str) -> Result<String> {
 
 pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> Result<Instance> {
     if instance_busy(state, &source.id) {
-        return Err(Error::other(
-            "请先停止实例并等待当前任务完成，再复制。",
-        ));
+        return Err(Error::other("请先停止实例并等待当前任务完成，再复制。"));
     }
     let id = uuid::Uuid::new_v4().to_string();
     let mut duplicate = source.clone();
