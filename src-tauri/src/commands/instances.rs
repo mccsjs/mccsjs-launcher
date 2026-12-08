@@ -634,7 +634,9 @@ pub async fn install_instance(
             (_, Some(id)) => id.clone(),
             (None, None) => instance.version_id.clone(),
         };
-        install::install_version(&app, &state, &instance.id, &launch_id, &task).await
+        install::install_version(&app, &state, &instance.id, &launch_id, &task).await?;
+        loaders::materialize_adjuncts(&state, &instance).await?;
+        Ok(())
     }
     .await;
 

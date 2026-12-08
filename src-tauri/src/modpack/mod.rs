@@ -273,6 +273,8 @@ pub(crate) fn loader_from_dependencies(
         "quilt-loader",
         "neoforge",
         "forge",
+        "optifine",
+        "liteloader",
     ];
     if let Some(unknown) = deps.keys().find(|k| !known.contains(&k.as_str())) {
         return Err(Error::other(format!(
@@ -280,6 +282,27 @@ pub(crate) fn loader_from_dependencies(
         )));
     }
     Ok(None)
+}
+
+pub(crate) fn adjunct_loaders_from_dependencies(deps: &HashMap<String, String>) -> Option<String> {
+    let mut adjunct = serde_json::Map::new();
+    if let Some(version) = deps.get("optifine") {
+        adjunct.insert(
+            "optifine".to_string(),
+            serde_json::Value::String(version.clone()),
+        );
+    }
+    if let Some(version) = deps.get("liteloader") {
+        adjunct.insert(
+            "liteloader".to_string(),
+            serde_json::Value::String(version.clone()),
+        );
+    }
+    if adjunct.is_empty() {
+        None
+    } else {
+        serde_json::Value::Object(adjunct).to_string().into()
+    }
 }
 
 pub(crate) fn sanitize_relative(path: &str) -> Result<PathBuf> {
@@ -875,7 +898,7 @@ pub async fn install_modpack(
         wrapper_command: None,
         pre_launch_command: None,
         post_exit_command: None,
-        adjunct_loaders: None,
+        adjunct_loaders: adjunct_loaders_from_dependencies(&index.dependencies),
         jvm_args: None,
         jvm_args_mode: None,
         env_vars: None,
@@ -1033,6 +1056,7 @@ pub(crate) async fn install_pack_body(
         instance.version_id.clone()
     };
     install::install_version(app, state, &instance.id, &launch_id, task).await?;
+    loaders::materialize_adjuncts(state, instance).await?;
 
     task.stage("modpack-files");
     let mut specs = Vec::new();

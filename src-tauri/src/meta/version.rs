@@ -211,7 +211,7 @@ fn dedupe_key(name: &str) -> String {
     }
 }
 
-fn maven_path(name: &str) -> Option<String> {
+pub fn maven_path(name: &str) -> Option<String> {
     let parts: Vec<&str> = name.split(':').collect();
     if parts.len() < 3 {
         return None;

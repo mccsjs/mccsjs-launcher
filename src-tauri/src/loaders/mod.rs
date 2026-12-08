@@ -1,4 +1,5 @@
 pub mod liteloader;
+pub mod optifine;
 
 use std::{
     collections::HashMap,
@@ -29,6 +30,7 @@ pub enum Loader {
     Babric,
     Cleanroom,
     LiteLoader,
+    Optifine,
 }
 
 impl Loader {
@@ -42,6 +44,7 @@ impl Loader {
             "babric" => Ok(Loader::Babric),
             "cleanroom" => Ok(Loader::Cleanroom),
             "liteloader" => Ok(Loader::LiteLoader),
+            "optifine" => Ok(Loader::Optifine),
             other => Err(Error::other(format!("未知的加载器 {other}"))),
         }
     }
@@ -169,6 +172,7 @@ pub async fn list_loader_versions(
             Ok(cleanroom_versions(client).await)
         }
         Loader::LiteLoader => liteloader::list_versions(client, game_version).await,
+        Loader::Optifine => optifine::list_versions(client, game_version).await,
         Loader::Babric => {
             if game_version != "b1.7.3" {
                 return Ok(Vec::new());
@@ -565,6 +569,25 @@ async fn cleanroom_versions(client: &NetworkManager) -> Vec<String> {
     fields(instance_id = %instance.id, loader = ?instance.loader, loader_version = ?instance.loader_version),
     err
 )]
+/// 原版客户端就绪后物化 OptiFine 库（需要时运行 patcher）。
+pub async fn materialize_adjuncts(state: &AppState, instance: &Instance) -> Result<()> {
+    let game = &instance.version_id;
+    let version = if instance.loader.as_deref() == Some("optifine") {
+        instance.loader_version.clone()
+    } else {
+        adjunct_version(instance, "optifine")
+    };
+    if let Some(version) = version {
+        if instance.loader.is_some() && instance.loader.as_deref() != Some("optifine") {
+            let mods = state.paths.instance_dir(&instance.id).join("mods");
+            optifine::install_as_mod(state, game, &version, &mods).await?;
+        } else {
+            optifine::install_libraries(state, game, &version).await?;
+        }
+    }
+    Ok(())
+}
+
 pub async fn install_loader(
     app: &AppHandle,
     state: &AppState,
@@ -577,9 +600,12 @@ pub async fn install_loader(
     let base_id = match instance.loader.as_deref() {
         None => {
             // 无主加载器：仅装 LiteLoader 附加层
-            match adjunct_version(instance, "liteloader") {
-                Some(version) => liteloader::build_profile(state, game, &version, game).await?,
-                None => return Ok(game.clone()),
+            if let Some(version) = adjunct_version(instance, "optifine") {
+                optifine::build_profile(state, game, &version).await?
+            } else if let Some(version) = adjunct_version(instance, "liteloader") {
+                liteloader::build_profile(state, game, &version, game).await?
+            } else {
+                return Ok(game.clone());
             }
         }
         Some(name) => {
@@ -592,6 +618,7 @@ pub async fn install_loader(
                 Loader::LiteLoader => {
                     liteloader::build_profile(state, game, &loader_version, game).await?
                 }
+                Loader::Optifine => optifine::build_profile(state, game, &loader_version).await?,
                 other => {
                     install_primary_loader(app, state, instance, other, &loader_version, game, task)
                         .await?
@@ -678,6 +705,7 @@ async fn install_primary_loader(
             run_cleanroom_installer(app, state, instance, &url, &name, task).await
         }
         Loader::LiteLoader => liteloader::build_profile(state, game, loader_version, game).await,
+        Loader::Optifine => optifine::build_profile(state, game, loader_version).await,
     }
 }
 

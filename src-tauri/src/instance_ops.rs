@@ -250,6 +250,7 @@ pub async fn repair(app: &AppHandle, state: &AppState, instance: Instance) -> Re
 
         task.stage("game-files");
         install::install_version(app, state, &instance.id, &launch_id, &task).await?;
+        loaders::materialize_adjuncts(state, &instance).await?;
         task.stage("content-files");
         repair_content(state, &instance, &task).await
     }
