@@ -50,6 +50,7 @@ export function PlayerHead({
         url={skin}
         crop={FACE}
         overlay={FACE_OVERLAY}
+        crossOrigin={skin.startsWith("data:")}
         className={cn("rounded-md", className)}
         style={{ width: size, height: size }}
       />

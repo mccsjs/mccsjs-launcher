@@ -61,12 +61,14 @@ export function TextureCrop({
   url,
   crop,
   overlay,
+  crossOrigin = true,
   className,
   style,
 }: {
   url: string;
   crop: CropRect;
   overlay?: CropRect;
+  crossOrigin?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }) {
@@ -78,7 +80,7 @@ export function TextureCrop({
     let cancelled = false;
 
     const image = new Image();
-    image.crossOrigin = "anonymous";
+    if (crossOrigin) image.crossOrigin = "anonymous";
     image.onload = () => {
       if (cancelled) return;
       const scale = image.naturalWidth / REFERENCE_WIDTH || 1;
@@ -101,7 +103,8 @@ export function TextureCrop({
           crop.h,
         );
       draw(crop);
-      if (overlay && !isFilledWithOneColour(image, overlay, scale)) {
+      const hasOverlay = overlay && image.naturalHeight >= image.naturalWidth;
+      if (hasOverlay && overlay && (!crossOrigin || !isFilledWithOneColour(image, overlay, scale))) {
         draw(overlay);
       }
     };
@@ -110,7 +113,7 @@ export function TextureCrop({
     return () => {
       cancelled = true;
     };
-  }, [url, crop, overlay]);
+  }, [url, crop, overlay, crossOrigin]);
 
   return (
     <canvas
