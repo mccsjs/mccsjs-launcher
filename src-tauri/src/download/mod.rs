@@ -180,7 +180,12 @@ pub async fn download_one_reporting(
     on_bytes: ByteHook<'_>,
 ) -> Result<bool> {
     let _guard = destination_lock(&spec.dest).await;
-    let attempts = client.attempts();
+    let class = mirror::resource_class(&spec.url);
+    let attempts = if class == mirror::ResourceClass::Metadata {
+        client.attempts().min(4)
+    } else {
+        client.attempts()
+    };
     let mut attempt = 0;
     loop {
         match download_once(client, files, spec, on_bytes).await {
@@ -336,6 +341,9 @@ async fn send_download_range(
         let mut request = client
             .get(&route.url)
             .header(reqwest::header::ACCEPT_ENCODING, "identity");
+        if class == mirror::ResourceClass::Metadata {
+            request = request.timeout(Duration::from_secs(10));
+        }
         let range = match end {
             Some(last) => format!("bytes={offset}-{last}"),
             None if offset > 0 => format!("bytes={offset}-"),
