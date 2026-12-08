@@ -5,6 +5,7 @@ use crate::config::DownloadSourceMode;
 const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
 const ALIYUN_MAVEN: &str = "https://maven.aliyun.com/repository/public";
 const CERNET_MAVEN: &str = "https://mirrors.cernet.edu.cn";
+const MCIM: &str = "https://mod.mcimirror.top";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RouteSource {
@@ -13,6 +14,7 @@ pub enum RouteSource {
     Aliyun,
     Cernet,
     Alternate,
+    Mcim,
 }
 
 impl RouteSource {
@@ -27,6 +29,7 @@ impl RouteSource {
             RouteSource::Aliyun => "aliyun",
             RouteSource::Cernet => "cernet",
             RouteSource::Alternate => "alternate",
+            RouteSource::Mcim => "mcim",
         }
     }
 }
@@ -166,6 +169,23 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
         | "launcher.mojang.com"
         | "piston-data.mojang.com" => {
             push(&mut out, with_base(BMCLAPI, path), RouteSource::Bmclapi);
+        }
+        "api.modrinth.com" if path.starts_with("/v2/") => {
+            push(
+                &mut out,
+                with_base(MCIM, &format!("/modrinth{path}")),
+                RouteSource::Mcim,
+            );
+        }
+        "api.curseforge.com" if path.starts_with("/v1/") => {
+            push(
+                &mut out,
+                with_base(MCIM, &format!("/curseforge{path}")),
+                RouteSource::Mcim,
+            );
+        }
+        "cdn.modrinth.com" | "edge.forgecdn.net" => {
+            push(&mut out, with_base(MCIM, path), RouteSource::Mcim);
         }
         _ => {}
     }
