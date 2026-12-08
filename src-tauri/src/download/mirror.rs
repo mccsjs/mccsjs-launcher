@@ -12,6 +12,7 @@ pub enum RouteSource {
     Bmclapi,
     Aliyun,
     Cernet,
+    Alternate,
 }
 
 impl RouteSource {
@@ -25,6 +26,7 @@ impl RouteSource {
             RouteSource::Bmclapi => "bmclapi",
             RouteSource::Aliyun => "aliyun",
             RouteSource::Cernet => "cernet",
+            RouteSource::Alternate => "alternate",
         }
     }
 }
@@ -144,6 +146,13 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
                 with_base(BMCLAPI, &format!("/maven/{tail}")),
                 RouteSource::Bmclapi,
             );
+            if tail.starts_with("net/neoforged/") {
+                push(
+                    &mut out,
+                    format!("https://neoforged.forgecdn.net/{tail}"),
+                    RouteSource::Alternate,
+                );
+            }
         }
         "meta.fabricmc.net" => {
             push(

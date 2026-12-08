@@ -66,8 +66,19 @@ struct FabricLoaderVersion {
 }
 
 #[derive(Deserialize)]
-struct NeoforgeVersions {
-    versions: Vec<String>,
+struct MavenMetadata {
+    versioning: MavenVersioning,
+}
+
+#[derive(Deserialize)]
+struct MavenVersioning {
+    versions: MavenVersions,
+}
+
+#[derive(Deserialize)]
+struct MavenVersions {
+    #[serde(rename = "version", default)]
+    values: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -99,6 +110,18 @@ async fn fetch_json<T: serde::de::DeserializeOwned>(
         .await
 }
 
+async fn fetch_maven_versions(client: &NetworkManager, url: &str) -> Result<Vec<String>> {
+    let bytes = client
+        .send(client.get(url))
+        .await?
+        .error_for_status()?
+        .bytes()
+        .await?;
+    let metadata: MavenMetadata = quick_xml::de::from_reader(bytes.as_ref())
+        .map_err(|error| Error::other(format!("解析 Maven 元数据失败：{error}")))?;
+    Ok(metadata.versioning.versions.values)
+}
+
 fn neoforge_prefix(game_version: &str) -> String {
     match game_version.strip_prefix("1.") {
         Some(rest) if rest.contains('.') => format!("{rest}."),
@@ -125,17 +148,14 @@ pub async fn list_loader_versions(
             Ok(entries.into_iter().map(|e| e.loader.version).collect())
         }
         Loader::Neoforge => {
-            let data: NeoforgeVersions = fetch_json(
+            let mut versions: Vec<String> = fetch_maven_versions(
                 client,
-                "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge",
+                "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml",
             )
-            .await?;
-            let prefix = neoforge_prefix(game_version);
-            let mut versions: Vec<String> = data
-                .versions
-                .into_iter()
-                .filter(|v| v.starts_with(&prefix))
-                .collect();
+            .await?
+            .into_iter()
+            .filter(|version| version.starts_with(&neoforge_prefix(game_version)))
+            .collect();
             versions.reverse();
             Ok(versions)
         }
