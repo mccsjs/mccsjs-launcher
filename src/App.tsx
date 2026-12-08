@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { Loader2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { applyTheme, themeVars } from "./lib/accent";
@@ -12,19 +13,33 @@ import { WindowFrame } from "./components/WindowFrame";
 import { ContentInstallerProvider } from "./components/ContentInstaller";
 import { DropHost } from "./components/DropHost";
 import { Toaster } from "sonner";
-import { AccountsView } from "./views/AccountsView";
 import { HomeView } from "./views/HomeView";
-import { InstanceView } from "./views/InstanceView";
-import { InstancesView } from "./views/InstancesView";
-import { DiscoverView } from "./views/DiscoverView";
-import { LogsView } from "./views/LogsView";
-import { ProjectView } from "./views/ProjectView";
-import { SettingsView } from "./views/SettingsView";
 import { useStore } from "./store";
 import type { View } from "./lib/types";
 
 const StatsView = lazy(() =>
   import("./views/StatsView").then((module) => ({ default: module.StatsView })),
+);
+const AccountsView = lazy(() =>
+  import("./views/AccountsView").then((module) => ({ default: module.AccountsView })),
+);
+const InstanceView = lazy(() =>
+  import("./views/InstanceView").then((module) => ({ default: module.InstanceView })),
+);
+const InstancesView = lazy(() =>
+  import("./views/InstancesView").then((module) => ({ default: module.InstancesView })),
+);
+const DiscoverView = lazy(() =>
+  import("./views/DiscoverView").then((module) => ({ default: module.DiscoverView })),
+);
+const LogsView = lazy(() =>
+  import("./views/LogsView").then((module) => ({ default: module.LogsView })),
+);
+const ProjectView = lazy(() =>
+  import("./views/ProjectView").then((module) => ({ default: module.ProjectView })),
+);
+const SettingsView = lazy(() =>
+  import("./views/SettingsView").then((module) => ({ default: module.SettingsView })),
 );
 
 const VIEWS: Record<View, React.ComponentType> = {
@@ -143,7 +158,7 @@ function App() {
               transition={{ duration: 0.15 }}
               className="flex min-h-0 flex-1 flex-col"
             >
-              <Suspense fallback={<div className="flex-1" />}>
+              <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Loader2 className="size-6 animate-spin text-content-faint" /></div>}>
                 <Current />
               </Suspense>
             </motion.div>
