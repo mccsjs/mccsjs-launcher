@@ -127,8 +127,6 @@ pub(crate) struct Mod {
     summary: String,
     #[serde(default)]
     logo: Option<Logo>,
-    #[serde(rename = "classId", default)]
-    class_id: Option<u32>,
     #[serde(rename = "downloadCount", default)]
     download_count: f64,
     #[serde(rename = "thumbsUpCount", default)]
