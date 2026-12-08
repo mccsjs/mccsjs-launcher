@@ -17,10 +17,6 @@ use tracing::{
     span::Attributes,
     Event, Subscriber,
 };
-use tracing_appender::{
-    non_blocking::WorkerGuard,
-    rolling::{Builder as RollingBuilder, Rotation},
-};
 use tracing_subscriber::{
     layer::{Context, Layer, SubscriberExt},
     registry::LookupSpan,
@@ -34,12 +30,14 @@ use crate::{
     files::FileManager,
 };
 
+mod rotate;
+
 const RING_CAPACITY: usize = 5000;
 const EVENT_CHANNEL_CAPACITY: usize = 1024;
-const LOG_FILE_RETENTION: usize = 7;
 const FILE_PREFIX: &str = "mccsjs";
 const FILE_SUFFIX: &str = "log";
 const ENV_VAR: &str = "MCL_LOG";
+const PRUNE_INTERVAL: Duration = Duration::from_secs(5 * 60);
 pub const DEFAULT_LEVEL: &str = "info";
 pub const LEVELS: [&str; 5] = ["error", "warn", "info", "debug", "trace"];
 
@@ -225,7 +223,6 @@ where
 }
 
 static RELOAD: OnceLock<reload::Handle<EnvFilter, Registry>> = OnceLock::new();
-static GUARD: OnceLock<WorkerGuard> = OnceLock::new();
 static LEVEL: OnceLock<Mutex<String>> = OnceLock::new();
 
 pub fn normalize_level(level: &str) -> &'static str {
@@ -340,15 +337,8 @@ pub fn init(app: &AppHandle, files: &FileManager, level: &str, console: bool) ->
     let directory = files.paths().logs();
     files.ensure_dir(&directory)?;
 
-    let appender = RollingBuilder::new()
-        .rotation(Rotation::DAILY)
-        .filename_prefix(FILE_PREFIX)
-        .filename_suffix(FILE_SUFFIX)
-        .max_log_files(LOG_FILE_RETENTION)
-        .build(&directory)
+    let writer = rotate::RotateWriter::new(directory)
         .map_err(|e| Error::other(format!("无法打开日志文件：{e}")))?;
-    let (writer, guard) = tracing_appender::non_blocking(appender);
-    let _ = GUARD.set(guard);
 
     let level = normalize_level(level);
     *level_slot().lock().unwrap() = level.to_string();
@@ -365,7 +355,7 @@ pub fn init(app: &AppHandle, files: &FileManager, level: &str, console: bool) ->
     let file_layer = tracing_subscriber::fmt::layer()
         .with_ansi(false)
         .with_target(true)
-        .with_writer(writer);
+        .with_writer(writer.clone());
     let console_layer = console.then(|| {
         tracing_subscriber::fmt::layer()
             .with_target(true)
@@ -384,9 +374,20 @@ pub fn init(app: &AppHandle, files: &FileManager, level: &str, console: bool) ->
         .init();
 
     spawn_bridge(app.clone(), rx);
+    spawn_prune(writer);
     install_panic_hook();
 
     Ok(LogState { buffer })
+}
+
+fn spawn_prune(writer: rotate::RotateWriter) {
+    tauri::async_runtime::spawn(async move {
+        let mut tick = tokio::time::interval(PRUNE_INTERVAL);
+        loop {
+            tick.tick().await;
+            writer.prune();
+        }
+    });
 }
 
 macro_rules! frontend_event {
