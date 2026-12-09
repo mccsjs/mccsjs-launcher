@@ -113,6 +113,16 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
         "libraries.minecraft.net" => {
             push(
                 &mut out,
+                with_base(ALIYUN_MAVEN, path),
+                RouteSource::Aliyun,
+            );
+            push(
+                &mut out,
+                with_base(CERNET_MAVEN, &format!("/maven{path}")),
+                RouteSource::Cernet,
+            );
+            push(
+                &mut out,
                 with_base(BMCLAPI, &format!("/maven{path}")),
                 RouteSource::Bmclapi,
             );
