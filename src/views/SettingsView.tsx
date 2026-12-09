@@ -455,6 +455,21 @@ export function SettingsView() {
           </div>
         </section>
 
+        <p className="mt-3 px-1 text-[11px] leading-relaxed text-content-faint">
+          本项目基于
+          <a
+            href="https://github.com/MegalithOfficial/Basalt"
+            onClick={(e) => {
+              e.preventDefault();
+              void openUrl("https://github.com/MegalithOfficial/Basalt");
+            }}
+            className="mx-1 underline underline-offset-2 hover:text-content"
+          >
+            Basalt Launcher
+          </a>
+          修改，遵循 GPL-3.0-only 许可证分发。
+        </p>
+
           <div className="grid items-start gap-x-6 lg:grid-cols-2">
           <div>
           <Section

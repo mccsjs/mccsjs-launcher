@@ -93,7 +93,7 @@ Modrinth 无需额外配置即可使用。发布版内置 CurseForge 密钥，�
 
 ## 许可
 
-本项目基于 mccsjs Launcher 修改，遵循 [GPL-3.0-only](LICENSE) 许可证。对外分发修改版时必须提供完整源码、保留版权声明并标注修改者。
+本项目基于 [Basalt Launcher](https://github.com/MegalithOfficial/Basalt) 修改，遵循 [GPL-3.0-only](LICENSE) 许可证分发。对外分发修改版时必须提供完整源码、保留版权声明并标注修改者。
 
 ## 免责声明
 
