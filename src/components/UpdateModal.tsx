@@ -34,6 +34,35 @@ export function clearIgnoredUpdateVersion(version: string) {
   }
 }
 
+const HISTORY_KEY = "mccsjs-update-announcements";
+
+export interface SavedAnnouncement {
+  version: string;
+  notes: string | null;
+  published_at: string | null;
+}
+
+export function loadAnnouncementHistory(): SavedAnnouncement[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveAnnouncement(entry: SavedAnnouncement) {
+  try {
+    const list = loadAnnouncementHistory().filter((item) => item.version !== entry.version);
+    list.unshift(entry);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30)));
+  } catch {
+    // storage unavailable
+  }
+}
+
 export function UpdateModal() {
   const pendingUpdate = useStore((s) => s.pendingUpdate);
   const updateProgress = useStore((s) => s.updateProgress);

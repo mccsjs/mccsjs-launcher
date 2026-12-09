@@ -48,7 +48,12 @@ import type {
   UpdateInfo,
 } from "../lib/types";
 import { StoragePanel } from "../components/storage/StoragePanel";
-import { loadIgnoredUpdateVersion } from "../components/UpdateModal";
+import {
+  clearIgnoredUpdateVersion,
+  loadAnnouncementHistory,
+  saveAnnouncement,
+  type SavedAnnouncement,
+} from "../components/UpdateModal";
 import { useStore } from "../store";
 import { formatMegabytes } from "../lib/format";
 
@@ -192,6 +197,7 @@ export function SettingsView() {
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(false);
   const [checkInfo, setCheckInfo] = useState<UpdateInfo | null>(null);
+  const [history, setHistory] = useState<SavedAnnouncement[]>(() => loadAnnouncementHistory());
   const [saved, setSaved] = useState(false);
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
@@ -515,10 +521,14 @@ export function SettingsView() {
                   setCheckInfo(info);
                   setChecked(true);
                   if (info) {
-                    const ignored = loadIgnoredUpdateVersion();
-                    if (info.version !== ignored) {
-                      useStore.setState({ pendingUpdate: info });
-                    }
+                    clearIgnoredUpdateVersion(info.version);
+                    saveAnnouncement({
+                      version: info.version,
+                      notes: info.notes,
+                      published_at: info.published_at,
+                    });
+                    setHistory(loadAnnouncementHistory());
+                    useStore.setState({ pendingUpdate: info });
                   }
                 } catch {
                   setCheckInfo(null);
@@ -540,6 +550,29 @@ export function SettingsView() {
               <span className="text-xs text-content-faint">已是最新版本。</span>
             )}
           </div>
+          {history.length > 0 && (
+            <div className="mt-4 flex flex-col gap-2">
+              <span className="text-xs font-semibold text-content-muted">历史公告</span>
+              {history.map((entry) => (
+                <details
+                  key={entry.version}
+                  className="group rounded-lg border border-border bg-surface-2/60 px-3 py-2"
+                >
+                  <summary className="flex cursor-pointer list-none items-center gap-2 text-xs">
+                    <span className="font-medium text-content">v{entry.version}</span>
+                    {entry.published_at && (
+                      <span className="text-[10px] text-content-faint">
+                        {entry.published_at.slice(0, 10)}
+                      </span>
+                    )}
+                  </summary>
+                  <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-content-muted">
+                    {entry.notes ?? "暂无更新内容。"}
+                  </p>
+                </details>
+              ))}
+            </div>
+          )}
         </Section>
 
           <div className="grid items-start gap-x-6 lg:grid-cols-2">
