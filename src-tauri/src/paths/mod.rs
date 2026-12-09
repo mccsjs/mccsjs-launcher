@@ -29,8 +29,7 @@ pub enum DataRoot {
 }
 
 impl DataRoot {
-    pub const ALL: [DataRoot; 8] = [
-        DataRoot::Instances,
+    pub const ALL: [DataRoot; 7] = [
         DataRoot::Versions,
         DataRoot::Libraries,
         DataRoot::Assets,
