@@ -455,20 +455,49 @@ export function SettingsView() {
           </div>
         </section>
 
-        <p className="mt-3 px-1 text-[11px] leading-relaxed text-content-faint">
-          本项目基于
-          <a
-            href="https://github.com/MegalithOfficial/Basalt"
-            onClick={(e) => {
-              e.preventDefault();
-              void openUrl("https://github.com/MegalithOfficial/Basalt");
-            }}
-            className="mx-1 underline underline-offset-2 hover:text-content"
-          >
-            Basalt Launcher
-          </a>
-          修改，遵循 GPL-3.0-only 许可证分发。
-        </p>
+        <section className="mb-6 rounded-2xl border border-border-soft bg-surface-2/60 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-surface-3 text-content-faint">
+                <GithubMark className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-semibold text-content">Basalt Launcher</h3>
+                  <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-content-muted">
+                    原版项目
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-content-muted">
+                  本项目基于 Basalt Launcher 修改，遵循 GPL-3.0-only 许可证分发。
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-content-faint">
+                  <a
+                    href="https://github.com/MegalithOfficial/basalt-launcher"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void openUrl("https://github.com/MegalithOfficial/basalt-launcher");
+                    }}
+                    className="underline underline-offset-2 hover:text-content"
+                  >
+                    github.com/MegalithOfficial/basalt-launcher
+                  </a>
+                  <span className="text-border">·</span>
+                  <span>GPL-3.0-only</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                onClick={() => void openUrl("https://github.com/MegalithOfficial/basalt-launcher")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-3 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-border"
+              >
+                <GithubMark className="size-3.5" />
+                查看源码
+              </button>
+            </div>
+          </div>
+        </section>
 
           <div className="grid items-start gap-x-6 lg:grid-cols-2">
           <div>
