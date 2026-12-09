@@ -873,7 +873,7 @@ pub async fn install_modpack(
 
     let id = uuid::Uuid::new_v4().to_string();
     let instance = Instance {
-        dir: state.paths.instance_dir(&id).display().to_string(),
+        dir: state.paths.new_instance_dir(&name).display().to_string(),
         dir_override: None,
         logo: None,
         id,
@@ -1036,6 +1036,7 @@ pub(crate) struct PackInstallArtifacts {
     pub(crate) launch_id: String,
     pub(crate) linkable: Vec<(String, String)>,
     pub(crate) preserved: HashSet<String>,
+    pub(crate) failed_paths: HashSet<String>,
 }
 
 pub(crate) async fn install_pack_core(
@@ -1067,6 +1068,8 @@ pub(crate) async fn install_pack_files(
     task.stage("modpack-files");
     let mut specs = Vec::new();
     let mut local_specs = Vec::new();
+    let mut dest_paths: std::collections::HashMap<std::path::PathBuf, String> =
+        std::collections::HashMap::new();
     let mut linkable: Vec<(String, String)> = Vec::new();
     let mut integrity_checks = Vec::new();
     let mut preserved = HashSet::new();
@@ -1093,6 +1096,7 @@ pub(crate) async fn install_pack_files(
                 file.file_size,
             ));
         } else if let Some(url) = file.downloads.first() {
+            dest_paths.insert(destination.clone(), file.path.clone());
             specs.push(DownloadSpec {
                 url: url.clone(),
                 dest: destination,
@@ -1108,6 +1112,7 @@ pub(crate) async fn install_pack_files(
         }
     }
     let concurrency = state.db.load_settings()?.concurrent_downloads;
+    let specs = download::retain_missing(&state.files, specs, concurrency).await;
     let total_files = specs.len() + local_specs.len();
     let total_bytes = specs.iter().filter_map(|spec| spec.size).sum::<u64>()
         + local_specs
@@ -1116,7 +1121,7 @@ pub(crate) async fn install_pack_files(
             .sum::<u64>();
     let network_known_bytes = specs.iter().filter_map(|spec| spec.size).sum::<u64>();
     task.set_total(total_files as u64, total_bytes);
-    let downloaded = download::download_many_cancellable(
+    let report = download::download_many_reporting(
         &state.network,
         &state.files,
         specs,
@@ -1133,9 +1138,15 @@ pub(crate) async fn install_pack_files(
         Some(task.written()),
         Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
     )
-    .await;
+    .await?;
 
-    downloaded?;
+    let mut failed_paths = HashSet::new();
+    for (dest, error) in &report.failed {
+        tracing::warn!(path = %dest.display(), error = %error, "pack file skipped");
+        if let Some(relative) = dest_paths.get(dest) {
+            failed_paths.insert(relative.clone());
+        }
+    }
 
     let downloaded_files = total_files - local_specs.len();
     let mut copied_bytes = network_known_bytes;
@@ -1154,6 +1165,7 @@ pub(crate) async fn install_pack_files(
             total_bytes,
         );
     }
+    task.finish_phase();
 
     if !integrity_checks.is_empty() {
         let files = state.files.clone();
@@ -1204,6 +1216,7 @@ pub(crate) async fn install_pack_files(
         launch_id,
         linkable,
         preserved,
+        failed_paths,
     })
 }
 

@@ -869,7 +869,7 @@ async fn prepare_resolved_import(
 
     let id = uuid::Uuid::new_v4().to_string();
     let instance = Instance {
-        dir: state.paths.instance_dir(&id).display().to_string(),
+        dir: state.paths.new_instance_dir(&name).display().to_string(),
         dir_override: None,
         logo: None,
         id,

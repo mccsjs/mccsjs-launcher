@@ -84,37 +84,6 @@ pub fn reorder_group_instances(
         .reorder_group_instances(group_id.as_deref(), &instance_ids)
 }
 
-fn game_dir_name(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| {
-            if c.is_control() || "<>:\"/\\|?*".contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let trimmed = cleaned.trim().trim_matches('.').trim();
-    if trimmed.is_empty() {
-        "instance".to_string()
-    } else {
-        trimmed.chars().take(64).collect()
-    }
-}
-
-fn unique_game_dir(paths: &crate::paths::Paths, name: &str) -> std::path::PathBuf {
-    let base = paths.versions();
-    let stem = game_dir_name(name);
-    let mut candidate = base.join(&stem);
-    let mut suffix = 2;
-    while candidate.exists() {
-        candidate = base.join(format!("{stem}-{suffix}"));
-        suffix += 1;
-    }
-    candidate
-}
-
 #[tauri::command]
 #[tracing::instrument(skip(state), err)]
 pub async fn create_instance(
@@ -131,7 +100,7 @@ pub async fn create_instance(
         }
     }
     let id = uuid::Uuid::new_v4().to_string();
-    let game_dir = unique_game_dir(&state.paths, &name);
+    let game_dir = state.paths.new_instance_dir(&name);
     let instance = Instance {
         dir: game_dir.display().to_string(),
         dir_override: Some(game_dir.display().to_string()),

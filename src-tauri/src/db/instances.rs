@@ -145,6 +145,15 @@ impl Db {
         Ok(removed)
     }
 
+    pub fn set_instance_dir(&self, instance_id: &str, dir: &str) -> Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute(
+            "UPDATE instances SET dir = ?2 WHERE id = ?1",
+            params![instance_id, dir],
+        )?;
+        Ok(())
+    }
+
     pub fn set_instance_launch_tools(
         &self,
         instance_id: &str,

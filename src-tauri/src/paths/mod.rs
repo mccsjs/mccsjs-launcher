@@ -9,7 +9,7 @@ use tauri::{AppHandle, Manager};
 use crate::error::Result;
 
 pub const OVERRIDES_FILE: &str = "paths.json";
-pub const PORTABLE_DIR: &str = "mcl";
+pub const PORTABLE_DIR: &str = "mccsjs";
 const DATA_DIR_ENV: &str = "MCCSJS_DATA_DIR";
 const DB_FILE: &str = "mccsjs.db";
 
@@ -161,7 +161,7 @@ fn adopt_portable(app: &AppHandle, target: &Path) {
             let _ = std::fs::copy(&source, target.join(name));
         }
     }
-    for name in ["skins", "media", "instances"] {
+    for name in ["skins", "media"] {
         let source = legacy.join(name);
         if source.is_dir() {
             let _ = copy_tree(&source, &target.join(name));
@@ -429,6 +429,33 @@ impl Paths {
 
     pub fn instance_dir(&self, id: &str) -> PathBuf {
         self.instances().join(id)
+    }
+
+    pub fn new_instance_dir(&self, name: &str) -> PathBuf {
+        let stem = name
+            .chars()
+            .map(|c| {
+                if c.is_control() || "<>:\"/\\|?*".contains(c) {
+                    '_'
+                } else {
+                    c
+                }
+            })
+            .collect::<String>();
+        let stem = stem.trim().trim_matches('.').trim();
+        let stem = if stem.is_empty() {
+            "instance".to_string()
+        } else {
+            stem.chars().take(64).collect::<String>()
+        };
+        let base = self.versions();
+        let mut candidate = base.join(&stem);
+        let mut suffix = 2;
+        while candidate.exists() {
+            candidate = base.join(format!("{stem}-{suffix}"));
+            suffix += 1;
+        }
+        candidate
     }
 
     pub fn instance_dir_checked(&self, id: &str) -> Option<PathBuf> {

@@ -133,6 +133,9 @@ pub fn run() {
                 Err(e) => tracing::warn!(error = %e, "could not repair linked instance metadata"),
                 _ => {}
             }
+            if let Err(e) = migrate::instances::migrate_instances_to_versions(&state.paths, &state.db) {
+                tracing::warn!(error = %e, "could not migrate legacy instance directories");
+            }
             if let Ok(instances) = state.db.list_instances(&state.files) {
                 let games = instances
                     .into_iter()
