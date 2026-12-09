@@ -108,6 +108,7 @@ let result = match tokio::time::timeout(
 - 官方/离线：mc-heads.net / minotar.net
 - `TextureCrop` 组件用 canvas 画双层（data URL 无跨域限制）
 - 创建/安装实例成功后自动分配版本封面图作 logo（`media::auto_logo`，已有自定义 logo 不覆盖）；整合包导入自动取项目图标；自定义图标走 `set_instance_logo` + BannerLibrary
+- 无 logo 时前端按加载器显示内置图标兜底（`loaderIconSrc`：原版→草方块、OptiFine/Cleanroom 专属、其余→石头），图标文件在 `public/icons/`
 
 ## 皮肤预览
 
