@@ -878,7 +878,7 @@ export function InstanceView() {
   return (
     <div className="-mt-9 flex min-h-0 flex-1 flex-col">
       <div className="relative h-68 shrink-0 overflow-hidden">
-        {media ? (
+        {media && !logoSrc(instance.logo) ? (
           <Banner media={media} className="absolute inset-0 h-full w-full" />
         ) : (
           <div className="absolute inset-0 bg-surface-2" />
