@@ -192,8 +192,16 @@ pub async fn list_loader_versions(
             }
             Ok(cleanroom_versions(client).await)
         }
-        Loader::LiteLoader => liteloader::list_versions(client, game_version).await,
-        Loader::Optifine => optifine::list_versions(client, game_version).await,
+        Loader::LiteLoader => {
+            liteloader::list_versions(client, game_version)
+                .await
+                .or_else(|_| Ok(Vec::new()))
+        }
+        Loader::Optifine => {
+            optifine::list_versions(client, game_version)
+                .await
+                .or_else(|_| Ok(Vec::new()))
+        }
         Loader::Babric => {
             if game_version != "b1.7.3" {
                 return Ok(Vec::new());
@@ -343,6 +351,7 @@ async fn run_cleanroom_installer(
 ) -> Result<String> {
     install::install_version(app, state, &instance.id, &instance.version_id, task).await?;
     task.stage("loader-installer");
+    task.reset_progress();
 
     let installer_dir = state.paths.cache().join("installers");
     let installer_path = installer_dir.join(installer_name);
@@ -456,6 +465,251 @@ fn find_installed_version(
     Ok(None)
 }
 
+fn read_installer_profile(installer_path: &Path) -> Result<Option<serde_json::Value>> {
+    let Ok(bytes) = std::fs::read(installer_path) else {
+        return Ok(None);
+    };
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+        .map_err(|error| Error::other(format!("打开安装器压缩包失败：{error}")))?;
+    let Ok(mut entry) = archive.by_name("install_profile.json") else {
+        return Ok(None);
+    };
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut entry, &mut text)
+        .map_err(|error| Error::other(format!("读取安装器配置失败：{error}")))?;
+    Ok(Some(
+        serde_json::from_str(&text).unwrap_or(serde_json::Value::Null),
+    ))
+}
+
+fn read_zip_text(installer_path: &Path, name: &str) -> Option<String> {
+    let Ok(bytes) = std::fs::read(installer_path) else {
+        return None;
+    };
+    let Ok(mut archive) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) else {
+        return None;
+    };
+    let Ok(mut entry) = archive.by_name(name) else {
+        return None;
+    };
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut entry, &mut text).ok()?;
+    Some(text)
+}
+
+fn extract_zip_entry(installer_path: &Path, name: &str, destination: &Path) -> Result<()> {
+    let Ok(bytes) = std::fs::read(installer_path) else {
+        return Err(Error::other(format!("读取安装器压缩包失败：{name}")));
+    };
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+        .map_err(|error| Error::other(format!("打开安装器压缩包失败：{error}")))?;
+    let mut entry = archive
+        .by_name(name)
+        .map_err(|error| Error::other(format!("安装器压缩包缺少 {name}：{error}")))?;
+    let created = std::fs::File::create(destination)
+        .map_err(|error| Error::other(format!("写入 {name} 失败：{error}")))?;
+    let mut writer = std::io::BufWriter::new(created);
+    let mut buffer = Vec::new();
+    std::io::Read::read_to_end(&mut entry, &mut buffer)
+        .map_err(|error| Error::other(format!("解压 {name} 失败：{error}")))?;
+    std::io::Write::write_all(&mut writer, &buffer)?;
+    std::io::Write::flush(&mut writer)?;
+    Ok(())
+}
+
+async fn prefetch_installer_libraries(
+    state: &AppState,
+    profile: &serde_json::Value,
+    task: &crate::tasks::TaskHandle,
+) -> Result<()> {
+    let Some(libraries) = profile.get("libraries").and_then(|value| value.as_array()) else {
+        return Ok(());
+    };
+    let mut specs = Vec::new();
+    for library in libraries {
+        let Some(downloads) = library.get("downloads") else {
+            continue;
+        };
+        let Some(artifact) = downloads.get("artifact") else {
+            continue;
+        };
+        let Some(path) = artifact.get("path").and_then(|value| value.as_str()) else {
+            continue;
+        };
+        let Some(url) = artifact.get("url").and_then(|value| value.as_str()) else {
+            continue;
+        };
+        let destination = state.paths.libraries().join(path);
+        if state.files.is_file(&destination)? {
+            continue;
+        }
+        state
+            .files
+            .ensure_dir(destination.parent().unwrap_or(Path::new(".")))?;
+        specs.push(DownloadSpec {
+            url: url.to_string(),
+            dest: destination,
+            sha1: artifact
+                .get("sha1")
+                .and_then(|value| value.as_str())
+                .map(str::to_string),
+            sha256: None,
+            size: None,
+        });
+    }
+    if specs.is_empty() {
+        return Ok(());
+    }
+    task.set_total(specs.len() as u64, 0);
+    let report = download::download_many_reporting(
+        &state.network,
+        &state.files,
+        specs,
+        64,
+        |progress| {
+            task.progress(
+                progress.completed as u64,
+                progress.total as u64,
+                progress.downloaded_bytes,
+                progress.total_bytes,
+            );
+        },
+        None,
+        None,
+        None,
+    )
+    .await?;
+    for (dest, error) in &report.failed {
+        tracing::warn!(path = %dest.display(), error = %error, "prefetch library failed");
+    }
+    Ok(())
+}
+
+async fn run_installer_processors(
+    state: &AppState,
+    installer_path: &Path,
+    target: &Path,
+    java_path: &Path,
+    expected_id: &str,
+    profile: &serde_json::Value,
+    task: &crate::tasks::TaskHandle,
+) -> Result<()> {
+    let Some(processors) = profile.get("processors").and_then(|value| value.as_array()) else {
+        return Err(Error::other("安装器配置缺少 processors"));
+    };
+    if processors.is_empty() {
+        return Err(Error::other("安装器没有 processors"));
+    }
+    let libraries = state.paths.libraries();
+    task.stage("预取库");
+    prefetch_installer_libraries(state, profile, task).await?;
+    task.set_total(processors.len() as u64, 0);
+    let mut steps = 0;
+
+    for processor in processors {
+        let Some(jar) = processor.get("jar").and_then(|value| value.as_str()) else {
+            continue;
+        };
+        let jar_name = Path::new(jar)
+            .file_name()
+            .map(|value| value.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "processor.jar".to_string());
+        let jar_path = state.paths.cache().join("installers").join(&jar_name);
+        extract_zip_entry(installer_path, jar, &jar_path)?;
+
+        if let Some(outputs) = processor.get("outputs").and_then(|value| value.as_array()) {
+            for output in outputs {
+                let Some(from) = output.get("from").and_then(|value| value.as_str()) else {
+                    continue;
+                };
+                let Some(to) = output.get("to").and_then(|value| value.as_str()) else {
+                    continue;
+                };
+                let destination = target.join(to);
+                state
+                    .files
+                    .ensure_dir(destination.parent().unwrap_or(Path::new(".")))?;
+                extract_zip_entry(installer_path, from, &destination)?;
+            }
+        }
+
+        let args: Vec<String> = processor
+            .get("args")
+            .and_then(|value| value.as_array())
+            .map(|value| {
+                value
+                    .iter()
+                    .filter_map(|item| item.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut rendered = Vec::with_capacity(args.len());
+        for arg in &args {
+            rendered.push(
+                arg.replace("ROOT", &target.to_string_lossy())
+                    .replace("LIBRARY_DIR", &libraries.to_string_lossy()),
+            );
+        }
+        let mut command = tokio::process::Command::new(java_path);
+        crate::process::hide_window(&mut command);
+        let status = command
+            .arg("-jar")
+            .arg(&jar_path)
+            .args(&rendered)
+            .status()
+            .await?;
+        if !status.success() {
+            return Err(Error::other(format!(
+                "加载器 processor 失败（退出码 {}）",
+                status.code().unwrap_or(-1)
+            )));
+        }
+        steps += 1;
+        task.progress(steps, processors.len() as u64, 0, 0);
+    }
+
+    let version_entry = profile
+        .get("json")
+        .and_then(|value| value.as_str())
+        .unwrap_or("version.json");
+    let Some(version_text) = read_zip_text(installer_path, version_entry) else {
+        return Err(Error::other("安装器压缩包缺少版本 json"));
+    };
+    let version_target = target.join("versions").join(expected_id);
+    state.files.ensure_dir(&version_target)?;
+    state.files.write_atomic(
+        &version_target.join(format!("{expected_id}.json")),
+        version_text.as_bytes(),
+    )?;
+    Ok(())
+}
+
+async fn run_installer_java(
+    java_path: &Path,
+    installer_path: &Path,
+    target: &Path,
+    installer_dir: &Path,
+    task: &crate::tasks::TaskHandle,
+) -> Result<()> {
+    task.stage("安装加载器");
+    let mut command = tokio::process::Command::new(java_path);
+    crate::process::hide_window(&mut command);
+    let output = command
+        .arg("-jar")
+        .arg(installer_path)
+        .arg("--installClient")
+        .arg(target)
+        .current_dir(installer_dir)
+        .output()
+        .await?;
+    if !output.status.success() {
+        let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        return Err(Error::other(format!("加载器安装失败：{text}")));
+    }
+    Ok(())
+}
+
 #[tracing::instrument(skip_all, fields(installer = installer_name, expected_id), err)]
 async fn run_installer(
     app: &AppHandle,
@@ -469,6 +723,7 @@ async fn run_installer(
     install::install_version(app, state, &instance.id, &instance.version_id, task).await?;
 
     task.stage("loader-installer");
+    task.reset_progress();
 
     let installer_dir = state.paths.cache().join("installers");
     let installer_path = installer_dir.join(installer_name);
@@ -501,17 +756,38 @@ async fn run_installer(
         .await
         .ok_or_else(|| Error::other("未找到可用于运行加载器安装器的 Java。"))?;
 
-    tracing::info!(java = %java.path, installer = %installer_path.display(), "running loader installer");
-    let mut command = tokio::process::Command::new(&java.path);
-    crate::process::hide_window(&mut command);
-    let output = command
-        .arg("-jar")
-        .arg(&installer_path)
-        .arg("--installClient")
-        .arg(&target)
-        .current_dir(&installer_dir)
-        .output()
+    if let Some(profile) = read_installer_profile(&installer_path)? {
+        if let Err(error) = run_installer_processors(
+            state,
+            &installer_path,
+            &target,
+            Path::new(&java.path),
+            expected_id,
+            &profile,
+            task,
+        )
+        .await
+        {
+            tracing::warn!(error = %error, "直接执行 processors 失败，回退到安装器进程");
+            run_installer_java(
+                Path::new(&java.path),
+                &installer_path,
+                &target,
+                &installer_dir,
+                task,
+            )
+            .await?;
+        }
+    } else {
+        run_installer_java(
+            Path::new(&java.path),
+            &installer_path,
+            &target,
+            &installer_dir,
+            task,
+        )
         .await?;
+    }
 
     let files = state.files.clone();
     let paths = state.paths.clone();
@@ -523,24 +799,13 @@ async fn run_installer(
     .map_err(|error| Error::other(format!("接管安装结果任务失败：{error}")))??;
 
     if !state.files.is_file(state.paths.version_json(expected_id))? {
-        let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
-        text.push_str(&String::from_utf8_lossy(&output.stderr));
-        let tail: String = text
-            .lines()
-            .rev()
-            .take(12)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect::<Vec<_>>()
-            .join("\n");
         tracing::error!(
             expected_id,
             path = %state.paths.version_json(expected_id).display(),
-            "loader installer produced no version json:\n{tail}"
+            "loader installer produced no version json"
         );
         return Err(Error::other(format!(
-            "加载器安装失败（{expected_id}）：\n{tail}"
+            "加载器安装失败（{expected_id}）：未生成版本 json"
         )));
     }
 

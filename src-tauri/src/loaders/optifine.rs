@@ -37,7 +37,11 @@ impl Entry {
 
 async fn entries(client: &NetworkManager, game: &str) -> Result<Vec<Entry>> {
     let url = format!("{BASE}/{game}");
-    let response = client.send(client.get(&url)).await?.error_for_status()?;
+    let response = client.send(client.get(&url)).await?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(Vec::new());
+    }
+    let response = response.error_for_status()?;
     let bytes = response.bytes().await?;
     let parsed: Vec<Entry> = serde_json::from_slice(&bytes)
         .map_err(|e| Error::other(format!("invalid OptiFine metadata: {e}")))?;

@@ -82,6 +82,9 @@ pub async fn check_update(
         .await
         .map_err(|_| Error::other("更新服务器响应超时"))??;
     if !response.status().is_success() {
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
         return Err(Error::other(format!(
             "更新清单获取失败：HTTP {}",
             response.status()
