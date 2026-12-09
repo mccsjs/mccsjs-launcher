@@ -19,6 +19,9 @@ Tauri 2 + React + TypeScript 的 Minecraft 启动器，对标 MCL/Axolotl/Lumi�
 | 参考 Lumi | `D:/sjwjj/LumiLauncher` |
 | dev 日志 | `C:/Users/mccsjs/AppData/Roaming/com.mccsjs.launcher/logs/` |
 | release 数据 | 安装目录下 `mcl/`（便携模式） |
+| 实例目录 | `.minecraft/versions/<实例名>/`（PCL/HMCL 通用格式，游戏目录=实例目录） |
+
+> 实例目录与 PCL/HMCL 对齐：游戏数据根 `.minecraft`（versions/assets/libraries），私有数据 `mcl/`（mccsjs.db、skins、media、日志）。启动时自动把旧 `mcl/instances/<id>/` 迁移到 `.minecraft/versions/<名>/`（`migrate/instances.rs`）。
 
 ## 构建与检查
 

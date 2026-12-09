@@ -9,7 +9,7 @@ use tauri::{AppHandle, Manager};
 use crate::error::Result;
 
 pub const OVERRIDES_FILE: &str = "paths.json";
-pub const PORTABLE_DIR: &str = "mccsjs";
+pub const PORTABLE_DIR: &str = "mcl";
 const DATA_DIR_ENV: &str = "MCCSJS_DATA_DIR";
 const DB_FILE: &str = "mccsjs.db";
 

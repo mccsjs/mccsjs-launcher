@@ -86,6 +86,10 @@ Modrinth 无需额外配置即可使用。发布版内置 CurseForge 密钥，�
 
 ## 项目结构
 
+便携安装目录与 PCL/HMCL 通用格式对齐：
+
+- `.minecraft/` — 游戏数据根：`versions/`（实例，游戏目录即实例目录）、`assets/`、`libraries/`
+- `mcl/` — 启动器私有数据：数据库、皮肤库、媒体、日志
 - `src-tauri/src/` — Rust 后端，负责数据、命令和启动逻辑
 - `src/` — React 前端界面
 - `docs/` — 截图和文档
