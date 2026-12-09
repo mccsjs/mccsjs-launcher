@@ -1,6 +1,6 @@
 [package]
 name = "mccsjs-launcher"
-version = "1.0.2"
+version = "1.0.0"
 description = "A visually polished Minecraft launcher with practical instance and content management"
 authors = ["mccsjs"]
 edition = "2021"
@@ -30,7 +30,7 @@ tauri-plugin-single-window = "1.2.0"
 
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "process", "fs", "io-util", "sync", "time"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "json", "form", "query", "stream", "multipart", "socks"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "http2", "json", "form", "query", "stream", "multipart", "socks"] }
 rustls = { version = "0.23.48", default-features = false, features = ["ring"] }
 futures = "0.3.34"
 cap-std = "4.0.3"
@@ -75,3 +75,6 @@ junction = "1.4.2"
 
 [profile.release]
 strip = "symbols"
+lto = true
+codegen-units = 1
+panic = "abort"
