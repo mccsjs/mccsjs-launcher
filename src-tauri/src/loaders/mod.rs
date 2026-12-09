@@ -136,6 +136,22 @@ pub async fn list_loader_versions(
     loader: Loader,
     game_version: &str,
 ) -> Result<Vec<String>> {
+    let inner = list_loader_versions_inner(client, loader, game_version).await;
+    match inner {
+        Ok(versions) => Ok(versions),
+        Err(Error::HttpStatus(status)) if status == reqwest::StatusCode::NOT_FOUND => Ok(Vec::new()),
+        Err(Error::HttpResponse { status, .. }) if status == reqwest::StatusCode::NOT_FOUND => {
+            Ok(Vec::new())
+        }
+        Err(error) => Err(error),
+    }
+}
+
+async fn list_loader_versions_inner(
+    client: &NetworkManager,
+    loader: Loader,
+    game_version: &str,
+) -> Result<Vec<String>> {
     match loader {
         Loader::Fabric => {
             let url = format!("https://meta.fabricmc.net/v2/versions/loader/{game_version}");
