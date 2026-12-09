@@ -191,7 +191,14 @@ pub async fn appearance(state: &AppState) -> Result<Appearance> {
         return current(state, &token).await;
     }
     if account.account_type == crate::auth::account::AccountType::Yggdrasil {
-        if let Some(appearance) = ygg_appearance(state, &account).await {
+        if let Some(mut appearance) = ygg_appearance(state, &account).await {
+            if let Some(url) = appearance.skin_url.take() {
+                if !url.starts_with("data:") {
+                    if let Ok(bytes) = download(state, &url).await {
+                        appearance.skin_url = Some(data_url(&bytes));
+                    }
+                }
+            }
             return Ok(appearance);
         }
     }
