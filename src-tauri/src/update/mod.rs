@@ -19,23 +19,39 @@ pub struct UpdateManifest {
     #[serde(default)]
     pub notes: Option<String>,
     #[serde(default)]
-    pub force_update: bool,
+    pub pub_date: Option<String>,
+    #[serde(default)]
+    pub platforms: Option<Platforms>,
     #[serde(default)]
     pub published_at: Option<String>,
-    pub download_url: String,
-    pub sha256: String,
-    pub size: u64,
+    #[serde(default)]
+    pub download_url: Option<String>,
+    #[serde(default)]
+    pub sha256: Option<String>,
+    #[serde(default)]
+    pub size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Platforms {
+    #[serde(default)]
+    pub windows_x86_64: Option<PlatformEntry>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PlatformEntry {
+    #[serde(default)]
+    pub url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateInfo {
     pub version: String,
     pub notes: Option<String>,
-    pub force_update: bool,
     pub published_at: Option<String>,
     pub download_url: String,
-    pub sha256: String,
-    pub size: u64,
+    pub sha256: Option<String>,
+    pub size: Option<u64>,
 }
 
 pub fn channel_manifest_url(channel: &str) -> Result<String> {
@@ -94,12 +110,18 @@ pub async fn check_update(
     if !is_newer(current, &manifest.version) {
         return Ok(None);
     }
+    let download_url = manifest
+        .platforms
+        .as_ref()
+        .and_then(|p| p.windows_x86_64.as_ref())
+        .map(|e| e.url.clone())
+        .or_else(|| manifest.download_url.clone())
+        .ok_or_else(|| Error::other("更新清单缺少下载地址"))?;
     Ok(Some(UpdateInfo {
         version: manifest.version,
         notes: manifest.notes,
-        force_update: manifest.force_update,
-        published_at: manifest.published_at,
-        download_url: manifest.download_url,
+        published_at: manifest.published_at.or(manifest.pub_date),
+        download_url,
         sha256: manifest.sha256,
         size: manifest.size,
     }))
@@ -109,8 +131,8 @@ pub async fn download_update(
     client: &NetworkManager,
     app: &AppHandle,
     download_url: &str,
-    sha256: &str,
-    size: u64,
+    sha256: Option<&str>,
+    size: Option<u64>,
 ) -> Result<PathBuf> {
     let temp = std::env::temp_dir().join(format!("mccsjs-update-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&temp);
@@ -139,22 +161,26 @@ pub async fn download_update(
         written += chunk.len() as u64;
         let _ = app.emit(
             "update:progress",
-            serde_json::json!({ "downloaded": written, "total": size }),
+            serde_json::json!({ "downloaded": written, "total": size.unwrap_or(0) }),
         );
     }
     file.sync_all().await?;
     drop(file);
 
     let actual = hex::encode(hasher.finalize());
-    if !actual.eq_ignore_ascii_case(sha256) {
-        let _ = std::fs::remove_file(&dest);
-        return Err(Error::other("更新文件校验失败（SHA-256 不匹配）"));
+    if let Some(expected) = sha256 {
+        if !actual.eq_ignore_ascii_case(expected) {
+            let _ = std::fs::remove_file(&dest);
+            return Err(Error::other("更新文件校验失败（SHA-256 不匹配）"));
+        }
     }
-    if written != size {
-        let _ = std::fs::remove_file(&dest);
-        return Err(Error::other(format!(
-            "更新文件大小不符：期望 {size}，实际 {written}"
-        )));
+    if let Some(expected) = size {
+        if written != expected {
+            let _ = std::fs::remove_file(&dest);
+            return Err(Error::other(format!(
+                "更新文件大小不符：期望 {expected}，实际 {written}"
+            )));
+        }
     }
     Ok(dest)
 }

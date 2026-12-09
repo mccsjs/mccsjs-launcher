@@ -29,7 +29,7 @@ pub async fn download_app_update(
         &state.network,
         &app,
         &info.download_url,
-        &info.sha256,
+        info.sha256.as_deref(),
         info.size,
     )
     .await

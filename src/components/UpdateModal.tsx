@@ -73,7 +73,7 @@ export function UpdateModal() {
 
   const downloading = updateDownloading;
   const downloaded = updateProgress?.downloaded ?? 0;
-  const total = updateProgress?.total ?? pendingUpdate.size;
+  const total = updateProgress?.total ?? pendingUpdate.size ?? 0;
   const percent = total > 0 ? Math.min(100, (downloaded / total) * 100) : 0;
 
   const download = async () => {
@@ -116,11 +116,6 @@ export function UpdateModal() {
                 {pendingUpdate.notes}
               </p>
             </div>
-          )}
-          {pendingUpdate.force_update && (
-            <p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
-              此版本需要更新。
-            </p>
           )}
           {downloading ? (
             <div className="flex flex-col gap-3">

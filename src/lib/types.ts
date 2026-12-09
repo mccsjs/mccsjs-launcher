@@ -644,11 +644,10 @@ export interface AppInfo {
 export interface UpdateInfo {
   version: string;
   notes: string | null;
-  force_update: boolean;
   published_at: string | null;
   download_url: string;
-  sha256: string;
-  size: number;
+  sha256: string | null;
+  size: number | null;
 }
 
 export interface UpdateProgress {
