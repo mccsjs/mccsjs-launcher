@@ -367,7 +367,7 @@ export function StatsView() {
           title={stats.lifetime_secs > 0 ? "暂无游玩记录" : "暂无游玩时长"}
           description={
             stats.lifetime_secs > 0
-              ? `mccsjs 记录了 ${formatDuration(stats.lifetime_secs)} 的游玩时长，但尚未按单次游玩拆分。下次启动后就会开始填充细分统计。`
+              ? `启动器记录了 ${formatDuration(stats.lifetime_secs)} 的游玩时长，但尚未按单次游玩拆分。下次启动后就会开始填充细分统计。`
               : "启动实例后，游玩记录将显示在此处。"
           }
         />

@@ -58,7 +58,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
     try {
       const candidate = await api.inspectDataLocation(location.slot, chosen);
       if (!candidate.usable) {
-        toast.error("mccsjs 无法使用该文件夹", { description: candidate.problem ?? undefined });
+        toast.error("启动器无法使用该文件夹", { description: candidate.problem ?? undefined });
         return;
       }
       setPending({ location, candidate });
@@ -193,11 +193,11 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
               <span className="block">
                 {pending.location.exists
                   ? "旧文件夹中的所有内容都会迁移，不会遗留。"
-                  : "该位置尚无数据，因此只会改变 mccsjs 的查找位置。"}
+                  : "该位置尚无数据，因此只会改变启动器的查找位置。"}
               </span>
               {pending.candidate.occupied && (
                 <span className="block text-warn">
-                  该文件夹已有文件。为避免混在一起，mccsjs 会拒绝移动。
+                  该文件夹已有文件。为避免混在一起，启动器会拒绝移动。
                 </span>
               )}
               <span className="block text-content-faint">

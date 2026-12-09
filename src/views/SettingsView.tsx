@@ -782,7 +782,7 @@ export function SettingsView() {
                       </span>
                     ))}
                     <span className="block whitespace-pre-wrap py-1 pl-4 text-content-faint/70">
-                      类路径、原生库路径和主类由 mccsjs 在此添加
+                      类路径、原生库路径和主类由启动器在此添加
                     </span>
                     {preview.game.map((arg, i) => (
                       <span key={`game-${i}`} className="block whitespace-pre pl-4 text-content">
@@ -1485,7 +1485,7 @@ export function SettingsView() {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-content-faint transition-colors hover:bg-danger/10 hover:text-danger"
               >
                 <TriangleAlert className="size-3.5" />
-                重置 mccsjs
+                重置启动器
               </button>
             </div>
           </div>
@@ -1495,8 +1495,8 @@ export function SettingsView() {
 
       <ConfirmDialog
         open={resetting}
-        title="重置 mccsjs？"
-        description="所有实例及其世界、模组和配置都会清除，账户、皮肤和设置也会一并删除。mccsjs 将重启并进入初次设置。"
+        title="重置启动器？"
+        description="所有实例及其世界、模组和配置都会清除，账户、皮肤和设置也会一并删除。启动器将重启并进入初次设置。"
         confirmLabel="重置并重启"
         requireText="reset"
         onConfirm={async () => {

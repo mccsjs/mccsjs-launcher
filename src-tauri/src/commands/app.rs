@@ -210,7 +210,7 @@ pub fn reset_launcher(app: AppHandle, state: State<AppState>, deep: bool) -> Res
         .values()
         .any(|handle| handle.status.lock().unwrap().state == "running");
     if running {
-        return Err(Error::other("请先关闭游戏，再重置 mccsjs。"));
+        return Err(Error::other("请先关闭游戏，再重置启动器。"));
     }
 
     let paths = state.files.paths().clone();

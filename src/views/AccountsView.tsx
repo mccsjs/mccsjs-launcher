@@ -156,7 +156,7 @@ export function AccountsView() {
         <ConfirmDialog
           open
           title={`退出登录 ${removing.name}？`}
-          description="账户将从 mccsjs 移除。"
+          description="账户将从启动器移除。"
           confirmLabel="退出登录"
           onConfirm={async () => {
             await removeAccount(removing.id);

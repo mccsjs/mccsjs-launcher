@@ -590,7 +590,7 @@ export function EditInstanceModal({
               >
                 <SettingRow
                   label="未关注整合包"
-                  hint="若此实例来自整合包，请关联它，mccsjs 将提供其更新"
+                  hint="若此实例来自整合包，请关联它，启动器将提供其更新"
                   stacked
                 >
                   <button onClick={() => setLinking(true)} className={chipCls}>
@@ -1062,7 +1062,7 @@ export function EditInstanceModal({
         nested
         tone="warn"
         title={`停止跟随 ${pack?.title ?? "此整合包"}？`}
-        description="模组和配置保持原样，但改由你管理。mccsjs 将不再为此实例提供整合包更新。"
+        description="模组和配置保持原样，但改由你管理。启动器将不再为此实例提供整合包更新。"
         confirmLabel="取消关联"
         onConfirm={async () => {
           try {

@@ -432,7 +432,7 @@ export function SnapshotsModal({
         nested
         tone="warn"
         title={restoring ? `还原 ${restoring.name}？` : "还原快照？"}
-        description="此实例中的所有文件都会恢复到原状。mccsjs 会先将当前状态保存为安全副本，方便撤销。"
+        description="此实例中的所有文件都会恢复到原状。启动器会先将当前状态保存为安全副本，方便撤销。"
         confirmLabel="还原"
         confirmIcon={<ArchiveRestore className="size-3.5" />}
         onConfirm={() => {

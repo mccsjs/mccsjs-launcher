@@ -24,7 +24,7 @@ export function RecoveryBanner() {
         <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium text-warn">
-            mccsjs 关闭时有 {count} 个下载未完成
+            启动器关闭时有 {count} 个下载未完成
           </div>
           <div className="mt-0.5 text-xs text-warn/80">
             部分文件已被删除。

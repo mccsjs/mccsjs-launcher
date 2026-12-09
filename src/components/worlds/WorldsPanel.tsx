@@ -201,7 +201,7 @@ function ImportDialog({
         error={error}
         onClose={onClose}
         title="导入世界"
-        subtitle={`包含 level.dat 的存档文件夹，或含有一个或多个世界的 zip。mccsjs 会直接复制到 ${instance.name}.`}
+        subtitle={`包含 level.dat 的存档文件夹，或含有一个或多个世界的 zip。启动器会直接复制到 ${instance.name}.`}
         extensions={["zip"]}
         filterName="世界备份"
         allowDirectories
@@ -224,7 +224,7 @@ function ImportDialog({
       <ModalHeader
         id="world-import-title"
         title="导入世界"
-        subtitle={`mccsjs 将世界直接复制到 ${instance.name}。文件不会经过网页视图。`}
+        subtitle={`启动器将世界直接复制到 ${instance.name}。文件不会经过网页视图。`}
         icon={
           <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
             <HardDriveUpload className="size-4" />
