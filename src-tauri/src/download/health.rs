@@ -370,7 +370,6 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
         let (cool_r, fail_r, succ_r, rate_r) = score(right);
         cool_l
             .cmp(&cool_r)
-            .then_with(|| fail_l.cmp(&fail_r))
             .then_with(|| {
                 if prefer_mirror {
                     right.source.is_mirror().cmp(&left.source.is_mirror())
@@ -378,6 +377,7 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
                     left.source.is_mirror().cmp(&right.source.is_mirror())
                 }
             })
+            .then_with(|| fail_l.cmp(&fail_r))
             .then_with(|| succ_r.cmp(&succ_l))
             .then_with(|| {
                 rate_r
