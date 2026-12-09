@@ -37,7 +37,7 @@ export interface LauncherSettings {
   post_exit_command: string;
 }
 
-export type DownloadSourceMode = "mirror_preferred" | "official_preferred" | "official_only";
+export type DownloadSourceMode = "auto" | "mirror_preferred" | "official_preferred" | "official_only";
 
 
 export type AccentMode = "banner" | "custom" | "default";

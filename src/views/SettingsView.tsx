@@ -135,6 +135,7 @@ function Section(props: React.ComponentProps<typeof SettingGroup>) {
 }
 
 const SOURCE_LABELS: Record<DownloadSourceMode, string> = {
+  auto: "自动",
   mirror_preferred: "镜像优先",
   official_preferred: "官方优先",
   official_only: "仅官方",
@@ -1097,11 +1098,11 @@ export function SettingsView() {
             title="下载源"
             description="镜像不可用时自动回退官方源。文件始终校验哈希。"
           >
-            <Row label="优先源" hint="国内推荐镜像优先；镜像限流时自动降级">
+            <Row label="优先源" hint="自动：官方优先，镜像实测更快时自动切换；也可手动选择">
               <div className="w-44">
                 <Select
                   compact
-                  value={SOURCE_LABELS[draft.download_source_mode] ?? SOURCE_LABELS.mirror_preferred}
+                  value={SOURCE_LABELS[draft.download_source_mode] ?? SOURCE_LABELS.auto}
                   options={Object.values(SOURCE_LABELS)}
                   onChange={(label) => {
                     const mode = (Object.keys(SOURCE_LABELS) as DownloadSourceMode[]).find(

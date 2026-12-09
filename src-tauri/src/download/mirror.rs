@@ -238,6 +238,9 @@ pub fn resolve_routes(url: &str, mode: DownloadSourceMode) -> Vec<Route> {
     routes.retain(|route| seen.insert(route.url.clone()));
 
     match mode {
+        DownloadSourceMode::Auto => {
+            // Auto: official-first, health data can push failing official behind mirror
+        }
         DownloadSourceMode::MirrorPreferred => {
             routes.sort_by_key(|route| !route.source.is_mirror());
         }

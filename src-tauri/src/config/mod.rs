@@ -16,6 +16,7 @@ pub struct EnvVar {
 #[serde(rename_all = "snake_case")]
 pub enum DownloadSourceMode {
     #[default]
+    Auto,
     MirrorPreferred,
     OfficialPreferred,
     OfficialOnly,
