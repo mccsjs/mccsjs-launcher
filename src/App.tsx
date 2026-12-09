@@ -1,17 +1,20 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
 import { Loader2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { applyTheme, themeVars } from "./lib/accent";
 import { applyColorTheme, readTheme } from "./lib/theme";
 import { cn } from "./lib/cn";
+import { api } from "./lib/api";
 import { Sidebar } from "./components/Sidebar";
 import { RecoveryBanner } from "./components/RecoveryBanner";
 import { TitleBar } from "./components/TitleBar";
 import { WindowFrame } from "./components/WindowFrame";
 import { ContentInstallerProvider } from "./components/ContentInstaller";
 import { DropHost } from "./components/DropHost";
+import { UpdateModal } from "./components/UpdateModal";
 import { Toaster } from "sonner";
 import { HomeView } from "./views/HomeView";
 import { useStore } from "./store";
@@ -69,6 +72,26 @@ function App() {
   useEffect(() => {
     init();
   }, [init]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const channel = useStore.getState().appInfo?.build_channel ?? "release";
+    void api
+      .checkAppUpdate(channel)
+      .then((info) => {
+        if (info) useStore.setState({ pendingUpdate: info });
+      })
+      .catch(() => {});
+    const unlisten = listen<{ downloaded: number; total: number }>(
+      "update:progress",
+      (event) => {
+        useStore.setState({ updateProgress: event.payload });
+      },
+    );
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, [ready]);
 
   useEffect(() => {
     const win = getCurrentWindow();
@@ -139,6 +162,7 @@ function App() {
         <TitleBar immersive={immersive} />
         <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-9">
         <RecoveryBanner />
+        <UpdateModal />
         {error ? (
           <div className="grid flex-1 place-items-center px-8 text-center">
             <div>

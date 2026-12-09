@@ -29,6 +29,8 @@ import type {
   LogLevel,
   LogsTab,
   LogLine,
+  UpdateInfo,
+  AppInfo,
   LogRecord,
   ManualDownloadSource,
   RunningInfo,
@@ -146,6 +148,7 @@ interface AppStore {
   error: string | null;
   settings: LauncherSettings | null;
   bundledCurseforgeKey: boolean;
+  appInfo: AppInfo | null;
   instances: Instance[];
   instanceOrganization: InstanceOrganization;
   installedIds: string[];
@@ -177,6 +180,9 @@ interface AppStore {
   selectedInstanceId: string | null;
   dropEpoch: number;
   dropLock: number;
+  pendingUpdate: UpdateInfo | null;
+  updateProgress: { downloaded: number; total: number } | null;
+  updateDownloading: boolean;
 
   setView: (view: View) => void;
   bumpDropEpoch: () => void;
@@ -416,6 +422,7 @@ export const useStore = create<AppStore>((set) => ({
   error: null,
   settings: null,
   bundledCurseforgeKey: false,
+  appInfo: null,
   instances: [],
   instanceOrganization: { groups: [], placements: [] },
   installedIds: [],
@@ -434,6 +441,9 @@ export const useStore = create<AppStore>((set) => ({
   selectedInstanceId: null,
   dropEpoch: 0,
   dropLock: 0,
+  pendingUpdate: null,
+  updateProgress: null,
+  updateDownloading: false,
   detailInstanceId: null,
   viewStack: [],
   searchKind: null,
@@ -839,6 +849,10 @@ export const useStore = create<AppStore>((set) => ({
         .getAppInfo()
         .then((info) => info.bundled_curseforge_key)
         .catch(() => false);
+      const appInfo = await api
+        .getAppInfo()
+        .then((info) => info)
+        .catch(() => null);
       const recoveredLogs = await Promise.all(
         recoveredRuns.map(async (run) => [
           run.running_id,
@@ -873,6 +887,7 @@ export const useStore = create<AppStore>((set) => ({
         return {
           settings,
           bundledCurseforgeKey,
+          appInfo,
           instances,
           instanceOrganization,
           accounts,

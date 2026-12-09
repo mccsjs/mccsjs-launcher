@@ -133,13 +133,6 @@ pub fn run() {
                 Err(e) => tracing::warn!(error = %e, "could not repair linked instance metadata"),
                 _ => {}
             }
-            match compat::scan(&state) {
-                Ok(report) if !report.registered.is_empty() => {
-                    tracing::info!(count = report.registered.len(), "registered local versions");
-                }
-                Err(e) => tracing::warn!(error = %e, "could not scan local versions"),
-                _ => {}
-            }
             if let Ok(instances) = state.db.list_instances(&state.files) {
                 let games = instances
                     .into_iter()
@@ -338,6 +331,9 @@ pub fn run() {
             commands::logging_commands::export_logs_zip,
             commands::app::test_network,
             commands::app::reset_launcher,
+            commands::update_commands::check_app_update,
+            commands::update_commands::download_app_update,
+            commands::update_commands::install_app_update,
             commands::app::get_about_links,
             commands::app::inspect_paths,
             commands::app::open_folder,

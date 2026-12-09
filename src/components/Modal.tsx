@@ -104,7 +104,7 @@ export function Modal({
   children,
 }: {
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   size?: ModalSize;
   nested?: boolean;
   dismissable?: boolean;
@@ -114,7 +114,7 @@ export function Modal({
   backdropClassName?: string;
   children: React.ReactNode;
 }) {
-  useEscape(open && dismissable, onClose);
+  useEscape(open && dismissable, () => onClose?.());
 
   return createPortal(
     <AnimatePresence>
@@ -124,7 +124,7 @@ export function Modal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
-          onClick={() => dismissable && onClose()}
+          onClick={() => dismissable && onClose?.()}
           className={cn(
             "fixed inset-0 grid place-items-center p-6 backdrop-blur-sm",
             backdropClassName ?? "bg-black/60",

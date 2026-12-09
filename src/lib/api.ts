@@ -8,6 +8,7 @@ import type {
   BannerEntry,
   Appearance,
   AppInfo,
+  UpdateInfo,
   Changelog,
   ContentItem,
   ContentUpdate,
@@ -96,6 +97,12 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   getSettings: () => call<LauncherSettings>("get_settings"),
   getAppInfo: () => call<AppInfo>("get_app_info"),
+  checkAppUpdate: (channel: string) =>
+    call<UpdateInfo | null>("check_app_update", { channel }),
+  downloadAppUpdate: (info: UpdateInfo) =>
+    call<string>("download_app_update", { info }),
+  installAppUpdate: (path: string) =>
+    call<void>("install_app_update", { path }),
   getGcPreview: (instanceId: string | null = null) =>
     call<GcPreview>("get_gc_preview", { instanceId }),
   getLastGcReport: () => call<GcLaunchReport | null>("get_last_gc_report"),

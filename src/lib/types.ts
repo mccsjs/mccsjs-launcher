@@ -633,6 +633,21 @@ export interface AppInfo {
   bundled_curseforge_key: boolean;
 }
 
+export interface UpdateInfo {
+  version: string;
+  notes: string | null;
+  force_update: boolean;
+  published_at: string | null;
+  download_url: string;
+  sha256: string;
+  size: number;
+}
+
+export interface UpdateProgress {
+  downloaded: number;
+  total: number;
+}
+
 export interface GcContextView {
   java_major: number | null;
   allocated_mb: number;

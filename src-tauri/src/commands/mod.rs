@@ -22,6 +22,7 @@ pub(crate) mod snapshots;
 pub(crate) mod stats;
 pub(crate) mod storage;
 pub(crate) mod tasks;
+pub(crate) mod update_commands;
 pub(crate) mod worlds;
 
 pub(crate) fn find_instance(state: &AppState, instance_id: &str) -> Result<Instance> {
