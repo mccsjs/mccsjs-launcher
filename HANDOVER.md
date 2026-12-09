@@ -31,6 +31,14 @@ tsc --noEmit         # 前端静态检查
 
 **禁止跑 build**（项目规矩：流量环境，只做静态检查）。
 
+## 更新系统（up.mccsjs.cn，MCL 风格）
+
+- 更新服务器 `https://up.mccsjs.cn/`，静态清单：`latest.json`（release）/ `beta.json`（beta/dev）
+- 清单字段：version / notes / force_update / published_at / download_url / sha256 / size
+- 启动时 `check_app_update` 检查（版本号数字比较），有新版弹窗（UpdateModal）→ 下载（SHA-256+大小双校验、`update:progress` 事件）→ `/S` 静默安装
+- 命令：check_app_update / download_app_update / install_app_update（commands/update_commands.rs）
+- `update::install_source()` 提示文案已改为自更新说明
+
 ## 下载系统架构（核心，已踩坑验证）
 
 ### 两条 HTTP 路径
