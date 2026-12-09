@@ -24,6 +24,7 @@ import { cn } from "../lib/cn";
 import { logoSrc, mediaSrc } from "../lib/media";
 import { openFolder } from "../lib/reveal";
 import type { Instance, VersionMedia, View } from "../lib/types";
+import { PlayerHead } from "./Avatar";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ContextMenu, useContextMenu, type MenuItem } from "./ContextMenu";
 import { EditInstanceModal } from "./EditInstanceModal";
@@ -182,6 +183,7 @@ function RecentTile({
 export function Sidebar() {
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
+  const activeAccount = useStore((s) => s.accounts.find((a) => a.active));
   const running = useStore((s) => s.running);
   const openConsole = useStore((s) => s.openConsole);
   const instances = useStore((s) => s.instances);
@@ -381,12 +383,22 @@ export function Sidebar() {
         aria-label="mccsjs"
         className="group relative size-10 shrink-0 overflow-hidden rounded-xl transition-transform hover:scale-105 active:scale-95"
       >
-        <img
-          src="/icon.webp"
-          alt="mccsjs"
-          className="size-full object-contain"
-          draggable={false}
-        />
+        {activeAccount ? (
+          <PlayerHead
+            uuid={activeAccount.id}
+            name={activeAccount.name}
+            accountType={activeAccount.account_type}
+            size={40}
+            className="size-full rounded-xl"
+          />
+        ) : (
+          <img
+            src="/icon.webp"
+            alt="mccsjs"
+            className="size-full object-contain"
+            draggable={false}
+          />
+        )}
       </button>
 
       <div className="my-3 h-px w-7 shrink-0 bg-border-soft" />
