@@ -918,6 +918,9 @@ export function InstancesView() {
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-black/90 via-black/45 to-transparent" />
                         <button onClick={() => openInstance(it.id)} aria-label={`Open ${it.name}`} className="absolute inset-0" />
                         {logoSrc(it.logo) && <img src={logoSrc(it.logo)!} alt="" draggable={false} className="pointer-events-none absolute left-3 top-3 size-10 rounded-xl border border-white/15 bg-black/40 object-cover shadow-lg backdrop-blur" />}
+                        {!logoSrc(it.logo) && (
+                          <img src={loaderIconSrc(it.loader)} alt="" draggable={false} className="pointer-events-none absolute left-3 top-3 size-10 rounded-xl border border-white/15 bg-black/40 object-contain shadow-lg backdrop-blur" />
+                        )}
                         <div className="pointer-events-none absolute inset-x-3 bottom-3">
                           <div className="truncate font-display text-[1rem] font-semibold text-white drop-shadow">{it.name}</div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

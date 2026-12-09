@@ -18,6 +18,7 @@ import {
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { LOADERS, loaderLabel } from "../lib/loader";
+import { loaderIconSrc } from "../lib/instanceIcons";
 import { logoSrc } from "../lib/media";
 import { openFolder } from "../lib/reveal";
 import { formatPlaytime, relativeTime } from "../lib/time";
@@ -401,9 +402,12 @@ export function EditInstanceModal({
               draggable={false}
             />
           ) : (
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-3 text-content-faint ring-1 ring-white/10">
-              <Boxes className="size-5" />
-            </span>
+            <img
+              src={loaderIconSrc(instance.loader)}
+              alt=""
+              className="size-11 shrink-0 rounded-xl bg-surface-3 object-contain ring-1 ring-white/10"
+              draggable={false}
+            />
           )}
           <div className="min-w-0 flex-1">
             <div className="truncate font-display text-lg font-semibold text-content">
@@ -534,7 +538,7 @@ export function EditInstanceModal({
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button onClick={() => setLibrary("banner")} className={chipCls}>
                     <ImagePlus className="size-3.5" />
-                    选择横幅
+                    选择背景
                   </button>
                   {media?.local && (
                     <button onClick={() => clearBanner(instance.id)} className={chipCls}>
