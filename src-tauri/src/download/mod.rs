@@ -95,15 +95,68 @@ async fn already_valid(files: &FileManager, spec: &DownloadSpec) -> bool {
         && verify_partial(files, &spec.dest, spec).await.is_ok()
 }
 
+pub async fn retain_missing(
+    files: &FileManager,
+    specs: Vec<DownloadSpec>,
+    concurrency: usize,
+) -> Vec<DownloadSpec> {
+    stream::iter(specs)
+        .map(|spec| async move {
+            let valid = already_valid(files, &spec).await;
+            (spec, valid)
+        })
+        .buffer_unordered(concurrency.max(1))
+        .filter_map(|(spec, valid)| async move { (!valid).then_some(spec) })
+        .collect()
+        .await
+}
+
+static ADAPTIVE_CONCURRENCY: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+fn effective_concurrency(base: usize) -> usize {
+    let adaptive = ADAPTIVE_CONCURRENCY.load(std::sync::atomic::Ordering::Relaxed);
+    if adaptive == 0 {
+        base
+    } else {
+        adaptive
+    }
+}
+
+fn adapt_concurrency(base: usize, bytes_per_second: f64) {
+    let current = effective_concurrency(base);
+    if bytes_per_second >= 10_000_000.0 && current < 256 {
+        ADAPTIVE_CONCURRENCY.store(
+            (current + 32).min(256),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    } else if bytes_per_second < 3_000_000.0 && current > base.max(64) {
+        ADAPTIVE_CONCURRENCY.store(
+            (current - 32).max(base.max(64)),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+}
+
 const RETRY_BASE: Duration = Duration::from_millis(300);
 const RETRY_CEILING: Duration = Duration::from_secs(8);
 pub(crate) const PART_SUFFIX: &str = ".mccsjs-part";
-const IDLE_STALL: Duration = Duration::from_secs(5);
-const SLOW_WINDOW: Duration = Duration::from_secs(10);
-const SLOW_RATE: u64 = 1024;
+const IDLE_STALL: Duration = Duration::from_secs(20);
+const HEDGE_POLL: Duration = Duration::from_secs(5);
+const MAX_HEDGES: u32 = 2;
+const HEDGE_MIN_BYTES: u64 = 16 * 1024 * 1024;
+const HEDGE_FRACTION: u64 = 10;
+const MAX_DOWNLOAD_ATTEMPTS: u32 = 3;
+const SLOW_WINDOW: Duration = Duration::from_secs(6);
+const SLOW_RATE: u64 = 16 * 1024;
 const DEST_LOCK_TIMEOUT: Duration = Duration::from_secs(20);
 const ADMISSION_LOG: Duration = Duration::from_millis(25);
 const FAIL_LOG_INTERVAL: Duration = Duration::from_secs(30);
+const FORGECDN_HOSTS: [&str; 3] = [
+    "edge.forgecdn.net",
+    "media.forgecdn.net",
+    "mediafilez.forgecdn.net",
+];
 
 struct SlowGuard {
     window_start: std::time::Instant,
@@ -232,6 +285,18 @@ pub fn retry_delay(attempt: u32) -> Duration {
         .min(RETRY_CEILING)
 }
 
+fn tail_stall() -> Error {
+    Error::other("download tail stalled")
+}
+
+fn is_tail_stall(error: &Error) -> bool {
+    error.to_string() == "download tail stalled"
+}
+
+fn hedge_window(total: u64) -> u64 {
+    (total / HEDGE_FRACTION).max(HEDGE_MIN_BYTES)
+}
+
 pub type RetryHook<'a> = Option<&'a (dyn Fn(u32, u32, &str) + Send + Sync)>;
 type ByteHook<'a> = Option<&'a (dyn Fn(u64) + Send + Sync)>;
 
@@ -255,13 +320,23 @@ pub async fn download_one_reporting(
     let attempts = if class == mirror::ResourceClass::Metadata {
         1
     } else {
-        client.attempts()
+        client.attempts().min(MAX_DOWNLOAD_ATTEMPTS)
     };
     let mut attempt = 0;
+    let mut hedges = 0;
     loop {
         match download_once(client, files, spec, on_bytes).await {
             Ok(created) => return Ok(created),
             Err(e) => {
+                if is_tail_stall(&e) && hedges < MAX_HEDGES {
+                    hedges += 1;
+                    tracing::debug!(
+                        dest = %spec.dest.display(),
+                        hedge = hedges,
+                        "tail hedge retry"
+                    );
+                    continue;
+                }
                 attempt += 1;
                 if matches!(e, Error::Checksum { .. })
                     || matches!(e, Error::SizeMismatch { expected, actual, .. } if actual > expected)
@@ -281,6 +356,15 @@ pub async fn download_one_reporting(
                     }
                 }
                 if attempt >= attempts || !is_retryable(&e) {
+                    let _ = files.remove_file_if_exists(partial_path(&spec.dest));
+                    if let Some(size) = spec.size {
+                        for seg in segment::plan(size, client.download_concurrency()) {
+                            let _ = files.remove_file_if_exists(&segment::path(
+                                &partial_path(&spec.dest),
+                                seg.index,
+                            ));
+                        }
+                    }
                     return Err(match attempt {
                         1 => e,
                         n => Error::other(format!("{e} (after {n} attempts)")),
@@ -369,13 +453,31 @@ fn response_range(response: &crate::network::ManagedResponse) -> Option<ContentR
         .and_then(parse_content_range)
 }
 
-fn forgecdn_fallback_url(url: &str) -> Option<String> {
-    let mut parsed = reqwest::Url::parse(url).ok()?;
-    if parsed.host_str() != Some("edge.forgecdn.net") {
-        return None;
+fn forgecdn_routes(url: &str) -> Vec<mirror::Route> {
+    let Ok(parsed) = reqwest::Url::parse(url) else {
+        return Vec::new();
+    };
+    let Some(host) = parsed.host_str() else {
+        return Vec::new();
+    };
+    if !FORGECDN_HOSTS
+        .iter()
+        .any(|candidate| candidate.eq_ignore_ascii_case(host))
+    {
+        return Vec::new();
     }
-    parsed.set_host(Some("mediafilez.forgecdn.net")).ok()?;
-    Some(parsed.into())
+    FORGECDN_HOSTS
+        .iter()
+        .filter(|candidate| !candidate.eq_ignore_ascii_case(host))
+        .filter_map(|candidate| {
+            let mut next = parsed.clone();
+            next.set_host(Some(candidate)).ok()?;
+            Some(mirror::Route {
+                url: next.into(),
+                source: mirror::RouteSource::Official,
+            })
+        })
+        .collect()
 }
 
 fn retry_after_duration(response: &crate::network::ManagedResponse) -> Option<Duration> {
@@ -396,18 +498,16 @@ async fn send_download_range(
     let class = mirror::resource_class(url);
     let mode = client.source_mode();
     let mut routes = mirror::resolve_routes(url, mode);
-    if let Some(fallback) = forgecdn_fallback_url(url) {
-        routes.push(mirror::Route {
-            url: fallback,
-            source: mirror::RouteSource::Official,
-        });
-    }
+    routes.extend(forgecdn_routes(url));
     health::sort_routes(&mut routes, class, mode);
 
     let mut last_error = None;
     let total = routes.len();
     for (index, route) in routes.iter().enumerate() {
         tracing::info!(i = index, url = %route.url, "download route start");
+        if health::breaker_open(route, class) {
+            tracing::debug!(url = %route.url, "route cooling down, attempting anyway");
+        }
         budget::throttle_domestic(&route.url).await;
         let permit = match budget::acquire(route, client.download_concurrency()).await {
             Ok(permit) => permit,
@@ -456,6 +556,7 @@ async fn send_download_range(
                         .and_then(|v| v.parse::<u64>().ok())
                         .unwrap_or(0);
                     health::record_success(route, class, bytes, started.elapsed());
+                    health::record_breaker_success(route, class);
                     return Ok(response);
                 }
                 let retry_after = if status == reqwest::StatusCode::TOO_MANY_REQUESTS
@@ -466,6 +567,14 @@ async fn send_download_range(
                     None
                 };
                 health::record_status_failure(route, class, status, retry_after);
+                let cause = if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+                    health::FailCause::RateLimited
+                } else if status.is_server_error() {
+                    health::FailCause::Server
+                } else {
+                    health::FailCause::Other
+                };
+                health::record_breaker_failure(route, class, cause, retry_after);
                 if index + 1 < total {
                     tracing::warn!(url = %route.url, status = %status, "source unavailable, trying next");
                     continue;
@@ -476,6 +585,16 @@ async fn send_download_range(
             }
             Err(error) => {
                 health::record_failure(route, class, None);
+                let text = error.to_string();
+                let cause = if is_tail_stall(&error)
+                    || text.contains("stalled")
+                    || text.contains("too slow")
+                {
+                    health::FailCause::Stall
+                } else {
+                    health::FailCause::Other
+                };
+                health::record_breaker_failure(route, class, cause, None);
                 if index + 1 < total {
                     tracing::warn!(url = %route.url, error = %error, "source failed, trying next");
                     continue;
@@ -571,11 +690,16 @@ async fn download_small(
     let mode = client.source_mode();
     let class = mirror::resource_class(&spec.url);
     let mut routes = mirror::resolve_routes(&spec.url, mode);
+    routes.extend(forgecdn_routes(&spec.url));
     health::sort_routes(&mut routes, class, mode);
     let mut last_error = None;
     let started_all = std::time::Instant::now();
     tracing::debug!(url = %spec.url, dest = %spec.dest.display(), "small download start");
     for route in routes {
+        if health::breaker_open(&route, class) {
+            tracing::debug!(url = %route.url, "route breaker open, skipping");
+            continue;
+        }
         budget::throttle_domestic(&route.url).await;
         let (first_timeout, total_timeout) = health::source_timeouts(&route, class);
         let started = std::time::Instant::now();
@@ -619,6 +743,7 @@ async fn download_small(
         match outcome {
             Ok(Ok(len)) => {
                 health::record_success(&route, class, len, started.elapsed());
+                health::record_breaker_success(&route, class);
                 if let Some(hook) = on_bytes {
                     hook(len);
                 }
@@ -632,10 +757,18 @@ async fn download_small(
             }
             Ok(Err(error)) => {
                 tracing::debug!(url = %route.url, error = %error, "small download source failed");
+                let text = error.to_string();
+                let cause = if text.contains("stalled") || text.contains("too slow") {
+                    health::FailCause::Stall
+                } else {
+                    health::FailCause::Other
+                };
+                health::record_breaker_failure(&route, class, cause, None);
                 last_error = Some(error);
             }
             Err(_) => {
                 tracing::debug!(url = %route.url, "small download source timed out");
+                health::record_breaker_failure(&route, class, health::FailCause::Stall, None);
                 last_error = Some(Error::other("small download timed out"));
             }
         }
@@ -890,12 +1023,14 @@ async fn download_once(
     let mut writer = files.open_download_part(&partial, offset > 0).await?;
     let mut downloaded = offset;
     let mut slow = SlowGuard::new();
+    let mut last_progress = std::time::Instant::now();
 
     loop {
-        let next = tokio::time::timeout(Duration::from_secs(10), stream.next()).await;
+        let next = tokio::time::timeout(HEDGE_POLL, stream.next()).await;
         match next {
             Ok(Some(Ok(chunk))) => {
                 downloaded += chunk.len() as u64;
+                last_progress = std::time::Instant::now();
                 if let Some(expected) = spec.size {
                     if downloaded > expected {
                         return Err(Error::SizeMismatch {
@@ -914,7 +1049,16 @@ async fn download_once(
             Ok(Some(Err(error))) => return Err(Error::Http(error)),
             Ok(None) => break,
             Err(_) => {
-                return Err(Error::other("download stalled with no data"));
+                if last_progress.elapsed() >= IDLE_STALL {
+                    return Err(Error::other("download stalled with no data"));
+                }
+                let tail = spec.size.is_some_and(|total| {
+                    let remaining = total.saturating_sub(downloaded);
+                    remaining > 0 && remaining <= hedge_window(total)
+                });
+                if tail {
+                    return Err(tail_stall());
+                }
             }
         }
     }
@@ -954,24 +1098,59 @@ fn deduplicate_specs(specs: Vec<DownloadSpec>) -> Result<Vec<DownloadSpec>> {
 
 const PROBE_MAX_HOSTS: usize = 3;
 const PROBE_CONCURRENCY: usize = 2;
+const DNS_PREWARM_CONCURRENCY: usize = 8;
+const DNS_PREWARM_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn spawn_dns_prewarm(hosts: Vec<String>) {
+    if hosts.is_empty() {
+        return;
+    }
+    tokio::spawn(async move {
+        stream::iter(hosts)
+            .map(|host| async move {
+                let _ = tokio::time::timeout(
+                    DNS_PREWARM_TIMEOUT,
+                    tokio::net::lookup_host((host.as_str(), 443)),
+                )
+                .await;
+            })
+            .buffer_unordered(DNS_PREWARM_CONCURRENCY)
+            .for_each(|_| async {})
+            .await;
+    });
+}
 
 fn spawn_warmup(client: &NetworkManager, specs: &[DownloadSpec]) {
     let mode = client.source_mode();
     let mut seen = std::collections::HashSet::new();
-    let mut probes: Vec<(mirror::ResourceClass, String, String, String, health::ProbeGuard)> =
-        Vec::new();
+    let mut hosts: Vec<String> = Vec::new();
+    let mut probes: Vec<(
+        mirror::ResourceClass,
+        String,
+        String,
+        String,
+        health::ProbeGuard,
+    )> = Vec::new();
     for spec in specs {
-        if probes.len() >= PROBE_MAX_HOSTS {
-            break;
+        let routes = mirror::resolve_routes(&spec.url, mode);
+        let mut first: Option<mirror::Route> = None;
+        for route in &routes {
+            let host = mirror::host_of(&route.url);
+            if seen.insert(host.clone()) {
+                hosts.push(host);
+            }
+            if first.is_none() {
+                first = Some(route.clone());
+            }
         }
-        let Some(route) = mirror::resolve_routes(&spec.url, mode).into_iter().next() else {
+        if probes.len() >= PROBE_MAX_HOSTS {
+            continue;
+        }
+        let Some(route) = first else {
             continue;
         };
         let class = mirror::resource_class(&spec.url);
         let host = mirror::host_of(&route.url);
-        if !seen.insert(host.clone()) {
-            continue;
-        }
         let Some(guard) = health::try_claim_probe(&route, class) else {
             tracing::debug!(host = %host, class = class.as_str(), "endpoint probe skipped");
             continue;
@@ -984,6 +1163,7 @@ fn spawn_warmup(client: &NetworkManager, specs: &[DownloadSpec]) {
             guard,
         ));
     }
+    spawn_dns_prewarm(hosts);
     if probes.is_empty() {
         return;
     }
@@ -1021,6 +1201,11 @@ fn spawn_warmup(client: &NetworkManager, specs: &[DownloadSpec]) {
     });
 }
 
+#[derive(Debug, Default)]
+pub struct DownloadBatchReport {
+    pub failed: Vec<(PathBuf, String)>,
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn download_many_cancellable<F>(
     client: &NetworkManager,
@@ -1035,6 +1220,54 @@ pub async fn download_many_cancellable<F>(
 where
     F: Fn(DownloadProgress) + Send + Sync,
 {
+    let report = download_many_inner(
+        client, files, specs, concurrency, on_progress, cancel, written, on_retry,
+    )
+    .await?;
+    if let Some((path, error)) = report.failed.first() {
+        return Err(Error::other(format!(
+            "{} 个文件下载失败（例如 {}：{error}）",
+            report.failed.len(),
+            path.display()
+        )));
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn download_many_reporting<F>(
+    client: &NetworkManager,
+    files: &FileManager,
+    specs: Vec<DownloadSpec>,
+    concurrency: usize,
+    on_progress: F,
+    cancel: Option<CancellationToken>,
+    written: Option<&std::sync::Mutex<Vec<PathBuf>>>,
+    on_retry: RetryHook<'_>,
+) -> Result<DownloadBatchReport>
+where
+    F: Fn(DownloadProgress) + Send + Sync,
+{
+    download_many_inner(
+        client, files, specs, concurrency, on_progress, cancel, written, on_retry,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn download_many_inner<F>(
+    client: &NetworkManager,
+    files: &FileManager,
+    specs: Vec<DownloadSpec>,
+    concurrency: usize,
+    on_progress: F,
+    cancel: Option<CancellationToken>,
+    written: Option<&std::sync::Mutex<Vec<PathBuf>>>,
+    on_retry: RetryHook<'_>,
+) -> Result<DownloadBatchReport>
+where
+    F: Fn(DownloadProgress) + Send + Sync,
+{
     let started = std::time::Instant::now();
     let specs = deduplicate_specs(specs)?;
     spawn_warmup(client, &specs);
@@ -1043,9 +1276,11 @@ where
     tracing::debug!(total, total_bytes, concurrency, "download batch started");
     let completed = AtomicUsize::new(0);
     let done_bytes = AtomicU64::new(0);
+    let failed_sink = std::sync::Mutex::new(Vec::<(PathBuf, String)>::new());
     let on_progress = &on_progress;
     let completed = &completed;
     let done_bytes = &done_bytes;
+    let sink = &failed_sink;
 
     let cancel = &cancel;
     let results = stream::iter(specs.into_iter().map(|spec| async move {
@@ -1078,15 +1313,32 @@ where
                 current: name.clone(),
             });
         };
-        let created = match cancel {
+        let result = match cancel {
             Some(token) => tokio::select! {
                 biased;
                 _ = token.cancelled() => return Err(Error::Cancelled),
                 result = download_one_reporting(client, files, &spec, on_retry, Some(&report_bytes)) => result,
             },
             None => download_one_reporting(client, files, &spec, on_retry, Some(&report_bytes)).await,
-        }
-        .inspect_err(|e| tracing::warn!(url = %spec.url, error = %e, "download failed"))?;
+        };
+        let created = match result {
+            Ok(created) => created,
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(error) => {
+                tracing::warn!(url = %spec.url, error = %error, "download failed");
+                sink.lock()
+                    .unwrap()
+                    .push((spec.dest.clone(), error.to_string()));
+                on_progress(DownloadProgress {
+                    completed: completed.load(Ordering::Relaxed),
+                    total,
+                    downloaded_bytes: done_bytes.load(Ordering::Relaxed),
+                    total_bytes,
+                    current: name,
+                });
+                return Ok(());
+            }
+        };
         if created {
             if let Some(sink) = written {
                 sink.lock().unwrap().push(spec.dest.clone());
@@ -1109,23 +1361,29 @@ where
         });
         Ok::<(), Error>(())
     }))
-    .buffer_unordered(concurrency.max(1))
+    .buffer_unordered(effective_concurrency(concurrency).max(1))
     .collect::<Vec<_>>()
     .await;
 
-    let failures = results.iter().filter(|r| r.is_err()).count();
     for result in results {
         result?;
     }
+    let failed = failed_sink.into_inner().unwrap();
+    let elapsed = started.elapsed().as_secs_f64().max(0.001);
+    adapt_concurrency(
+        concurrency,
+        total_bytes as f64 / elapsed,
+    );
     tracing::info!(
         total,
         total_bytes,
-        failures,
-        elapsed_ms = started.elapsed().as_millis() as u64,
+        failures = failed.len(),
+        elapsed_ms = (elapsed * 1000.0) as u64,
+        concurrency = effective_concurrency(concurrency),
         "download batch finished"
     );
     health::flush();
-    Ok(())
+    Ok(DownloadBatchReport { failed })
 }
 
 #[cfg(test)]
@@ -1547,18 +1805,25 @@ mod tests {
     }
 
     #[test]
-    fn curseforge_edge_urls_get_a_media_fallback() {
-        assert_eq!(
-            forgecdn_fallback_url(
-                "https://edge.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar"
-            )
-            .as_deref(),
-            Some("https://mediafilez.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar")
+    fn curseforge_edge_urls_rotate_hosts() {
+        let routes = forgecdn_routes(
+            "https://edge.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar",
         );
+        let urls: Vec<&str> = routes.iter().map(|route| route.url.as_str()).collect();
         assert_eq!(
-            forgecdn_fallback_url("https://example.com/files/7703/848/file.jar"),
-            None
+            urls,
+            [
+                "https://media.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar",
+                "https://mediafilez.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar",
+            ]
         );
+        let mediafilez = forgecdn_routes(
+            "https://mediafilez.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar",
+        );
+        assert!(mediafilez
+            .iter()
+            .any(|route| route.url.contains("edge.forgecdn.net")));
+        assert!(forgecdn_routes("https://example.com/files/7703/848/file.jar").is_empty());
     }
 
     #[tokio::test]

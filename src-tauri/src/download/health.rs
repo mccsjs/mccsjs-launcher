@@ -255,8 +255,14 @@ pub fn record_failure(route: &Route, class: ResourceClass, retry_after: Option<D
     if let Some(cooldown) = retry_after {
         entry.cooldown_until = Some(Instant::now() + cooldown.min(MAX_COOLDOWN));
     } else if entry.failures >= 3 {
-        let secs = (entry.failures as u64 * 10).min(MAX_COOLDOWN.as_secs());
-        entry.cooldown_until = Some(Instant::now() + Duration::from_secs(secs));
+        let base = (entry.failures as u64 * 10).min(MAX_COOLDOWN.as_secs());
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.subsec_nanos())
+            .unwrap_or(0);
+        let jitter = 0.8 + (nanos % 401) as f64 / 1000.0;
+        let wait = Duration::from_millis((base as f64 * jitter) as u64);
+        entry.cooldown_until = Some(Instant::now() + wait);
     }
     maybe_save();
 }
@@ -278,6 +284,65 @@ pub fn record_status_failure(
 pub fn reset_class(class: ResourceClass) {
     let mut map = HEALTH.lock().unwrap();
     map.retain(|key, _| key.0 != class);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FailCause {
+    Stall,
+    RateLimited,
+    Server,
+    Other,
+}
+
+#[derive(Default)]
+struct Breaker {
+    failures: u32,
+    cooldown_until: Option<Instant>,
+}
+
+static BREAKERS: LazyLock<Mutex<HashMap<(HealthKey, FailCause), Breaker>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+pub fn breaker_open(route: &Route, class: ResourceClass) -> bool {
+    let now = Instant::now();
+    let key = key(route, class);
+    let map = BREAKERS.lock().unwrap();
+    map.iter().any(|((entry, _), breaker)| {
+        *entry == key && breaker.cooldown_until.is_some_and(|until| until > now)
+    })
+}
+
+pub fn record_breaker_failure(
+    route: &Route,
+    class: ResourceClass,
+    cause: FailCause,
+    retry_after: Option<Duration>,
+) {
+    let mut map = BREAKERS.lock().unwrap();
+    let entry = map.entry((key(route, class), cause)).or_default();
+    entry.failures = entry.failures.saturating_add(1);
+    if let Some(after) = retry_after {
+        entry.cooldown_until = Some(Instant::now() + after.min(MAX_COOLDOWN));
+        return;
+    }
+    if entry.failures < 3 {
+        return;
+    }
+    let step = (entry.failures - 3).min(6);
+    let base = 1000u64.saturating_mul(1u64 << step).min(60_000);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.subsec_nanos())
+        .unwrap_or(0);
+    let jitter = 0.8 + (nanos % 401) as f64 / 1000.0;
+    let wait = Duration::from_millis((base as f64 * jitter) as u64);
+    entry.cooldown_until = Some(Instant::now() + wait.min(MAX_COOLDOWN));
+}
+
+pub fn record_breaker_success(route: &Route, class: ResourceClass) {
+    let mut map = BREAKERS.lock().unwrap();
+    let key = key(route, class);
+    map.retain(|(entry, _), _| *entry != key);
 }
 
 pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSourceMode) {
