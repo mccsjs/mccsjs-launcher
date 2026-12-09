@@ -17,6 +17,7 @@ import { cn } from "../lib/cn";
 import { resolveSearchQuery } from "../lib/projectNames";
 import { api } from "../lib/api";
 import { LOADERS, isLoaderCompatible } from "../lib/loader";
+import { loaderIconSrc } from "../lib/instanceIcons";
 import { VANILLA_CATEGORIES, groupVersions, type VanillaCategory } from "../lib/versions";
 import type {
   Instance,
@@ -736,7 +737,7 @@ export function DiscoverView() {
 
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
           {kind === "vanilla" ? (
-            <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-2 py-6">
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-6 py-7">
               <div className="flex flex-col gap-2">
                 <span className="text-sm font-medium text-content">实例名</span>
                 <input
@@ -825,6 +826,12 @@ export function DiscoverView() {
                         {selected && (
                           <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-lava" />
                         )}
+                        <img
+                          src={loaderIconSrc(l.id)}
+                          alt=""
+                          draggable={false}
+                          className="size-4 shrink-0 rounded-[3px] object-contain"
+                        />
                         <span className="truncate">{l.label}</span>
                       </button>
                     );
