@@ -117,8 +117,8 @@ fn unique_game_dir(paths: &crate::paths::Paths, name: &str) -> std::path::PathBu
 
 #[tauri::command]
 #[tracing::instrument(skip(state), err)]
-pub fn create_instance(
-    state: State<AppState>,
+pub async fn create_instance(
+    state: State<'_, AppState>,
     name: String,
     version_id: String,
     loader: Option<String>,
@@ -166,6 +166,17 @@ pub fn create_instance(
     };
     state.files.ensure_dir(&game_dir)?;
     state.db.insert_instance(&instance)?;
+
+    let network = state.network.clone();
+    let files = state.files.clone();
+    let auto_id = instance.id.clone();
+    let auto_version = instance.version_id.clone();
+    tokio::spawn(async move {
+        if let Some(logo) = crate::meta::media::auto_logo(&network, &files, &auto_id, &auto_version).await {
+            tracing::info!(instance_id = %auto_id, logo = %logo, "auto logo assigned");
+        }
+    });
+
     tracing::info!(
         instance_id = %instance.id,
         name = %instance.name,
@@ -649,6 +660,19 @@ pub async fn install_instance(
         }
     }
     task.finish(&result);
+    if result.is_ok() {
+        let network = state.network.clone();
+        let files = state.files.clone();
+        let auto_id = instance.id.clone();
+        let auto_version = instance.version_id.clone();
+        tokio::spawn(async move {
+            if let Some(logo) =
+                crate::meta::media::auto_logo(&network, &files, &auto_id, &auto_version).await
+            {
+                tracing::info!(instance_id = %auto_id, logo = %logo, "auto logo assigned");
+            }
+        });
+    }
     result
 }
 

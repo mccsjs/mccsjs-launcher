@@ -305,3 +305,17 @@ pub async fn media_for(
         kind: default_media_kind(),
     })
 }
+
+pub async fn auto_logo(
+    client: &NetworkManager,
+    files: &FileManager,
+    instance_id: &str,
+    version_id: &str,
+) -> Option<String> {
+    if instance_logo(files, instance_id).is_some() {
+        return None;
+    }
+    let notes = fetch_notes(client, files).await.ok()?;
+    let media = media_for(client, files, &notes, version_id).await?;
+    fetch_instance_logo(client, files, instance_id, &media.image_url).await
+}
