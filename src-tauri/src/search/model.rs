@@ -145,6 +145,10 @@ pub struct ProjectSummary {
     pub loaders: Vec<String>,
     pub updated: Option<String>,
     pub color: Option<u32>,
+    pub server_address: Option<String>,
+    pub server_content_kind: Option<String>,
+    pub server_content_version: Option<String>,
+    pub recommended_game_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -194,6 +198,10 @@ pub struct ProjectDetails {
     pub updated: Option<String>,
     pub website_url: Option<String>,
     pub color: Option<u32>,
+    pub server_address: Option<String>,
+    pub server_content_kind: Option<String>,
+    pub server_content_version: Option<String>,
+    pub recommended_game_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

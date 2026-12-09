@@ -108,6 +108,8 @@ struct Hit {
     date_modified: Option<String>,
     #[serde(default)]
     color: Option<u32>,
+    #[serde(default)]
+    minecraft_java_server: Option<MinecraftJavaServer>,
 }
 
 fn split_categories(categories: Vec<String>) -> (Vec<String>, Vec<String>) {
@@ -139,6 +141,22 @@ fn summary(hit: Hit) -> ProjectSummary {
         loaders,
         updated: hit.date_modified,
         color: hit.color,
+        server_address: hit.minecraft_java_server.as_ref().and_then(|s| s.address.clone()),
+        server_content_kind: hit
+            .minecraft_java_server
+            .as_ref()
+            .and_then(|s| s.content.as_ref())
+            .and_then(|c| c.kind.clone()),
+        server_content_version: hit
+            .minecraft_java_server
+            .as_ref()
+            .and_then(|s| s.content.as_ref())
+            .and_then(|c| c.version_id.clone()),
+        recommended_game_version: hit
+            .minecraft_java_server
+            .as_ref()
+            .and_then(|s| s.content.as_ref())
+            .and_then(|c| c.recommended_game_version.clone()),
     }
 }
 
@@ -217,6 +235,26 @@ struct Project {
     updated: Option<String>,
     #[serde(default)]
     color: Option<u32>,
+    #[serde(default)]
+    minecraft_java_server: Option<MinecraftJavaServer>,
+}
+
+#[derive(Deserialize, Clone)]
+struct MinecraftJavaServer {
+    #[serde(default)]
+    address: Option<String>,
+    #[serde(default)]
+    content: Option<ServerContent>,
+}
+
+#[derive(Deserialize, Clone)]
+struct ServerContent {
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    version_id: Option<String>,
+    #[serde(default)]
+    recommended_game_version: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -343,6 +381,22 @@ pub async fn project_details(state: &AppState, project_id: &str) -> Result<Proje
         updated: project.updated,
         website_url: Some(format!("https://modrinth.com/project/{page}")),
         color: project.color,
+        server_address: project.minecraft_java_server.as_ref().and_then(|s| s.address.clone()),
+        server_content_kind: project
+            .minecraft_java_server
+            .as_ref()
+            .and_then(|s| s.content.as_ref())
+            .and_then(|c| c.kind.clone()),
+        server_content_version: project
+            .minecraft_java_server
+            .as_ref()
+            .and_then(|s| s.content.as_ref())
+            .and_then(|c| c.version_id.clone()),
+        recommended_game_version: project
+            .minecraft_java_server
+            .as_ref()
+            .and_then(|s| s.content.as_ref())
+            .and_then(|c| c.recommended_game_version.clone()),
     })
 }
 
@@ -557,6 +611,10 @@ pub async fn resolve_projects(state: &AppState, ids: &[String]) -> Result<Vec<Pr
                 loaders,
                 updated: p.updated,
                 color: p.color,
+                server_address: None,
+                server_content_kind: None,
+                server_content_version: None,
+                recommended_game_version: None,
             }
         })
         .collect())

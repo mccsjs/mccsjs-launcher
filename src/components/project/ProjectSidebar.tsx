@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 
 import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/time";
-import type { ProjectDetails } from "../../lib/types";
+import type { ContentKind, ProjectDetails } from "../../lib/types";
 
 function SideCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -46,10 +46,12 @@ export function ProjectSidebar({
   details,
   instanceVersion,
   instanceLoader,
+  kind,
 }: {
   details: ProjectDetails;
   instanceVersion: string | null;
   instanceLoader: string | null;
+  kind?: ContentKind;
 }) {
   const environment = environmentLabel(details.client_side, details.server_side);
   const versions = details.game_versions.slice(0, 14);
@@ -57,6 +59,27 @@ export function ProjectSidebar({
 
   return (
     <aside className="flex w-64 shrink-0 flex-col gap-3">
+      {kind === "servers" && details.server_address && (
+        <SideCard title="服务器地址">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate font-mono text-xs text-content">{details.server_address}</span>
+            <button
+              onClick={() => {
+                if (details.server_address) void navigator.clipboard.writeText(details.server_address);
+              }}
+              className="shrink-0 rounded-md border border-border bg-surface-3 px-2 py-1 text-[11px] font-medium text-content-muted transition-colors hover:text-content"
+            >
+              复制
+            </button>
+          </div>
+          {details.server_content_kind && (
+            <div className="mt-2 text-[11px] text-content-faint">
+              服务器内容：{details.server_content_kind === "modpack" ? "整合包" : "原版"}
+            </div>
+          )}
+        </SideCard>
+      )}
+
       {(versions.length > 0 || details.loaders.length > 0) && (
         <SideCard title="兼容性">
           {versions.length > 0 && (

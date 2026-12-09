@@ -10,7 +10,7 @@ import {
 import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/time";
 import { localizedName } from "../../lib/projectNames";
-import type { Instance, ProjectDetails, SearchProvider } from "../../lib/types";
+import type { ContentKind, Instance, ProjectDetails, SearchProvider } from "../../lib/types";
 import { accentFrom, formatCount } from "../ContentResults";
 import { TargetPicker } from "../TargetPicker";
 
@@ -42,6 +42,8 @@ export function ProjectHero({
   onSelectTarget,
   showTargetPicker,
   onInstall,
+  kind,
+  onJoinGame,
   onOpenInstalled,
 }: {
   details: ProjectDetails | null;
@@ -56,7 +58,8 @@ export function ProjectHero({
   onSelectTarget: (instance: Instance | null) => void;
   showTargetPicker: boolean;
   onInstall: () => void;
-  onGetServer?: () => void;
+  kind?: ContentKind;
+  onJoinGame?: () => void;
   onOpenInstalled: () => void;
 }) {
   const backdrop =
@@ -133,7 +136,16 @@ export function ProjectHero({
         </div>
 
         <div className="flex shrink-0 flex-col items-end gap-2 pt-1">
-          {installedLabel ? (
+          {kind === "servers" && details?.server_address && onJoinGame ? (
+            <button
+              onClick={onJoinGame}
+              disabled={installing || loading}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-ok/15 px-5 text-sm font-semibold text-ok transition-colors hover:bg-ok/25 disabled:opacity-60"
+            >
+              <Check className="size-4" />
+              加入游戏
+            </button>
+          ) : installedLabel ? (
             <button
               onClick={onOpenInstalled}
               className="inline-flex h-10 items-center gap-2 rounded-xl bg-ok/15 px-5 text-sm font-semibold text-ok transition-colors hover:bg-ok/25"

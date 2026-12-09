@@ -240,6 +240,44 @@ export function ProjectView() {
   const install = (versionId: string | null) =>
     beginInstall({ key: versionId ?? "latest", projectId: projectRef.id, versionId });
 
+  const joinServer = async () => {
+    if (!details?.server_address) return;
+    if (!destination) {
+      setNeedsTarget({ key: "server", projectId: projectRef.id, versionId: null });
+      return;
+    }
+    setInstalling("server");
+    setError(null);
+    setNotice(null);
+    try {
+      const contentVersion = details.server_content_version ?? null;
+      const gameVersion =
+        details.recommended_game_version ||
+        destination.version_id ||
+        details.game_versions[0] ||
+        "";
+      const files = await contentInstaller.installContent({
+        provider: projectRef.provider,
+        projectId: projectRef.id,
+        instanceId: destination.id,
+        kind,
+        gameVersion,
+        loader: null,
+        versionId: contentVersion,
+        title: details.title,
+        iconUrl: details.icon_url ?? null,
+      });
+      if (!files) return;
+      setNotice(
+        `已安装服务器内容，在游戏里连接 ${details.server_address} 游玩`,
+      );
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setInstalling(null);
+    }
+  };
+
   const toggleExpand = async (v: ProjectVersion) => {
     if (expandedId === v.id) {
       setExpandedId(null);
@@ -306,6 +344,8 @@ export function ProjectView() {
         onSelectTarget={(picked) => setDiscoverTarget(picked?.id ?? null)}
         showTargetPicker={!isPack}
         onInstall={() => install(null)}
+        kind={kind}
+        onJoinGame={kind === "servers" ? () => void joinServer() : undefined}
         onOpenInstalled={() =>
           isPack && packInstance ? openInstance(packInstance.id) : setTab("versions")
         }
@@ -362,6 +402,7 @@ export function ProjectView() {
               details={details}
               instanceVersion={destination?.version_id ?? null}
               instanceLoader={loader}
+              kind={kind}
             />
           </div>
         ) : tab === "versions" ? (

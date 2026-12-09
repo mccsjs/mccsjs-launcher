@@ -234,6 +234,10 @@ export interface ProjectSummary {
   loaders: string[];
   updated: string | null;
   color: number | null;
+  server_address: string | null;
+  server_content_kind: string | null;
+  server_content_version: string | null;
+  recommended_game_version: string | null;
 }
 
 export interface SearchPage {
@@ -606,6 +610,10 @@ export interface ProjectDetails {
   updated: string | null;
   website_url: string | null;
   color: number | null;
+  server_address: string | null;
+  server_content_kind: string | null;
+  server_content_version: string | null;
+  recommended_game_version: string | null;
 }
 
 export interface VersionEntry {

@@ -364,6 +364,10 @@ fn summary(item: Mod) -> ProjectSummary {
         loaders,
         updated: item.date_modified,
         color: None,
+        server_address: None,
+        server_content_kind: None,
+        server_content_version: None,
+        recommended_game_version: None,
     }
 }
 
@@ -451,6 +455,10 @@ pub async fn project_details(state: &AppState, project_id: &str) -> Result<Proje
         updated,
         website_url,
         color: None,
+        server_address: None,
+        server_content_kind: None,
+        server_content_version: None,
+        recommended_game_version: None,
     })
 }
 
