@@ -88,6 +88,27 @@ function Artwork({ media, className }: { media: VersionMedia | null; className?:
   );
 }
 
+function InstanceIcon({
+  instance,
+  className,
+}: {
+  instance: Instance;
+  className?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  const logo = broken ? null : logoSrc(instance.logo);
+  const src = logo ?? loaderIconSrc(instance.loader);
+  return (
+    <img
+      src={src}
+      onError={() => setBroken(true)}
+      alt=""
+      draggable={false}
+      className={cn("absolute inset-0 size-full object-contain", className)}
+    />
+  );
+}
+
 function ProgressStrip({ task }: { task: Task }) {
   const fraction = taskFraction(task);
   return (
@@ -854,12 +875,7 @@ export function InstancesView() {
                         className="relative size-16 shrink-0 overflow-hidden rounded-xl"
                       >
                         <Artwork media={mediaMap[it.id] ?? null} className="size-full" />
-                        {!logoSrc(it.logo) && (
-                          <img src={loaderIconSrc(it.loader)} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
-                        )}
-                        {logoSrc(it.logo) && (
-                          <img src={logoSrc(it.logo)!} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
-                        )}
+                        <InstanceIcon instance={it} />
                       </button>
                       <button onClick={() => openInstance(it.id)} className="min-w-0 flex-1 text-left">
                         <div className="truncate font-display font-semibold text-content">{it.name}</div>
@@ -917,10 +933,10 @@ export function InstancesView() {
                         <Artwork media={mediaMap[it.id] ?? null} className="absolute inset-0 size-full transition-transform duration-500 group-hover:scale-105" />
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-black/90 via-black/45 to-transparent" />
                         <button onClick={() => openInstance(it.id)} aria-label={`Open ${it.name}`} className="absolute inset-0" />
-                        {logoSrc(it.logo) && <img src={logoSrc(it.logo)!} alt="" draggable={false} className="pointer-events-none absolute left-3 top-3 size-10 rounded-xl border border-white/15 bg-black/40 object-cover shadow-lg backdrop-blur" />}
-                        {!logoSrc(it.logo) && (
-                          <img src={loaderIconSrc(it.loader)} alt="" draggable={false} className="pointer-events-none absolute left-3 top-3 size-10 rounded-xl border border-white/15 bg-black/40 object-contain shadow-lg backdrop-blur" />
-                        )}
+                        <InstanceIcon
+                          instance={it}
+                          className="pointer-events-none absolute left-3 top-3 size-10 rounded-xl border border-white/15 bg-black/40 object-contain shadow-lg backdrop-blur"
+                        />
                         <div className="pointer-events-none absolute inset-x-3 bottom-3">
                           <div className="truncate font-display text-[1rem] font-semibold text-white drop-shadow">{it.name}</div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
