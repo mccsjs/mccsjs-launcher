@@ -1,15 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChartNoAxesColumn, TriangleAlert } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
@@ -35,13 +26,6 @@ const SESSION_ROW_HEIGHT = 41;
 const VIRTUALISE_ABOVE = 40;
 const PAGE_SIZE = 50;
 
-const GRID = "var(--color-border-soft)";
-const TICK = { fill: "var(--color-content-faint)", fontSize: 11 };
-const Y_DOMAIN: [number, (dataMax: number) => number] = [
-  0,
-  (dataMax) => Math.max(dataMax, 3600),
-];
-
 function hoursTick(secs: number): string {
   if (secs <= 0) return "0";
   const hours = secs / 3600;
@@ -56,38 +40,9 @@ function dayTick(date: string): string {
 
 
 type TickFormatter = (value: string | number) => string;
-type RechartsTickFormatter = React.ComponentProps<typeof XAxis>["tickFormatter"];
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="font-pixel text-[10px] uppercase tracking-[0.28em] text-content-faint">
-      {children}
-    </h2>
-  );
-}
-
-function ChartTooltip({
-  active,
-  payload,
-  title,
-}: {
-  active?: boolean;
-  payload?: Array<{ payload: Record<string, unknown> }>;
-  title: (row: Record<string, unknown>) => string;
-}) {
-  if (!active || !payload?.length) return null;
-  const row = payload[0].payload;
-  const secs = Number(row.secs ?? 0);
-  const sessions = Number(row.sessions ?? 0);
-  return (
-    <div className="rounded-lg border border-border bg-surface-3 px-2.5 py-1.5 shadow-xl">
-      <div className="text-[11px] font-medium text-content">{title(row)}</div>
-      <div className="mt-0.5 text-[11px] tabular-nums text-content-muted">
-        {formatDuration(secs)}
-        {sessions > 0 && ` · ${sessions} 次游玩`}
-      </div>
-    </div>
-  );
+function cssVar(name: string, fallback: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
 function PlaytimeChart({
@@ -107,42 +62,144 @@ function PlaytimeChart({
   maxBarSize: number;
   height: number;
 }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const barsRef = useRef<Array<{ x: number; w: number; y: number }>>([]);
+  const [width, setWidth] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) setWidth(Math.round(entry.contentRect.width));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const maxSecs = Math.max(...data.map((row) => Number(row.secs ?? 0)), 0);
+  const yMax = Math.max(maxSecs, 3600);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || width === 0 || data.length === 0) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const accent = cssVar("--accent", "#f97316");
+    const faint = cssVar("--color-content-faint", "#6b7280");
+    const grid = cssVar("--color-border-soft", "#2a2f3a");
+
+    const padL = 44;
+    const padR = 8;
+    const padT = 4;
+    const padB = 20;
+    const plotW = width - padL - padR;
+    const plotH = height - padT - padB;
+    const n = data.length;
+    const step = plotW / n;
+    const barW = Math.min(maxBarSize, step);
+
+    const bars: Array<{ x: number; w: number; y: number }> = [];
+    data.forEach((row, i) => {
+      const secs = Number(row.secs ?? 0);
+      const x = padL + i * step + (step - barW) / 2;
+      const h = yMax > 0 ? (secs / yMax) * plotH : 0;
+      const y = padT + plotH - h;
+      bars.push({ x, w: barW, y });
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      const r = Math.min(4, h, barW / 2);
+      if (h > 0 && ctx.roundRect) {
+        ctx.roundRect(x, y, barW, h, [r, r, 0, 0]);
+      } else {
+        ctx.rect(x, y, barW, h);
+      }
+      ctx.fill();
+    });
+    barsRef.current = bars;
+
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i <= 5; i++) {
+      const value = (yMax / 5) * i;
+      const y = padT + plotH - (plotH / 5) * i;
+      ctx.strokeStyle = grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(width - padR, y);
+      ctx.stroke();
+      ctx.fillStyle = faint;
+      ctx.textAlign = "right";
+      ctx.fillText(hoursTick(value), padL - 6, y);
+    }
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = faint;
+    let lastLabelX = -Infinity;
+    data.forEach((row, i) => {
+      const raw = row[dataKey] as string | number;
+      const label = tickFormatter ? tickFormatter(raw) : String(raw);
+      const cx = padL + i * step + step / 2;
+      const skip =
+        interval === "preserveStartEnd"
+          ? i !== 0 && i !== n - 1
+          : typeof interval === "number"
+            ? i % (interval + 1) !== 0
+            : cx - lastLabelX < 28;
+      if (!skip) {
+      ctx.fillText(label, cx, height - padB / 2);
+      lastLabelX = cx;
+      }
+    });
+  }, [data, dataKey, width, height, maxBarSize, yMax, interval, tickFormatter]);
+
+  const hovered = hover !== null ? data[hover] : undefined;
+
   return (
-    <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-          <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="0" strokeWidth={1} />
-          <XAxis
-            dataKey={dataKey}
-            tickFormatter={tickFormatter as RechartsTickFormatter}
-            tick={TICK}
-            tickLine={false}
-            axisLine={false}
-            minTickGap={28}
-            interval={interval}
-          />
-          <YAxis
-            tickFormatter={hoursTick}
-            tick={TICK}
-            tickLine={false}
-            axisLine={false}
-            width={44}
-            domain={Y_DOMAIN}
-          />
-          <Tooltip
-            cursor={{ fill: "var(--color-surface-2)" }}
-            content={<ChartTooltip title={tooltipTitle} />}
-          />
-          <Bar
-            dataKey="secs"
-            fill="var(--accent)"
-            radius={[4, 4, 0, 0]}
-            maxBarSize={maxBarSize}
-            isAnimationActive={false}
-          />
-        </BarChart>
-      </ResponsiveContainer>
+    <div ref={wrapRef} className="relative w-full" style={{ height }}>
+      <canvas
+        ref={canvasRef}
+        style={{ width, height }}
+        className="absolute inset-0"
+        onMouseMove={(event) => {
+          const canvas = canvasRef.current;
+          if (!canvas) return;
+          const rect = canvas.getBoundingClientRect();
+          const x = event.clientX - rect.left;
+          const bars = barsRef.current;
+          const idx = bars.findIndex((b) => x >= b.x - 2 && x <= b.x + b.w + 2);
+          setHover(idx >= 0 ? idx : null);
+        }}
+        onMouseLeave={() => setHover(null)}
+      />
+      {hovered && (
+        <div
+          className="pointer-events-none absolute left-1/2 top-1 z-10 -translate-x-1/2 rounded-lg border border-border bg-surface-3 px-2.5 py-1.5 shadow-xl"
+          style={{ top: (barsRef.current[hover!]?.y ?? 4) - 8 }}
+        >
+          <div className="text-[11px] font-medium text-content">{tooltipTitle(hovered)}</div>
+          <div className="mt-0.5 text-[11px] tabular-nums text-content-muted">
+            {formatDuration(Number(hovered.secs ?? 0))}
+            {Number(hovered.sessions ?? 0) > 0 && ` · ${Number(hovered.sessions)} 次游玩`}
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="font-pixel text-[10px] uppercase tracking-[0.28em] text-content-faint">
+      {children}
+    </h2>
   );
 }
 
