@@ -1042,7 +1042,7 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
             .set_launch_version(&instance.id, &artifacts.launch_id)?;
         crate::compat::sync_manifest(&state, &instance, &artifacts.launch_id);
         for (kind, path, file) in &links {
-            if artifacts.preserved.contains(path) {
+            if artifacts.preserved.contains(path) || artifacts.failed_paths.contains(path) {
                 continue;
             }
             state.db.record_content_file(&instance.id, kind, file)?;
@@ -1056,14 +1056,63 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
         task.fail(&error);
         return;
     }
-    modpack::link_modrinth_pack_files(
-        state,
-        crate::search::resolve::Target(&instance.id),
-        &artifacts.linkable,
-    )
-    .await;
+    let linkable: Vec<(String, String)> = artifacts
+        .linkable
+        .iter()
+        .filter(|(path, _)| !artifacts.failed_paths.contains(path))
+        .cloned()
+        .collect();
+    modpack::link_modrinth_pack_files(state, crate::search::resolve::Target(&instance.id), &linkable)
+        .await;
+    skipped.extend(artifacts.failed_paths.iter().cloned());
     if !skipped.is_empty() {
         tracing::warn!(count = skipped.len(), "pack files without a download url");
+    }
+
+    if crate::meta::media::instance_logo(&state.files, &instance.id).is_none() {
+        let mut icon_url: Option<String> = None;
+        if let Ok(entries) = state.db.all_content_files(&instance.id) {
+            if let Some(project) = entries
+                .iter()
+                .filter_map(|(_, file)| file.project_id.clone())
+                .next()
+            {
+                for name in ["modrinth", "curseforge"] {
+                    if let Ok(provider) = crate::search::Provider::parse(name) {
+                        if let Ok(list) =
+                            crate::search::resolve_projects(state, provider, &[project.clone()]).await
+                        {
+                            if let Some(summary) = list.first() {
+                                if let Some(url) = summary.icon_url.clone() {
+                                    icon_url = Some(url);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let logo = if let Some(url) = icon_url {
+            crate::meta::media::fetch_instance_logo(
+                &state.network,
+                &state.files,
+                &instance.id,
+                &url,
+            )
+            .await
+        } else {
+            crate::meta::media::auto_logo(
+                &state.network,
+                &state.files,
+                &instance.id,
+                &instance.version_id,
+            )
+            .await
+        };
+        if let Some(logo) = logo {
+            tracing::info!(instance_id = %instance.id, logo = %logo, "pack icon assigned");
+        }
     }
 
     task.succeed();
