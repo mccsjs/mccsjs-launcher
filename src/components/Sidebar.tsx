@@ -17,7 +17,6 @@ import {
   Share,
   SquareChartGantt,
   Trash2,
-  UserCircle2,
   Wrench,
 } from "lucide-react";
 
@@ -25,7 +24,6 @@ import { cn } from "../lib/cn";
 import { logoSrc, mediaSrc } from "../lib/media";
 import { openFolder } from "../lib/reveal";
 import type { Instance, VersionMedia, View } from "../lib/types";
-import { PlayerHead } from "./Avatar";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ContextMenu, useContextMenu, type MenuItem } from "./ContextMenu";
 import { EditInstanceModal } from "./EditInstanceModal";
@@ -184,7 +182,6 @@ function RecentTile({
 export function Sidebar() {
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
-  const activeAccount = useStore((s) => s.accounts.find((a) => a.active));
   const running = useStore((s) => s.running);
   const openConsole = useStore((s) => s.openConsole);
   const instances = useStore((s) => s.instances);
@@ -462,18 +459,6 @@ export function Sidebar() {
           onClick={() => setView("settings")}
         >
           <Settings className="size-5" />
-        </RailButton>
-
-        <RailButton
-          label={activeAccount ? activeAccount.name : "登录"}
-          active={view === "accounts"}
-          onClick={() => setView("accounts")}
-        >
-          {activeAccount ? (
-            <PlayerHead uuid={activeAccount.id} name={activeAccount.name} accountType={activeAccount.account_type} size={28} />
-          ) : (
-            <UserCircle2 className="size-5" />
-          )}
         </RailButton>
       </div>
 
