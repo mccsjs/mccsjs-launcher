@@ -875,7 +875,8 @@ export type View =
   | "discover"
   | "project"
   | "stats"
-  | "logs";
+  | "logs"
+  | "update";
 
 export interface PlaySession {
   id: number;

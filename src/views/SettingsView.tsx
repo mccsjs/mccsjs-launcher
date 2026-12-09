@@ -6,6 +6,7 @@ import {
   Bug,
   Check,
   CircleCheck,
+  FileText,
   FolderOpen,
   HardDriveDownload,
   KeyRound,
@@ -543,6 +544,13 @@ export function SettingsView() {
             >
               <RefreshCw className={cn("size-3.5", checking && "animate-spin")} />
               {checking ? "正在检查…" : "检查更新"}
+            </button>
+            <button
+              onClick={() => useStore.getState().setView("update")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-content transition-colors hover:bg-surface-3"
+            >
+              <FileText className="size-3.5" />
+              更新页面
             </button>
             {checkInfo && (
               <span className="text-xs text-ok">发现新版本 v{checkInfo.version}</span>

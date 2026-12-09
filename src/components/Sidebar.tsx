@@ -468,6 +468,14 @@ export function Sidebar() {
         </RailButton>
 
         <RailButton
+          label="启动器更新"
+          active={view === "update"}
+          onClick={() => setView("update")}
+        >
+          <Download className="size-5" />
+        </RailButton>
+
+        <RailButton
           label="设置"
           active={view === "settings"}
           onClick={() => setView("settings")}
