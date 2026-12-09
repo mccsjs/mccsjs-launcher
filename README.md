@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/icon.webp" width="96" alt="mccsjs 图标">
+  <img src="public/icon.webp" width="96" alt="mccsjs Launcher 图标">
   <h1>mccsjs Launcher</h1>
   <p>一个界面精致、功能完整的 Minecraft 启动器。</p>
 
@@ -13,7 +13,7 @@
 
 mccsjs 把视觉设计和实用功能放在同等重要的位置。它在保持界面统一、美观的同时，不牺牲对实例、加载器、内容、账户和启动参数的控制。
 
-本项目是 mccsjs Launcher 的中文分支，仅支持 Windows，界面已全量汉化，并移除了 Discord 相关集成。
+本项目是 [Basalt Launcher](https://github.com/MegalithOfficial/basalt-launcher) 的再开发版：以原项目为基础重新设计架构与界面，仅支持 Windows，界面全量汉化，并移除 Discord 相关集成。开发过程中借鉴了 [Axolotl Launcher](https://github.com/Axolotl-Launcher/Axolotl) 的下载系统与实例图标机制，以及 [Lumi Launcher](https://github.com/mccsjs/LumiLauncher) 的拖放与动态背景做法。
 
 ## 功能
 
@@ -91,9 +91,14 @@ Modrinth 无需额外配置即可使用。发布版内置 CurseForge 密钥，�
 - `docs/` — 截图和文档
 - `scripts/` — 构建与发布脚本
 
-## 许可
+## 致谢与许可
 
-本项目基于 [Basalt Launcher](https://github.com/MegalithOfficial/Basalt) 修改，遵循 [GPL-3.0-only](LICENSE) 许可证分发。对外分发修改版时必须提供完整源码、保留版权声明并标注修改者。
+本项目基于 [Basalt Launcher](https://github.com/MegalithOfficial/basalt-launcher) 再开发，遵循 [GPL-3.0-only](LICENSE) 许可证分发。Basalt Launcher 遵循相同的 GPL-3.0-only 许可证，原版权声明在 [LICENSE](LICENSE) 中保留。对外分发本修改版时必须提供完整源码、保留全部版权声明并标注修改者。
+
+开发过程中借鉴了以下开源项目（均为 GPL-3.0 兼容许可）：
+
+- [Axolotl Launcher](https://github.com/Axolotl-Launcher/Axolotl) — HTTP/2 镜像下载、端点探测、实例图标机制
+- [Lumi Launcher](https://github.com/mccsjs/LumiLauncher) — 拖放导入、首页动态背景
 
 ## 免责声明
 
