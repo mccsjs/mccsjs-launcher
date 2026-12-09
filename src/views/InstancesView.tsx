@@ -40,6 +40,7 @@ import { api } from "../lib/api";
 import { openFolder } from "../lib/reveal";
 import { loaderLabel } from "../lib/loader";
 import { logoSrc } from "../lib/media";
+import { loaderIconSrc } from "../lib/instanceIcons";
 import {
   instanceTaskLabel,
   taskFraction,
@@ -853,6 +854,9 @@ export function InstancesView() {
                         className="relative size-16 shrink-0 overflow-hidden rounded-xl"
                       >
                         <Artwork media={mediaMap[it.id] ?? null} className="size-full" />
+                        {!logoSrc(it.logo) && (
+                          <img src={loaderIconSrc(it.loader)} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
+                        )}
                         {logoSrc(it.logo) && (
                           <img src={logoSrc(it.logo)!} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
                         )}

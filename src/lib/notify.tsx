@@ -2,7 +2,9 @@ import { toast } from "sonner";
 import { Check, Package, Trash2, TriangleAlert } from "lucide-react";
 
 import { cn } from "./cn";
+import { localizeError } from "./errorText";
 import { logoSrc } from "./media";
+import { loaderIconSrc } from "./instanceIcons";
 import type { InstalledItem, Instance, Task } from "./types";
 
 function Thumb({ task, tone }: { task: Task; tone: "success" | "error" }) {
@@ -39,7 +41,7 @@ function Thumb({ task, tone }: { task: Task; tone: "success" | "error" }) {
 
 export function notifyTaskFinished(task: Task) {
   const success = task.state === "succeeded";
-  const description = success ? (task.subtitle ?? "已安装") : task.error;
+  const description = success ? (task.subtitle ?? "已安装") : localizeError(task.error);
 
   toast.custom(
     (id) => (
@@ -130,18 +132,12 @@ export function notifyPackImported(instance: Instance, onOpen: () => void) {
         className="flex w-88 cursor-pointer items-center gap-3 rounded-xl border border-ok/30 bg-surface p-3 shadow-2xl transition-colors hover:bg-surface-2"
       >
         <span className="relative shrink-0">
-          {logo ? (
-            <img
-              src={logo}
-              alt=""
-              className="size-9 rounded-lg bg-surface-3 object-cover"
-              draggable={false}
-            />
-          ) : (
-            <span className="grid size-9 place-items-center rounded-lg bg-surface-3 text-content-faint">
-              <Package className="size-4" />
-            </span>
-          )}
+          <img
+            src={logo ?? loaderIconSrc(instance.loader)}
+            alt=""
+            className="size-9 rounded-lg bg-surface-3 object-contain"
+            draggable={false}
+          />
           <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-ok text-black ring-2 ring-surface">
             <Check className="size-2.5" strokeWidth={3} />
           </span>

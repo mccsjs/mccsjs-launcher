@@ -50,7 +50,9 @@ import { log } from "../lib/log";
 import { notifyRemoved } from "../lib/notify";
 import { openFolder } from "../lib/reveal";
 import { loaderLabel } from "../lib/loader";
+import { localizedNameByKeys } from "../lib/projectNames";
 import { logoSrc } from "../lib/media";
+import { loaderIconSrc } from "../lib/instanceIcons";
 import { formatPlaytime, relativeTime } from "../lib/time";
 import type {
   ContentItem,
@@ -399,11 +401,23 @@ export function InstanceView() {
   const loading = loadingTab !== null && itemsByTab[tab] === undefined;
   const query = filter.trim().toLowerCase();
   const matching = query
-    ? items.filter(
-        (i) =>
+    ? items.filter((i) => {
+        const source = i.source;
+        const localized = localizedNameByKeys(
+          [
+            source?.provider === "modrinth" ? source.project_id : null,
+            source?.mod_id,
+            i.file_name.replace(/\.[^.]+$/, ""),
+          ],
+          "",
+        );
+        return (
           i.file_name.toLowerCase().includes(query) ||
-          (i.source?.title ?? "").toLowerCase().includes(query),
-      )
+          (source?.title ?? "").toLowerCase().includes(query) ||
+          (source?.mod_id ?? "").toLowerCase().includes(query) ||
+          localized.toLowerCase().includes(query)
+        );
+      })
     : items;
   const shownItems = sortItems(
     matching.filter((i) => {
@@ -874,9 +888,16 @@ export function InstanceView() {
 
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-6 pb-4">
           <div className="flex min-w-0 items-end gap-4">
-            {logoSrc(instance.logo) && (
+            {logoSrc(instance.logo) ? (
               <img
                 src={logoSrc(instance.logo)!}
+                alt=""
+                className="size-16 shrink-0 rounded-2xl border border-white/10 bg-black/40 object-cover shadow-lg backdrop-blur"
+                draggable={false}
+              />
+            ) : (
+              <img
+                src={loaderIconSrc(instance.loader)}
                 alt=""
                 className="size-16 shrink-0 rounded-2xl border border-white/10 bg-black/40 object-cover shadow-lg backdrop-blur"
                 draggable={false}

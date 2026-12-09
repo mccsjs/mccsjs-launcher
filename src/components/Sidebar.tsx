@@ -22,6 +22,7 @@ import {
 
 import { cn } from "../lib/cn";
 import { logoSrc, mediaSrc } from "../lib/media";
+import { loaderIconSrc } from "../lib/instanceIcons";
 import { openFolder } from "../lib/reveal";
 import type { Instance, VersionMedia, View } from "../lib/types";
 import { PlayerHead } from "./Avatar";
@@ -113,7 +114,8 @@ function RecentTile({
   const [broken, setBroken] = useState<string[]>([]);
   const logo = logoSrc(instance.logo);
   const banner = media ? mediaSrc(media) : null;
-  const src = [logo, banner].find((c): c is string => !!c && !broken.includes(c)) ?? null;
+  const loaderIcon = !logo && !banner ? loaderIconSrc(instance.loader) : null;
+  const src = [logo, banner].find((c): c is string => !!c && !broken.includes(c)) ?? loaderIcon;
 
   useEffect(() => setBroken([]), [instance.logo, media?.image_url]);
 
@@ -136,7 +138,7 @@ function RecentTile({
         <span
           className={cn(
             "absolute inset-0 grid place-items-center overflow-hidden rounded-[10px]",
-            src === logo ? "bg-transparent" : "bg-surface-2",
+            src === logo || src === loaderIcon ? "bg-transparent" : "bg-surface-2",
           )}
         >
           {src ? (
@@ -147,7 +149,7 @@ function RecentTile({
               draggable={false}
               className={cn(
                 "size-full",
-                src === logo ? "object-contain" : "object-cover",
+                src === logo || src === loaderIcon ? "object-contain" : "object-cover",
                 src === banner && media && !media.local && "[image-rendering:pixelated]",
               )}
             />

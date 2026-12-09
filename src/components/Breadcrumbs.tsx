@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "../lib/cn";
 import { translateCategoryName } from "../lib/categoryNames";
 import { logoSrc } from "../lib/media";
+import { loaderIconSrc } from "../lib/instanceIcons";
 import type { View } from "../lib/types";
 import { useStore } from "../store";
 
@@ -41,12 +42,11 @@ export function Breadcrumbs({ immersive }: { immersive?: boolean }) {
   const iconFor = (entry: View) => {
     if (entry !== "instance") return null;
     const logo = logoSrc(instance?.logo ?? null);
-    if (!logo) return null;
     return (
       <img
-        src={logo}
+        src={logo ?? loaderIconSrc(instance?.loader ?? null)}
         alt=""
-        className="size-4 shrink-0 rounded bg-surface-3 object-cover"
+        className="size-4 shrink-0 rounded bg-surface-3 object-contain"
         draggable={false}
       />
     );
