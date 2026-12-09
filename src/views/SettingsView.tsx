@@ -1151,7 +1151,7 @@ export function SettingsView() {
           <div className="gap-6 [column-fill:balance] lg:columns-2">
           <Section
             title="强调色"
-            description="mccsjs 用于按钮、高亮和进度的颜色。"
+            description="启动器用于按钮、高亮和进度的颜色。"
           >
             {ACCENT_MODES.map((mode) => (
               <Row key={mode.id} label={mode.label} hint={mode.hint}>
@@ -1208,7 +1208,7 @@ export function SettingsView() {
 
           <Section
             title="状态颜色"
-            description="mccsjs 用于表示成功、需要注意或失败的颜色。"
+            description="启动器用于表示成功、需要注意或失败的颜色。"
           >
             <ColorField
               label="成功"
@@ -1233,7 +1233,7 @@ export function SettingsView() {
             />
           </Section>
 
-          <Section title="行为" description="mccsjs 在使用过程中的行为。">
+          <Section title="行为" description="启动器在使用过程中的行为。">
             <Row
               label="搜索时推荐内容"
               hint="当实例搜索未找到已安装内容时，在 Modrinth 和 CurseForge 中查找匹配项"
@@ -1256,7 +1256,7 @@ export function SettingsView() {
             </Row>
             <Row
               label="游戏运行时最小化"
-              hint="启动时隐藏 mccsjs，最后一个实例关闭后恢复显示"
+              hint="启动时隐藏启动器，最后一个实例关闭后恢复显示"
             >
               <Toggle
                 label="游戏运行时最小化"
@@ -1272,7 +1272,7 @@ export function SettingsView() {
           <div>
           <Section
             title="下载"
-            description="mccsjs 安装时的下载强度。"
+            description="启动器安装时的下载强度。"
           >
             <Row label="并发下载数" hint="安装时并行下载的文件数">
               <input
