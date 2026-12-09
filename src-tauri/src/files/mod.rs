@@ -69,7 +69,7 @@ impl FileManager {
             self.paths.natives(),
             self.paths.runtimes(),
             self.paths.instances(),
-            self.paths.servers(),
+            self.paths.instances(),
             self.paths.snapshots(),
             self.paths.snapshot_blobs(),
             self.paths.snapshot_instances(),

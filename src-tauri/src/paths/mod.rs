@@ -19,7 +19,6 @@ const DB_FILE: &str = "mccsjs.db";
 #[serde(rename_all = "snake_case")]
 pub enum DataRoot {
     Instances,
-    Servers,
     Versions,
     Libraries,
     Assets,
@@ -30,9 +29,8 @@ pub enum DataRoot {
 }
 
 impl DataRoot {
-    pub const ALL: [DataRoot; 9] = [
+    pub const ALL: [DataRoot; 8] = [
         DataRoot::Instances,
-        DataRoot::Servers,
         DataRoot::Versions,
         DataRoot::Libraries,
         DataRoot::Assets,
@@ -45,7 +43,6 @@ impl DataRoot {
     pub fn directory(self) -> &'static str {
         match self {
             DataRoot::Instances => "instances",
-            DataRoot::Servers => "servers",
             DataRoot::Versions => "versions",
             DataRoot::Libraries => "libraries",
             DataRoot::Assets => "assets",
@@ -59,7 +56,6 @@ impl DataRoot {
     pub fn label(self) -> &'static str {
         match self {
             DataRoot::Instances => "实例",
-            DataRoot::Servers => "服务器",
             DataRoot::Versions => "游戏版本",
             DataRoot::Libraries => "依赖库",
             DataRoot::Assets => "资源文件",
@@ -73,7 +69,6 @@ impl DataRoot {
     pub fn summary(self) -> &'static str {
         match self {
             DataRoot::Instances => "存档、模组、配置和截图，通常是最大的文件夹。",
-            DataRoot::Servers => "mccsjs 所托管服务器的存档、插件和配置。",
             DataRoot::Versions => "mccsjs 为各 Minecraft 版本下载的客户端 jar。",
             DataRoot::Libraries => "所有实例共用的依赖 jar。",
             DataRoot::Assets => "各版本共用的音效、语言和材质。",
@@ -355,13 +350,6 @@ impl Paths {
     pub fn instances(&self) -> PathBuf {
         self.located(DataRoot::Instances)
     }
-    pub fn servers(&self) -> PathBuf {
-        self.located(DataRoot::Servers)
-    }
-    #[allow(dead_code)]
-    pub fn server_dir(&self, id: &str) -> PathBuf {
-        self.servers().join(id)
-    }
     pub fn modpack_upgrade_journals(&self) -> PathBuf {
         self.root.join("modpack-upgrade-journals")
     }
@@ -450,19 +438,6 @@ impl Paths {
         }
         let dir = self.instances().join(id);
         if dir.parent() != Some(self.instances().as_path()) {
-            return None;
-        }
-        Some(dir)
-    }
-
-    #[allow(dead_code)]
-    pub fn server_dir_checked(&self, id: &str) -> Option<PathBuf> {
-        let id = id.trim();
-        if id.is_empty() || id.contains('/') || id.contains('\\') || id.contains("..") {
-            return None;
-        }
-        let dir = self.servers().join(id);
-        if dir.parent() != Some(self.servers().as_path()) {
             return None;
         }
         Some(dir)
@@ -577,21 +552,11 @@ mod tests {
     }
 
     #[test]
-    fn server_ids_resolve_under_servers() {
-        let p = paths();
-        assert!(p.server_dir_checked("").is_none());
-        assert!(p.server_dir_checked("../escape").is_none());
-        assert!(p.server_dir_checked("a/b").is_none());
-        let dir = p.server_dir_checked("a2a2b0f0-0000-4000-8000-000000000000");
-        assert_eq!(dir.unwrap().parent().unwrap(), p.servers());
-    }
-
-    #[test]
     fn extra_roots_drop_anything_already_covered() {
         let p = paths();
         let external = std::env::temp_dir().join("mccsjs-external-root");
         p.adopt_extras(vec![
-            p.root.join("servers").join("inside"),
+            p.root.join("instances").join("inside"),
             external.clone(),
             external.join("world"),
             PathBuf::from("relative/path"),
