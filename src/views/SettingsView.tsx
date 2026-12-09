@@ -67,7 +67,7 @@ const ACCENT_MODES: Array<{ id: AccentMode; label: string; hint: string }> = [
     hint: "取自你所选中实例的主色调",
   },
   { id: "custom", label: "自定义", hint: "统一使用你选择的颜色" },
-  { id: "default", label: "mccsjs 橙色", hint: "mccsjs 自带颜色" },
+  { id: "default", label: "启动器橙色", hint: "启动器自带颜色" },
 ];
 
 function ColorField({
