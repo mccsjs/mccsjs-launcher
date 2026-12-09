@@ -503,7 +503,7 @@ export function StoragePanel() {
         <>
           <Group
             title="缓存"
-            description="mccsjs 会在需要时重新下载或重建这些文件。"
+            description="启动器会在需要时重新下载或重建这些文件。"
             entries={caches}
             chosen={chosen}
             onToggle={toggle}
@@ -582,7 +582,7 @@ export function StoragePanel() {
       <ConfirmDialog
         open={confirming}
         title={`Free ${formatBytes(selectedBytes)}?`}
-        description="以下文件将从磁盘移除。mccsjs 会在需要时重新下载。"
+        description="以下文件将从磁盘移除。启动器会在需要时重新下载。"
         confirmLabel="可用空间"
         confirmIcon={<Trash2 className="size-3.5" />}
         onConfirm={() => void reclaim()}

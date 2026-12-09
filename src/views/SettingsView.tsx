@@ -486,7 +486,7 @@ export function SettingsView() {
           <div className="min-w-[24rem] flex-1">
           <Section
             title="Java"
-            description="mccsjs 会按版本自动匹配运行时。在此固定一个可全局覆盖。"
+            description="启动器会按版本自动匹配运行时。在此固定一个可全局覆盖。"
           >
             <Row
               label="运行时"
@@ -522,7 +522,7 @@ export function SettingsView() {
             )}
             <Row
               label="托管运行时"
-              hint="将 Eclipse Temurin 下载到 mccsjs，不改动系统 Java"
+              hint="将 Eclipse Temurin 下载到启动器，不改动系统 Java"
               stacked
             >
               <div className="w-full space-y-3">
@@ -646,8 +646,8 @@ export function SettingsView() {
               title="生成的命令"
               description={
                 preview?.pinned
-                  ? "mccsjs 将使用的内容。上方固定的运行时会原样使用。"
-                  : "mccsjs 将使用的内容。自动检测时按版本选择运行时。"
+                  ? "启动器将使用的内容。上方固定的运行时会原样使用。"
+                  : "启动器将使用的内容。自动检测时按版本选择运行时。"
               }
             >
               <div className="overflow-x-auto p-4">
@@ -852,7 +852,7 @@ export function SettingsView() {
           </Section>
           <Section
             title="启动前后"
-            description="mccsjs 为你执行的命令。支持 {{instance_name}}、{{game_dir}} 等占位符。"
+            description="启动器为你执行的命令。支持 {{instance_name}}、{{game_dir}} 等占位符。"
           >
             <Row
               label="包装命令"
@@ -995,7 +995,7 @@ export function SettingsView() {
           </Section>
           <Section
             title="代理"
-            description="代理 mccsjs 发出的所有请求。游戏本身不受影响。"
+            description="代理启动器发出的所有请求。游戏本身不受影响。"
           >
             <Row label="模式" hint="system 模式读取 HTTP_PROXY 等环境变量">
               <div className="w-44">
@@ -1114,7 +1114,7 @@ export function SettingsView() {
 
           <Section
             title="请求"
-            description="mccsjs 对缓慢或不稳定的服务器的容忍度。"
+            description="启动器对缓慢或不稳定的服务器的容忍度。"
           >
             <Row label="超时" hint="单个请求的最长耗时">
               <input
