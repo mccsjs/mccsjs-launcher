@@ -43,3 +43,6 @@ target/
 src-tauri/target-check/
 
 agents.md
+
+# cargo 构建产物
+src-tauri/target-check/
