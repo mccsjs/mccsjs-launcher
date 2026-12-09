@@ -14,7 +14,7 @@ import { TitleBar } from "./components/TitleBar";
 import { WindowFrame } from "./components/WindowFrame";
 import { ContentInstallerProvider } from "./components/ContentInstaller";
 import { DropHost } from "./components/DropHost";
-import { UpdateModal } from "./components/UpdateModal";
+import { UpdateModal, loadIgnoredUpdateVersion } from "./components/UpdateModal";
 import { Toaster } from "sonner";
 import { HomeView } from "./views/HomeView";
 import { useStore } from "./store";
@@ -79,7 +79,10 @@ function App() {
     void api
       .checkAppUpdate(channel)
       .then((info) => {
-        if (info) useStore.setState({ pendingUpdate: info });
+        const ignored = loadIgnoredUpdateVersion();
+        if (info && info.version !== ignored) {
+          useStore.setState({ pendingUpdate: info });
+        }
       })
       .catch(() => {});
     const unlisten = listen<{ downloaded: number; total: number }>(

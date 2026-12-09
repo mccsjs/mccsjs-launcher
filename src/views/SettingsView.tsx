@@ -12,6 +12,7 @@ import {
   Loader2,
   Plus,
   Radio,
+  RefreshCw,
   RotateCcw,
   ScrollText,
   Sparkles,
@@ -44,8 +45,10 @@ import type {
   NetworkProbe,
   ProxyMode,
   SystemStats,
+  UpdateInfo,
 } from "../lib/types";
 import { StoragePanel } from "../components/storage/StoragePanel";
+import { loadIgnoredUpdateVersion } from "../components/UpdateModal";
 import { useStore } from "../store";
 import { formatMegabytes } from "../lib/format";
 
@@ -186,6 +189,9 @@ export function SettingsView() {
   const [javaInstallError, setJavaInstallError] = useState<string | null>(null);
   const [installedJava, setInstalledJava] = useState<JavaInfo | null>(null);
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [checkInfo, setCheckInfo] = useState<UpdateInfo | null>(null);
   const [saved, setSaved] = useState(false);
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
@@ -498,6 +504,43 @@ export function SettingsView() {
             </div>
           </div>
         </section>
+
+        <Section title="更新" description="检查启动器更新。">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={async () => {
+                setChecking(true);
+                try {
+                  const info = await api.checkAppUpdate(appInfo?.build_channel ?? "release");
+                  setCheckInfo(info);
+                  setChecked(true);
+                  if (info) {
+                    const ignored = loadIgnoredUpdateVersion();
+                    if (info.version !== ignored) {
+                      useStore.setState({ pendingUpdate: info });
+                    }
+                  }
+                } catch {
+                  setCheckInfo(null);
+                  setChecked(true);
+                } finally {
+                  setChecking(false);
+                }
+              }}
+              disabled={checking}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-content transition-colors hover:bg-surface-3 disabled:opacity-50"
+            >
+              <RefreshCw className={cn("size-3.5", checking && "animate-spin")} />
+              {checking ? "正在检查…" : "检查更新"}
+            </button>
+            {checkInfo && (
+              <span className="text-xs text-ok">发现新版本 v{checkInfo.version}</span>
+            )}
+            {!checkInfo && checked && (
+              <span className="text-xs text-content-faint">已是最新版本。</span>
+            )}
+          </div>
+        </Section>
 
           <div className="grid items-start gap-x-6 lg:grid-cols-2">
           <div>
