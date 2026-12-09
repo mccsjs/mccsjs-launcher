@@ -6,7 +6,6 @@ import {
   Bug,
   Check,
   CircleCheck,
-  FileText,
   FolderOpen,
   HardDriveDownload,
   KeyRound,
@@ -67,6 +66,7 @@ const TABS = [
   { id: "appearance", label: "外观" },
   { id: "resources", label: "资源" },
   { id: "storage", label: "存储" },
+  { id: "update", label: "更新" },
 ];
 
 const ACCENT_MODES: Array<{ id: AccentMode; label: string; hint: string }> = [
@@ -544,13 +544,6 @@ export function SettingsView() {
             >
               <RefreshCw className={cn("size-3.5", checking && "animate-spin")} />
               {checking ? "正在检查…" : "检查更新"}
-            </button>
-            <button
-              onClick={() => useStore.getState().setView("update")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-content transition-colors hover:bg-surface-3"
-            >
-              <FileText className="size-3.5" />
-              更新页面
             </button>
             {checkInfo && (
               <span className="text-xs text-ok">发现新版本 v{checkInfo.version}</span>
@@ -1539,6 +1532,76 @@ export function SettingsView() {
         </button>
       </ConfirmDialog>
       </div>
+
+        {tab === "update" && (
+          <div className="flex flex-col gap-4">
+            <Section title="检查更新" description="检查启动器更新。">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={async () => {
+                    setChecking(true);
+                    try {
+                      const info = await api.checkAppUpdate(appInfo?.build_channel ?? "release");
+                      setCheckInfo(info);
+                      setChecked(true);
+                      if (info) {
+                        clearIgnoredUpdateVersion(info.version);
+                        saveAnnouncement({
+                          version: info.version,
+                          notes: info.notes,
+                          published_at: info.published_at,
+                        });
+                        setHistory(loadAnnouncementHistory());
+                        useStore.setState({ pendingUpdate: info });
+                      }
+                    } catch {
+                      setCheckInfo(null);
+                      setChecked(true);
+                    } finally {
+                      setChecking(false);
+                    }
+                  }}
+                  disabled={checking}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-content transition-colors hover:bg-surface-3 disabled:opacity-50"
+                >
+                  <RefreshCw className={cn("size-3.5", checking && "animate-spin")} />
+                  {checking ? "正在检查…" : "检查更新"}
+                </button>
+                {checkInfo && (
+                  <span className="text-xs text-ok">发现新版本 v{checkInfo.version}</span>
+                )}
+                {!checkInfo && checked && (
+                  <span className="text-xs text-content-faint">已是最新版本。</span>
+                )}
+              </div>
+            </Section>
+
+            {history.length > 0 && (
+              <Section title="历史公告">
+                <div className="flex flex-col gap-2">
+                  {history.map((entry) => (
+                    <details
+                      key={entry.version}
+                      className="group rounded-lg border border-border bg-surface-2/60 px-3 py-2"
+                    >
+                      <summary className="flex cursor-pointer list-none items-center gap-2 text-xs">
+                        <span className="font-medium text-content">v{entry.version}</span>
+                        {entry.published_at && (
+                          <span className="text-[10px] text-content-faint">
+                            {entry.published_at.slice(0, 10)}
+                          </span>
+                        )}
+                      </summary>
+                      <p className="mt-1.5 whitespace-pre-wrap text-xs text-content-muted">
+                        {entry.notes ?? "暂无更新内容。"}
+                      </p>
+                    </details>
+                  ))}
+                </div>
+              </Section>
+            )}
+          </div>
+        )}
     </div>
   );
 }
