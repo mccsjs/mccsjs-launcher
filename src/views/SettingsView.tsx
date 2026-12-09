@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "sonner";
 import {
   Bug,
+  Calendar,
   Check,
   CircleCheck,
   FolderOpen,
@@ -1535,7 +1536,33 @@ export function SettingsView() {
 
         {tab === "update" && (
           <div className="flex flex-col gap-4">
-            <Section title="检查更新" description="检查启动器更新。">
+            {/* 版本信息 */}
+            <Section title="版本信息" description="当前启动器版本与最新可用版本。">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="text-xs text-content-faint">当前版本</div>
+                  <div className="mt-1 font-display text-xl font-bold text-content">
+                    v{appInfo?.version ?? "…"}
+                  </div>
+                </div>
+                {checkInfo ? (
+                  <div className="text-right">
+                    <div className="text-xs text-content-faint">最新版本</div>
+                    <div className="mt-1 font-display text-xl font-bold text-ok">
+                      v{checkInfo.version}
+                    </div>
+                  </div>
+                ) : checked ? (
+                  <div className="text-right">
+                    <div className="text-xs text-content-faint">最新版本</div>
+                    <div className="mt-1 text-sm text-content-faint">已是最新</div>
+                  </div>
+                ) : null}
+              </div>
+            </Section>
+
+            {/* 检查更新 */}
+            <Section title="检查更新" description="点击检查是否有新版本可用。">
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   onClick={async () => {
@@ -1576,25 +1603,36 @@ export function SettingsView() {
               </div>
             </Section>
 
+            {/* 历史公告 */}
             {history.length > 0 && (
-              <Section title="历史公告">
+              <Section title="历史公告" description="浏览过去的更新公告。">
                 <div className="flex flex-col gap-2">
                   {history.map((entry) => (
                     <details
                       key={entry.version}
-                      className="group rounded-lg border border-border bg-surface-2/60 px-3 py-2"
+                      className="group rounded-xl border border-border bg-surface-2/60"
                     >
-                      <summary className="flex cursor-pointer list-none items-center gap-2 text-xs">
-                        <span className="font-medium text-content">v{entry.version}</span>
-                        {entry.published_at && (
-                          <span className="text-[10px] text-content-faint">
-                            {entry.published_at.slice(0, 10)}
+                      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-3">
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="truncate text-sm font-semibold text-content transition-colors group-hover:text-(--accent-bright)">
+                            v{entry.version}
                           </span>
-                        )}
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-content-faint">
+                            <span className="rounded border border-border bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium text-content-muted">
+                              v{entry.version}
+                            </span>
+                            {entry.published_at && (
+                              <span className="flex items-center gap-1">
+                                <Calendar className="size-3" />
+                                {entry.published_at.slice(0, 10)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </summary>
-                      <p className="mt-1.5 whitespace-pre-wrap text-xs text-content-muted">
+                      <div className="border-t border-border-soft px-4 py-3 text-sm leading-relaxed text-content-muted whitespace-pre-wrap">
                         {entry.notes ?? "暂无更新内容。"}
-                      </p>
+                      </div>
                     </details>
                   ))}
                 </div>
