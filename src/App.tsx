@@ -74,6 +74,13 @@ function App() {
   }, [init]);
 
   useEffect(() => {
+    if (import.meta.env.DEV) return;
+    const handler = (e: MouseEvent) => e.preventDefault();
+    document.addEventListener("contextmenu", handler);
+    return () => document.removeEventListener("contextmenu", handler);
+  }, []);
+
+  useEffect(() => {
     if (!ready) return;
     const channel = useStore.getState().appInfo?.build_channel ?? "release";
     void api
