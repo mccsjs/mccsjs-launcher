@@ -184,8 +184,8 @@ export function UploadModal({
                 : "拖放文件到此处"}
           </span>
           <span className="text-[11px] text-content-faint">
-            or click to browse · {extensions.map((value) => `.${value}`).join(" ")}
-            {allowDirectories ? " · folders" : ""}
+            或点击浏览 · {extensions.map((value) => `.${value}`).join(" ")}
+            {allowDirectories ? " · 文件夹" : ""}
           </span>
         </button>
 
@@ -211,9 +211,9 @@ export function UploadModal({
           <div className="mt-3 flex items-start gap-2 text-[11px] text-warn">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              {rejected} {rejected === 1 ? "个项目已" : "个项目已"} skipped. Only{" "}
+              {rejected} 个项目已跳过，仅支持{" "}
               {extensions.map((value) => `.${value}`).join(", ")}
-              {allowDirectories ? " files and folders" : " files"} can go here.
+              {allowDirectories ? " 等文件和文件夹" : " 等文件"}。
             </span>
           </div>
         )}
