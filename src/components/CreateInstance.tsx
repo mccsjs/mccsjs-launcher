@@ -3,6 +3,7 @@ import { ChevronRight, FileArchive, Loader2, Package, Wrench } from "lucide-reac
 
 import { cn } from "../lib/cn";
 import { api } from "../lib/api";
+import { loaderIconSrc } from "../lib/instanceIcons";
 import { LOADERS, isLoaderCompatible } from "../lib/loader";
 import { VANILLA_CATEGORIES, groupVersions, type VanillaCategory } from "../lib/versions";
 import { Modal, ModalHeader } from "./Modal";
@@ -192,7 +193,7 @@ export function CreateInstance({
       )}
 
       {mode === "blank" && (
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-5 py-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-6 py-7">
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-content">实例名</span>
             <input
@@ -279,6 +280,12 @@ export function CreateInstance({
                     {isSelected && (
                       <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-lava" />
                     )}
+                    <img
+                      src={loaderIconSrc(item.id)}
+                      alt=""
+                      draggable={false}
+                      className="size-4 shrink-0 rounded-[3px] object-contain"
+                    />
                     <span className="truncate">{item.label}</span>
                   </button>
                 );
