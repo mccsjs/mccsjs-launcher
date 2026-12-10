@@ -70,6 +70,9 @@ pub fn run() {
                 let _ = window.set_icon(icon);
             }
             let paths = Paths::resolve(app.handle())?;
+            let _ = app
+                .asset_protocol_scope()
+                .allow_directory(&paths.root, true);
             tracing::info!(versions = %paths.versions().display(), "resolved data roots");
             let unavailable = paths.unavailable();
             if !unavailable.is_empty() {
