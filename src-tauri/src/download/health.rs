@@ -364,7 +364,15 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
             None => (false, 0, false, None),
         }
     };
-    let prefer_mirror = mode == DownloadSourceMode::MirrorPreferred;
+    let prefer_mirror = match mode {
+        DownloadSourceMode::MirrorPreferred => true,
+        DownloadSourceMode::OfficialPreferred | DownloadSourceMode::OfficialOnly => false,
+        // Auto：内容资源镜像优先（学 HMCL），元数据官方优先（学 Axolotl）
+        DownloadSourceMode::Auto => matches!(
+            class,
+            ResourceClass::MinecraftAsset | ResourceClass::MinecraftLibrary
+        ),
+    };
     routes.sort_by(|left, right| {
         let (cool_l, fail_l, succ_l, rate_l) = score(left);
         let (cool_r, fail_r, succ_r, rate_r) = score(right);
