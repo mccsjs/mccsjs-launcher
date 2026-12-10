@@ -54,7 +54,6 @@
     ],
     "windows": {
       "nsis": {
-        "template": "nsis/template.nsi",
         "installMode": "currentUser",
         "compression": "lzma",
         "languages": ["SimpChinese"],
