@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Users, DoorOpen, KeyRound, Loader2, Copy, LogOut, RefreshCw } from "lucide-react";
+import { Users, DoorOpen, KeyRound, Loader2, Copy, LogOut, RefreshCw, Download } from "lucide-react";
 import { toast } from "sonner";
 
 import { api } from "../lib/api";
@@ -126,8 +126,28 @@ export function MultiplayerView() {
 
       <div className="flex-1 overflow-y-auto px-6 pb-6">
         {!status?.installed && !installing && (
-          <div className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-xs text-warn">
-            首次使用需下载联机核心（约 8 MB），点击下方按钮自动安装。
+          <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3">
+            <span className="text-xs text-warn">
+              首次使用需下载联机核心（约 8 MB），可点击下方按钮手动安装，或直接创建/加入房间自动安装。
+            </span>
+            <button
+              onClick={async () => {
+                setInstalling(true);
+                try {
+                  await api.installTerracotta();
+                  await refresh();
+                  toast.success("陶瓦联机核心已安装");
+                } catch (cause) {
+                  toast.error(`核心安装失败：${String(cause)}`);
+                } finally {
+                  setInstalling(false);
+                }
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/15 px-3 py-1.5 text-xs font-semibold text-warn transition-colors hover:bg-warn/25"
+            >
+              {installing ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+              下载核心
+            </button>
           </div>
         )}
 
