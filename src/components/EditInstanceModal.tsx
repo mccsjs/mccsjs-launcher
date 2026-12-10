@@ -282,11 +282,12 @@ export function EditInstanceModal({
       .then((list) => {
         if (!live) return;
         setLoaderVersions(list);
-        setDraft((current) =>
-          current && current.loaderVersion && list.includes(current.loaderVersion)
-            ? current
-            : current && { ...current, loaderVersion: list[0] ?? null },
-        );
+        setDraft((current) => {
+          if (!current) return current;
+          if (current.loaderVersion && list.includes(current.loaderVersion)) return current;
+          // 保留实例当前版本，不因列表缺失而自动切换
+          return current;
+        });
       })
       .catch(() => live && setLoaderVersions([]))
       .finally(() => live && setLoaderLoading(false));
