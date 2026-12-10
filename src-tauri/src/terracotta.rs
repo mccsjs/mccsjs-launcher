@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 use std::time::Duration;
 
 #[cfg(windows)]
@@ -294,11 +294,11 @@ pub async fn idle(_client: &NetworkManager, port: u16) {
 static NODE_CACHE: std::sync::OnceLock<Mutex<Option<Vec<String>>>> =
     std::sync::OnceLock::new();
 
-pub async fn fetch_nodes(client: &NetworkManager, region: &str) -> Result<Vec<String>> {
+pub async fn fetch_nodes(client: &NetworkManager, _region: &str) -> Result<Vec<String>> {
     if let Some(cache) = NODE_CACHE.get() {
         if let Ok(guard) = cache.lock() {
             if let Some(nodes) = guard.as_ref() {
-                return Ok(filter_nodes(nodes, region));
+                return Ok(nodes.clone());
             }
         }
     }
@@ -318,12 +318,7 @@ pub async fn fetch_nodes(client: &NetworkManager, region: &str) -> Result<Vec<St
             *guard = Some(nodes.clone());
         }
     }
-    Ok(filter_nodes(&nodes, region))
-}
-
-fn filter_nodes(nodes: &[String], region: &str) -> Vec<String> {
-    // 节点列表无 region 字段时全收；cn/global 仅在标注 CN 时过滤
-    nodes.to_vec()
+    Ok(nodes)
 }
 
 pub fn start(
