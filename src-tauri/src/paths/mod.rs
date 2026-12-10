@@ -29,11 +29,10 @@ pub enum DataRoot {
 }
 
 impl DataRoot {
-    pub const ALL: [DataRoot; 6] = [
+    pub const ALL: [DataRoot; 5] = [
         DataRoot::Versions,
         DataRoot::Libraries,
         DataRoot::Assets,
-        DataRoot::Natives,
         DataRoot::Runtimes,
         DataRoot::Cache,
     ];
@@ -182,6 +181,7 @@ fn seed_portable(root: &Path) {
         (DataRoot::Versions, "versions"),
         (DataRoot::Libraries, "libraries"),
         (DataRoot::Assets, "assets"),
+        (DataRoot::Runtimes, "runtime"),
     ] {
         overrides.insert(kind, game.join(sub));
     }
@@ -340,10 +340,13 @@ impl Paths {
         self.located(DataRoot::Natives)
     }
     pub fn natives_dir(&self, id: &str) -> PathBuf {
-        self.natives().join(id)
+        self.versions().join(id).join("natives")
     }
     pub fn runtimes(&self) -> PathBuf {
-        self.located(DataRoot::Runtimes)
+        self.versions()
+            .parent()
+            .map(|p| p.join("runtime"))
+            .unwrap_or_else(|| self.root.join("runtimes"))
     }
     pub fn instances(&self) -> PathBuf {
         self.located(DataRoot::Instances)

@@ -66,7 +66,6 @@ impl FileManager {
             self.paths.libraries(),
             self.paths.assets_indexes(),
             self.paths.assets_objects(),
-            self.paths.natives(),
             self.paths.runtimes(),
             self.paths.snapshots(),
             self.paths.snapshot_blobs(),
