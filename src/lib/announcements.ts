@@ -6,6 +6,38 @@ export interface BundledAnnouncement {
 
 export const BUNDLED_ANNOUNCEMENTS: BundledAnnouncement[] = [
   {
+    version: "1.0.2",
+    notes: `## 1.0.2 更新内容
+
+### 更新页面
+- 侧栏新增「下载」入口，独立更新页面
+- 版本信息 + 检查更新 + 更新公告 + 版本历史
+- 更新公告内置在代码里，无需联网即可浏览历史
+
+### 设置页
+- 新增「更新」标签页：版本信息、检查更新、历史公告
+- 历史公告与内置公告合并显示
+
+### 下载系统
+- 新增「自动」下载源模式：官方优先，镜像实测更快时自动切换
+- libraries.minecraft.net 新增 Aliyun + CERNET 镜像路由，国内更快
+
+### 实例目录
+- natives 移入版本目录内（.minecraft/versions/<名>/natives/）
+- Java 运行时移入 .minecraft/runtime/，与 PCL/HMCL 完全对齐
+
+### Bug 修复
+- 编辑 GC 预设不再误改加载器版本
+- 便携模式 asset 协议 scope 修复，logo 不再坏图
+- 加载器安装器阶段显示不确定进度条
+- 实例卡片背景与图标不再重叠
+
+### UI
+- 侧栏「启动器更新」改名「下载」
+- 设置页更新标签排版优化`,
+    published_at: "2026-12-10T09:00:00Z",
+  },
+  {
     version: "1.0.1",
     notes: `## 1.0.1 更新内容
 
