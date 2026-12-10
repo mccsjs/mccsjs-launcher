@@ -505,8 +505,9 @@ async fn send_download_range(
     let total = routes.len();
     for (index, route) in routes.iter().enumerate() {
         tracing::info!(i = index, url = %route.url, "download route start");
-        if health::breaker_open(route, class) {
-            tracing::debug!(url = %route.url, "route cooling down, attempting anyway");
+        if health::breaker_open(route, class) && index + 1 < total {
+            tracing::debug!(url = %route.url, "route cooling down, skipping for alternate");
+            continue;
         }
         budget::throttle_domestic(&route.url).await;
         let permit = match budget::acquire(route, client.download_concurrency()).await {
@@ -695,9 +696,10 @@ async fn download_small(
     let mut last_error = None;
     let started_all = std::time::Instant::now();
     tracing::debug!(url = %spec.url, dest = %spec.dest.display(), "small download start");
-    for route in routes {
-        if health::breaker_open(&route, class) {
-            tracing::debug!(url = %route.url, "route breaker open, skipping");
+    for (index, route) in routes.iter().enumerate() {
+        let total = routes.len();
+        if health::breaker_open(&route, class) && index + 1 < total {
+            tracing::debug!(url = %route.url, "route breaker open, skipping for alternate");
             continue;
         }
         budget::throttle_domestic(&route.url).await;
