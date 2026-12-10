@@ -55,6 +55,7 @@ import {
   saveAnnouncement,
   type SavedAnnouncement,
 } from "../components/UpdateModal";
+import { BUNDLED_ANNOUNCEMENTS } from "../lib/announcements";
 import { useStore } from "../store";
 import { formatMegabytes } from "../lib/format";
 
@@ -200,7 +201,15 @@ export function SettingsView() {
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(false);
   const [checkInfo, setCheckInfo] = useState<UpdateInfo | null>(null);
-  const [history, setHistory] = useState<SavedAnnouncement[]>(() => loadAnnouncementHistory());
+  const [history, setHistory] = useState<SavedAnnouncement[]>(() => {
+    const saved = loadAnnouncementHistory();
+    const seen = new Set(saved.map((e) => e.version));
+    const merged = [
+      ...BUNDLED_ANNOUNCEMENTS.filter((e) => !seen.has(e.version)),
+      ...saved,
+    ];
+    return merged.slice(0, 30);
+  });
   const [saved, setSaved] = useState(false);
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
@@ -531,6 +540,11 @@ export function SettingsView() {
                       published_at: info.published_at,
                     });
                     setHistory(loadAnnouncementHistory());
+                    const seen = new Set(loadAnnouncementHistory().map((e) => e.version));
+                    setHistory([
+                      ...BUNDLED_ANNOUNCEMENTS.filter((e) => !seen.has(e.version)),
+                      ...loadAnnouncementHistory(),
+                    ].slice(0, 30));
                     useStore.setState({ pendingUpdate: info });
                   }
                 } catch {
@@ -1578,7 +1592,12 @@ export function SettingsView() {
                           notes: info.notes,
                           published_at: info.published_at,
                         });
-                        setHistory(loadAnnouncementHistory());
+                        setHistory([
+                          ...BUNDLED_ANNOUNCEMENTS.filter(
+                            (e) => !loadAnnouncementHistory().some((s) => s.version === e.version),
+                          ),
+                          ...loadAnnouncementHistory(),
+                        ].slice(0, 30));
                         useStore.setState({ pendingUpdate: info });
                       }
                     } catch {
