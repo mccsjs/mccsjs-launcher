@@ -32,7 +32,7 @@ const STAGE_LABEL: Record<string, string> = {
   "version-jar": "正在下载版本核心",
   natives: "正在解压原生库",
   "loader-profile": "正在获取加载器",
-  "loader-installer": "正在配置加载器",
+  "loader-installer": "正在运行加载器安装器，进度暂不更新",
   done: "就绪",
 };
 
@@ -323,6 +323,9 @@ export function HomeView() {
                   className="absolute inset-y-0 left-0 bg-black/20 transition-all"
                   style={{ width: `${percent}%` }}
                 />
+              )}
+              {installing && install.stage === "loader-installer" && (
+                <span className="absolute inset-y-0 left-0 w-1/3 animate-pulse bg-black/20" />
               )}
               <span className="relative flex items-center gap-2.5">
                 {actionIcon}

@@ -98,7 +98,7 @@ const STAGE_LABELS: Record<string, string> = {
   "version-jar": "下载版本核心",
   natives: "解压原生库",
   "loader-profile": "读取加载器配置",
-  "loader-installer": "安装加载器",
+  "loader-installer": "运行加载器安装器",
   "game-files": "校验游戏文件",
   "content-files": "校验内容文件",
   "safety-snapshot": "创建安全快照",
