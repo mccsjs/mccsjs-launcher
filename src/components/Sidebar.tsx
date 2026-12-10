@@ -468,7 +468,7 @@ export function Sidebar() {
         </RailButton>
 
         <RailButton
-          label="启动器更新"
+          label="下载"
           active={view === "update"}
           onClick={() => setView("update")}
         >

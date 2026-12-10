@@ -17,7 +17,7 @@ const LABELS: Record<View, string> = {
   project: "项目",
   stats: "统计",
   logs: "日志",
-  update: "启动器更新",
+  update: "下载",
 };
 
 export function Breadcrumbs({ immersive }: { immersive?: boolean }) {
