@@ -137,6 +137,9 @@ pub async fn link_local_runtime(
         };
         let root = PathBuf::from(override_dir);
         for candidate in root.ancestors() {
+            if state.paths.versions().starts_with(candidate) {
+                continue;
+            }
             if candidate.join("libraries").is_dir() && candidate.join("assets").is_dir() {
                 source = Some(candidate.to_path_buf());
                 break;

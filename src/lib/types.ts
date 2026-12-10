@@ -876,7 +876,8 @@ export type View =
   | "project"
   | "stats"
   | "logs"
-  | "update";
+  | "download"
+  | "multiplayer";
 
 export interface PlaySession {
   id: number;
@@ -934,6 +935,31 @@ export interface PlayStats {
   recent: PlaySession[];
   recent_total: number;
   recent_page: number | null;
+}
+
+export type MultiplayerPhase =
+  | "idle"
+  | "host_scanning"
+  | "host_starting"
+  | "host_ready"
+  | "guest_connecting"
+  | "guest_entering"
+  | "guest_ready"
+  | "failed";
+
+export interface TerracottaSnapshot {
+  phase: MultiplayerPhase;
+  room: string | null;
+  address: string | null;
+  profiles: string[] | null;
+  error: string | null;
+}
+
+export interface TerracottaStatus {
+  installed: boolean;
+  running: boolean;
+  phase: string;
+  snapshot: TerracottaSnapshot | null;
 }
 
 export interface UpdateInfo {

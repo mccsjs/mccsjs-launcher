@@ -473,6 +473,7 @@ mod tests {
             last_played_at: Some(10),
             playtime_secs: 20,
             dir: String::new(),
+            dir_override: None,
             logo: None,
             loader: Some("fabric".into()),
             loader_version: Some("1".into()),

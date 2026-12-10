@@ -1,6 +1,5 @@
 mod atlauncher;
 pub(crate) mod gamedir;
-pub(crate) mod instances;
 mod modrinth;
 mod prism;
 

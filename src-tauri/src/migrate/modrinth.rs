@@ -319,7 +319,8 @@ pub fn import(
             return Err(Error::Cancelled);
         }
         let instance_id = uuid::Uuid::new_v4().to_string();
-        let destination = files.paths().instance_dir(&instance_id);
+        let instance_name = profile.name.clone();
+        let destination = files.paths().new_instance_dir(&instance_name);
 
         let result = (|| -> Result<()> {
             files.ensure_dir(&destination)?;
@@ -345,7 +346,7 @@ pub fn import(
 
             let instance = Instance {
                 id: instance_id.clone(),
-                name: profile.name.clone(),
+                name: instance_name.clone(),
                 version_id: profile.game_version.clone(),
                 created_at: chrono::Utc::now(),
                 min_memory_mb: None,
@@ -354,7 +355,7 @@ pub fn import(
                 last_played_at: profile.last_played,
                 playtime_secs: profile.playtime_secs,
                 dir: destination.display().to_string(),
-                dir_override: None,
+                dir_override: Some(destination.display().to_string()),
                 logo: None,
                 loader: profile.loader.clone(),
                 loader_version: profile.loader.as_ref().and(profile.loader_version.clone()),
@@ -412,7 +413,7 @@ pub fn import(
                 outcome.imported.push(instance_id);
             }
             Err(error) => {
-                let _ = files.remove_instance_dir(&instance_id);
+                let _ = files.remove_instance_path(&destination);
                 let _ = db.delete_instance(&instance_id);
                 if matches!(error, Error::Cancelled) {
                     return Err(error);

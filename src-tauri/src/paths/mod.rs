@@ -18,11 +18,9 @@ const DB_FILE: &str = "mccsjs.db";
 )]
 #[serde(rename_all = "snake_case")]
 pub enum DataRoot {
-    Instances,
     Versions,
     Libraries,
     Assets,
-    Natives,
     Runtimes,
     Snapshots,
     Cache,
@@ -39,11 +37,9 @@ impl DataRoot {
 
     pub fn directory(self) -> &'static str {
         match self {
-            DataRoot::Instances => "instances",
             DataRoot::Versions => "versions",
             DataRoot::Libraries => "libraries",
             DataRoot::Assets => "assets",
-            DataRoot::Natives => "natives",
             DataRoot::Runtimes => "runtimes",
             DataRoot::Snapshots => "snapshots",
             DataRoot::Cache => "cache",
@@ -52,11 +48,9 @@ impl DataRoot {
 
     pub fn label(self) -> &'static str {
         match self {
-            DataRoot::Instances => "实例",
             DataRoot::Versions => "游戏版本",
             DataRoot::Libraries => "依赖库",
             DataRoot::Assets => "资源文件",
-            DataRoot::Natives => "原生库",
             DataRoot::Runtimes => "Java 运行时",
             DataRoot::Snapshots => "快照",
             DataRoot::Cache => "缓存",
@@ -65,11 +59,9 @@ impl DataRoot {
 
     pub fn summary(self) -> &'static str {
         match self {
-            DataRoot::Instances => "存档、模组、配置和截图，通常是最大的文件夹。",
-            DataRoot::Versions => "mccsjs 为各 Minecraft 版本下载的客户端 jar。",
+            DataRoot::Versions => "实例与客户端 jar，游戏目录即实例目录。",
             DataRoot::Libraries => "所有实例共用的依赖 jar。",
             DataRoot::Assets => "各版本共用的音效、语言和材质。",
-            DataRoot::Natives => "每个版本旁解压出的平台二进制文件。",
             DataRoot::Runtimes => "mccsjs 为你安装的 Java 版本。",
             DataRoot::Snapshots => "压缩的实例备份。",
             DataRoot::Cache => "可重新下载的元数据和文件，丢失无碍。",
@@ -85,7 +77,6 @@ pub struct Paths {
     pub root: PathBuf,
     overrides: Arc<RwLock<BTreeMap<DataRoot, PathBuf>>>,
     extras: Arc<RwLock<Vec<PathBuf>>>,
-    instance_games: Arc<RwLock<std::collections::HashMap<String, PathBuf>>>,
 }
 
 fn resolve_root(app: &AppHandle) -> Result<PathBuf> {
@@ -221,7 +212,6 @@ impl Paths {
             root,
             overrides: Arc::new(RwLock::new(overrides)),
             extras: Arc::new(RwLock::new(Vec::new())),
-            instance_games: Arc::new(RwLock::new(std::collections::HashMap::new())),
         }
     }
 
@@ -336,9 +326,6 @@ impl Paths {
     pub fn assets_objects(&self) -> PathBuf {
         self.assets().join("objects")
     }
-    pub fn natives(&self) -> PathBuf {
-        self.located(DataRoot::Natives)
-    }
     pub fn natives_dir(&self, id: &str) -> PathBuf {
         self.versions().join(id).join("natives")
     }
@@ -348,16 +335,19 @@ impl Paths {
             .map(|p| p.join("runtime"))
             .unwrap_or_else(|| self.root.join("runtimes"))
     }
-    pub fn instances(&self) -> PathBuf {
-        self.located(DataRoot::Instances)
+    pub fn staging(&self) -> PathBuf {
+        self.root.join("staging")
     }
     pub fn modpack_upgrade_journals(&self) -> PathBuf {
         self.root.join("modpack-upgrade-journals")
     }
     pub fn modpack_upgrade_journal(&self, instance_id: &str) -> Option<PathBuf> {
-        self.instance_dir_checked(instance_id)?;
+        let id = instance_id.trim();
+        if id.is_empty() || id.contains('/') || id.contains('\\') || id.contains("..") {
+            return None;
+        }
         let parent = self.modpack_upgrade_journals();
-        let path = parent.join(format!("{instance_id}.json"));
+        let path = parent.join(format!("{id}.json"));
         (path.parent() == Some(parent.as_path())).then_some(path)
     }
     pub fn snapshots(&self) -> PathBuf {
@@ -415,22 +405,6 @@ impl Paths {
     pub fn skins(&self) -> PathBuf {
         self.root.join("media").join("skins")
     }
-    pub fn adopt_instance_games(&self, games: std::collections::HashMap<String, PathBuf>) {
-        *self.instance_games.write().unwrap() = games;
-    }
-
-    pub fn game_dir(&self, id: &str) -> PathBuf {
-        self.instance_games
-            .read()
-            .unwrap()
-            .get(id)
-            .cloned()
-            .unwrap_or_else(|| self.instance_dir(id))
-    }
-
-    pub fn instance_dir(&self, id: &str) -> PathBuf {
-        self.instances().join(id)
-    }
 
     pub fn new_instance_dir(&self, name: &str) -> PathBuf {
         let stem = name
@@ -459,24 +433,15 @@ impl Paths {
         candidate
     }
 
-    pub fn instance_dir_checked(&self, id: &str) -> Option<PathBuf> {
-        let id = id.trim();
-        if id.is_empty() || id.contains('/') || id.contains('\\') || id.contains("..") {
-            return None;
-        }
-        let dir = self.instances().join(id);
-        if dir.parent() != Some(self.instances().as_path()) {
-            return None;
-        }
-        Some(dir)
-    }
-
-    pub fn instance_saves_dir_checked(&self, id: &str) -> Option<PathBuf> {
-        self.instance_dir_checked(id).map(|dir| dir.join("saves"))
-    }
-
     pub fn snapshot_dir_checked(&self, instance_id: &str, snapshot_id: &str) -> Option<PathBuf> {
-        self.instance_dir_checked(instance_id)?;
+        let instance_id = instance_id.trim();
+        if instance_id.is_empty()
+            || instance_id.contains('/')
+            || instance_id.contains('\\')
+            || instance_id.contains("..")
+        {
+            return None;
+        }
         let snapshot_id = snapshot_id.trim();
         if snapshot_id.is_empty()
             || snapshot_id.contains('/')
@@ -491,7 +456,14 @@ impl Paths {
     }
 
     pub fn snapshot_restore_journal_checked(&self, instance_id: &str) -> Option<PathBuf> {
-        self.instance_dir_checked(instance_id)?;
+        let instance_id = instance_id.trim();
+        if instance_id.is_empty()
+            || instance_id.contains('/')
+            || instance_id.contains('\\')
+            || instance_id.contains("..")
+        {
+            return None;
+        }
         let parent = self.snapshot_restore_journals();
         let path = parent.join(format!("{instance_id}.json"));
         (path.parent() == Some(parent.as_path())).then_some(path)
@@ -557,20 +529,16 @@ mod tests {
     #[test]
     fn blank_and_traversing_ids_are_refused() {
         let p = paths();
-        assert!(p.instance_dir_checked("").is_none());
-        assert!(p.instance_dir_checked("   ").is_none());
-        assert!(p.instance_dir_checked("..").is_none());
-        assert!(p.instance_dir_checked("../..").is_none());
-        assert!(p.instance_dir_checked("a/b").is_none());
+        assert!(p.modpack_upgrade_journal("").is_none());
+        assert!(p.modpack_upgrade_journal("   ").is_none());
+        assert!(p.modpack_upgrade_journal("..").is_none());
+        assert!(p.modpack_upgrade_journal("../..").is_none());
+        assert!(p.modpack_upgrade_journal("a/b").is_none());
     }
 
     #[test]
-    fn real_ids_resolve_under_instances() {
+    fn real_ids_resolve_under_their_own_folder() {
         let p = paths();
-        let dir = p
-            .instance_dir_checked("c4dbff5d-a385-47fb-9710-7d33bd154c3f")
-            .unwrap();
-        assert_eq!(dir.parent().unwrap(), p.instances());
         assert_eq!(
             p.modpack_upgrade_journal("c4dbff5d-a385-47fb-9710-7d33bd154c3f")
                 .unwrap()
@@ -584,7 +552,7 @@ mod tests {
         let p = paths();
         let external = std::env::temp_dir().join("mccsjs-external-root");
         p.adopt_extras(vec![
-            p.root.join("instances").join("inside"),
+            p.root.join("versions").join("inside"),
             external.clone(),
             external.join("world"),
             PathBuf::from("relative/path"),

@@ -63,9 +63,12 @@ pub fn recover_interrupted(state: State<AppState>) -> Result<Vec<crate::db::Pend
             continue;
         };
         if op.kind == TaskKind::ModpackInstall {
+            let dir = state.db.instance_dir(&state.files, instance_id).ok();
             let _ = state.db.delete_instance_content_files(instance_id);
             let _ = state.db.delete_instance(instance_id);
-            let _ = state.files.remove_instance_dir(instance_id);
+            if let Some(dir) = dir {
+                let _ = state.files.remove_instance_path(&dir);
+            }
         }
     }
 

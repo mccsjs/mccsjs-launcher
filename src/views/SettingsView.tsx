@@ -1508,51 +1508,11 @@ export function SettingsView() {
           </div>
         )}
 
-      <MigrateModal open={migrateOpen} onClose={() => setMigrateOpen(false)} />
-
-      <ConfirmDialog
-        open={resetting}
-        title="重置启动器？"
-        description="所有实例及其世界、模组和配置都会清除，账户、皮肤和设置也会一并删除。启动器将重启并进入初次设置。"
-        confirmLabel="重置并重启"
-        requireText="reset"
-        onConfirm={async () => {
-          await api.resetLauncher(deepReset);
-        }}
-        onCancel={() => {
-          setResetting(false);
-          setDeepReset(false);
-        }}
-      >
-        <button
-          onClick={() => setDeepReset((v) => !v)}
-          className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-surface-2"
-        >
-          <span
-            className={cn(
-              "grid size-4 shrink-0 place-items-center rounded border",
-              deepReset ? "border-danger bg-danger/20 text-danger" : "border-border bg-surface-3",
-            )}
-          >
-            {deepReset && <Check className="size-3" strokeWidth={3} />}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-medium text-content">
-              同时删除已下载的游戏文件
-            </span>
-            <span className="block text-[11px] text-content-faint">
-              版本、库、资源和 Java 运行时将在下次启动时重新下载
-            </span>
-          </span>
-        </button>
-      </ConfirmDialog>
-      </div>
-
         {tab === "update" && (
-          <div className="flex flex-col gap-4">
+          <div>
             {/* 版本信息 */}
             <Section title="版本信息" description="当前启动器版本与最新可用版本。">
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                 <div>
                   <div className="text-xs text-content-faint">当前版本</div>
                   <div className="mt-1 font-display text-xl font-bold text-content">
@@ -1577,7 +1537,7 @@ export function SettingsView() {
 
             {/* 检查更新 */}
             <Section title="检查更新" description="点击检查是否有新版本可用。">
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3 px-5 py-4">
                 <button
                   onClick={async () => {
                     setChecking(true);
@@ -1625,7 +1585,7 @@ export function SettingsView() {
             {/* 历史公告 */}
             {history.length > 0 && (
               <Section title="历史公告" description="浏览过去的更新公告。">
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2 px-5 py-4">
                   {history.map((entry) => (
                     <details
                       key={entry.version}
@@ -1659,6 +1619,46 @@ export function SettingsView() {
             )}
           </div>
         )}
+      <MigrateModal open={migrateOpen} onClose={() => setMigrateOpen(false)} />
+
+      <ConfirmDialog
+        open={resetting}
+        title="重置启动器？"
+        description="所有实例及其世界、模组和配置都会清除，账户、皮肤和设置也会一并删除。启动器将重启并进入初次设置。"
+        confirmLabel="重置并重启"
+        requireText="reset"
+        onConfirm={async () => {
+          await api.resetLauncher(deepReset);
+        }}
+        onCancel={() => {
+          setResetting(false);
+          setDeepReset(false);
+        }}
+      >
+        <button
+          onClick={() => setDeepReset((v) => !v)}
+          className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-surface-2"
+        >
+          <span
+            className={cn(
+              "grid size-4 shrink-0 place-items-center rounded border",
+              deepReset ? "border-danger bg-danger/20 text-danger" : "border-border bg-surface-3",
+            )}
+          >
+            {deepReset && <Check className="size-3" strokeWidth={3} />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-medium text-content">
+              同时删除已下载的游戏文件
+            </span>
+            <span className="block text-[11px] text-content-faint">
+              版本、库、资源和 Java 运行时将在下次启动时重新下载
+            </span>
+          </span>
+        </button>
+      </ConfirmDialog>
+      </div>
+
     </div>
   );
 }

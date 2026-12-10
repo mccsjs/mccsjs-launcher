@@ -125,7 +125,7 @@ async fn repair_content(
         report.checked_content += 1;
         task.progress(report.checked_content, tracked_total, 0, 0);
 
-        let directory = content::dir_for(&state.paths, &instance.id, &kind)?;
+        let directory = content::kind_dir(&PathBuf::from(&instance.dir), &kind)?;
         let enabled = directory.join(&file.file_name);
         let disabled = directory.join(format!("{}.disabled", file.file_name));
         let path = if state.files.is_file(&disabled)? {
@@ -251,6 +251,7 @@ pub async fn repair(app: &AppHandle, state: &AppState, instance: Instance) -> Re
         task.stage("game-files");
         install::install_version(app, state, &instance.id, &launch_id, &task).await?;
         loaders::materialize_adjuncts(state, &instance).await?;
+        crate::compat::sync_manifest(state, &instance, &launch_id);
         task.stage("content-files");
         repair_content(state, &instance, &task).await
     }
@@ -364,7 +365,9 @@ pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> R
     let mut duplicate = source.clone();
     duplicate.id = id.clone();
     duplicate.name = copy_name(state, &source.name)?;
-    duplicate.dir = state.paths.instance_dir(&id).display().to_string();
+    let destination = state.paths.new_instance_dir(&duplicate.name);
+    duplicate.dir = destination.display().to_string();
+    duplicate.dir_override = Some(destination.display().to_string());
     duplicate.logo = None;
     duplicate.created_at = chrono::Utc::now();
     duplicate.last_played_at = None;
@@ -382,7 +385,6 @@ pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> R
             ..Default::default()
         },
     )?);
-    let destination = state.paths.instance_dir(&id);
     let result = match tokio::task::spawn_blocking({
         let files = state.files.clone();
         let source_dir = std::path::PathBuf::from(&source.dir);
@@ -397,12 +399,26 @@ pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> R
     };
 
     if let Err(error) = result {
-        let _ = state.files.remove_instance_dir(&id);
+        let _ = state.files.remove_instance_path(&destination);
         match &error {
             Error::Cancelled => task.cancelled(),
             _ => task.fail(&error),
         }
         return Err(error);
+    }
+
+    let source_name = Path::new(&source.dir)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    let destination_name = destination
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    if source_name != destination_name {
+        let _ = state
+            .files
+            .remove_file_if_exists(destination.join(format!("{source_name}.json")));
     }
 
     let persist = (|| {
@@ -423,11 +439,14 @@ pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> R
     if let Err(error) = persist {
         let _ = state.db.delete_instance_content_files(&id);
         let _ = state.db.delete_instance(&id);
-        let _ = state.files.remove_instance_dir(&id);
+        let _ = state.files.remove_instance_path(&destination);
         task.fail(&error);
         return Err(error);
     }
 
+    if let Some(launch_id) = duplicate.launch_version_id.clone() {
+        crate::compat::sync_manifest(state, &duplicate, &launch_id);
+    }
     task.succeed();
     state
         .db

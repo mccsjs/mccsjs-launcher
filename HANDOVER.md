@@ -21,7 +21,7 @@ Tauri 2 + React + TypeScript 的 Minecraft 启动器，对标 MCL/Axolotl/Lumi�
 | release 数据 | 安装目录下 `mcl/`（便携模式） |
 | 实例目录 | `.minecraft/versions/<实例名>/`（PCL/HMCL 通用格式，游戏目录=实例目录） |
 
-> 实例目录与 PCL/HMCL 对齐：游戏数据根 `.minecraft`（versions/assets/libraries），私有数据 `mcl/`（mccsjs.db、skins、media、日志）。启动时自动把旧 `mcl/instances/<id>/` 迁移到 `.minecraft/versions/<名>/`（`migrate/instances.rs`）。
+> 实例目录与 PCL/HMCL 对齐：游戏数据根 `.minecraft`（versions/assets/libraries），私有数据 `mcl/`（mccsjs.db、skins、media、日志、staging）。实例目录唯一来源是数据库 `dir_override`，新建与导入都落在 `.minecraft/versions/<名>/`；目录内写 `<名>.json`（`inheritsFrom` + `jar` 指向真实版本），PCL/HMCL 可直接识别。
 
 ## 构建与检查
 

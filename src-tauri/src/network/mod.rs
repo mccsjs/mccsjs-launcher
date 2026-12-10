@@ -36,13 +36,17 @@ pub struct NetworkManager {
 pub fn build_client(settings: &crate::config::LauncherSettings) -> Result<reqwest::Client> {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let mut builder =
-        reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .timeout(Duration::from_secs(
-                settings.request_timeout_secs.clamp(5, 600),
-            ))
-            .pool_max_idle_per_host(64);
+    let mut builder = reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .timeout(Duration::from_secs(
+            settings.request_timeout_secs.clamp(5, 600),
+        ))
+        .pool_max_idle_per_host(64)
+        .pool_idle_timeout(Duration::from_secs(300))
+        .connect_timeout(Duration::from_secs(15))
+        .tcp_nodelay(true)
+        .http2_initial_stream_window_size(1024 * 1024)
+        .http2_initial_connection_window_size(64 * 1024 * 1024);
 
     if settings.allow_insecure_tls {
         builder = builder.danger_accept_invalid_certs(true);

@@ -108,7 +108,7 @@ pub async fn install_drop_folder_content(
             !name.is_empty() && !name.contains("..") && !name.contains('/') && !name.contains('\\')
         })
         .ok_or_else(|| Error::other("内容文件夹名称无效。"))?;
-    let game = state.paths.game_dir(&instance_id);
+    let game = state.db.instance_dir(&state.files, &instance_id)?;
     let target_root = match kind.as_str() {
         "mods" | "resourcepacks" | "shaderpacks" | "schematics" => game.join(&kind),
         "datapacks" => {

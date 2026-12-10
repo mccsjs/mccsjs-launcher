@@ -2,6 +2,7 @@ import { ArrowUpCircle, FileBox, Loader2, Trash2 } from "lucide-react";
 
 import { cn } from "../../lib/cn";
 import { formatBytes } from "../../lib/format";
+import { localizedNameByKeys } from "../../lib/projectNames";
 import type { ContentItem, SearchProvider } from "../../lib/types";
 import { DeferredImage } from "../DeferredImage";
 
@@ -73,7 +74,16 @@ export function ContentItemCard({
   onContextMenu?: (event: React.MouseEvent) => void;
 }) {
   const source = item.source;
-  const displayName = source?.title ?? item.file_name;
+  const originalName = source?.title ?? item.file_name;
+  const displayName = localizedNameByKeys(
+    [
+      source?.provider === "modrinth" ? source.project_id : null,
+      source?.mod_id,
+      item.file_name.replace(/\.[^.]+$/, ""),
+    ],
+    originalName,
+  );
+  const translated = displayName !== originalName;
   const linked = !!source?.provider && !!source.project_id && !!onOpenProject;
 
   return (
@@ -123,7 +133,11 @@ export function ContentItemCard({
           )}
         </div>
         <div className="truncate text-[11px] text-content-faint">
-          {source?.title ? `${item.file_name} · ` : ""}
+          {translated
+            ? `${[source?.title, item.file_name].filter(Boolean).join(" · ")} · `
+            : source?.title
+              ? `${item.file_name} · `
+              : ""}
           {source?.mod_version && `v${source.mod_version} · `}
           {formatBytes(item.size)}
           {!item.enabled && " · 已禁用"}

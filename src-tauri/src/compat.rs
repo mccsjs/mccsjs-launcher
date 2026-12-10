@@ -15,12 +15,26 @@ pub fn sync_manifest(state: &AppState, instance: &Instance, launch_id: &str) {
     }
 }
 
+/// 实例改版本后清掉旧清单
+pub fn clear_manifest(instance: &Instance) {
+    let dir = PathBuf::from(&instance.dir);
+    let Some(name) = dir.file_name().and_then(|value| value.to_str()) else {
+        return;
+    };
+    let path = dir.join(format!("{name}.json"));
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        if serde_json::from_str::<serde_json::Value>(&text)
+            .ok()
+            .and_then(|value| value.get("inheritsFrom").map(|v| v.is_string()))
+            .unwrap_or(false)
+        {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
 fn write_manifest(state: &AppState, instance: &Instance, launch_id: &str) -> Result<()> {
-    let dir = instance
-        .dir_override
-        .as_deref()
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(&instance.dir));
+    let dir = PathBuf::from(&instance.dir);
     let Some(name) = dir.file_name().and_then(|value| value.to_str()) else {
         return Ok(());
     };
@@ -30,17 +44,29 @@ fn write_manifest(state: &AppState, instance: &Instance, launch_id: &str) -> Res
     let path = dir.join(format!("{name}.json"));
     if let Ok(text) = std::fs::read_to_string(&path) {
         if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) {
-            if value.get("inheritsFrom").and_then(|v| v.as_str()) == Some(launch_id) {
+            if value.get("inheritsFrom").and_then(|v| v.as_str()) == Some(launch_id)
+                && value.get("jar").and_then(|v| v.as_str()) == Some(launch_id)
+            {
                 return Ok(());
             }
         }
     }
+    let release_time = std::fs::read_to_string(state.paths.version_json(launch_id))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|value| {
+            value
+                .get("releaseTime")
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+        });
     let now = chrono::Utc::now().to_rfc3339();
     let manifest = serde_json::json!({
         "id": name,
         "inheritsFrom": launch_id,
+        "jar": launch_id,
         "time": now,
-        "releaseTime": now,
+        "releaseTime": release_time.unwrap_or_else(|| now.clone()),
         "type": "release",
         "libraries": []
     });
@@ -79,9 +105,8 @@ pub fn scan(state: &AppState) -> Result<ScanReport> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(report),
         Err(error) => return Err(error.into()),
     };
-    let known: HashSet<PathBuf> = state
-        .db
-        .list_instances(&state.files)?
+    let instances = state.db.list_instances(&state.files)?;
+    let known: HashSet<PathBuf> = instances
         .iter()
         .flat_map(|instance| {
             [
@@ -91,13 +116,26 @@ pub fn scan(state: &AppState) -> Result<ScanReport> {
         })
         .filter_map(|path| canonical(Path::new(path)))
         .collect();
+    let referenced: HashSet<&str> = instances
+        .iter()
+        .flat_map(|instance| {
+            [
+                Some(instance.version_id.as_str()),
+                instance.launch_version_id.as_deref(),
+            ]
+        })
+        .flatten()
+        .collect();
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with('.') || !entry.path().is_dir() {
             continue;
         }
         let dir = canonical(&entry.path()).unwrap_or_else(|| entry.path());
-        if known.contains(&dir) || !dir.join(format!("{name}.json")).is_file() {
+        if known.contains(&dir)
+            || referenced.contains(name.as_str())
+            || !dir.join(format!("{name}.json")).is_file()
+        {
             continue;
         }
         match import_folder(&state, &dir, &name) {
@@ -119,13 +157,21 @@ fn canonical(path: &Path) -> Option<PathBuf> {
     Some(std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()))
 }
 
+const GAME_DIR_MARKERS: [&str; 4] = ["mods", "saves", "config", "options.txt"];
+
+fn looks_like_game_dir(dir: &Path) -> bool {
+    GAME_DIR_MARKERS
+        .iter()
+        .any(|marker| dir.join(marker).exists())
+}
+
 fn import_folder(state: &AppState, dir: &Path, name: &str) -> Result<bool> {
     let text = std::fs::read_to_string(dir.join(format!("{name}.json")))?;
     let json: Value = serde_json::from_str(&text)?;
     if json.get("patches").is_some() && json.get("time").is_none() {
         return Ok(false);
     }
-    if !dir.join(format!("{name}.jar")).is_file() {
+    if !looks_like_game_dir(dir) {
         return Ok(false);
     }
     let identity = resolve_identity(state, &json, 0);

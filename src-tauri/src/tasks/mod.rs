@@ -337,6 +337,30 @@ impl TaskHandle {
         if let Some(task) = self.tasks.mutate(&self.id, |t| {
             t.total = total;
             t.total_bytes = total_bytes;
+            t.completed = 0;
+            t.downloaded_bytes = 0;
+        }) {
+            self.force_emit();
+            emit(&self.app, &task);
+        }
+    }
+
+    pub fn reset_progress(&self) {
+        if let Some(task) = self.tasks.mutate(&self.id, |t| {
+            t.completed = 0;
+            t.total = 0;
+            t.downloaded_bytes = 0;
+            t.total_bytes = 0;
+        }) {
+            self.force_emit();
+            emit(&self.app, &task);
+        }
+    }
+
+    pub fn finish_phase(&self) {
+        if let Some(task) = self.tasks.mutate(&self.id, |t| {
+            t.completed = t.total;
+            t.downloaded_bytes = t.total_bytes;
         }) {
             self.force_emit();
             emit(&self.app, &task);
@@ -346,9 +370,18 @@ impl TaskHandle {
     pub fn progress(&self, completed: u64, total: u64, downloaded_bytes: u64, total_bytes: u64) {
         let mut cleared_retry = false;
         let updated = self.tasks.mutate(&self.id, |t| {
-            t.completed = completed;
+            let same_phase = t.total == total && t.total_bytes == total_bytes;
+            t.completed = if same_phase {
+                t.completed.max(completed)
+            } else {
+                completed
+            };
+            t.downloaded_bytes = if same_phase {
+                t.downloaded_bytes.max(downloaded_bytes)
+            } else {
+                downloaded_bytes
+            };
             t.total = total;
-            t.downloaded_bytes = downloaded_bytes;
             t.total_bytes = total_bytes;
             if t.retry_note.is_some() {
                 t.retry_note = None;

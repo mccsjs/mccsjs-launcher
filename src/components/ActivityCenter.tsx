@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "../lib/cn";
+import { localizeError } from "../lib/errorText";
 import { useColorTheme } from "../lib/theme";
 import { relativeTime } from "../lib/time";
 import type { Task } from "../lib/types";
@@ -105,7 +106,7 @@ function Row({ task, onCancel }: { task: Task; onCancel: (id: string) => void })
 
         <div className="truncate text-[11px] text-content-faint">
           {task.error ? (
-            <span className="text-danger">{task.error}</span>
+            <span className="text-danger">{localizeError(task.error)}</span>
           ) : task.retry_note ? (
             <span className="text-warn">{task.retry_note}</span>
           ) : (

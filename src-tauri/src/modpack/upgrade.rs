@@ -34,16 +34,21 @@ struct UpgradeJournal {
     nonce: String,
 }
 
-fn upgrade_paths(state: &AppState, instance_id: &str, nonce: &str) -> (PathBuf, PathBuf, PathBuf) {
+fn upgrade_paths(
+    state: &AppState,
+    live: PathBuf,
+    instance_id: &str,
+    nonce: &str,
+) -> (PathBuf, PathBuf, PathBuf) {
     (
-        state.paths.instance_dir(instance_id),
+        live,
         state
             .paths
-            .instances()
+            .staging()
             .join(format!(".upgrade-{instance_id}-{nonce}")),
         state
             .paths
-            .instances()
+            .staging()
             .join(format!(".upgrade-backup-{instance_id}-{nonce}")),
     )
 }
@@ -82,10 +87,15 @@ pub fn recover_interrupted_upgrades(state: &AppState) -> Result<()> {
                 path.display()
             )));
         }
-        let (live, staging, backup) = upgrade_paths(state, &journal.instance.id, &journal.nonce);
+        let live = state
+            .db
+            .instance_dir(&state.files, &journal.instance.id)
+            .unwrap_or_else(|_| PathBuf::from(&journal.instance.dir));
+        let (live, staging, backup) =
+            upgrade_paths(state, live, &journal.instance.id, &journal.nonce);
         if state.files.exists(&backup)? {
             state.files.remove_managed_dir_all_if_exists(&live)?;
-            state.files.rename(&backup, &live)?;
+            state.files.rename_across_roots(&backup, &live)?;
             state.db.restore_instance_snapshot(
                 &journal.instance.id,
                 &journal.instance,
@@ -240,7 +250,7 @@ pub async fn update_between(
 }
 
 pub(crate) async fn ensure_pack_state(app: &AppHandle, state: &AppState, instance: &Instance) {
-    let path = state_path(&state.paths.instance_dir(&instance.id));
+    let path = state_path(&PathBuf::from(&instance.dir));
     if state.files.is_file(&path).unwrap_or(false) {
         return;
     }
@@ -282,7 +292,7 @@ pub async fn adopt_pack_state(
                 ))
             }
         };
-    let instance_dir = state.paths.instance_dir(&instance.id);
+    let instance_dir = PathBuf::from(&instance.dir);
     write_pack_state(
         state,
         &instance_dir,
@@ -409,7 +419,7 @@ fn state_path(instance_dir: &Path) -> PathBuf {
 }
 
 fn read_pack_state(state: &AppState, instance: &Instance) -> Result<PackState> {
-    let path = state_path(&state.paths.instance_dir(&instance.id));
+    let path = state_path(&PathBuf::from(&instance.dir));
     if state.files.is_file(&path)? {
         let value: PackState = serde_json::from_slice(&state.files.read(path)?)?;
         if value.schema_version == PACK_STATE_SCHEMA {
@@ -482,7 +492,7 @@ fn changes(
         .iter()
         .map(|file| (file.path.as_str(), file))
         .collect();
-    let root = state.paths.instance_dir(&instance.id);
+    let root = PathBuf::from(&instance.dir);
     let mut result = ModpackUpgradeChanges::default();
 
     for file in &new.files {
@@ -641,7 +651,7 @@ fn preserved_overrides(
     old: &PackState,
     new: &PackState,
 ) -> Result<HashSet<String>> {
-    let root = state.paths.instance_dir(&instance.id);
+    let root = PathBuf::from(&instance.dir);
     let old_files: HashMap<&str, &ManagedFile> = old
         .files
         .iter()
@@ -785,7 +795,8 @@ pub async fn upgrade_modpack(
         }
 
         let nonce = uuid::Uuid::new_v4().to_string();
-        let (live, staging, backup) = upgrade_paths(state, &instance.id, &nonce);
+        let (live, staging, backup) =
+            upgrade_paths(state, PathBuf::from(&instance.dir), &instance.id, &nonce);
 
         task.stage("copying-instance");
         let copy = {
@@ -853,12 +864,12 @@ pub async fn upgrade_modpack(
             })?,
         )?;
         task.stage("activating-upgrade");
-        if let Err(error) = state.files.rename(&live, &backup) {
+        if let Err(error) = state.files.rename_across_roots(&live, &backup) {
             let _ = state.files.remove_file_if_exists(&journal_path);
             return Err(error);
         }
-        if let Err(error) = state.files.rename(&staging, &live) {
-            let rollback = state.files.rename(&backup, &live);
+        if let Err(error) = state.files.rename_across_roots(&staging, &live) {
+            let rollback = state.files.rename_across_roots(&backup, &live);
             return match rollback {
                 Ok(()) => {
                     let _ = state.files.remove_file_if_exists(&journal_path);
@@ -877,14 +888,23 @@ pub async fn upgrade_modpack(
                 .set_modpack_version(&upgraded, &artifacts.launch_id)?;
             crate::compat::sync_manifest(&state, &upgraded, &artifacts.launch_id);
             state.db.delete_pack_content_files(&instance.id)?;
-            for (kind, _, file) in &prepared.curseforge_links {
+            for (kind, path, file) in &prepared.curseforge_links {
+                if artifacts.failed_paths.contains(path) {
+                    continue;
+                }
                 state.db.record_content_file(&instance.id, kind, file)?;
             }
             if provider == Provider::Modrinth {
+                let linkable: Vec<(String, String)> = artifacts
+                    .linkable
+                    .iter()
+                    .filter(|(path, _)| !artifacts.failed_paths.contains(path))
+                    .cloned()
+                    .collect();
                 super::link_modrinth_pack_files(
                     state,
                     crate::search::resolve::Target(&instance.id),
-                    &artifacts.linkable,
+                    &linkable,
                 )
                 .await;
             }
@@ -893,7 +913,7 @@ pub async fn upgrade_modpack(
         .await;
         if let Err(error) = persist {
             let _ = state.files.remove_managed_dir_all_if_exists(&live);
-            let filesystem_rollback = state.files.rename(&backup, &live);
+            let filesystem_rollback = state.files.rename_across_roots(&backup, &live);
             let metadata_rollback = state
                 .db
                 .restore_instance_snapshot(&instance.id, &instance, &old_content);
@@ -920,7 +940,7 @@ pub async fn upgrade_modpack(
     }
     .await;
     let staging_prefix = format!(".upgrade-{}-", instance.id);
-    if let Ok(entries) = state.files.read_dir(state.paths.instances()) {
+    if let Ok(entries) = state.files.read_dir(state.paths.staging()) {
         for path in entries {
             if path
                 .file_name()
@@ -954,7 +974,8 @@ mod tests {
             java_path: None,
             last_played_at: None,
             playtime_secs: 0,
-            dir: root.join("instances").join(id).display().to_string(),
+            dir: root.join("versions").join(id).display().to_string(),
+            dir_override: None,
             logo: None,
             loader: Some("fabric".to_string()),
             loader_version: Some("0.16.0".to_string()),
@@ -990,7 +1011,8 @@ mod tests {
         state.db.insert_instance(&instance).unwrap();
 
         let nonce = uuid::Uuid::new_v4().to_string();
-        let (live, staging, backup) = upgrade_paths(&state, &instance.id, &nonce);
+        let (live, staging, backup) =
+            upgrade_paths(&state, PathBuf::from(&instance.dir), &instance.id, &nonce);
         state
             .files
             .write_atomic(live.join("marker"), b"new")

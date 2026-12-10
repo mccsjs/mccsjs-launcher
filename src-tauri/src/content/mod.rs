@@ -4,7 +4,6 @@ use crate::{
     db::ContentFile,
     error::{Error, Result},
     files::FileManager,
-    paths::Paths,
 };
 
 const DISABLED_SUFFIX: &str = ".disabled";
@@ -39,8 +38,8 @@ fn validate_file_name(file_name: &str) -> Result<()> {
     Ok(())
 }
 
-fn content_dir(paths: &Paths, instance_id: &str, kind: &str) -> Result<std::path::PathBuf> {
-    Ok(paths.game_dir(instance_id).join(kind_subdir(kind)?))
+pub fn kind_dir(game_dir: &std::path::Path, kind: &str) -> Result<std::path::PathBuf> {
+    Ok(game_dir.join(kind_subdir(kind)?))
 }
 
 pub fn list_in_game(
@@ -93,11 +92,6 @@ pub fn list_in(files: &FileManager, dir: &std::path::Path) -> Result<Vec<Content
     Ok(items)
 }
 
-pub fn toggle(files: &FileManager, instance_id: &str, kind: &str, file_name: &str) -> Result<bool> {
-    let dir = content_dir(files.paths(), instance_id, kind)?;
-    toggle_in(files, &dir, file_name)
-}
-
 pub fn toggle_in(files: &FileManager, dir: &std::path::Path, file_name: &str) -> Result<bool> {
     validate_file_name(file_name)?;
     let enabled_path = dir.join(file_name);
@@ -114,11 +108,6 @@ pub fn toggle_in(files: &FileManager, dir: &std::path::Path, file_name: &str) ->
     }
 }
 
-pub fn delete(files: &FileManager, instance_id: &str, kind: &str, file_name: &str) -> Result<()> {
-    let dir = content_dir(files.paths(), instance_id, kind)?;
-    delete_in(files, &dir, file_name)
-}
-
 pub fn delete_in(files: &FileManager, dir: &std::path::Path, file_name: &str) -> Result<()> {
     validate_file_name(file_name)?;
     let enabled_path = dir.join(file_name);
@@ -129,10 +118,6 @@ pub fn delete_in(files: &FileManager, dir: &std::path::Path, file_name: &str) ->
         files.remove_file_if_exists(disabled_path)?;
     }
     Ok(())
-}
-
-pub fn dir_for(paths: &Paths, instance_id: &str, kind: &str) -> Result<std::path::PathBuf> {
-    content_dir(paths, instance_id, kind)
 }
 
 pub fn resolve_path(
@@ -149,16 +134,6 @@ pub fn resolve_path(
         return disabled;
     }
     enabled
-}
-
-pub fn add(
-    files: &FileManager,
-    instance_id: &str,
-    kind: &str,
-    sources: &[String],
-) -> Result<usize> {
-    let dir = content_dir(files.paths(), instance_id, kind)?;
-    add_into(files, &dir, sources)
 }
 
 pub fn add_into(files: &FileManager, dir: &std::path::Path, sources: &[String]) -> Result<usize> {
@@ -180,13 +155,15 @@ pub fn add_into(files: &FileManager, dir: &std::path::Path, sources: &[String]) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::paths::Paths;
 
     #[test]
     fn list_hides_incomplete_downloads() {
         let root = std::env::temp_dir().join(format!("mccsjs-content-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
         let files = FileManager::new(Paths::plain(root.clone())).unwrap();
-        let mods = files.paths().instance_dir("test").join("mods");
+        let game_dir = files.paths().version_dir("test");
+        let mods = game_dir.join("mods");
         files.ensure_dir(&mods).unwrap();
         files
             .write_atomic(mods.join("ready.jar"), b"ready")
@@ -198,7 +175,7 @@ mod tests {
             )
             .unwrap();
 
-        let items = list(&files, "test", "mods").unwrap();
+        let items = list_in_game(&files, &game_dir, "mods").unwrap();
 
         assert_eq!(
             items

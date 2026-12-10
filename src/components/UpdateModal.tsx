@@ -1,8 +1,11 @@
-import { useState } from "react";
-import { Download, FileText } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Download, FileText, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { api } from "../lib/api";
+import { localizeError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import type { Task } from "../lib/types";
 import { useStore } from "../store";
 import { Modal, ModalHeader } from "./Modal";
 
@@ -68,6 +71,27 @@ export function UpdateModal() {
   const updateProgress = useStore((s) => s.updateProgress);
   const updateDownloading = useStore((s) => s.updateDownloading);
   const [showAnnouncement, setShowAnnouncement] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const taskRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const taskId = taskRef.current;
+    if (!taskId || !updateProgress) return;
+    useStore.setState((state) => {
+      const task = state.tasks[taskId];
+      if (!task) return {};
+      return {
+        tasks: {
+          ...state.tasks,
+          [taskId]: {
+            ...task,
+            downloaded_bytes: updateProgress.downloaded,
+            total_bytes: updateProgress.total,
+          },
+        },
+      };
+    });
+  }, [updateProgress]);
 
   if (!pendingUpdate) return null;
 
@@ -75,16 +99,52 @@ export function UpdateModal() {
   const downloaded = updateProgress?.downloaded ?? 0;
   const total = updateProgress?.total ?? pendingUpdate.size ?? 0;
   const percent = total > 0 ? Math.min(100, (downloaded / total) * 100) : 0;
+  const busy = downloading || installing;
+
+  const patchTask = (patch: Partial<Task>) => {
+    const taskId = taskRef.current;
+    if (!taskId) return;
+    useStore.setState((state) => {
+      const task = state.tasks[taskId];
+      if (!task) return {};
+      return { tasks: { ...state.tasks, [taskId]: { ...task, ...patch } } };
+    });
+  };
 
   const download = async () => {
     if (!pendingUpdate) return;
+    const current = useStore.getState().appInfo?.version ?? "?";
+    const taskId = useStore.getState().beginOptimisticTask(
+      "app_update",
+      `更新启动器 v${pendingUpdate.version}`,
+      { subtitle: `v${current} → v${pendingUpdate.version}` },
+    );
+    taskRef.current = taskId;
+    patchTask({ stage: "downloading" });
+    useStore.setState({ updateDownloading: true, updateProgress: null });
     try {
       const path = await api.downloadAppUpdate(pendingUpdate);
+      setInstalling(true);
+      patchTask({ stage: "installing" });
       await api.installAppUpdate(path);
-      window.location.reload();
+      patchTask({
+        state: "succeeded",
+        stage: "done",
+        completed: 1,
+        total: 1,
+        finished_at: Math.floor(Date.now() / 1000),
+      });
+      await api.restartApp();
     } catch (cause) {
+      setInstalling(false);
       useStore.setState({ updateDownloading: false, updateProgress: null });
-      console.error("update failed", cause);
+      patchTask({
+        state: "failed",
+        error: String(cause),
+        finished_at: Math.floor(Date.now() / 1000),
+      });
+      taskRef.current = null;
+      toast.error("更新失败", { description: localizeError(String(cause)) });
     }
   };
 
@@ -92,7 +152,7 @@ export function UpdateModal() {
     <>
       <Modal
         open
-        onClose={downloading ? undefined : () => useStore.setState({ pendingUpdate: null })}
+        onClose={busy ? undefined : () => useStore.setState({ pendingUpdate: null })}
         size="md"
         labelledBy="update-title"
       >
@@ -100,7 +160,7 @@ export function UpdateModal() {
           id="update-title"
           title="发现新版本"
           subtitle={`v${pendingUpdate.version} 可用（当前 v${useStore.getState().appInfo?.version ?? "?"}）`}
-          onClose={downloading ? undefined : () => useStore.setState({ pendingUpdate: null })}
+          onClose={busy ? undefined : () => useStore.setState({ pendingUpdate: null })}
         />
         <div className="flex flex-col gap-4 px-5 py-5">
           {pendingUpdate.notes && (
@@ -117,7 +177,12 @@ export function UpdateModal() {
               </p>
             </div>
           )}
-          {downloading ? (
+          {installing ? (
+            <div className="flex items-center gap-2 text-xs text-content-muted">
+              <Loader2 className="size-3.5 animate-spin text-(--accent)" />
+              正在安装，完成后会自动重启启动器…
+            </div>
+          ) : downloading ? (
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between text-xs text-content-muted">
                 <span className="flex items-center gap-1.5">

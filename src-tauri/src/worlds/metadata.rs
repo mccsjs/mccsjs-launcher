@@ -439,11 +439,8 @@ pub(super) fn world_from_dir(files: &FileManager, world_dir: PathBuf) -> Option<
     })
 }
 
-pub fn list(files: &FileManager, instance_id: &str) -> Result<Vec<WorldSummary>> {
-    let saves = files
-        .paths()
-        .instance_saves_dir_checked(instance_id)
-        .ok_or_else(|| Error::other("invalid instance id"))?;
+pub fn list(files: &FileManager, game_dir: &Path) -> Result<Vec<WorldSummary>> {
+    let saves = game_dir.join("saves");
     let entries = match files.read_dir(saves) {
         Ok(entries) => entries,
         Err(Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -571,10 +568,7 @@ mod tests {
     #[test]
     fn listing_uses_backup_and_isolates_damaged_worlds() {
         let files = files();
-        let saves = files
-            .paths()
-            .instance_saves_dir_checked("instance")
-            .unwrap();
+        let saves = files.paths().version_dir("instance").join("saves");
         let good = saves.join("Good");
         let broken = saves.join("Broken");
         files.ensure_dir(&good).unwrap();
@@ -591,7 +585,7 @@ mod tests {
             .write_atomic(broken.join("level.dat"), b"broken")
             .unwrap();
 
-        let worlds = list(&files, "instance").unwrap();
+        let worlds = list(&files, &files.paths().version_dir("instance")).unwrap();
         assert_eq!(worlds.len(), 2);
         assert_eq!(worlds[0].name, "Recovered");
         assert_eq!(worlds[0].status, WorldStatus::Recovered);

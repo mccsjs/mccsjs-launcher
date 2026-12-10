@@ -8,8 +8,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use super::mirror::{Route, RouteSource};
 
-const BMCLAPI_LIMIT: usize = 16;
-const MIRROR_LIMIT: usize = 16;
+const BMCLAPI_LIMIT: usize = 64;
+const MIRROR_LIMIT: usize = 64;
 const DOMESTIC_INTERVAL: Duration = Duration::from_millis(100);
 const WAIT_TIMEOUT: Duration = Duration::from_secs(30);
 const ADMISSION_LOG: Duration = Duration::from_millis(25);

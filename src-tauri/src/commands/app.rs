@@ -215,7 +215,7 @@ pub fn reset_launcher(app: AppHandle, state: State<AppState>, deep: bool) -> Res
 
     let paths = state.files.paths().clone();
     let mut removed: Vec<PathBuf> = vec![
-        paths.instances(),
+        paths.staging(),
         paths.root.join("media"),
         paths.skins(),
         paths.logs(),
@@ -228,7 +228,6 @@ pub fn reset_launcher(app: AppHandle, state: State<AppState>, deep: bool) -> Res
             paths.versions(),
             paths.libraries(),
             paths.assets(),
-            paths.natives(),
             paths.runtimes(),
         ]);
     }

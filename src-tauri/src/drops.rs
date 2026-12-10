@@ -1798,16 +1798,16 @@ fn import_folder(
 
     task.stage("copying");
     let instance_id = uuid::Uuid::new_v4().to_string();
-    let managed = files.paths().instance_dir(&instance_id);
     let linked = mode == ImportMode::Symlink;
+    let managed = if linked {
+        data.clone()
+    } else {
+        files.paths().new_instance_dir(&name)
+    };
 
     let result = (|| -> Result<Instance> {
-        files.ensure_dir(&managed)?;
-        if linked {
-            for dir in ["mods", "saves", "config", "resourcepacks", "shaderpacks"] {
-                files.ensure_dir(&managed.join(dir))?;
-            }
-        } else {
+        if !linked {
+            files.ensure_dir(&managed)?;
             let entries = walk_data(files, &data);
             let total: u64 = entries.iter().map(|(_, size)| *size).sum();
             let mut done = 0u64;
@@ -1832,11 +1832,7 @@ fn import_folder(
             copy_version_metadata(files, &data, &managed, &meta.version_id)?;
         }
 
-        let game_dir = if linked {
-            data.clone()
-        } else {
-            managed.clone()
-        };
+        let game_dir = managed.clone();
         let instance = Instance {
             id: instance_id.clone(),
             name: name.clone(),
@@ -1848,7 +1844,7 @@ fn import_folder(
             last_played_at: None,
             playtime_secs: 0,
             dir: game_dir.display().to_string(),
-            dir_override: linked.then(|| game_dir.display().to_string()),
+            dir_override: Some(game_dir.display().to_string()),
             logo: None,
             loader: meta.loader.clone(),
             loader_version: meta.loader_version.clone(),
@@ -1870,6 +1866,10 @@ fn import_folder(
             env_vars_mode: None,
         };
         db.insert_instance(&instance)?;
+        if linked {
+            files.paths().adopt_extras(vec![managed.clone()]);
+            files.reopen()?;
+        }
         Ok(instance)
     })();
 
@@ -1880,7 +1880,9 @@ fn import_folder(
             Ok(instance)
         }
         Err(error) => {
-            let _ = files.remove_instance_dir(&instance_id);
+            if !linked {
+                let _ = files.remove_instance_path(&managed);
+            }
             let _ = db.delete_instance(&instance_id);
             Err(error)
         }

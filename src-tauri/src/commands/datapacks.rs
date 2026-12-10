@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use tauri::{AppHandle, State};
 
 use crate::{
@@ -25,8 +27,8 @@ pub fn toggle_datapack(
     world: String,
     file_name: String,
 ) -> Result<bool> {
-    super::find_instance(&state, &instance_id)?;
-    datapacks::toggle(&state.files, &instance_id, &world, &file_name)
+    let game_dir = state.db.instance_dir(&state.files, &instance_id)?;
+    datapacks::toggle(&state.files, &game_dir, &world, &file_name)
 }
 
 #[tauri::command]
@@ -37,8 +39,8 @@ pub fn delete_datapack(
     world: String,
     file_name: String,
 ) -> Result<()> {
-    super::find_instance(&state, &instance_id)?;
-    datapacks::delete(&state.files, &instance_id, &world, &file_name)?;
+    let game_dir = state.db.instance_dir(&state.files, &instance_id)?;
+    datapacks::delete(&state.files, &game_dir, &world, &file_name)?;
     state
         .db
         .delete_world_datapack(&instance_id, &world, &file_name)?;
@@ -53,8 +55,8 @@ pub fn add_datapacks(
     world: String,
     sources: Vec<String>,
 ) -> Result<usize> {
-    super::find_instance(&state, &instance_id)?;
-    datapacks::add(&state.files, &instance_id, &world, &sources)
+    let game_dir = state.db.instance_dir(&state.files, &instance_id)?;
+    datapacks::add(&state.files, &game_dir, &world, &sources)
 }
 
 #[tauri::command]
@@ -128,7 +130,7 @@ pub async fn apply_datapack_update(
     .await?;
 
     if !installed.iter().any(|name| name == &file_name) {
-        datapacks::delete(&state.files, &instance_id, &world, &file_name)?;
+        datapacks::delete(&state.files, &PathBuf::from(&instance.dir), &world, &file_name)?;
         state
             .db
             .delete_world_datapack(&instance_id, &world, &file_name)?;

@@ -81,9 +81,36 @@ export const PROJECT_NAMES: Record<string, string> = {
   "jei": "JEI物品管理器 (Just Enough Items)",
 };
 
+function normalizeKey(key: string): string {
+  return key.toLowerCase().replace(/[-_]/g, "");
+}
+
+const NORMALIZED_NAMES = new Map<string, string>();
+for (const [slug, name] of Object.entries(PROJECT_NAMES)) {
+  const key = normalizeKey(slug);
+  if (!NORMALIZED_NAMES.has(key)) {
+    NORMALIZED_NAMES.set(key, name);
+  }
+}
+
+function lookup(key: string | null | undefined): string | undefined {
+  if (!key) return undefined;
+  return PROJECT_NAMES[key.toLowerCase()] ?? NORMALIZED_NAMES.get(normalizeKey(key));
+}
+
 export function localizedName(slug: string | null | undefined, fallback: string): string {
-  if (!slug) return fallback;
-  return PROJECT_NAMES[slug.toLowerCase()] ?? fallback;
+  return lookup(slug) ?? fallback;
+}
+
+export function localizedNameByKeys(
+  keys: (string | null | undefined)[],
+  fallback: string,
+): string {
+  for (const key of keys) {
+    const hit = lookup(key);
+    if (hit) return hit;
+  }
+  return fallback;
 }
 
 export function resolveSearchQuery(query: string): string {

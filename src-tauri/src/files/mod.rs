@@ -397,6 +397,22 @@ impl FileManager {
         Ok(())
     }
 
+    pub fn rename_across_roots(
+        &self,
+        source: impl AsRef<Path>,
+        destination: impl AsRef<Path>,
+    ) -> Result<()> {
+        let source = source.as_ref();
+        let destination_path = destination.as_ref();
+        self.resolve(source)?;
+        self.resolve(destination_path)?;
+        if let Some(parent) = destination_path.parent() {
+            self.ensure_dir(parent)?;
+        }
+        std::fs::rename(source, destination_path)?;
+        Ok(())
+    }
+
     pub fn remove_dir_all_if_exists(&self, path: impl AsRef<Path>) -> Result<bool> {
         let (dir, path) = self.resolve(path.as_ref())?;
         if path == Path::new(".") {
@@ -413,19 +429,16 @@ impl FileManager {
         self.remove_dir_all_if_exists(path)
     }
 
-    pub fn remove_instance_dir(&self, instance_id: &str) -> Result<bool> {
-        let path = self
-            .paths
-            .instance_dir_checked(instance_id)
-            .ok_or_else(|| Error::other("invalid instance id"))?;
+    pub fn remove_instance_path(&self, path: impl AsRef<Path>) -> Result<bool> {
+        let path = path.as_ref();
         #[cfg(windows)]
-        if junction::exists(&path).unwrap_or(false) {
-            junction::delete(&path)?;
+        if junction::exists(path).unwrap_or(false) {
+            junction::delete(path)?;
             return Ok(true);
         }
-        if let Ok(metadata) = std::fs::symlink_metadata(&path) {
+        if let Ok(metadata) = std::fs::symlink_metadata(path) {
             if metadata.file_type().is_symlink() {
-                std::fs::remove_dir(&path).or_else(|_| std::fs::remove_file(&path))?;
+                std::fs::remove_dir(path).or_else(|_| std::fs::remove_file(path))?;
                 return Ok(true);
             }
         }
@@ -631,8 +644,8 @@ mod tests {
 
     #[test]
     fn a_relocated_root_is_writable_and_lands_on_its_own_disk() {
-        let (base, files) = relocated("relocated", &[(DataRoot::Instances, "disk-two/games")]);
-        let path = files.paths().instance_dir("atm10").join("options.txt");
+        let (base, files) = relocated("relocated", &[(DataRoot::Versions, "disk-two/games")]);
+        let path = files.paths().version_dir("atm10").join("options.txt");
 
         files.write_atomic(&path, b"fov:90").unwrap();
 
@@ -723,16 +736,16 @@ mod tests {
         let paths = Paths::plain(base.join("data"));
         let files = FileManager::new(paths.clone()).unwrap();
         let clone = files.clone();
-        let before = paths.instance_dir("atm10").join("options.txt");
+        let before = paths.version_dir("atm10").join("options.txt");
         files.write_atomic(&before, b"fov:90").unwrap();
 
         let moved = base.join("disk-two/games");
         std::fs::create_dir_all(moved.parent().unwrap()).unwrap();
-        std::fs::rename(paths.instances(), &moved).unwrap();
-        paths.adopt(BTreeMap::from([(DataRoot::Instances, moved.clone())]));
+        std::fs::rename(paths.versions(), &moved).unwrap();
+        paths.adopt(BTreeMap::from([(DataRoot::Versions, moved.clone())]));
         files.reopen().unwrap();
 
-        let after = paths.instance_dir("atm10").join("options.txt");
+        let after = paths.version_dir("atm10").join("options.txt");
         assert!(after.starts_with(&moved));
         assert_eq!(clone.read(&after).unwrap(), b"fov:90");
         assert!(clone.read(&before).is_err());
@@ -745,7 +758,7 @@ mod tests {
         let missing = base.join("never-mounted").join("games");
         let paths = Paths::relocated(
             base.join("data"),
-            BTreeMap::from([(DataRoot::Instances, missing.clone())]),
+            BTreeMap::from([(DataRoot::Versions, missing.clone())]),
         );
 
         assert!(FileManager::new(paths).is_err());
@@ -757,7 +770,7 @@ mod tests {
     fn moving_between_two_locations_is_refused() {
         let (base, files) = relocated("crossing", &[(DataRoot::Versions, "disk-two/versions")]);
         let source = files.paths().version_jar("1.21.1");
-        let destination = files.paths().instance_dir("atm10").join("1.21.1.jar");
+        let destination = files.paths().version_dir("atm10").join("1.21.1.jar");
         files.write_atomic(&source, b"minecraft").unwrap();
 
         assert!(files.rename(&source, &destination).is_err());

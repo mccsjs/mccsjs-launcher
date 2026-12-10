@@ -445,7 +445,7 @@ fn create_snapshot_sync(
     task: Option<&TaskHandle>,
 ) -> Result<SnapshotSummary> {
     let id = uuid::Uuid::new_v4().to_string();
-    let source = state.paths.instance_dir(&instance.id);
+    let source = PathBuf::from(&instance.dir);
     let destination = state.paths.snapshot_dir(&instance.id, &id);
     let mut entries = Vec::new();
     collect_entries_excluding(&state.files, &source, &source, &mut entries, true, excluded)?;
@@ -938,7 +938,8 @@ mod tests {
             java_path: None,
             last_played_at: None,
             playtime_secs: 0,
-            dir: store.paths.instance_dir(id).display().to_string(),
+            dir: store.paths.version_dir(id).display().to_string(),
+            dir_override: None,
             logo: None,
             loader: None,
             loader_version: None,
@@ -967,7 +968,7 @@ mod tests {
         store: &SnapshotStore,
         instance: &Instance,
     ) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
-        let live = store.paths.instance_dir(&instance.id);
+        let live = PathBuf::from(&instance.dir);
         store
             .files
             .write_atomic(live.join("options.txt"), b"old snapshot state")
@@ -1003,7 +1004,8 @@ mod tests {
         )
         .unwrap();
         let nonce = uuid::Uuid::new_v4().to_string();
-        let (live, staging, backup) = restore_paths(&store.paths, &instance.id, &nonce);
+        let (live, staging, backup) =
+            restore_paths(&store.paths, PathBuf::from(&instance.dir), &instance.id, &nonce);
         stage_restore(store, &target_manifest, &live, &staging, None).unwrap();
         let journal_path = store
             .paths
@@ -1045,7 +1047,7 @@ mod tests {
     fn an_excluded_directory_stays_out_of_the_snapshot_and_survives_a_restore() {
         let (store, _root) = test_store();
         let instance = test_instance(&store, "scoped");
-        let live = store.paths.instance_dir(&instance.id);
+        let live = PathBuf::from(&instance.dir);
         store
             .files
             .write_atomic(live.join("saves/world/level.dat"), b"original world")
@@ -1089,7 +1091,7 @@ mod tests {
             .write_atomic(live.join("mods/example.jar"), b"newer mod")
             .unwrap();
 
-        let staging = store.paths.instances().join(".scoped-staging");
+        let staging = store.paths.staging().join(".scoped-staging");
         restore::stage_restore(&store, &manifest, &live, &staging, None).unwrap();
 
         assert_eq!(
@@ -1108,7 +1110,7 @@ mod tests {
     #[test]
     fn snapshot_collection_keeps_gameplay_data_and_skips_volatile_files() {
         let (store, root) = test_store();
-        let instance = store.paths.instance_dir("test");
+        let instance = store.paths.version_dir("test");
         store
             .files
             .write_atomic(instance.join("saves/world/level.dat"), b"world")
@@ -1145,7 +1147,7 @@ mod tests {
     #[test]
     fn identical_files_share_one_compressed_blob_and_restore_verifies_it() {
         let (store, root) = test_store();
-        let source = store.paths.instance_dir("source");
+        let source = store.paths.version_dir("source");
         let original = b"the same content repeated across snapshots".repeat(128);
         store
             .files
@@ -1190,7 +1192,7 @@ mod tests {
         let shard = store.paths.snapshot_blobs().join(&hashes[0][..2]);
         assert_eq!(store.files.read_dir(shard).unwrap().len(), 1);
 
-        let target = store.paths.instance_dir("restored").join("first.txt");
+        let target = store.paths.version_dir("restored").join("first.txt");
         let entry = SnapshotFile {
             path: PathBuf::from("first.txt"),
             size: original.len() as u64,
@@ -1226,7 +1228,7 @@ mod tests {
         assert!(restore_blob(
             &store,
             &entry,
-            &store.paths.instance_dir("restore").join("options.txt"),
+            &store.paths.version_dir("restore").join("options.txt"),
             &progress,
             None,
         )
@@ -1238,7 +1240,7 @@ mod tests {
     fn snapshots_reuse_blobs_and_collection_waits_for_the_last_reference() {
         let (store, root) = test_store();
         let instance = test_instance(&store, "deduplicated");
-        let path = store.paths.instance_dir(&instance.id).join("options.txt");
+        let path = PathBuf::from(&instance.dir).join("options.txt");
         store
             .files
             .write_atomic(&path, &b"shared snapshot state".repeat(256))
@@ -1332,7 +1334,7 @@ mod tests {
         store
             .files
             .write_atomic(
-                store.paths.instance_dir(&instance.id).join("options.txt"),
+                PathBuf::from(&instance.dir).join("options.txt"),
                 b"state",
             )
             .unwrap();

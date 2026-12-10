@@ -12,7 +12,6 @@ use crate::{
 #[derive(Debug, Default)]
 pub struct LiveSet {
     pub versions: HashSet<String>,
-    pub natives: HashSet<String>,
     pub asset_objects: HashSet<PathBuf>,
     pub asset_indexes: HashSet<PathBuf>,
     pub spare_profiles: Vec<String>,
@@ -78,10 +77,20 @@ pub fn resolve(files: &FileManager, paths: &Paths, instances: &[Instance]) -> Re
 
     let mut live: HashSet<String> = HashSet::new();
     let mut roots: Vec<String> = Vec::new();
+    let mut instance_dirs: HashSet<String> = HashSet::new();
     for instance in instances {
         roots.push(instance.version_id.clone());
         if let Some(launch) = instance.launch_version_id.as_deref() {
             roots.push(launch.to_string());
+        }
+        let dir = PathBuf::from(&instance.dir);
+        if let Ok(relative) = dir.strip_prefix(paths.versions()) {
+            if relative.components().count() == 1 {
+                if let Some(name) = relative.file_name().and_then(|name| name.to_str()) {
+                    instance_dirs.insert(name.to_string());
+                    roots.push(name.to_string());
+                }
+            }
         }
     }
 
@@ -118,13 +127,11 @@ pub fn resolve(files: &FileManager, paths: &Paths, instances: &[Instance]) -> Re
 
     for id in &live {
         let Some(json) = parsed.get(id) else {
-            if on_disk.contains(id) {
+            if on_disk.contains(id) && !instance_dirs.contains(id) {
                 return Ok(Graph::Unavailable(format!("无法读取版本 {id} 的文件")));
             }
             continue;
         };
-
-        set.natives.insert(json.id.clone());
 
         if json.asset_index.is_none() && json.assets.is_none() {
             continue;
@@ -200,6 +207,7 @@ mod tests {
             last_played_at: None,
             playtime_secs: 0,
             dir: String::new(),
+            dir_override: None,
             logo: None,
             loader: loader.map(str::to_string),
             loader_version: loader_version.map(str::to_string),

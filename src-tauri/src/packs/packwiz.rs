@@ -995,6 +995,10 @@ mod tests {
             loaders: Vec::new(),
             updated: None,
             color: None,
+            server_address: None,
+            server_content_kind: None,
+            server_content_version: None,
+            recommended_game_version: None,
         }];
 
         apply_project_info(&mut links, Provider::Modrinth, &projects);

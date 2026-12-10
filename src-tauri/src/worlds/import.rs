@@ -669,7 +669,7 @@ fn import_archive(
 
 pub fn import_selected(
     files: &FileManager,
-    instance_id: &str,
+    game_dir: &Path,
     source: &Path,
     candidate_ids: &[String],
     task: &TaskHandle,
@@ -677,10 +677,7 @@ pub fn import_selected(
     if candidate_ids.is_empty() {
         return Err(Error::other("select at least one world to import"));
     }
-    let saves = files
-        .paths()
-        .instance_saves_dir_checked(instance_id)
-        .ok_or_else(|| Error::other("invalid instance id"))?;
+    let saves = game_dir.join("saves");
     files.ensure_dir(&saves)?;
     task.stage("importing");
     let selected_ids = candidate_ids.iter().cloned().collect::<HashSet<_>>();

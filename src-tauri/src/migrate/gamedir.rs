@@ -671,17 +671,15 @@ pub fn import(
             return Err(Error::Cancelled);
         }
         let instance_id = uuid::Uuid::new_v4().to_string();
-        let managed = files.paths().instance_dir(&instance_id);
         let linked = mode == ImportMode::Symlink;
-        let game_dir = if linked {
+        let managed = if linked {
             game_root.clone()
         } else {
-            managed.clone()
+            files.paths().new_instance_dir(&candidate.name)
         };
+        let game_dir = managed.clone();
         let result = (|done: &mut u64| -> Result<()> {
-            if linked {
-                files.ensure_dir(&managed)?;
-            } else {
+            if !linked {
                 files.ensure_dir(&managed)?;
                 for (path, size) in &entries {
                     if task.token().is_cancelled() {
@@ -720,7 +718,7 @@ pub fn import(
                 last_played_at: candidate.last_played_ms.map(|ms| ms / 1000),
                 playtime_secs: 0,
                 dir: game_dir.display().to_string(),
-                dir_override: linked.then(|| game_dir.display().to_string()),
+                dir_override: Some(game_dir.display().to_string()),
                 logo: None,
                 loader: candidate.loader.clone(),
                 loader_version: candidate.loader_version.clone(),
@@ -742,6 +740,10 @@ pub fn import(
                 env_vars_mode: None,
             };
             db.insert_instance(&instance)?;
+            if linked {
+                files.paths().adopt_extras(vec![game_dir.clone()]);
+                files.reopen()?;
+            }
             Ok(())
         })(&mut done);
 
@@ -751,7 +753,9 @@ pub fn import(
                 outcome.imported.push(instance_id);
             }
             Err(error) => {
-                let _ = files.remove_instance_dir(&instance_id);
+                if !linked {
+                    let _ = files.remove_instance_path(&managed);
+                }
                 let _ = db.delete_instance(&instance_id);
                 if matches!(error, Error::Cancelled) {
                     return Err(error);
@@ -859,6 +863,9 @@ pub fn repair_metadata(files: &FileManager, db: &Db) -> Result<usize> {
             .filter(|name| !name.is_empty())
             .unwrap_or(&instance.name);
         let root = PathBuf::from(override_dir);
+        if root.starts_with(files.paths().versions()) {
+            continue;
+        }
         let mut game = None;
         for candidate in root.ancestors() {
             if candidate.join("versions").is_dir() {

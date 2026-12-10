@@ -44,8 +44,11 @@ const ProjectView = lazy(() =>
 const SettingsView = lazy(() =>
   import("./views/SettingsView").then((module) => ({ default: module.SettingsView })),
 );
-const UpdateView = lazy(() =>
-  import("./views/UpdateView").then((module) => ({ default: module.UpdateView })),
+const DownloadView = lazy(() =>
+  import("./views/DownloadView").then((module) => ({ default: module.DownloadView })),
+);
+const MultiplayerView = lazy(() =>
+  import("./views/MultiplayerView").then((module) => ({ default: module.MultiplayerView })),
 );
 
 const VIEWS: Record<View, React.ComponentType> = {
@@ -58,7 +61,8 @@ const VIEWS: Record<View, React.ComponentType> = {
   project: ProjectView,
   stats: StatsView,
   logs: LogsView,
-  update: UpdateView,
+  download: DownloadView,
+  multiplayer: MultiplayerView,
 };
 
 function App() {

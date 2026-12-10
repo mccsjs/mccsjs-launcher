@@ -872,9 +872,10 @@ pub async fn install_modpack(
     let name = unique_instance_name(state, &index.name)?;
 
     let id = uuid::Uuid::new_v4().to_string();
+    let instance_dir = state.paths.new_instance_dir(&name);
     let instance = Instance {
-        dir: state.paths.new_instance_dir(&name).display().to_string(),
-        dir_override: None,
+        dir: instance_dir.display().to_string(),
+        dir_override: Some(instance_dir.display().to_string()),
         logo: None,
         id,
         name,
@@ -904,7 +905,7 @@ pub async fn install_modpack(
         env_vars: None,
         env_vars_mode: None,
     };
-    let instance_dir = state.paths.instance_dir(&instance.id);
+    
 
     let icon_url = search::resolve_projects(state, provider, &[project_id.to_string()])
         .await
@@ -940,7 +941,7 @@ pub async fn install_modpack(
     })();
     if let Err(error) = setup {
         let _ = state.db.delete_instance(&instance.id);
-        let _ = state.files.remove_instance_dir(&instance.id);
+        let _ = state.files.remove_instance_path(&instance_dir);
         task.fail(&error);
         return Err(error);
     }
@@ -963,7 +964,7 @@ pub async fn install_modpack(
         Err(e) => {
             let _ = state.db.delete_instance_content_files(&instance.id);
             let _ = state.db.delete_instance(&instance.id);
-            let _ = state.files.remove_instance_dir(&instance.id);
+            let _ = state.files.remove_instance_path(&instance_dir);
             match &e {
                 Error::Cancelled => task.cancelled(),
                 other => task.fail(other),
@@ -986,7 +987,7 @@ pub async fn install_modpack(
     if let Err(error) = persist {
         let _ = state.db.delete_instance_content_files(&instance.id);
         let _ = state.db.delete_instance(&instance.id);
-        let _ = state.files.remove_instance_dir(&instance.id);
+        let _ = state.files.remove_instance_path(&instance_dir);
         task.fail(&error);
         return Err(error);
     }

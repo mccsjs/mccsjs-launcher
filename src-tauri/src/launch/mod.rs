@@ -199,7 +199,7 @@ fn sample_placeholders(
         ),
         (
             "game_dir",
-            paths.instances().join("example").display().to_string(),
+            paths.versions().join("example").display().to_string(),
         ),
         ("instance_name", "Example instance".to_string()),
         ("version", "1.21.4".to_string()),
@@ -728,6 +728,8 @@ mod tests {
             mc_access_token: "cached-token".to_string(),
             refresh_token: "refresh-token".to_string(),
             expires_at: 0,
+            account_type: crate::auth::account::AccountType::Microsoft,
+            api_root: None,
         };
         let session = resolve_expired_launch_account(account, async {
             Err(crate::error::Error::HttpStatus(
@@ -751,6 +753,8 @@ mod tests {
             mc_access_token: "cached-token".to_string(),
             refresh_token: "refresh-token".to_string(),
             expires_at: 0,
+            account_type: crate::auth::account::AccountType::Microsoft,
+            api_root: None,
         };
         let result = resolve_expired_launch_account(account, async {
             Err(crate::error::Error::HttpStatus(

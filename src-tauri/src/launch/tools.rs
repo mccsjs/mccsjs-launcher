@@ -138,6 +138,7 @@ mod tests {
             last_played_at: None,
             playtime_secs: 0,
             dir: String::new(),
+            dir_override: None,
             logo: None,
             loader: None,
             loader_version: None,

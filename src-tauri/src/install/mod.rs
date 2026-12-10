@@ -188,11 +188,14 @@ pub async fn install_version(
     specs.extend(asset_index.specs(&state.paths));
 
     let concurrency = state.db.load_settings()?.concurrent_downloads;
+    let planned = specs.len();
+    let specs = download::retain_missing(&state.files, specs, concurrency).await;
     tracing::info!(
         libraries = resolved.classpath.len(),
         natives = resolved.natives.len(),
         assets = asset_index.objects.len(),
-        files = specs.len(),
+        files = planned,
+        missing = specs.len(),
         concurrency,
         "install plan resolved"
     );
@@ -202,24 +205,27 @@ pub async fn install_version(
         specs.len() as u64,
         specs.iter().filter_map(|s| s.size).sum(),
     );
-    download::download_many_cancellable(
-        &state.network,
-        &state.files,
-        specs,
-        concurrency,
-        |progress| {
-            task.progress(
-                progress.completed as u64,
-                progress.total as u64,
-                progress.downloaded_bytes,
-                progress.total_bytes,
-            );
-        },
-        Some(task.token()),
-        None,
-        Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
-    )
-    .await?;
+    if !specs.is_empty() {
+        download::download_many_cancellable(
+            &state.network,
+            &state.files,
+            specs,
+            concurrency,
+            |progress| {
+                task.progress(
+                    progress.completed as u64,
+                    progress.total as u64,
+                    progress.downloaded_bytes,
+                    progress.total_bytes,
+                );
+            },
+            Some(task.token()),
+            None,
+            Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
+        )
+        .await?;
+    }
+    task.finish_phase();
 
     task.stage("version-jar");
     ensure_launch_jar(state, &version).await?;

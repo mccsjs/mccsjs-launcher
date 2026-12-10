@@ -23,6 +23,7 @@ mod logging;
 mod memory;
 mod meta;
 mod migrate;
+mod terracotta;
 mod modpack;
 mod network;
 mod packs;
@@ -119,6 +120,16 @@ pub fn run() {
 
             let state = AppState::new(files, db);
             drops::clean_temp(&state.paths.cache());
+            if let Ok(instances) = state.db.list_instances(&state.files) {
+                let extras: Vec<std::path::PathBuf> = instances
+                    .into_iter()
+                    .map(|instance| std::path::PathBuf::from(instance.dir))
+                    .collect();
+                state.paths.adopt_extras(extras);
+                if let Err(e) = state.files.reopen() {
+                    tracing::warn!(error = %e, "could not open linked instance folders");
+                }
+            }
             if matches!(&launch_request, Ok(cli::Request::List)) {
                 let code = match cli::print_instances(&state) {
                     Ok(()) => 0,
@@ -135,20 +146,6 @@ pub fn run() {
                 Ok(count) if count > 0 => tracing::info!(count, "repaired linked instance metadata"),
                 Err(e) => tracing::warn!(error = %e, "could not repair linked instance metadata"),
                 _ => {}
-            }
-            if let Err(e) = migrate::instances::migrate_instances_to_versions(&state.paths, &state.db) {
-                tracing::warn!(error = %e, "could not migrate legacy instance directories");
-            }
-            if let Ok(instances) = state.db.list_instances(&state.files) {
-                let games = instances
-                    .into_iter()
-                    .filter_map(|instance| {
-                        instance
-                            .dir_override
-                            .map(|dir| (instance.id, std::path::PathBuf::from(dir)))
-                    })
-                    .collect();
-                state.paths.adopt_instance_games(games);
             }
             if let Err(e) = snapshots::recover_interrupted(&state) {
                 tracing::warn!(error = %e, "could not recover interrupted snapshot restores");
@@ -242,6 +239,11 @@ pub fn run() {
             commands::tasks::clear_finished_tasks,
             commands::tasks::cancel_task,
             commands::tasks::recover_interrupted,
+            commands::terracotta_commands::install_terracotta,
+            commands::terracotta_commands::host_terracotta,
+            commands::terracotta_commands::join_terracotta,
+            commands::terracotta_commands::terracotta_status,
+            commands::terracotta_commands::stop_terracotta,
             commands::instances::install_instance,
             commands::instances::get_java_status,
             commands::accounts::auth_begin,
@@ -340,6 +342,7 @@ pub fn run() {
             commands::update_commands::check_app_update,
             commands::update_commands::download_app_update,
             commands::update_commands::install_app_update,
+            commands::update_commands::restart_app,
             commands::app::get_about_links,
             commands::app::inspect_paths,
             commands::app::open_folder,

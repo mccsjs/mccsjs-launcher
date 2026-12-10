@@ -868,9 +868,10 @@ async fn prepare_resolved_import(
     let name = modpack::unique_instance_name(state, &base)?;
 
     let id = uuid::Uuid::new_v4().to_string();
+    let instance_dir = state.paths.new_instance_dir(&name);
     let instance = Instance {
-        dir: state.paths.new_instance_dir(&name).display().to_string(),
-        dir_override: None,
+        dir: instance_dir.display().to_string(),
+        dir_override: Some(instance_dir.display().to_string()),
         logo: None,
         id,
         name,
@@ -907,7 +908,7 @@ async fn prepare_resolved_import(
         env_vars: None,
         env_vars_mode: None,
     };
-    let instance_dir = state.paths.instance_dir(&instance.id);
+    
 
     let task = state.tasks.start(
         app,
@@ -942,7 +943,7 @@ async fn prepare_resolved_import(
             let _ = state.files.remove_file_if_exists(staged);
         }
         let _ = state.db.delete_instance(&instance.id);
-        let _ = state.files.remove_instance_dir(&instance.id);
+        let _ = state.files.remove_instance_path(&instance_dir);
         task.fail(&error);
         return Err(error);
     }
@@ -1027,7 +1028,7 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
         Err(error) => {
             let _ = state.db.delete_instance_content_files(&instance.id);
             let _ = state.db.delete_instance(&instance.id);
-            let _ = state.files.remove_instance_dir(&instance.id);
+            let _ = state.files.remove_instance_path(&instance_dir);
             match &error {
                 Error::Cancelled => task.cancelled(),
                 other => task.fail(other),
@@ -1052,7 +1053,7 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
     if let Err(error) = persist {
         let _ = state.db.delete_instance_content_files(&instance.id);
         let _ = state.db.delete_instance(&instance.id);
-        let _ = state.files.remove_instance_dir(&instance.id);
+        let _ = state.files.remove_instance_path(&instance_dir);
         task.fail(&error);
         return;
     }

@@ -52,7 +52,7 @@ impl<'a> Target<'a> {
     }
 
     pub fn dir(self, state: &AppState, kind: ContentKind) -> Result<std::path::PathBuf> {
-        content::dir_for(&state.paths, self.0, kind.as_str())
+        content::kind_dir(&state.db.instance_dir(&state.files, self.0)?, kind.as_str())
     }
 
     pub fn installed(self, state: &AppState, kind: ContentKind) -> Vec<ContentFile> {

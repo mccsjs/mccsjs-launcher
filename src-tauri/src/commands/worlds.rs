@@ -17,9 +17,9 @@ pub async fn list_instance_worlds(
     state: State<'_, AppState>,
     instance_id: String,
 ) -> Result<Vec<WorldSummary>> {
-    find_instance(&state, &instance_id)?;
+    let game_dir = state.db.instance_dir(&state.files, &instance_id)?;
     let files = state.files.clone();
-    tokio::task::spawn_blocking(move || worlds::list(&files, &instance_id))
+    tokio::task::spawn_blocking(move || worlds::list(&files, &game_dir))
         .await
         .map_err(|error| crate::error::Error::other(format!("列出世界任务失败：{error}")))?
 }
@@ -74,15 +74,9 @@ pub async fn import_worlds(
     let files = state.files.clone();
     let source = PathBuf::from(source_path);
     let worker_task = Arc::clone(&task);
-    let worker_instance_id = instance_id.clone();
+    let game_dir = PathBuf::from(&instance.dir);
     let result = tokio::task::spawn_blocking(move || {
-        worlds::import_selected(
-            &files,
-            &worker_instance_id,
-            &source,
-            &candidate_ids,
-            &worker_task,
-        )
+        worlds::import_selected(&files, &game_dir, &source, &candidate_ids, &worker_task)
     })
     .await
     .map_err(|error| Error::other(format!("导入世界任务失败：{error}")))?;
@@ -115,10 +109,9 @@ pub async fn delete_instance_world(
     }
 
     let saves = state
-        .files
-        .paths()
-        .instance_saves_dir_checked(&instance_id)
-        .ok_or_else(|| Error::other("实例标识无效。"))?;
+        .db
+        .instance_dir(&state.files, &instance_id)?
+        .join("saves");
     let dir = saves.join(&folder_name);
     if dir.parent() != Some(saves.as_path()) {
         return Err(Error::other(format!("不是世界文件夹：{folder_name}")));

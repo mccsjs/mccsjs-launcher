@@ -123,7 +123,8 @@ pub fn toggle_instance_content(
     kind: String,
     file_name: String,
 ) -> Result<bool> {
-    let enabled = content::toggle(&state.files, &instance_id, &kind, &file_name)?;
+    let dir = content::kind_dir(&state.db.instance_dir(&state.files, &instance_id)?, &kind)?;
+    let enabled = content::toggle_in(&state.files, &dir, &file_name)?;
     tracing::info!(enabled, "content toggled");
     Ok(enabled)
 }
@@ -136,7 +137,8 @@ pub fn delete_instance_content(
     kind: String,
     file_name: String,
 ) -> Result<()> {
-    content::delete(&state.files, &instance_id, &kind, &file_name)?;
+    let dir = content::kind_dir(&state.db.instance_dir(&state.files, &instance_id)?, &kind)?;
+    content::delete_in(&state.files, &dir, &file_name)?;
     tracing::info!("content deleted");
     state
         .db
@@ -173,7 +175,8 @@ pub async fn add_instance_content(
     sources: Vec<String>,
 ) -> Result<usize> {
     find_instance(&state, &instance_id)?;
-    let copied = content::add(&state.files, &instance_id, &kind, &sources)?;
+    let dir = content::kind_dir(&state.db.instance_dir(&state.files, &instance_id)?, &kind)?;
+    let copied = content::add_into(&state.files, &dir, &sources)?;
     if let Err(error) =
         search::identify::reconcile(&state, search::resolve::Target(&instance_id), &kind).await
     {
@@ -491,7 +494,10 @@ pub async fn apply_content_update(
         crate::modpack::validate_manual_download(&downloads_dir, &requirement, &source_path)?;
 
         let kind_enum = search::ContentKind::parse(&kind)?;
-        let directory = content::dir_for(&state.paths, &instance_id, kind_enum.as_str())?;
+        let directory = content::kind_dir(
+            &state.db.instance_dir(&state.files, &instance_id)?,
+            kind_enum.as_str(),
+        )?;
         state.files.ensure_dir(&directory)?;
         let destination = directory.join(&requirement.file_name);
         download::copy_verified(
@@ -524,7 +530,7 @@ pub async fn apply_content_update(
             },
         )?;
         if file_name != requirement.file_name {
-            content::delete(&state.files, &instance_id, &kind, &file_name)?;
+            content::delete_in(&state.files, &directory, &file_name)?;
             state
                 .db
                 .delete_content_file(&instance_id, &kind, &file_name)?;

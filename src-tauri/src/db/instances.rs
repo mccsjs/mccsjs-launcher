@@ -87,7 +87,7 @@ impl Db {
             Ok(Instance {
                 dir: row
                     .get::<_, Option<String>>(26)?
-                    .unwrap_or_else(|| paths.instance_dir(&id).display().to_string()),
+                    .unwrap_or_else(|| paths.version_dir(&id).display().to_string()),
                 dir_override: row.get(26)?,
                 logo: crate::meta::media::instance_logo(files, &id),
                 id,
@@ -145,13 +145,16 @@ impl Db {
         Ok(removed)
     }
 
-    pub fn set_instance_dir(&self, instance_id: &str, dir: &str) -> Result<()> {
-        let conn = self.0.lock().unwrap();
-        conn.execute(
-            "UPDATE instances SET dir = ?2 WHERE id = ?1",
-            params![instance_id, dir],
-        )?;
-        Ok(())
+    pub fn instance_dir(
+        &self,
+        files: &FileManager,
+        instance_id: &str,
+    ) -> Result<std::path::PathBuf> {
+        self.list_instances(files)?
+            .into_iter()
+            .find(|instance| instance.id == instance_id)
+            .map(|instance| std::path::PathBuf::from(instance.dir))
+            .ok_or_else(|| crate::error::Error::NotFound(format!("实例 {instance_id}")))
     }
 
     pub fn set_instance_launch_tools(

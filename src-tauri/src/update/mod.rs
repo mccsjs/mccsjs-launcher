@@ -34,14 +34,18 @@ pub struct UpdateManifest {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Platforms {
-    #[serde(default)]
+    #[serde(default, rename = "windows-x86_64", alias = "windows_x86_64")]
     pub windows_x86_64: Option<PlatformEntry>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct PlatformEntry {
     #[serde(default)]
-    pub url: String,
+    pub url: Option<String>,
+    #[serde(default)]
+    pub sha256: Option<String>,
+    #[serde(default)]
+    pub size: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -110,11 +114,13 @@ pub async fn check_update(
     if !is_newer(current, &manifest.version) {
         return Ok(None);
     }
-    let download_url = manifest
+    let entry = manifest
         .platforms
         .as_ref()
-        .and_then(|p| p.windows_x86_64.as_ref())
-        .map(|e| e.url.clone())
+        .and_then(|p| p.windows_x86_64.as_ref());
+    let download_url = entry
+        .and_then(|e| e.url.clone())
+        .filter(|url| !url.is_empty())
         .or_else(|| manifest.download_url.clone())
         .ok_or_else(|| Error::other("更新清单缺少下载地址"))?;
     Ok(Some(UpdateInfo {
@@ -122,8 +128,10 @@ pub async fn check_update(
         notes: manifest.notes,
         published_at: manifest.published_at.or(manifest.pub_date),
         download_url,
-        sha256: manifest.sha256,
-        size: manifest.size,
+        sha256: entry
+            .and_then(|e| e.sha256.clone())
+            .or(manifest.sha256),
+        size: entry.and_then(|e| e.size).or(manifest.size),
     }))
 }
 

@@ -347,7 +347,7 @@ mod tests {
         let contents = format!(
             "{stale} DEBUG target: header\ncontinuation\n{stale} INFO target: keep\nalso keep\n"
         );
-        let pruned = prune_entries(contents.as_bytes()).unwrap();
+        let pruned = String::from_utf8(prune_entries(contents.as_bytes()).unwrap()).unwrap();
         assert!(!pruned.contains("header"));
         assert!(!pruned.contains("continuation"));
         assert!(pruned.contains("keep"));

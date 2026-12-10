@@ -297,23 +297,6 @@ fn unreferenced(
         });
     }
 
-    let mut natives: Vec<String> = directory_names(files, &paths.natives())
-        .into_iter()
-        .filter(|name| !live.natives.contains(name))
-        .collect();
-    natives.sort();
-    if !natives.is_empty() {
-        found.push(Reclaimable {
-            id: "orphan-natives".to_string(),
-            label: "未使用的原生库".to_string(),
-            detail: "启动版本时会从依赖库重新解压。".to_string(),
-            bytes: measure_dirs(files, &paths.natives(), &natives),
-            count: natives.len() as u64,
-            tier: Tier::Shared,
-            items: natives,
-        });
-    }
-
     let (asset_bytes, asset_count) =
         orphans_under(files, &paths.assets_objects(), &live.asset_objects);
     if asset_count > 0 {
@@ -434,7 +417,7 @@ pub fn reclaim(store: &Store, targets: &[String]) -> Result<ReclaimOutcome> {
     let wants_graph = targets.iter().any(|target| {
         matches!(
             target.as_str(),
-            "orphan-versions" | "orphan-natives" | "orphan-assets" | "spare-profiles"
+            "orphan-versions" | "orphan-assets" | "spare-profiles"
         )
     });
 
@@ -497,17 +480,6 @@ pub fn reclaim(store: &Store, targets: &[String]) -> Result<ReclaimOutcome> {
                     Some(error) => Err(error),
                     None => Ok(freed),
                 }
-            }
-            "orphan-natives" => {
-                let live = live.as_ref().expect("graph resolved for this target");
-                let mut freed = 0;
-                for name in directory_names(files, &paths.natives()) {
-                    if live.natives.contains(&name) {
-                        continue;
-                    }
-                    freed += clear_tree(files, &paths.natives_dir(&name)).unwrap_or(0);
-                }
-                Ok(freed)
             }
             "orphan-assets" => clear_orphan_files(
                 files,
@@ -572,7 +544,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
         id: "instances".to_string(),
         label: "实例".to_string(),
         bytes: instances_total,
-        path: Some(paths.instances().display().to_string()),
+        path: Some(paths.versions().display().to_string()),
         children: instance_entries,
     });
 
@@ -585,7 +557,6 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
         ("assets", "资源文件", paths.assets()),
         ("libraries", "依赖库", paths.libraries()),
         ("versions", "游戏版本", paths.versions()),
-        ("natives", "原生库", paths.natives()),
         ("runtimes", "Java 运行时", paths.runtimes()),
     ] {
         let found = walk(files, &path, &mut counted);
@@ -818,7 +789,8 @@ mod tests {
             java_path: None,
             last_played_at: None,
             playtime_secs: 0,
-            dir: paths.instance_dir(&id).display().to_string(),
+            dir: paths.version_dir(&id).display().to_string(),
+            dir_override: None,
             logo: None,
             loader: loader.map(|(name, _)| name.to_string()),
             loader_version: loader.map(|(_, version)| version.to_string()),

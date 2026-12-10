@@ -231,6 +231,9 @@ pub fn update_instance(
     if existing.version_id != version_id {
         state.media_cache.lock().unwrap().remove(&instance_id);
     }
+    if needs_reset {
+        crate::compat::clear_manifest(&existing);
+    }
     tracing::info!(needs_reset, "instance updated");
     find_instance(&state, &instance_id)
 }
@@ -278,15 +281,11 @@ pub async fn delete_instance(state: State<'_, AppState>, instance_id: String) ->
         .list_instances(&state.files)?
         .into_iter()
         .find(|instance| instance.id == instance_id)
-        .filter(|instance| instance.import_source.is_none())
-        .and_then(|instance| instance.dir_override);
+        .map(|instance| std::path::PathBuf::from(instance.dir))
+        .filter(|path| path.starts_with(state.paths.versions()));
     state.db.delete_instance(&instance_id)?;
-    state.files.remove_instance_dir(&instance_id)?;
-    if let Some(dir) = owned {
-        let path = std::path::PathBuf::from(dir);
-        if path.starts_with(state.paths.versions()) {
-            let _ = state.files.remove_dir_all_if_exists(&path);
-        }
+    if let Some(path) = owned {
+        let _ = state.files.remove_instance_path(&path);
     }
     crate::snapshots::delete_instance_data(&state, &instance_id).await?;
     media::clear_custom_banner(&state.files, &instance_id).await;
@@ -608,7 +607,6 @@ pub async fn install_instance(
             (Some(_), None) => {
                 let id = loaders::install_loader(&app, &state, &instance, &task).await?;
                 state.db.set_launch_version(&instance.id, &id)?;
-                crate::compat::sync_manifest(&state, &instance, &id);
                 id
             }
             (_, Some(id)) => id.clone(),
@@ -616,6 +614,7 @@ pub async fn install_instance(
         };
         install::install_version(&app, &state, &instance.id, &launch_id, &task).await?;
         loaders::materialize_adjuncts(&state, &instance).await?;
+        crate::compat::sync_manifest(&state, &instance, &launch_id);
         Ok(())
     }
     .await;
@@ -624,7 +623,7 @@ pub async fn install_instance(
         if instance.launch_version_id.is_none() {
             let _ = state.db.delete_instance_content_files(&instance.id);
             let _ = state.db.delete_instance(&instance.id);
-            let _ = state.files.remove_instance_dir(&instance.id);
+            let _ = state.files.remove_instance_path(&instance.dir);
             tracing::info!(instance_id = %instance.id, %error, "failed install removed instance");
         }
     }

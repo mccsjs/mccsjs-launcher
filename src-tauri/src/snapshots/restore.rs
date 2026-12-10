@@ -36,16 +36,17 @@ pub(super) struct RestoreJournal {
 
 pub(super) fn restore_paths(
     paths: &Paths,
+    live: PathBuf,
     instance_id: &str,
     nonce: &str,
 ) -> (PathBuf, PathBuf, PathBuf) {
     (
-        paths.instance_dir(instance_id),
+        live,
         paths
-            .instances()
+            .staging()
             .join(format!(".restore-{instance_id}-{nonce}")),
         paths
-            .instances()
+            .staging()
             .join(format!(".restore-backup-{instance_id}-{nonce}")),
     )
 }
@@ -267,20 +268,24 @@ pub(super) fn recover_journal(state: &SnapshotStore, path: &Path) -> Result<()> 
     if target.instance.id != journal.instance_id || safety.instance.id != journal.instance_id {
         return Err(Error::other("还原日志引用了另一个实例。"));
     }
-    let (live, staging, backup) = restore_paths(&state.paths, &journal.instance_id, &journal.nonce);
+    let live = state
+        .db
+        .instance_dir(&state.files, &journal.instance_id)
+        .unwrap_or_else(|_| PathBuf::from(&target.instance.dir));
+    let (live, staging, backup) = restore_paths(&state.paths, live, &journal.instance_id, &journal.nonce);
     let live_exists = state.files.exists(&live)?;
     let staging_exists = state.files.exists(&staging)?;
     let backup_exists = state.files.exists(&backup)?;
 
     if backup_exists && live_exists {
         if let Err(error) = restore_database_from_manifest(state, &journal.instance_id, &target) {
-            let failed = state.paths.instances().join(format!(
+            let failed = state.paths.staging().join(format!(
                 ".restore-failed-{}-{}",
                 journal.instance_id, journal.nonce
             ));
-            state.files.rename(&live, &failed)?;
-            if let Err(rollback) = state.files.rename(&backup, &live) {
-                let _ = state.files.rename(&failed, &live);
+            state.files.rename_across_roots(&live, &failed)?;
+            if let Err(rollback) = state.files.rename_across_roots(&backup, &live) {
+                let _ = state.files.rename_across_roots(&failed, &live);
                 return Err(Error::other(format!(
                     "无法写入已恢复快照的元数据：{error}；文件系统回滚也失败：{rollback}"
                 )));
@@ -292,7 +297,7 @@ pub(super) fn recover_journal(state: &SnapshotStore, path: &Path) -> Result<()> 
         }
         state.files.remove_managed_dir_all_if_exists(&staging)?;
     } else if backup_exists {
-        state.files.rename(&backup, &live)?;
+        state.files.rename_across_roots(&backup, &live)?;
         restore_database_from_manifest(state, &journal.instance_id, &safety)?;
         state.files.remove_managed_dir_all_if_exists(&staging)?;
     } else if live_exists && staging_exists {
@@ -312,7 +317,11 @@ pub(super) fn recover_journal(state: &SnapshotStore, path: &Path) -> Result<()> 
 }
 
 fn cleanup_orphan_restore_staging(state: &SnapshotStore) -> Result<()> {
-    for path in state.files.read_dir(state.paths.instances())? {
+    let root = state.paths.staging();
+    if !state.files.exists(&root)? {
+        return Ok(());
+    }
+    for path in state.files.read_dir(&root)? {
         let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
             continue;
         };
@@ -424,7 +433,8 @@ pub(crate) async fn restore(
 
             task.stage("verifying-and-staging");
             let nonce = uuid::Uuid::new_v4().to_string();
-            let (live, staging, backup) = restore_paths(&store.paths, &instance.id, &nonce);
+            let (live, staging, backup) =
+                restore_paths(&store.paths, PathBuf::from(&instance.dir), &instance.id, &nonce);
             if let Err(error) = stage_restore(&store, &manifest, &live, &staging, Some(&task)) {
                 let _ = store.files.remove_managed_dir_all_if_exists(&staging);
                 return Err(error);
@@ -448,13 +458,13 @@ pub(crate) async fn restore(
             }
 
             task.stage("activating-restore");
-            if let Err(error) = store.files.rename(&live, &backup) {
+            if let Err(error) = store.files.rename_across_roots(&live, &backup) {
                 let _ = store.files.remove_managed_dir_all_if_exists(&staging);
                 let _ = store.files.remove_file_if_exists(&journal_path);
                 return Err(error);
             }
-            if let Err(error) = store.files.rename(&staging, &live) {
-                let rollback = store.files.rename(&backup, &live);
+            if let Err(error) = store.files.rename_across_roots(&staging, &live) {
+                let rollback = store.files.rename_across_roots(&backup, &live);
                 let _ = store.files.remove_managed_dir_all_if_exists(&staging);
                 return match rollback {
                     Ok(()) => {
@@ -472,7 +482,7 @@ pub(crate) async fn restore(
                 &manifest.content,
             ) {
                 let _ = store.files.remove_managed_dir_all_if_exists(&live);
-                let rollback = store.files.rename(&backup, &live);
+                let rollback = store.files.rename_across_roots(&backup, &live);
                 return match rollback {
                     Ok(()) => {
                         let _ = store.files.remove_file_if_exists(&journal_path);

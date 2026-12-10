@@ -881,7 +881,7 @@ pub async fn materialize_adjuncts(state: &AppState, instance: &Instance) -> Resu
     };
     if let Some(version) = version {
         if instance.loader.is_some() && instance.loader.as_deref() != Some("optifine") {
-            let mods = state.paths.instance_dir(&instance.id).join("mods");
+            let mods = std::path::PathBuf::from(&instance.dir).join("mods");
             optifine::install_as_mod(state, game, &version, &mods).await?;
         } else {
             optifine::install_libraries(state, game, &version).await?;

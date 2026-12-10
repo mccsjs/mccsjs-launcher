@@ -508,7 +508,8 @@ pub fn import(
             return Err(Error::Cancelled);
         }
         let instance_id = uuid::Uuid::new_v4().to_string();
-        let destination = files.paths().instance_dir(&instance_id);
+        let instance_name = config.get("name").unwrap_or(&id).to_string();
+        let destination = files.paths().new_instance_dir(&instance_name);
         let pack = pack_source(&config);
 
         let result = (|| -> Result<()> {
@@ -549,7 +550,7 @@ pub fn import(
 
             let instance = Instance {
                 id: instance_id.clone(),
-                name: config.get("name").unwrap_or(&id).to_string(),
+                name: instance_name.clone(),
                 version_id,
                 created_at: chrono::Utc::now(),
                 min_memory_mb: config
@@ -567,7 +568,7 @@ pub fn import(
                     .map(|value| value / 1000),
                 playtime_secs: config.number("totalTimePlayed").unwrap_or(0),
                 dir: destination.display().to_string(),
-                dir_override: None,
+                dir_override: Some(destination.display().to_string()),
                 logo: None,
                 loader,
                 loader_version,
@@ -622,7 +623,7 @@ pub fn import(
                 outcome.imported.push(instance_id);
             }
             Err(error) => {
-                let _ = files.remove_instance_dir(&instance_id);
+                let _ = files.remove_instance_path(&destination);
                 let _ = db.delete_instance(&instance_id);
                 if matches!(error, Error::Cancelled) {
                     return Err(error);

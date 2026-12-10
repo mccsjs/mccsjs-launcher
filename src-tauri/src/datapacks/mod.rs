@@ -10,7 +10,6 @@ use crate::{
     db::Db,
     error::{Error, Result},
     files::FileManager,
-    paths::Paths,
 };
 
 use meta::Compatibility;
@@ -45,7 +44,7 @@ pub struct WorldPacks {
     pub packs: Vec<Datapack>,
 }
 
-pub fn world_datapacks_dir(paths: &Paths, instance_id: &str, world: &str) -> Result<PathBuf> {
+pub fn world_datapacks_dir(game_dir: &Path, world: &str) -> Result<PathBuf> {
     if world.trim().is_empty()
         || world.contains('/')
         || world.contains('\\')
@@ -53,9 +52,7 @@ pub fn world_datapacks_dir(paths: &Paths, instance_id: &str, world: &str) -> Res
     {
         return Err(Error::other(format!("不是世界文件夹：{world}")));
     }
-    let saves = paths
-        .instance_saves_dir_checked(instance_id)
-        .ok_or_else(|| Error::other("实例标识无效。"))?;
+    let saves = game_dir.join("saves");
     let dir = saves.join(world);
     if dir.parent() != Some(saves.as_path()) {
         return Err(Error::other(format!("不是世界文件夹：{world}")));
@@ -63,18 +60,15 @@ pub fn world_datapacks_dir(paths: &Paths, instance_id: &str, world: &str) -> Res
     Ok(dir.join("datapacks"))
 }
 
-fn loose_datapacks_dir(paths: &Paths, instance_id: &str) -> Result<PathBuf> {
-    Ok(paths
-        .instance_dir_checked(instance_id)
-        .ok_or_else(|| Error::other("实例标识无效。"))?
-        .join("datapacks"))
+fn loose_datapacks_dir(game_dir: &Path) -> Result<PathBuf> {
+    Ok(game_dir.join("datapacks"))
 }
 
-fn target_dir(paths: &Paths, instance_id: &str, world: &str) -> Result<PathBuf> {
+fn target_dir(game_dir: &Path, world: &str) -> Result<PathBuf> {
     if world.is_empty() {
-        loose_datapacks_dir(paths, instance_id)
+        loose_datapacks_dir(game_dir)
     } else {
-        world_datapacks_dir(paths, instance_id, world)
+        world_datapacks_dir(game_dir, world)
     }
 }
 
@@ -199,11 +193,12 @@ fn read_dir_packs(
 
 pub fn list(files: &FileManager, db: &Db, instance: &Instance) -> Result<Vec<WorldPacks>> {
     let paths = files.paths();
+    let game_dir = PathBuf::from(&instance.dir);
     let expected = meta::expected_format(files, paths, instance);
     let mut groups = Vec::new();
 
-    for world in crate::worlds::list(files, &instance.id)? {
-        let dir = world_datapacks_dir(paths, &instance.id, &world.folder_name)?;
+    for world in crate::worlds::list(files, &game_dir)? {
+        let dir = world_datapacks_dir(&game_dir, &world.folder_name)?;
         if !files.exists(&dir).unwrap_or(false) {
             continue;
         }
@@ -235,7 +230,7 @@ pub fn list(files: &FileManager, db: &Db, instance: &Instance) -> Result<Vec<Wor
         });
     }
 
-    let loose = loose_datapacks_dir(paths, &instance.id)?;
+    let loose = loose_datapacks_dir(&game_dir)?;
     if files.exists(&loose).unwrap_or(false) {
         let packs = read_dir_packs(files, db, instance, "", &loose, &HashSet::new(), expected);
         if !packs.is_empty() {
@@ -253,12 +248,12 @@ pub fn list(files: &FileManager, db: &Db, instance: &Instance) -> Result<Vec<Wor
 
 pub fn toggle(
     files: &FileManager,
-    instance_id: &str,
+    game_dir: &Path,
     world: &str,
     file_name: &str,
 ) -> Result<bool> {
     validate_file_name(file_name)?;
-    let dir = target_dir(files.paths(), instance_id, world)?;
+    let dir = target_dir(game_dir, world)?;
     let enabled = dir.join(file_name);
     let disabled = dir.join(format!("{file_name}{DISABLED_SUFFIX}"));
 
@@ -273,9 +268,9 @@ pub fn toggle(
     }
 }
 
-pub fn delete(files: &FileManager, instance_id: &str, world: &str, file_name: &str) -> Result<()> {
+pub fn delete(files: &FileManager, game_dir: &Path, world: &str, file_name: &str) -> Result<()> {
     validate_file_name(file_name)?;
-    let dir = target_dir(files.paths(), instance_id, world)?;
+    let dir = target_dir(game_dir, world)?;
     for candidate in [
         dir.join(file_name),
         dir.join(format!("{file_name}{DISABLED_SUFFIX}")),
@@ -294,11 +289,11 @@ pub fn delete(files: &FileManager, instance_id: &str, world: &str, file_name: &s
 
 pub fn add(
     files: &FileManager,
-    instance_id: &str,
+    game_dir: &Path,
     world: &str,
     sources: &[String],
 ) -> Result<usize> {
-    let dir = target_dir(files.paths(), instance_id, world)?;
+    let dir = target_dir(game_dir, world)?;
     files.ensure_dir(&dir)?;
     let mut added = 0;
 
@@ -352,7 +347,7 @@ pub async fn install(
         return Ok(Vec::new());
     };
 
-    let dir = target_dir(&state.paths, &instance.id, world)?;
+    let dir = target_dir(&PathBuf::from(&instance.dir), world)?;
     state.files.ensure_dir_async(&dir).await?;
 
     let task = state.tasks.start(
@@ -512,6 +507,7 @@ pub async fn check_updates(state: &crate::state::AppState, instance: &Instance) 
 mod tests {
     use super::*;
     use crate::db::Db;
+    use crate::paths::Paths;
 
     #[test]
     #[ignore]

@@ -91,6 +91,7 @@ export function taskFraction(task: Task): number | null {
 }
 
 const STAGE_LABELS: Record<string, string> = {
+  starting: "准备中",
   preparing: "准备中",
   metadata: "读取元数据",
   "assets-index": "获取资源索引",
@@ -99,6 +100,7 @@ const STAGE_LABELS: Record<string, string> = {
   natives: "解压原生库",
   "loader-profile": "读取加载器配置",
   "loader-installer": "运行加载器安装器",
+  installing: "正在安装",
   "game-files": "校验游戏文件",
   "content-files": "校验内容文件",
   "safety-snapshot": "创建安全快照",

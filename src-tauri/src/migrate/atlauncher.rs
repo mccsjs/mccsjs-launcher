@@ -657,7 +657,13 @@ pub fn import(
             return Err(Error::Cancelled);
         }
         let instance_id = uuid::Uuid::new_v4().to_string();
-        let destination = files.paths().instance_dir(&instance_id);
+        let instance_name = manifest
+            .launcher
+            .name
+            .clone()
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| id.clone());
+        let destination = files.paths().new_instance_dir(&instance_name);
 
         let pack = pack_source(&manifest.launcher);
         let result = (|| -> Result<()> {
@@ -680,12 +686,7 @@ pub fn import(
                 .and_then(|found| found.kind.as_deref().and_then(loader_from));
             let instance = Instance {
                 id: instance_id.clone(),
-                name: manifest
-                    .launcher
-                    .name
-                    .clone()
-                    .filter(|name| !name.trim().is_empty())
-                    .unwrap_or_else(|| id.clone()),
+                name: instance_name.clone(),
                 version_id: manifest
                     .id
                     .clone()
@@ -701,7 +702,7 @@ pub fn import(
                     .map(|value| value / 1000),
                 playtime_secs: 0,
                 dir: destination.display().to_string(),
-                dir_override: None,
+                dir_override: Some(destination.display().to_string()),
                 logo: None,
                 loader: loader.map(str::to_string),
                 loader_version: loader.and(
@@ -755,7 +756,7 @@ pub fn import(
                 outcome.imported.push(instance_id);
             }
             Err(error) => {
-                let _ = files.remove_instance_dir(&instance_id);
+                let _ = files.remove_instance_path(&destination);
                 let _ = db.delete_instance(&instance_id);
                 if matches!(error, Error::Cancelled) {
                     return Err(error);

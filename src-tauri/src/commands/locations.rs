@@ -223,19 +223,19 @@ mod tests {
             BTreeMap::from([(DataRoot::Versions, base.join("disk-two/versions"))]),
         );
 
-        assert!(validate(&paths, DataRoot::Instances, Path::new("games")).is_err());
+        assert!(validate(&paths, DataRoot::Cache, Path::new("games")).is_err());
         assert!(validate(
             &paths,
-            DataRoot::Instances,
+            DataRoot::Cache,
             &base.join("never/mounted/games")
         )
         .is_err());
-        assert!(validate(&paths, DataRoot::Instances, &paths.root.join("instances-2")).is_err());
-        assert!(validate(&paths, DataRoot::Instances, &base.join("disk-two/versions")).is_err());
-        assert!(validate(&paths, DataRoot::Instances, &base.join("games")).is_ok());
+        assert!(validate(&paths, DataRoot::Cache, &paths.root.join("cache-2")).is_err());
+        assert!(validate(&paths, DataRoot::Cache, &base.join("disk-two/versions")).is_err());
+        assert!(validate(&paths, DataRoot::Cache, &base.join("games")).is_ok());
 
         std::fs::write(base.join("occupied"), b"file").unwrap();
-        assert!(validate(&paths, DataRoot::Instances, &base.join("occupied")).is_err());
+        assert!(validate(&paths, DataRoot::Cache, &base.join("occupied")).is_err());
         std::fs::remove_dir_all(base).ok();
     }
 
@@ -247,13 +247,13 @@ mod tests {
 
         assert!(validate(
             &paths,
-            DataRoot::Instances,
-            &paths.default_for(DataRoot::Instances)
+            DataRoot::Cache,
+            &paths.default_for(DataRoot::Cache)
         )
         .is_ok());
         assert!(validate(
             &paths,
-            DataRoot::Instances,
+            DataRoot::Cache,
             &paths.default_for(DataRoot::Versions)
         )
         .is_err());

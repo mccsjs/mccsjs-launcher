@@ -37,6 +37,15 @@ pub async fn download_app_update(
 
 #[tauri::command]
 #[tracing::instrument(skip(path), err)]
-pub fn install_app_update(path: String) -> Result<()> {
-    update::install_update(std::path::Path::new(&path))
+pub async fn install_app_update(path: String) -> Result<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        update::install_update(std::path::Path::new(&path))
+    })
+    .await
+    .map_err(|error| crate::error::Error::other(format!("更新安装任务失败：{error}")))?
+}
+
+#[tauri::command]
+pub fn restart_app(app: AppHandle) {
+    app.restart();
 }
