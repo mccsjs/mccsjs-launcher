@@ -25,7 +25,7 @@ ManifestDPIAwareness PerMonitorV2
 !include "Win\Propkey.nsh"
 !include "Win\RestartManager.nsh"
 !include "StrFunc.nsh"
-${StrCase} ${StrLoc}
+${Using:StrFunc}
 
 {{#if tauri_dir}}
   !define TAURIDIR "{{tauri_dir}}"
