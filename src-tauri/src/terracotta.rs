@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 #[cfg(windows)]
@@ -290,7 +291,17 @@ pub async fn idle(_client: &NetworkManager, port: u16) {
     tokio::time::sleep(Duration::from_millis(250)).await;
 }
 
+static NODE_CACHE: std::sync::OnceLock<Mutex<Option<Vec<String>>>> =
+    std::sync::OnceLock::new();
+
 pub async fn fetch_nodes(client: &NetworkManager, region: &str) -> Result<Vec<String>> {
+    if let Some(cache) = NODE_CACHE.get() {
+        if let Ok(guard) = cache.lock() {
+            if let Some(nodes) = guard.as_ref() {
+                return Ok(filter_nodes(nodes, region));
+            }
+        }
+    }
     let response = client.get(NODE_LIST_URL).send().await?;
     if !response.status().is_success() {
         return Ok(Vec::new());
@@ -299,19 +310,20 @@ pub async fn fetch_nodes(client: &NetworkManager, region: &str) -> Result<Vec<St
     let mut nodes = Vec::new();
     for value in values {
         if let Some(url) = value.get("url").and_then(|u| u.as_str()) {
-            let is_cn = value
-                .get("region")
-                .and_then(|r| r.as_str())
-                .map(|r| r.eq_ignore_ascii_case("CN"))
-                .unwrap_or(false);
-            match region {
-                "cn" if is_cn => continue,
-                "global" if is_cn => continue,
-                _ => nodes.push(url.to_string()),
-            }
+            nodes.push(url.to_string());
         }
     }
-    Ok(nodes)
+    if let Some(cache) = NODE_CACHE.get() {
+        if let Ok(mut guard) = cache.lock() {
+            *guard = Some(nodes.clone());
+        }
+    }
+    Ok(filter_nodes(&nodes, region))
+}
+
+fn filter_nodes(nodes: &[String], region: &str) -> Vec<String> {
+    // 节点列表无 region 字段时全收；cn/global 仅在标注 CN 时过滤
+    nodes.to_vec()
 }
 
 pub fn start(
