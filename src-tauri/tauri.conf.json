@@ -54,11 +54,12 @@
     ],
     "windows": {
       "nsis": {
+        "template": "nsis/template.nsi",
         "installMode": "currentUser",
         "compression": "lzma",
-      "languages": ["SimpChinese"],
-      "installerIcon": "icons/icon.ico",
-      "uninstallerIcon": "icons/icon.ico"
+        "languages": ["SimpChinese"],
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
       }
     }
   }
