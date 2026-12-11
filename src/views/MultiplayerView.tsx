@@ -17,7 +17,44 @@ const PHASE_LABEL: Record<MultiplayerPhase, string> = {
   failed: "联机失败",
 };
 
-const POLL_MS = 1500;
+const POLL_MS = 1000;
+
+/** 陶瓦给的身份 → 界面文案；未知身份兜底成「成员」 */
+const ROLE_LABEL: Record<string, string> = {
+  HOST: "房主",
+  LOCAL: "你自己",
+  GUEST: "房客",
+};
+
+const ROLE_TONE: Record<string, string> = {
+  HOST: "border-ok/40 bg-ok/10 text-ok",
+  LOCAL: "border-(--accent) bg-surface-3 text-(--accent)",
+  GUEST: "border-border bg-surface-3 text-content-muted",
+};
+
+function roleLabel(kind: string | null): string {
+  return (kind && ROLE_LABEL[kind.toUpperCase()]) || "成员";
+}
+
+function roleTone(kind: string | null): string {
+  return (kind && ROLE_TONE[kind.toUpperCase()]) || "border-border-soft bg-surface-3 text-content-faint";
+}
+
+/** 陶瓦的 index 不变就说明成员没动过，直接复用旧对象，避免每秒重建整棵列表 */
+function sameStatus(previous: TerracottaStatus | null, next: TerracottaStatus): boolean {
+  if (!previous) return false;
+  if (previous.installed !== next.installed || previous.running !== next.running) return false;
+  if (previous.phase !== next.phase) return false;
+  const before = previous.snapshot;
+  const after = next.snapshot;
+  if (!before || !after) return before === after;
+  return (
+    before.index === after.index &&
+    before.phase === after.phase &&
+    before.room === after.room &&
+    (before.profiles?.length ?? 0) === (after.profiles?.length ?? 0)
+  );
+}
 
 export function MultiplayerView() {
   const [status, setStatus] = useState<TerracottaStatus | null>(null);
@@ -25,14 +62,24 @@ export function MultiplayerView() {
   const [room, setRoom] = useState("");
   const [busy, setBusy] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [pollError, setPollError] = useState<string | null>(null);
+  const lastPollError = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const refresh = async () => {
     try {
       const next = await api.terracottaStatus();
-      setStatus(next);
-    } catch {
-      // 状态查询失败静默轮询重试
+      setStatus((previous) => (sameStatus(previous, next) ? previous : next));
+      setPollError(null);
+      lastPollError.current = null;
+    } catch (cause) {
+      // 轮询失败保留上一次状态，但要把错误显示到界面上，不能只弹一句 toast 就没了
+      const message = String(cause);
+      setPollError(message);
+      if (lastPollError.current !== message) {
+        lastPollError.current = message;
+        toast.error(`状态查询失败：${message}`);
+      }
     }
   };
 
@@ -48,6 +95,8 @@ export function MultiplayerView() {
   const phase = (snapshot?.phase ?? "idle") as MultiplayerPhase;
   const roomCode = snapshot?.room ?? null;
   const running = status?.running ?? false;
+  const members = snapshot?.profiles ?? [];
+  const inRoom = phase === "host_ready" || phase === "guest_ready";
 
   const ensureCore = async () => {
     if (status?.installed) return true;
@@ -183,6 +232,11 @@ export function MultiplayerView() {
               </div>
             </div>
           </div>
+          {pollError && (
+            <p className="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs break-all text-danger">
+              状态查询失败：{pollError}
+            </p>
+          )}
           {snapshot?.error && (
             <p className="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
               {snapshot.error}
@@ -260,9 +314,49 @@ export function MultiplayerView() {
           </div>
         )}
 
+        {/* 房间成员：房主 + 已加入的玩家 */}
+        {(inRoom || members.length > 0) && (
+          <div className="mt-4 rounded-2xl border border-border-soft bg-surface-2/60 p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-content">
+                <Users className="size-4 text-(--accent)" />
+                房间成员
+              </h2>
+              <span className="text-xs text-content-faint">{members.length} 人</span>
+            </div>
+            {members.length === 0 ? (
+              <p className="text-xs text-content-faint">房间内暂无其他玩家</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {members.map((member, index) => (
+                  <li
+                    key={member.machine_id ?? `${member.name}-${index}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border-soft bg-void/40 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-sm text-content">{member.name || "匿名玩家"}</div>
+                      {member.vendor && (
+                        <div className="truncate text-[11px] text-content-faint">{member.vendor}</div>
+                      )}
+                    </div>
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium",
+                        roleTone(member.kind),
+                      )}
+                    >
+                      {roleLabel(member.kind)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
         <div className="mt-4 flex items-center gap-2 text-[11px] text-content-faint">
           <RefreshCw className="size-3" />
-          联机由陶瓦（Terracotta）提供技术支持 · 状态每 1.5 秒自动刷新
+          联机由陶瓦（Terracotta）提供技术支持 · 状态每 1 秒自动刷新
         </div>
       </div>
     </div>

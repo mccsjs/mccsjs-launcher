@@ -138,7 +138,14 @@ pub async fn terracotta_status(state: State<'_, AppState>) -> Result<Status> {
     };
     let snapshot = if let Some(port) = port {
         let network = state.network.clone();
-        terracotta::fetch_state(&network, port).await.ok()
+        match terracotta::fetch_state(&network, port).await {
+            Ok(snapshot) => Some(snapshot),
+            Err(error) => {
+                // 轮询失败不打断界面，但要在日志里留痕，否则只能靠猜。
+                tracing::warn!(port, %error, "轮询陶瓦联机状态失败");
+                None
+            }
+        }
     } else {
         None
     };

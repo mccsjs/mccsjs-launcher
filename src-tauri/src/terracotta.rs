@@ -37,12 +37,25 @@ pub enum MultiplayerPhase {
     Failed,
 }
 
+/// 房间成员。陶瓦 0.4.x 的 profiles 元素，0.3.x 只有名字。
+#[derive(Debug, Clone, Serialize)]
+pub struct MultiplayerProfile {
+    /// 陶瓦给的身份：HOST（房主）/ GUEST（房客）/ LOCAL（自己），未知为 None
+    pub kind: Option<String>,
+    pub machine_id: Option<String>,
+    pub name: String,
+    pub vendor: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct MultiplayerSnapshot {
     pub phase: MultiplayerPhase,
     pub room: Option<String>,
     pub address: Option<String>,
-    pub profiles: Option<Vec<String>>,
+    /// 房间成员，只有 host-ok / guest-ok 才有值
+    pub profiles: Option<Vec<MultiplayerProfile>>,
+    /// 陶瓦的状态事件序号，用来判断成员是否变化过
+    pub index: Option<u32>,
     pub error: Option<String>,
 }
 
@@ -53,6 +66,7 @@ impl Default for MultiplayerSnapshot {
             room: None,
             address: None,
             profiles: None,
+            index: None,
             error: None,
         }
     }
@@ -226,6 +240,50 @@ fn snippet(text: &str) -> String {
     }
 }
 
+/// 陶瓦 0.3.x 的 profiles 元素是纯字符串，0.4.x 换成了对象，两种都得能解析。
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum ProfileEntry {
+    Detailed(ProfileInfo),
+    Plain(String),
+}
+
+#[derive(Debug, Deserialize)]
+struct ProfileInfo {
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    machine_id: Option<String>,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    vendor: Option<String>,
+}
+
+impl ProfileEntry {
+    /// 统一成成员结构：0.4.x 带全字段，0.3.x 只有名字，其余留空。
+    fn into_profile(self) -> MultiplayerProfile {
+        match self {
+            ProfileEntry::Detailed(info) => MultiplayerProfile {
+                // 陶瓦给的是大写，这里再兜一层，避免小写值让前端认不出身份
+                kind: info
+                    .kind
+                    .map(|kind| kind.trim().to_ascii_uppercase())
+                    .filter(|kind| !kind.is_empty()),
+                machine_id: info.machine_id,
+                name: info.name,
+                vendor: info.vendor,
+            },
+            ProfileEntry::Plain(name) => MultiplayerProfile {
+                kind: None,
+                machine_id: None,
+                name,
+                vendor: None,
+            },
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct StateResponse {
     #[serde(default)]
@@ -235,7 +293,9 @@ struct StateResponse {
     #[serde(default)]
     url: Option<String>,
     #[serde(default)]
-    profiles: Option<Vec<String>>,
+    index: Option<u32>,
+    #[serde(default)]
+    profiles: Option<Vec<ProfileEntry>>,
     #[serde(default)]
     #[serde(rename = "type")]
     error_type: Option<String>,
@@ -271,15 +331,50 @@ pub async fn fetch_state(_client: &NetworkManager, port: u16) -> Result<Multipla
     if text.trim().is_empty() {
         return Ok(MultiplayerSnapshot::default());
     }
-    let body: StateResponse = serde_json::from_str(&text)
-        .map_err(|e| Error::other(format!("解析陶瓦联机响应失败: {e}（响应内容：{}）", snippet(&text))))?;
+    let body: StateResponse = match serde_json::from_str(&text) {
+        Ok(body) => body,
+        Err(error) => {
+            // 陶瓦各版本字段类型会变（比如 0.4.x 的 profiles 变成了对象数组），
+            // 解析失败不能当成联机失败：房间可能已经建好了，只是我们读不懂全部字段。
+            tracing::warn!(
+                error = %error,
+                snippet = %snippet(&text),
+                "解析陶瓦联机响应失败，退化为宽松解析"
+            );
+            tracing::debug!(body = %text, "陶瓦联机原始响应");
+            return Ok(lenient_snapshot(&text));
+        }
+    };
     Ok(MultiplayerSnapshot {
         phase: phase_from_state(&body.state),
         room: body.room,
         address: body.url,
-        profiles: body.profiles,
+        profiles: body
+            .profiles
+            .map(|profiles| profiles.into_iter().map(ProfileEntry::into_profile).collect()),
+        index: body.index,
         error: body.error_type.as_deref().map(error_from_type),
     })
+}
+
+/// 完整解析失败时的兜底：只从原始 JSON 里挑出 state / room / type，
+/// 保证房间建好后邀请码仍然能显示在界面上。
+fn lenient_snapshot(text: &str) -> MultiplayerSnapshot {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return MultiplayerSnapshot::default();
+    };
+    let field = |key: &str| value.get(key).and_then(|v| v.as_str()).map(str::to_string);
+    MultiplayerSnapshot {
+        phase: phase_from_state(field("state").as_deref().unwrap_or_default()),
+        room: field("room"),
+        address: field("url"),
+        profiles: None,
+        index: value
+            .get("index")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|index| u32::try_from(index).ok()),
+        error: field("type").as_deref().map(error_from_type),
+    }
 }
 
 /// 建房前若在 guest 状态先退出（陶瓦状态机不允许房里再进房）

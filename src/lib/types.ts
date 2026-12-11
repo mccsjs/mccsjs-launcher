@@ -950,11 +950,23 @@ export type MultiplayerPhase =
   | "guest_ready"
   | "failed";
 
+/** 房间成员：陶瓦 0.4.x 的 profiles 元素，0.3.x 只有名字 */
+export interface MultiplayerProfile {
+  /** HOST（房主）/ GUEST（房客）/ LOCAL（自己），未知为 null */
+  kind: string | null;
+  machine_id: string | null;
+  name: string;
+  vendor: string | null;
+}
+
 export interface TerracottaSnapshot {
   phase: MultiplayerPhase;
   room: string | null;
   address: string | null;
-  profiles: string[] | null;
+  /** 房间成员，只有 host_ready / guest_ready 才有值 */
+  profiles: MultiplayerProfile[] | null;
+  /** 陶瓦状态事件序号，成员变化时才递增，用于去重 */
+  index: number | null;
   error: string | null;
 }
 
