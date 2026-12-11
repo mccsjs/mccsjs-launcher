@@ -115,29 +115,37 @@ pub const MAX_EXTRA_ROOTS: usize = 64;
 #[derive(Debug, Clone)]
 pub struct Paths {
     pub root: PathBuf,
+    game_root: PathBuf,
     overrides: Arc<RwLock<BTreeMap<DataRoot, PathBuf>>>,
     extras: Arc<RwLock<Vec<PathBuf>>>,
 }
 
-fn resolve_root(app: &AppHandle) -> Result<PathBuf> {
+fn resolve_root(app: &AppHandle) -> Result<(PathBuf, PathBuf)> {
     if let Some(path) = std::env::var_os(DATA_DIR_ENV) {
         let path = PathBuf::from(path);
         if !path.as_os_str().is_empty() {
             tracing::info!(dir = %path.display(), "using {DATA_DIR_ENV}");
-            return Ok(path);
+            let game = path.join(".minecraft");
+            return Ok((path, game));
         }
     }
     if crate::build_info::CHANNEL != "dev" {
         if let Some(dir) = portable_root() {
             adopt_portable(app, &dir);
             if std::fs::create_dir_all(&dir).is_ok() {
-                seed_portable(&dir);
-                return Ok(dir);
+                let game = dir
+                    .parent()
+                    .unwrap_or_else(|| dir.as_path())
+                    .join(".minecraft");
+                seed_portable(&dir, &game);
+                return Ok((dir, game));
             }
             tracing::warn!(dir = %dir.display(), "could not create the portable directory");
         }
     }
-    Ok(app.path().app_data_dir()?)
+    let root = app.path().app_data_dir()?;
+    let game = root.join(".minecraft");
+    Ok((root, game))
 }
 
 fn portable_root() -> Option<PathBuf> {
@@ -198,18 +206,13 @@ fn adopt_portable(app: &AppHandle, target: &Path) {
     tracing::info!(from = %legacy.display(), to = %target.display(), "copied essential data next to the executable");
 }
 
-fn seed_portable(root: &Path) {
-    let Some(base) = root.parent() else {
-        return;
-    };
-    let game = base.join(".minecraft");
-    let _ = std::fs::create_dir_all(&game);
+fn seed_portable(root: &Path, game: &Path) {
+    let _ = std::fs::create_dir_all(game.join("versions"));
     if root.join(OVERRIDES_FILE).exists() {
         return;
     }
     let mut overrides = BTreeMap::new();
     for (kind, sub) in [
-        (DataRoot::Versions, "versions"),
         (DataRoot::Libraries, "libraries"),
         (DataRoot::Assets, "assets"),
         (DataRoot::Runtimes, "runtime"),
@@ -237,9 +240,9 @@ fn copy_tree(source: &Path, target: &Path) -> std::io::Result<()> {
 
 impl Paths {
     pub fn resolve(app: &AppHandle) -> Result<Self> {
-        let root = resolve_root(app)?;
+        let (root, game_root) = resolve_root(app)?;
         let overrides = read_overrides(&root);
-        Ok(Self::relocated(root, overrides))
+        Ok(Self::with_game_root(root, game_root, overrides))
     }
 
     #[cfg(test)]
@@ -247,9 +250,20 @@ impl Paths {
         Self::relocated(root, BTreeMap::new())
     }
 
+    #[cfg(test)]
     pub fn relocated(root: PathBuf, overrides: BTreeMap<DataRoot, PathBuf>) -> Self {
+        let game_root = root.join(".minecraft");
+        Self::with_game_root(root, game_root, overrides)
+    }
+
+    fn with_game_root(
+        root: PathBuf,
+        game_root: PathBuf,
+        overrides: BTreeMap<DataRoot, PathBuf>,
+    ) -> Self {
         Self {
             root,
+            game_root,
             overrides: Arc::new(RwLock::new(overrides)),
             extras: Arc::new(RwLock::new(Vec::new())),
         }
@@ -302,8 +316,11 @@ impl Paths {
 
     fn managed_roots(&self) -> Vec<PathBuf> {
         let mut roots = vec![self.root.clone()];
+        if !self.game_root.starts_with(&self.root) {
+            roots.push(self.game_root.clone());
+        }
         for path in self.overrides.read().unwrap().values() {
-            if !path.starts_with(&self.root) {
+            if !path.starts_with(&self.root) && !path.starts_with(&self.game_root) {
                 roots.push(path.clone());
             }
         }
@@ -380,7 +397,7 @@ impl Paths {
         self.root.join("meta")
     }
     pub fn minecraft_dir(&self) -> PathBuf {
-        self.root.join(".minecraft")
+        self.game_root.clone()
     }
     pub fn minecraft_versions(&self) -> PathBuf {
         self.minecraft_dir().join("versions")
@@ -578,6 +595,7 @@ pub fn write_overrides(root: &Path, overrides: &BTreeMap<DataRoot, PathBuf>) -> 
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::path::PathBuf;
 
     use super::{DataRoot, Paths};
@@ -652,5 +670,17 @@ mod tests {
         assert!(p.snapshot_dir_checked("../instance", "snapshot").is_none());
         assert!(p.snapshot_blob(&"a".repeat(64)).is_some());
         assert!(p.snapshot_blob("not-a-hash").is_none());
+    }
+
+    #[test]
+    fn portable_game_content_lives_outside_launcher_data() {
+        let base = std::env::temp_dir().join(format!("mccsjs-game-root-{}", std::process::id()));
+        let root = base.join("mcl");
+        let game = base.join(".minecraft");
+        let paths = Paths::with_game_root(root.clone(), game.clone(), BTreeMap::new());
+
+        assert_eq!(paths.minecraft_versions(), game.join("versions"));
+        assert!(!paths.minecraft_versions().starts_with(&root));
+        assert!(paths.capability_roots().contains(&game));
     }
 }

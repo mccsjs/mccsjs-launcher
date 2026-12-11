@@ -34,7 +34,7 @@ pub fn scan(state: &AppState) -> Result<ScanReport> {
         skipped: Vec::new(),
         failed: Vec::new(),
     };
-    let entries = match std::fs::read_dir(state.paths.versions()) {
+    let entries = match std::fs::read_dir(state.paths.minecraft_versions()) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(report),
         Err(error) => return Err(error.into()),
