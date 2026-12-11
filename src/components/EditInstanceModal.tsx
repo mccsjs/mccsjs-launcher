@@ -820,7 +820,7 @@ export function EditInstanceModal({
             </SettingGroup>
 
             <SettingGroup title="Java">
-              <SettingRow label="选择方式" hint="PCL 风格的实例 Java 模式" stacked>
+              <SettingRow label="选择方式" stacked>
                 <Select
                   value={javaMode}
                   options={JAVA_MODES.map((item) => item.label)}
