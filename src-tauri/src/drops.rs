@@ -1924,10 +1924,20 @@ fn import_folder(
         }
 
         let game_dir = managed.clone();
+        let version_id = if meta.version_id.is_empty() {
+            detected_link
+                .as_ref()
+                .and_then(|link| link.version_json.file_stem())
+                .and_then(|stem| stem.to_str())
+                .map(str::to_string)
+                .unwrap_or_default()
+        } else {
+            meta.version_id.clone()
+        };
         let instance = Instance {
             id: instance_id.clone(),
             name: name.clone(),
-            version_id: meta.version_id.clone(),
+            version_id,
             created_at: chrono::Utc::now(),
             min_memory_mb: None,
             max_memory_mb: None,

@@ -21,11 +21,11 @@ export function isInstanceInstalled(
   instance: Instance,
   installedVersions: string[],
 ): boolean {
+  if (instance.launch_version_id) {
+    return installedVersions.includes(instance.launch_version_id);
+  }
   if (instance.loader) {
-    return (
-      !!instance.launch_version_id &&
-      installedVersions.includes(instance.launch_version_id)
-    );
+    return false;
   }
   return installedVersions.includes(instance.version_id);
 }
