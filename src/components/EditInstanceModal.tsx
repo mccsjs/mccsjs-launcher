@@ -22,7 +22,7 @@ import { loaderIconSrc } from "../lib/instanceIcons";
 import { logoSrc } from "../lib/media";
 import { openFolder } from "../lib/reveal";
 import { formatPlaytime, relativeTime } from "../lib/time";
-import type { EnvVar, Instance, JavaInfo, ProjectSummary, SystemStats } from "../lib/types";
+import type { EnvVar, Instance, JavaInfo, LauncherSettings, ProjectSummary, SystemStats } from "../lib/types";
 import { Banner } from "./Banner";
 import { BannerLibrary } from "./BannerLibrary";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -37,8 +37,13 @@ import { toast } from "sonner";
 import { useStore } from "../store";
 
 const VANILLA = "vanilla";
-const JAVA_AUTO = "自动检测";
 const JAVA_CUSTOM = "自定义路径";
+const JAVA_MODES = [
+  { value: "auto", label: "自动（按游戏和加载器）" },
+  { value: "range", label: "指定 Java 版本范围" },
+  { value: "version_folder", label: "使用版本文件夹中的 Java" },
+  { value: "forced", label: "使用指定的 Java" },
+];
 
 const APPEND = "追加到默认参数";
 const REPLACE = "替换默认参数";
@@ -81,6 +86,8 @@ interface Draft {
   minMem: string;
   maxMem: string;
   javaPath: string;
+  javaMode: string;
+  javaRange: string;
   javaCustom: boolean;
   loader: string;
   loaderVersion: string | null;
@@ -96,12 +103,14 @@ interface Draft {
   postExit: string;
 }
 
-function draftFrom(instance: Instance): Draft {
+function draftFrom(instance: Instance, settings: LauncherSettings | null): Draft {
   return {
     name: instance.name,
     minMem: instance.min_memory_mb?.toString() ?? "",
     maxMem: instance.max_memory_mb?.toString() ?? "",
     javaPath: instance.java_path ?? "",
+    javaMode: settings?.instance_java_modes?.[instance.id] ?? (instance.java_path ? "forced" : "auto"),
+    javaRange: settings?.instance_java_ranges?.[instance.id] ?? "",
     javaCustom: false,
     loader: instance.loader ?? VANILLA,
     loaderVersion: instance.loader_version ?? null,
@@ -207,7 +216,7 @@ export function EditInstanceModal({
   if (draftOf !== openFor) {
     setDraftOf(openFor);
     if (instance) {
-      setDraft(draftFrom(instance));
+      setDraft(draftFrom(instance, settings));
       setTab("general");
       setError(null);
     }
@@ -297,7 +306,7 @@ export function EditInstanceModal({
   }, [loader, gameVersion, instance?.id]);
 
   if (!instance || !draft || !settings) return null;
-  const { name, minMem, maxMem, javaPath, javaCustom, loaderVersion, jvmArgs, jvmArgsMode, envVars, envVarsMode, notes } = draft;
+  const { name, minMem, maxMem, javaPath, javaMode, javaRange, javaCustom, loaderVersion, jvmArgs, jvmArgsMode, envVars, envVarsMode, notes } = draft;
   const placedIn =
     draft.groupId !== null
       ? draft.groupId
@@ -352,6 +361,8 @@ export function EditInstanceModal({
         newLoader,
         newLoaderVersion,
         gameVersion,
+        javaMode,
+        javaMode === "range" ? javaRange.trim() || null : null,
         jvmArgs.trim() || null,
         jvmArgsMode,
         serializeEnv(envVars) || null,
@@ -809,52 +820,64 @@ export function EditInstanceModal({
             </SettingGroup>
 
             <SettingGroup title="Java">
-              <SettingRow label="运行时" hint={`在此系统上检测到 ${javas.length} 个`}>
-                <div className="w-64">
-                  <Select
-                    value={
-                      javaCustom
-                        ? JAVA_CUSTOM
-                        : !javaPath
-                          ? JAVA_AUTO
-                          : javas.find((j) => j.path === javaPath)
-                            ? `Java ${javas.find((j) => j.path === javaPath)!.major} · ${javaPath}`
-                            : JAVA_CUSTOM
-                    }
-                    options={[
-                      JAVA_AUTO,
-                      ...javas.map((j) => `Java ${j.major} · ${j.path}`),
-                      JAVA_CUSTOM,
-                    ]}
-                    onChange={(choice) => {
-                      if (choice === JAVA_AUTO) {
-                        set({ javaCustom: false, javaPath: "" });
-                        return;
-                      }
-                      if (choice === JAVA_CUSTOM) {
-                        set({ javaCustom: true });
-                        return;
-                      }
-                      const picked = javas.find(
-                        (j) => `Java ${j.major} · ${j.path}` === choice,
-                      );
-                      if (picked) {
-                        set({ javaCustom: false, javaPath: picked.path });
-                      }
-                    }}
-                  />
-                </div>
+              <SettingRow label="选择方式" hint="PCL 风格的实例 Java 模式" stacked>
+                <Select
+                  value={javaMode}
+                  options={JAVA_MODES.map((item) => item.label)}
+                  onChange={(label) => {
+                    const picked = JAVA_MODES.find((item) => item.label === label);
+                    if (!picked) return;
+                    set({ javaMode: picked.value, javaPath: "", javaCustom: false });
+                  }}
+                />
               </SettingRow>
-              {(javaCustom || (!!javaPath && !javas.some((j) => j.path === javaPath))) && (
-                <SettingRow label="自定义路径" hint="Java 可执行文件的路径" stacked>
+              {javaMode === "range" && (
+                <SettingRow label="版本范围" hint="例如 8+、17+、8..21、<9" stacked>
                   <input
-                    value={javaPath}
-                    onChange={(e) => set({ javaPath: e.target.value })}
-                    placeholder="/path/to/bin/java"
+                    value={javaRange}
+                    onChange={(e) => set({ javaRange: e.target.value })}
+                    placeholder="17+"
                     className={cn(inputCls, "w-full")}
                   />
                 </SettingRow>
               )}
+              {javaMode === "forced" && (
+                <SettingRow label="运行时" hint={`在此系统上检测到 ${javas.length} 个`}>
+                  <div className="w-80">
+                    <Select
+                      value={
+                        javaCustom
+                          ? JAVA_CUSTOM
+                          : javas.find((j) => j.path === javaPath)
+                            ? `Java ${javas.find((j) => j.path === javaPath)!.major} · ${javaPath}`
+                            : JAVA_CUSTOM
+                      }
+                      options={[...javas.map((j) => `Java ${j.major} · ${j.path}`), JAVA_CUSTOM]}
+                      onChange={(choice) => {
+                        if (choice === JAVA_CUSTOM) {
+                          set({ javaCustom: true });
+                          return;
+                        }
+                        const picked = javas.find(
+                          (j) => `Java ${j.major} · ${j.path}` === choice,
+                        );
+                        if (picked) set({ javaCustom: false, javaPath: picked.path });
+                      }}
+                    />
+                  </div>
+                </SettingRow>
+              )}
+              {javaMode === "forced" &&
+                (javaCustom || (!!javaPath && !javas.some((j) => j.path === javaPath))) && (
+                  <SettingRow label="自定义路径" hint="Java 可执行文件的路径" stacked>
+                    <input
+                      value={javaPath}
+                      onChange={(e) => set({ javaPath: e.target.value })}
+                      placeholder="/path/to/bin/java"
+                      className={cn(inputCls, "w-full")}
+                    />
+                  </SettingRow>
+                )}
             </SettingGroup>
 
             <SettingGroup title="Java 参数">

@@ -5,7 +5,11 @@ use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
 
-use crate::files::FileManager;
+use crate::{
+    config::{Instance, LauncherSettings},
+    files::FileManager,
+    meta::version::VersionJson,
+};
 
 struct CachedProbe {
     signature: (Option<SystemTime>, u64),
@@ -40,6 +44,11 @@ fn load_java_cache(root: &Path) -> Option<Vec<JavaInfo>> {
     }
     let mut candidates = cache.candidates;
     candidates.retain(|candidate| Path::new(&candidate.path).is_file());
+    for candidate in &mut candidates {
+        if candidate.version.major == 0 {
+            candidate.version = JavaVersion::from_major(candidate.major);
+        }
+    }
     (!candidates.is_empty()).then_some(candidates)
 }
 
@@ -59,53 +68,197 @@ pub fn invalidate_cache(root: &Path) {
 }
 
 pub mod managed;
+pub mod requirement;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, serde::Deserialize)]
+pub struct JavaVersion {
+    pub major: u32,
+    pub minor: u32,
+    pub build: u32,
+    pub revision: u32,
+}
+
+impl JavaVersion {
+    pub fn from_major(major: u32) -> Self {
+        Self {
+            major,
+            minor: 0,
+            build: 0,
+            revision: 0,
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        let clean = text
+            .trim()
+            .replace('_', ".")
+            .replace('+', ".")
+            .split('-')
+            .next()
+            .unwrap_or_default()
+            .to_string();
+        let clean = clean.strip_prefix("1.").unwrap_or(&clean);
+        let parts: Vec<&str> = clean.split('.').filter(|part| !part.is_empty()).collect();
+        if parts.is_empty() {
+            return None;
+        }
+        let mut values = [0u32; 4];
+        for (index, part) in parts.iter().take(4).enumerate() {
+            values[index] = part.parse().ok()?;
+        }
+        let version = Self {
+            major: values[0],
+            minor: values[1],
+            build: values[2],
+            revision: values[3],
+        };
+        (version.major > 0 && version.major < 100).then_some(version)
+    }
+
+    pub fn label(self) -> String {
+        if self.minor == 0 && self.build == 0 && self.revision == 0 {
+            self.major.to_string()
+        } else {
+            format!("{}.{}.{}.{}", self.major, self.minor, self.build, self.revision)
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct JavaRange {
+    pub min: Option<JavaVersion>,
+    pub max: Option<JavaVersion>,
+}
+
+impl JavaRange {
+    pub fn all() -> Self {
+        Self {
+            min: None,
+            max: None,
+        }
+    }
+
+    pub fn at_least(version: JavaVersion) -> Self {
+        Self {
+            min: Some(version),
+            max: None,
+        }
+    }
+
+    pub fn less_than(version: JavaVersion) -> Self {
+        Self {
+            min: None,
+            max: Some(version),
+        }
+    }
+
+    pub fn exact(major: u32) -> Self {
+        Self {
+            min: Some(JavaVersion::from_major(major)),
+            max: Some(JavaVersion::from_major(major + 1)),
+        }
+    }
+
+    pub fn contains(&self, version: &JavaVersion) -> bool {
+        self.min.map_or(true, |min| *version >= min)
+            && self.max.map_or(true, |max| *version < max)
+    }
+
+    pub fn intersect(&mut self, other: JavaRange) {
+        if let Some(min) = other.min {
+            self.min = Some(match self.min {
+                Some(current) => current.max(min),
+                None => min,
+            });
+        }
+        if let Some(max) = other.max {
+            self.max = Some(match self.max {
+                Some(current) => current.min(max),
+                None => max,
+            });
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        matches!((self.min, self.max), (Some(min), Some(max)) if min >= max)
+    }
+
+    pub fn label(&self) -> String {
+        match (self.min, self.max) {
+            (None, None) => "任意 Java".to_string(),
+            (Some(min), None) => format!("Java {} 或更高", min.label()),
+            (None, Some(max)) => format!("低于 Java {}", max.major),
+            (Some(min), Some(max)) if max.major == min.major + 1 => format!("Java {}", min.major),
+            (Some(min), Some(max)) => format!("Java {} ~ {}", min.label(), max.label()),
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        let value = text.trim();
+        if value.is_empty() || value.eq_ignore_ascii_case("auto") {
+            return Some(Self::all());
+        }
+        let value = value.trim_start_matches(">=").trim_start_matches('>');
+        if let Some(rest) = value.strip_suffix('+') {
+            return JavaVersion::parse(rest).map(Self::at_least);
+        }
+        if let Some(rest) = value.strip_prefix('<') {
+            return JavaVersion::parse(rest).map(Self::less_than);
+        }
+        if let Some((left, right)) = value.split_once("..").or_else(|| value.split_once('-')) {
+            let left = JavaVersion::parse(left)?;
+            let mut right = JavaVersion::parse(right)?;
+            if right <= left {
+                right = JavaVersion::from_major(left.major + 1);
+            }
+            return Some(Self {
+                min: Some(left),
+                max: Some(right),
+            });
+        }
+        let version = JavaVersion::parse(value)?;
+        Some(Self::exact(version.major))
+    }
+}
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
 pub struct JavaInfo {
     pub path: String,
     pub major: u32,
+    #[serde(default)]
+    pub version: JavaVersion,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct JavaStatus {
     pub required_major: u32,
+    pub required_range: String,
     pub found: Option<JavaInfo>,
     pub ok: bool,
 }
 
-fn parse_major(text: &str) -> Option<u32> {
-    let start = text.find("version \"")? + "version \"".len();
-    let rest = &text[start..];
-    let end = rest.find('"')?;
-    let version = rest[..end].trim_start_matches("1.");
-    let digits: String = version.chars().take_while(|c| c.is_ascii_digit()).collect();
-    digits.parse().ok()
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum JavaMode {
+    #[default]
+    Auto,
+    Range,
+    VersionFolder,
+    Forced,
 }
 
-fn major_from_value(value: &str) -> Option<u32> {
-    let version = value.trim().trim_start_matches("1.");
-    let digits: String = version.chars().take_while(|c| c.is_ascii_digit()).collect();
-    digits.parse().ok()
-}
-
-fn release_major(java: &Path) -> Option<u32> {
-    let mut base = java.parent()?.parent()?;
-    for _ in 0..2 {
-        if let Ok(text) = std::fs::read_to_string(base.join("release")) {
-            for line in text.lines() {
-                if let Some(rest) = line.strip_prefix("JAVA_VERSION=") {
-                    if let Some(major) = major_from_value(rest.trim_matches('"')) {
-                        return Some(major);
-                    }
-                }
-            }
-        }
-        match base.parent() {
-            Some(parent) => base = parent,
-            None => break,
-        }
+fn version_text(text: &str) -> Option<String> {
+    if let Some(rest) = text.split_once("version \"").map(|(_, rest)| rest) {
+        return rest.split('"').next().map(str::to_string);
     }
-    None
+    text.split_once("openjdk ")
+        .map(|(_, rest)| rest.split_whitespace().next().unwrap_or_default().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+#[cfg(test)]
+fn parse_major(text: &str) -> Option<u32> {
+    JavaVersion::parse(&version_text(text)?).map(|version| version.major)
 }
 
 pub async fn probe(path: &str) -> Option<JavaInfo> {
@@ -121,26 +274,29 @@ pub async fn probe(path: &str) -> Option<JavaInfo> {
         }
     }
 
-    let major = match release_major(Path::new(path)) {
-        Some(major) => major,
-        None => {
-            let mut command = tokio::process::Command::new(path);
-            crate::process::hide_window(&mut command);
-            command.kill_on_drop(true);
-            let output =
-                match tokio::time::timeout(PROBE_TIMEOUT, command.arg("-version").output()).await {
-                    Ok(Ok(output)) => output,
-                    _ => return None,
-                };
-            let mut text = String::from_utf8_lossy(&output.stderr).into_owned();
-            text.push_str(&String::from_utf8_lossy(&output.stdout));
-            parse_major(&text)?
-        }
+    let mut command = tokio::process::Command::new(path);
+    crate::process::hide_window(&mut command);
+    command.kill_on_drop(true);
+    let output = match tokio::time::timeout(
+        PROBE_TIMEOUT,
+        command.arg("-XshowSettings:properties").arg("-version").output(),
+    )
+    .await
+    {
+        Ok(Ok(output)) => output,
+        _ => return None,
     };
+    let mut text = String::from_utf8_lossy(&output.stderr).into_owned();
+    text.push_str(&String::from_utf8_lossy(&output.stdout));
+    if !text.to_ascii_lowercase().contains("64-bit") {
+        return None;
+    }
+    let version = JavaVersion::parse(&version_text(&text)?)?;
 
     let info = JavaInfo {
         path: path.to_string(),
-        major,
+        major: version.major,
+        version,
     };
     if let Some(signature) = signature {
         PROBE_CACHE.lock().unwrap().insert(
@@ -182,18 +338,47 @@ fn install_roots() -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = [
         "C:\\Program Files\\Java",
         "C:\\Program Files\\Eclipse Adoptium",
-        "C:\\Program Files\\Microsoft",
+        "C:\\Program Files\\Amazon Corretto",
         "C:\\Program Files\\Zulu",
         "C:\\Program Files (x86)\\Java",
+        "C:\\Program Files (x86)\\Minecraft Launcher\\runtime",
+        "C:\\Program Files (x86)\\Minecraft\\runtime",
     ]
     .iter()
     .map(PathBuf::from)
     .collect();
 
+    if let Ok(program_files) = std::env::var("ProgramFiles") {
+        let microsoft = PathBuf::from(program_files).join("Microsoft");
+        if let Ok(entries) = std::fs::read_dir(&microsoft) {
+            roots.extend(entries.flatten().filter_map(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("jdk-")
+                    .then(|| entry.path())
+            }));
+        }
+    }
+
     if let Some(home) = home_dir() {
-        for relative in [".jdks", ".gradle/jdks", "scoop/apps"] {
+        for relative in [
+            ".jdks",
+            ".gradle/jdks",
+            ".sdkman/candidates/java",
+            "scoop/apps",
+            "curseforge/minecraft/Install/runtime",
+        ] {
             roots.push(home.join(relative));
         }
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let local = PathBuf::from(local);
+        roots.push(local.join("Packages/Microsoft.4297127D64EC6_8wekyb3d8bbwe/LocalCache/Local/runtime"));
+        roots.push(local.join(".ftba/bin/runtime"));
+        roots.push(local.join("ATLauncher/runtimes/minecraft"));
+        roots.push(local.join("ModrinthApp/meta/java_versions"));
+        roots.push(local.join("PrismLauncher/java"));
     }
     roots
 }
@@ -210,14 +395,16 @@ async fn candidates(files: &FileManager, explicit: Option<&str>) -> Vec<JavaInfo
     if let Some(path) = explicit {
         paths.push(path.to_string());
     }
-    if let Ok(home) = std::env::var("JAVA_HOME") {
-        paths.push(
-            PathBuf::from(home)
-                .join("bin")
-                .join(java_binary())
-                .display()
-                .to_string(),
-        );
+    for variable in ["JAVA_HOME", "JDK_HOME"] {
+        if let Ok(home) = std::env::var(variable) {
+            paths.push(
+                PathBuf::from(home)
+                    .join("bin")
+                    .join(java_binary())
+                    .display()
+                    .to_string(),
+            );
+        }
     }
     paths.push(java_binary().to_string());
     if let Some(home) = home_dir() {
@@ -258,10 +445,23 @@ async fn candidates(files: &FileManager, explicit: Option<&str>) -> Vec<JavaInfo
         }
     }
     tracing::debug!(count = found.len(), "probed java runtimes");
+    sort_javas(&mut found);
     if explicit.is_none() {
         save_java_cache(&root, &found);
     }
     found
+}
+
+pub fn sort_javas(found: &mut [JavaInfo]) {
+    let roots = install_roots();
+    found.sort_by_key(|java| {
+        let path = Path::new(&java.path);
+        let preferred = roots.iter().position(|root| path.starts_with(root));
+        (
+            preferred.unwrap_or(usize::MAX),
+            (java.major as i64 - 21).abs(),
+        )
+    });
 }
 
 pub async fn list_all(files: &FileManager) -> Vec<JavaInfo> {
@@ -276,20 +476,24 @@ pub async fn list_all(files: &FileManager) -> Vec<JavaInfo> {
             result.push(JavaInfo {
                 path: canonical,
                 major: info.major,
+                version: info.version,
             });
         }
     }
-    result.sort_by_key(|runtime| std::cmp::Reverse(runtime.major));
+    sort_javas(&mut result);
     result
 }
 
-pub fn pick(found: &[JavaInfo], required: u32) -> Option<JavaInfo> {
+pub fn pick_range(found: &[JavaInfo], range: &JavaRange) -> Option<JavaInfo> {
     found
         .iter()
-        .filter(|j| j.major >= required)
-        .min_by_key(|j| j.major)
-        .or_else(|| found.iter().max_by_key(|j| j.major))
+        .find(|java| range.contains(&java.version))
         .cloned()
+}
+
+pub fn pick(found: &[JavaInfo], required: u32) -> Option<JavaInfo> {
+    pick_range(found, &JavaRange::at_least(JavaVersion::from_major(required)))
+        .or_else(|| found.iter().max_by_key(|java| java.major).cloned())
 }
 
 pub async fn find_for_major(
@@ -326,15 +530,122 @@ pub async fn find_for_major(
     picked
 }
 
+pub async fn find_forced(path: &str) -> Option<JavaInfo> {
+    let java = probe(path.trim()).await?;
+    tracing::info!(path = %java.path, major = java.major, "using the pinned java runtime");
+    Some(java)
+}
+
+pub async fn find_in_folder(files: &FileManager, folder: &Path) -> Option<JavaInfo> {
+    for path in runtime_binaries_in(files, folder) {
+        if let Some(java) = probe(&path.display().to_string()).await {
+            return Some(java);
+        }
+    }
+    None
+}
+
+pub async fn find_for_range(files: &FileManager, range: &JavaRange) -> Option<JavaInfo> {
+    let found = candidates(files, None).await;
+    if let Some(java) = pick_range(&found, range) {
+        return Some(java);
+    }
+    invalidate_cache(&files.paths().root);
+    let refreshed = candidates(files, None).await;
+    let picked = pick_range(&refreshed, range);
+    match &picked {
+        Some(java) => tracing::info!(range = %range.label(), major = java.major, path = %java.path, "java selected"),
+        None => tracing::warn!(range = %range.label(), "no java runtime in the required range"),
+    }
+    picked
+}
+
+pub struct JavaChoice {
+    pub range: JavaRange,
+    pub java: Option<JavaInfo>,
+}
+
+pub fn instance_mode(settings: &LauncherSettings, instance: &Instance) -> JavaMode {
+    settings
+        .instance_java_modes
+        .get(&instance.id)
+        .copied()
+        .unwrap_or_else(|| {
+            if instance.java_path.as_deref().is_some_and(|path| !path.trim().is_empty()) {
+                JavaMode::Forced
+            } else {
+                JavaMode::Auto
+            }
+        })
+}
+
+pub async fn select_for_instance(
+    files: &FileManager,
+    instance: &Instance,
+    version: &VersionJson,
+    settings: &LauncherSettings,
+) -> JavaChoice {
+    let mode = instance_mode(settings, instance);
+    let auto_range = requirement::for_instance(instance, version);
+    let range = if mode == JavaMode::Range {
+        settings
+            .instance_java_ranges
+            .get(&instance.id)
+            .and_then(|text| JavaRange::parse(text))
+            .unwrap_or(auto_range)
+    } else {
+        auto_range
+    };
+    let java = match mode {
+        JavaMode::Forced => {
+            let explicit = instance
+                .java_path
+                .as_deref()
+                .or(settings.java_path.as_deref())
+                .unwrap_or_default();
+            if explicit.trim().is_empty() {
+                None
+            } else {
+                find_forced(explicit).await
+            }
+        }
+        JavaMode::VersionFolder => find_in_folder(files, Path::new(&instance.dir)).await,
+        _ => {
+            if let Some(path) = settings.java_path.as_deref().filter(|path| !path.trim().is_empty()) {
+                match find_forced(path).await {
+                    Some(java) if range.contains(&java.version) => Some(java),
+                    Some(java) => {
+                        tracing::warn!(major = java.major, "global java is outside the required range");
+                        None
+                    }
+                    None => find_for_range(files, &range).await,
+                }
+            } else {
+                find_for_range(files, &range).await
+            }
+        }
+    };
+    JavaChoice { range, java }
+}
+
+pub fn install_major_for(range: &JavaRange) -> u32 {
+    range
+        .min
+        .map(|min| min.major)
+        .or_else(|| range.max.map(|max| max.major.saturating_sub(1).max(8)))
+        .unwrap_or(21)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{install_roots, java_binary, parse_major, pick, runtime_binaries_in, JavaInfo};
+    use super::{install_roots, java_binary, parse_major, pick, runtime_binaries_in, JavaInfo, JavaRange, JavaVersion};
     use crate::{files::FileManager, paths::Paths};
 
     fn java(major: u32) -> JavaInfo {
         JavaInfo {
             path: format!(r"C:\Program Files\Java\java-{major}\bin\java.exe"),
             major,
+            version: JavaVersion::from_major(major),
         }
     }
 

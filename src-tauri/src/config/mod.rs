@@ -1,4 +1,8 @@
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
+
+use crate::java::JavaMode;
 
 pub mod memory;
 
@@ -82,6 +86,10 @@ pub struct LauncherSettings {
     pub pre_launch_command: String,
     #[serde(default)]
     pub post_exit_command: String,
+    #[serde(default)]
+    pub instance_java_modes: HashMap<String, JavaMode>,
+    #[serde(default)]
+    pub instance_java_ranges: HashMap<String, String>,
 }
 
 pub fn default_proxy_mode() -> String {
@@ -159,6 +167,8 @@ impl Default for LauncherSettings {
             wrapper_command: String::new(),
             pre_launch_command: String::new(),
             post_exit_command: String::new(),
+            instance_java_modes: HashMap::new(),
+            instance_java_ranges: HashMap::new(),
         }
     }
 }

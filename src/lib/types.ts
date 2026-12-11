@@ -36,7 +36,11 @@ export interface LauncherSettings {
   wrapper_command: string;
   pre_launch_command: string;
   post_exit_command: string;
+  instance_java_modes: Record<string, JavaMode>;
+  instance_java_ranges: Record<string, string>;
 }
+
+export type JavaMode = "auto" | "range" | "version_folder" | "forced";
 
 export type DownloadSourceMode = "auto" | "mirror_preferred" | "official_preferred" | "official_only";
 
@@ -734,6 +738,7 @@ export interface ModCompatibility {
 
 export interface JavaStatus {
   required_major: number;
+  required_range: string;
   found: JavaInfo | null;
   ok: boolean;
 }

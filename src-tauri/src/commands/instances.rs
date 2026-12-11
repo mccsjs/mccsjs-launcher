@@ -177,6 +177,8 @@ pub fn update_instance(
     min_memory_mb: Option<u32>,
     max_memory_mb: Option<u32>,
     java_path: Option<String>,
+    java_mode: String,
+    java_range: Option<String>,
     loader: Option<String>,
     loader_version: Option<String>,
     version_id: String,
@@ -198,8 +200,28 @@ pub fn update_instance(
             return Err(Error::other("需要加载器版本"));
         }
     }
+    let mode = match java_mode.trim() {
+        "" => {
+            if java_path.as_deref().is_some_and(|path| !path.trim().is_empty()) {
+                java::JavaMode::Forced
+            } else {
+                java::JavaMode::Auto
+            }
+        }
+        "auto" => java::JavaMode::Auto,
+        "range" => java::JavaMode::Range,
+        "version_folder" => java::JavaMode::VersionFolder,
+        "forced" => java::JavaMode::Forced,
+        other => return Err(Error::other(format!("未知的 Java 模式 {other}"))),
+    };
+    if mode == java::JavaMode::Range {
+        let value = java_range.as_deref().unwrap_or_default().trim();
+        if value.is_empty() || java::JavaRange::parse(value).is_none() {
+            return Err(Error::other("Java 版本范围格式不正确。"));
+        }
+    }
     let existing = find_instance(&state, &instance_id)?;
-    let settings = state.db.load_settings()?;
+    let mut settings = state.db.load_settings()?;
     MemoryLimits::resolve(&settings, min_memory_mb, max_memory_mb)?;
     let needs_reset = existing.loader != loader
         || existing.loader_version != loader_version
@@ -228,6 +250,21 @@ pub fn update_instance(
         env_vars_mode,
         needs_reset,
     )?;
+    if mode == java::JavaMode::Auto {
+        settings.instance_java_modes.remove(&instance_id);
+        settings.instance_java_ranges.remove(&instance_id);
+    } else {
+        settings.instance_java_modes.insert(instance_id.clone(), mode);
+        if mode == java::JavaMode::Range {
+            settings.instance_java_ranges.insert(
+                instance_id.clone(),
+                java_range.unwrap_or_default().trim().to_string(),
+            );
+        } else {
+            settings.instance_java_ranges.remove(&instance_id);
+        }
+    }
+    state.db.save_settings(&settings)?;
     if existing.version_id != version_id {
         state.media_cache.lock().unwrap().remove(&instance_id);
     }
@@ -675,18 +712,18 @@ pub async fn get_java_status(
     } else {
         install::load_version_json(&state, &instance.version_id).await?
     };
-    let required_major = version.required_java_major();
-
-    let explicit = instance
-        .java_path
-        .clone()
-        .or_else(|| state.db.load_settings().ok().and_then(|s| s.java_path));
-    let found = java::find_for_major(&state.files, required_major, explicit.as_deref()).await;
-    let ok = found.as_ref().is_some_and(|j| j.major >= required_major);
+    let settings = state.db.load_settings()?;
+    let choice = java::select_for_instance(&state.files, &instance, &version, &settings).await;
+    let required_major = java::install_major_for(&choice.range);
+    let ok = choice
+        .java
+        .as_ref()
+        .is_some_and(|value| settings.ignore_java_checks || choice.range.contains(&value.version));
 
     Ok(JavaStatus {
         required_major,
-        found,
+        required_range: choice.range.label(),
+        found: choice.java,
         ok,
     })
 }

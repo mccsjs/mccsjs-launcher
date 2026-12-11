@@ -78,6 +78,8 @@ export function DiagnosisPanel({
           instance.loader,
           instance.loader_version,
           instance.version_id,
+          "",
+          null,
           instance.jvm_args,
           instance.jvm_args_mode,
           instance.env_vars,

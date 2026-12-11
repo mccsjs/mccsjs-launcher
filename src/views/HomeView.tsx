@@ -125,7 +125,7 @@ export function HomeView() {
           instance.id === selected.id ? { ...instance, java_path: installed.path } : instance,
         ),
       }));
-      setJava({ required_major: java.required_major, found: installed, ok: true });
+      setJava({ required_major: java.required_major, required_range: java.required_range, found: installed, ok: true });
     } catch (error) {
       setLaunchError(String(error));
     } finally {
@@ -218,7 +218,7 @@ export function HomeView() {
             <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-warn/40 bg-black/75 p-2 pl-3 text-xs font-medium text-warn shadow-xl backdrop-blur">
               <TriangleAlert className="size-4 shrink-0" />
               <span className="mr-1">
-                需要 Java {java.required_major}
+                {java.required_range}
                 {java.found ? ` · 已找到 ${java.found.major}` : " · 未找到"}
               </span>
               <button

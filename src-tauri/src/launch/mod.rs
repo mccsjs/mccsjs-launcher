@@ -13,6 +13,7 @@ use crate::{
     install, java,
     meta::version::{rules_allow, Arg, ArgValue, VersionJson},
     state::AppState,
+    tasks::{TaskKind, TaskSpec},
 };
 
 fn now() -> i64 {
@@ -434,32 +435,49 @@ pub async fn launch_instance(
     let account = &launch_account.account;
 
     let settings = state.db.load_settings()?;
-    let explicit = instance.java_path.clone().or(settings.java_path.clone());
-    let required = version.required_java_major();
-    let java = java::find_for_major(&state.files, required, explicit.as_deref())
-        .await
-        .ok_or_else(|| {
-            Error::other(format!(
-                "未找到 Java。Minecraft {} 需要 Java {required}。",
-                version.id
-            ))
-        })?;
+    let mut choice = java::select_for_instance(&state.files, instance, &version, &settings).await;
+    let mode = java::instance_mode(&settings, instance);
+    if choice.java.is_none() && matches!(mode, java::JavaMode::Auto | java::JavaMode::Range) {
+        let major = java::install_major_for(&choice.range);
+        let task = state.tasks.start(
+            &app,
+            TaskKind::JavaInstall,
+            TaskSpec {
+                title: format!("Java {major}"),
+                subtitle: Some("自动安装缺失的运行时".to_string()),
+                ..Default::default()
+            },
+        )?;
+        let result = java::managed::install(&state.network, &state.files, major, &task).await;
+        task.finish(&result);
+        let installed = result?;
+        tracing::info!(major, path = %installed.path, "auto-installed java for launch");
+        java::invalidate_cache(&state.paths.root);
+        choice = java::select_for_instance(&state.files, instance, &version, &settings).await;
+    }
+    let range = choice.range.label();
+    let java = choice.java.ok_or_else(|| {
+        Error::other(format!(
+            "未找到合适的 Java。Minecraft {} 要求 {range}。",
+            version.id
+        ))
+    })?;
     tracing::info!(
         launch_version_id = %launch_version_id,
-        required_java = required,
+        required_java = %range,
         java_major = java.major,
         java_path = %java.path,
         "resolved runtime for launch"
     );
-    if java.major < required && settings.ignore_java_checks {
+    if !choice.range.contains(&java.version) && settings.ignore_java_checks {
         tracing::warn!(
-            required,
+            required = %range,
             found = java.major,
             "java version check skipped because ignore_java_checks is on"
         );
-    } else if java.major < required {
+    } else if !choice.range.contains(&java.version) {
         return Err(Error::other(format!(
-            "Minecraft {} 需要 Java {required}，但找到的最新 Java 是 {}（{}）。",
+            "Minecraft {} 要求 {range}，但找到的 Java 是 {}（{}）。",
             version.id, java.major, java.path
         )));
     }
