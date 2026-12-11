@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use crate::{
     config::Instance,
-    db::Db,
+    db::{Db, InstanceLink},
     error::{Error, Result},
     files::FileManager,
     tasks::TaskHandle,
@@ -678,6 +678,21 @@ pub fn import(
             files.paths().new_instance_dir(&candidate.name)
         };
         let game_dir = managed.clone();
+        let link = if linked {
+            raw.as_deref().and_then(|version_id| {
+                let json = game
+                    .join("versions")
+                    .join(version_id)
+                    .join(format!("{version_id}.json"));
+                files.is_external_file(&json).then(|| InstanceLink {
+                    root: game.display().to_string(),
+                    version_id: version_id.to_string(),
+                    version_json: json.display().to_string(),
+                })
+            })
+        } else {
+            None
+        };
         let result = (|done: &mut u64| -> Result<()> {
             if !linked {
                 files.ensure_dir(&managed)?;
@@ -722,7 +737,7 @@ pub fn import(
                 logo: None,
                 loader: candidate.loader.clone(),
                 loader_version: candidate.loader_version.clone(),
-                launch_version_id: None,
+                launch_version_id: link.as_ref().map(|item| item.version_id.clone()),
                 pack_provider: None,
                 pack_project_id: None,
                 pack_version_id: None,
@@ -740,6 +755,9 @@ pub fn import(
                 env_vars_mode: None,
             };
             db.insert_instance(&instance)?;
+            if let Some(item) = &link {
+                db.set_instance_link(&instance_id, item)?;
+            }
             if linked {
                 files.paths().adopt_extras(vec![game_dir.clone()]);
                 files.reopen()?;
