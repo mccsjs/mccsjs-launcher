@@ -129,6 +129,13 @@ pub fn run() {
                     .await;
                 });
             }
+            match compat::scan(&state) {
+                Ok(report) if !report.registered.is_empty() => {
+                    tracing::info!(count = report.registered.len(), "registered local version folders");
+                }
+                Ok(_) => {}
+                Err(e) => tracing::warn!(error = %e, "could not scan local version folders"),
+            }
             if let Ok(instances) = state.db.list_instances(&state.files) {
                 let mut extras: Vec<std::path::PathBuf> = instances
                     .into_iter()

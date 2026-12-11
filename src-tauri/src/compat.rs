@@ -145,6 +145,15 @@ fn import_folder(state: &AppState, dir: &Path, name: &str) -> Result<bool> {
         adjunct_loaders: None,
     };
     state.db.insert_instance(&instance)?;
+    let json_path = dir.join(format!("{name}.json"));
+    let _ = state.db.set_instance_link(
+        &instance.id,
+        &crate::db::InstanceLink {
+            root: state.paths.minecraft_dir().display().to_string(),
+            version_id: name.to_string(),
+            version_json: json_path.display().to_string(),
+        },
+    );
     Ok(true)
 }
 
@@ -183,6 +192,13 @@ fn resolve_identity(state: &AppState, json: &Value, depth: usize) -> Identity {
 }
 
 fn collect_identity(identity: &mut Identity, json: &Value) {
+    if identity.version.is_empty() {
+        if let Some(value) = json.get("minecraftVersion").and_then(Value::as_str) {
+            if !value.trim().is_empty() {
+                identity.version = value.trim().to_string();
+            }
+        }
+    }
     if let Some(main) = json.get("mainClass").and_then(Value::as_str) {
         if main.contains("fabricmc") {
             identity.loader = Some("fabric".into());
@@ -227,6 +243,11 @@ fn collect_identity(identity: &mut Identity, json: &Value) {
             continue;
         };
         match (group, artifact) {
+            ("net.fabricmc", "intermediary")
+            | ("net.legacyfabric", "intermediary")
+            | ("net.minecraft", "client") if identity.version.is_empty() => {
+                identity.version = version.to_string();
+            }
             ("net.fabricmc", "fabric-loader") => {
                 identity.loader = Some("fabric".into());
                 identity.loader_version = Some(version.to_string());
@@ -251,9 +272,6 @@ fn collect_identity(identity: &mut Identity, json: &Value) {
             ("net.neoforged", "neoforge") => {
                 identity.loader = Some("neoforge".into());
                 identity.loader_version = Some(version.to_string());
-            }
-            ("net.minecraft", "client") if identity.version.is_empty() => {
-                identity.version = version.to_string();
             }
             _ => {}
         }
