@@ -2,7 +2,7 @@ use rusqlite::{params, Connection};
 
 use crate::error::Result;
 
-pub(super) const SCHEMA_VERSION: i64 = 19;
+pub(super) const SCHEMA_VERSION: i64 = 21;
 
 fn column_exists(conn: &Connection, table: &str, column: &str) -> Result<bool> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
@@ -151,6 +151,36 @@ pub(super) fn migrate(conn: &Connection) -> Result<()> {
             title TEXT NOT NULL,
             payload TEXT,
             started_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS task_history(
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL,
+            subtitle TEXT,
+            icon_url TEXT,
+            instance_id TEXT,
+            server_id TEXT,
+            project_id TEXT,
+            state TEXT NOT NULL,
+            stage TEXT NOT NULL DEFAULT '',
+            completed INTEGER NOT NULL DEFAULT 0,
+            total INTEGER NOT NULL DEFAULT 0,
+            downloaded_bytes INTEGER NOT NULL DEFAULT 0,
+            total_bytes INTEGER NOT NULL DEFAULT 0,
+            error TEXT,
+            retries INTEGER NOT NULL DEFAULT 0,
+            retry_note TEXT,
+            started_at INTEGER NOT NULL,
+            finished_at INTEGER,
+            payload TEXT
+        );
+        CREATE INDEX IF NOT EXISTS task_history_started
+            ON task_history(started_at);
+        CREATE TABLE IF NOT EXISTS instance_links(
+            instance_id TEXT PRIMARY KEY,
+            root TEXT NOT NULL,
+            version_id TEXT NOT NULL,
+            version_json TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS active_runs(
             running_id TEXT PRIMARY KEY,

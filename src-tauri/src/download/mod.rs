@@ -16,6 +16,7 @@ use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 use tokio_util::sync::CancellationToken;
 
 mod budget;
+pub(crate) mod content_cache;
 pub(crate) mod health;
 mod mirror;
 mod probe;
@@ -152,11 +153,6 @@ const SLOW_RATE: u64 = 16 * 1024;
 const DEST_LOCK_TIMEOUT: Duration = Duration::from_secs(20);
 const ADMISSION_LOG: Duration = Duration::from_millis(25);
 const FAIL_LOG_INTERVAL: Duration = Duration::from_secs(30);
-const FORGECDN_HOSTS: [&str; 3] = [
-    "edge.forgecdn.net",
-    "media.forgecdn.net",
-    "mediafilez.forgecdn.net",
-];
 
 struct SlowGuard {
     window_start: std::time::Instant,
@@ -453,33 +449,6 @@ fn response_range(response: &crate::network::ManagedResponse) -> Option<ContentR
         .and_then(parse_content_range)
 }
 
-fn forgecdn_routes(url: &str) -> Vec<mirror::Route> {
-    let Ok(parsed) = reqwest::Url::parse(url) else {
-        return Vec::new();
-    };
-    let Some(host) = parsed.host_str() else {
-        return Vec::new();
-    };
-    if !FORGECDN_HOSTS
-        .iter()
-        .any(|candidate| candidate.eq_ignore_ascii_case(host))
-    {
-        return Vec::new();
-    }
-    FORGECDN_HOSTS
-        .iter()
-        .filter(|candidate| !candidate.eq_ignore_ascii_case(host))
-        .filter_map(|candidate| {
-            let mut next = parsed.clone();
-            next.set_host(Some(candidate)).ok()?;
-            Some(mirror::Route {
-                url: next.into(),
-                source: mirror::RouteSource::Official,
-            })
-        })
-        .collect()
-}
-
 fn retry_after_duration(response: &crate::network::ManagedResponse) -> Option<Duration> {
     let value = response
         .headers()
@@ -498,7 +467,6 @@ async fn send_download_range(
     let class = mirror::resource_class(url);
     let mode = client.source_mode();
     let mut routes = mirror::resolve_routes(url, mode);
-    routes.extend(forgecdn_routes(url));
     health::sort_routes(&mut routes, class, mode);
 
     let mut last_error = None;
@@ -524,7 +492,7 @@ async fn send_download_range(
         };
         let started = std::time::Instant::now();
         let mut request = client
-            .get(&route.url)
+            .download_get(&route.url)
             .header(reqwest::header::ACCEPT_ENCODING, "identity")
             .timeout(Duration::from_secs(30));
         let range = match end {
@@ -691,7 +659,6 @@ async fn download_small(
     let mode = client.source_mode();
     let class = mirror::resource_class(&spec.url);
     let mut routes = mirror::resolve_routes(&spec.url, mode);
-    routes.extend(forgecdn_routes(&spec.url));
     health::sort_routes(&mut routes, class, mode);
     let mut last_error = None;
     let started_all = std::time::Instant::now();
@@ -706,7 +673,7 @@ async fn download_small(
         let (first_timeout, total_timeout) = health::source_timeouts(&route, class);
         let started = std::time::Instant::now();
         let outcome = tokio::time::timeout(total_timeout, async {
-            let response = tokio::time::timeout(first_timeout, client.send_download_once(client.get(&route.url)))
+            let response = tokio::time::timeout(first_timeout, client.send_download_once(client.download_get(&route.url)))
                 .await
                 .map_err(|_| Error::other("connect timed out"))??;
             health::record_connect_ms(&route, class, started.elapsed().as_millis() as u64);
@@ -1169,7 +1136,7 @@ fn spawn_warmup(client: &NetworkManager, specs: &[DownloadSpec]) {
     if probes.is_empty() {
         return;
     }
-    let http = client.client();
+    let http = client.download_client();
     tokio::spawn(async move {
         let results = stream::iter(probes)
             .map(|(class, source, host, url, guard)| {
@@ -1804,28 +1771,6 @@ mod tests {
         );
         assert_eq!(parse_content_range("bytes 7-3/8"), None);
         assert_eq!(parse_content_range("items 3-7/8"), None);
-    }
-
-    #[test]
-    fn curseforge_edge_urls_rotate_hosts() {
-        let routes = forgecdn_routes(
-            "https://edge.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar",
-        );
-        let urls: Vec<&str> = routes.iter().map(|route| route.url.as_str()).collect();
-        assert_eq!(
-            urls,
-            [
-                "https://media.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar",
-                "https://mediafilez.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar",
-            ]
-        );
-        let mediafilez = forgecdn_routes(
-            "https://mediafilez.forgecdn.net/files/7703/848/Apotheosis-1.21.1-8.5.2.jar",
-        );
-        assert!(mediafilez
-            .iter()
-            .any(|route| route.url.contains("edge.forgecdn.net")));
-        assert!(forgecdn_routes("https://example.com/files/7703/848/file.jar").is_empty());
     }
 
     #[tokio::test]

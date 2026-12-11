@@ -24,7 +24,7 @@ fn limit_for(source: RouteSource, official_concurrency: usize) -> usize {
     match source {
         RouteSource::Official => official_concurrency.max(1),
         RouteSource::Bmclapi => BMCLAPI_LIMIT,
-        RouteSource::Aliyun | RouteSource::Cernet | RouteSource::Alternate | RouteSource::Mcim => MIRROR_LIMIT,
+        RouteSource::Aliyun | RouteSource::Cernet | RouteSource::Tencent | RouteSource::Alternate | RouteSource::Mcim => MIRROR_LIMIT,
     }
 }
 

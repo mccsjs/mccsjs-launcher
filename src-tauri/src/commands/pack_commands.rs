@@ -21,7 +21,7 @@ fn validate_packwiz_url(value: &str) -> Result<()> {
     Ok(())
 }
 
-fn finish_import_in_background(app: &AppHandle, prepared: packs::PreparedImport) -> Instance {
+pub(crate) fn finish_import_in_background(app: &AppHandle, prepared: packs::PreparedImport) -> Instance {
     let instance = prepared.instance().clone();
     let handle = app.clone();
     tokio::spawn(async move {

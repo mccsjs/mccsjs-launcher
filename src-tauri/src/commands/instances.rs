@@ -232,6 +232,7 @@ pub fn update_instance(
         state.media_cache.lock().unwrap().remove(&instance_id);
     }
     if needs_reset {
+        let _ = state.db.delete_instance_link(&instance_id);
         crate::compat::clear_manifest(&existing);
     }
     tracing::info!(needs_reset, "instance updated");
@@ -284,6 +285,7 @@ pub async fn delete_instance(state: State<'_, AppState>, instance_id: String) ->
         .map(|instance| std::path::PathBuf::from(instance.dir))
         .filter(|path| path.starts_with(state.paths.versions()));
     state.db.delete_instance(&instance_id)?;
+    let _ = state.db.delete_instance_link(&instance_id);
     if let Some(path) = owned {
         let _ = state.files.remove_instance_path(&path);
     }
@@ -557,6 +559,13 @@ pub fn list_installed_versions(state: State<AppState>) -> Result<Vec<String>> {
             installed.push(id);
         }
     }
+    for (_, link) in state.db.list_instance_links()? {
+        if std::path::Path::new(&link.version_json).is_file() {
+            installed.push(link.version_id);
+        }
+    }
+    installed.sort();
+    installed.dedup();
     Ok(installed)
 }
 
@@ -583,6 +592,14 @@ pub async fn install_instance(
     instance_id: String,
 ) -> Result<()> {
     let instance = find_instance(&state, &instance_id)?;
+    if let Some(link) = state.db.instance_link(&instance.id)? {
+        let missing = !std::path::Path::new(&link.version_json).is_file();
+        return Err(Error::other(if missing {
+            "链接的源版本已不存在，请删除实例后重新链接。"
+        } else {
+            "此实例是链接实例，由源启动器维护，无需安装。"
+        }));
+    }
     let task = state.tasks.start(
         &app,
         crate::tasks::TaskKind::GameInstall,
@@ -651,7 +668,15 @@ pub async fn get_java_status(
     instance_id: String,
 ) -> Result<JavaStatus> {
     let instance = find_instance(&state, &instance_id)?;
-    let version = install::load_version_json(&state, &instance.version_id).await?;
+    let version = if let Some(link) = state.db.instance_link(&instance.id)? {
+        let roots = crate::paths::VersionRoots::linked(
+            std::path::Path::new(&link.root),
+            &state.paths.version_roots(),
+        );
+        install::load_merged_version_from(&state, &roots, &link.version_id).await?
+    } else {
+        install::load_version_json(&state, &instance.version_id).await?
+    };
     let required_major = version.required_java_major();
 
     let explicit = instance

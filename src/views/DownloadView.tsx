@@ -10,6 +10,7 @@ import {
   Package,
   Plus,
   Puzzle,
+  RefreshCw,
   Search,
   Trash2,
   TriangleAlert,
@@ -17,12 +18,14 @@ import {
   X,
 } from "lucide-react";
 
+import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { localizeError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { formatDateTime } from "../lib/time";
 import type { Task, TaskState } from "../lib/types";
 import { stageLabel, taskFraction, useTasks } from "../lib/useTasks";
+import { toast } from "sonner";
 import { useStore } from "../store";
 import { EmptyState } from "../components/ui";
 import { Select } from "../components/Select";
@@ -66,6 +69,7 @@ const STATUS_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "succeeded", label: "已完成" },
   { value: "failed", label: "失败" },
   { value: "cancelled", label: "已取消" },
+  { value: "interrupted", label: "已中断" },
 ];
 
 const STATUS: Record<TaskState, { label: string; tone: "orange" | "green" | "red" | "gray" }> = {
@@ -73,6 +77,7 @@ const STATUS: Record<TaskState, { label: string; tone: "orange" | "green" | "red
   succeeded: { label: "已完成", tone: "green" },
   failed: { label: "失败", tone: "red" },
   cancelled: { label: "已取消", tone: "gray" },
+  interrupted: { label: "已中断", tone: "red" },
 };
 
 const TONE_CLASS: Record<string, string> = {
@@ -222,10 +227,12 @@ function ActionButton({
 function DownloadCard({
   task,
   onCancel,
+  onRetry,
   telemetryFor,
 }: {
   task: Task;
   onCancel: (id: string) => void;
+  onRetry: (id: string) => void;
   telemetryFor: (task: Task) => Telemetry | null;
 }) {
   const instances = useStore((s) => s.instances);
@@ -238,6 +245,8 @@ function DownloadCard({
   const active = task.state === "running";
   const done = task.state === "succeeded";
   const cancellable = active && !task.id.startsWith("optimistic:");
+  const canRetry =
+    Boolean(task.retryable) && (task.state === "failed" || task.state === "interrupted");
   const instance = task.instance_id
     ? instances.find((item) => item.id === task.instance_id)
     : undefined;
@@ -341,6 +350,12 @@ function DownloadCard({
               取消
             </ActionButton>
           )}
+          {canRetry && (
+            <ActionButton onClick={() => onRetry(task.id)}>
+              <RefreshCw className="size-3.5" />
+              重试
+            </ActionButton>
+          )}
           {instance && (
             <ActionButton onClick={() => openInstance(instance.id)}>
               <ExternalLink className="size-3.5" />
@@ -405,6 +420,11 @@ export function DownloadView() {
   const [group, setGroup] = useState("all");
   const [status, setStatus] = useState("all");
   const telemetryFor = useTelemetry();
+  const retry = (taskId: string) => {
+    api.retryTask(taskId).catch((error) =>
+      toast.error("重试失败", { description: localizeError(String(error)) }),
+    );
+  };
   const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
 
   useEffect(() => {
@@ -556,6 +576,7 @@ export function DownloadView() {
                 key={task.id}
                 task={task}
                 onCancel={cancelTask}
+                onRetry={retry}
                 telemetryFor={telemetryFor}
               />
             ))}

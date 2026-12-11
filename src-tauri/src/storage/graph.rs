@@ -147,7 +147,7 @@ pub fn resolve(files: &FileManager, paths: &Paths, instances: &[Instance]) -> Re
         let Some(index) = read_json::<AssetIndex>(files, &index_path) else {
             return Ok(Graph::Unavailable(format!("无法读取资源索引 {name}")));
         };
-        for spec in index.specs(paths) {
+        for spec in index.specs(&paths.version_roots()) {
             set.asset_objects.insert(spec.dest);
         }
     }

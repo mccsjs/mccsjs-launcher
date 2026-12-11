@@ -625,6 +625,89 @@ enum ImportOrigin {
     Packwiz { source: String, revision: String },
 }
 
+fn import_payload(
+    origin: &ImportOrigin,
+    staged_archive: Option<&Path>,
+    name_override: Option<&str>,
+    instance_id: &str,
+) -> String {
+    let mut value = serde_json::json!({
+        "instance_id": instance_id,
+        "name": name_override,
+    });
+    match origin {
+        ImportOrigin::Archive(_) => {
+            value["origin"] = serde_json::json!("archive");
+            value["path"] = serde_json::json!(
+                staged_archive.map(|path| path.to_string_lossy().into_owned())
+            );
+        }
+        ImportOrigin::Packwiz { source, .. } => {
+            value["origin"] = serde_json::json!("packwiz");
+            value["source"] = serde_json::json!(source);
+        }
+    }
+    value.to_string()
+}
+
+#[derive(Debug, Deserialize)]
+struct ImportRetryPayload {
+    origin: String,
+    instance_id: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    path: Option<String>,
+    #[serde(default)]
+    source: Option<String>,
+}
+
+pub async fn prepare_retry_import(
+    app: &AppHandle,
+    state: &AppState,
+    payload: &str,
+) -> Result<PreparedImport> {
+    let payload: ImportRetryPayload = serde_json::from_str(payload)
+        .map_err(|error| Error::other(format!("重试信息无效：{error}")))?;
+    let instance = state
+        .db
+        .list_instances(&state.files)?
+        .into_iter()
+        .find(|instance| instance.id == payload.instance_id)
+        .ok_or_else(|| Error::other("实例已不存在，无法重试。"))?;
+    match payload.origin.as_str() {
+        "archive" => {
+            let path = payload
+                .path
+                .as_deref()
+                .map(PathBuf::from)
+                .ok_or_else(|| Error::other("缺少整合包文件，请重新导入。"))?;
+            if !path.is_file() {
+                return Err(Error::other("整合包缓存已不存在，请重新导入。"));
+            }
+            prepare_import_with_existing(
+                app,
+                state,
+                &path,
+                payload.name,
+                Some(instance),
+                Some(path.clone()),
+            )
+            .await
+        }
+        "packwiz" => {
+            let source = payload
+                .source
+                .as_deref()
+                .ok_or_else(|| Error::other("缺少 packwiz 地址，请重新导入。"))?;
+            prepare_packwiz_import_with_existing(app, state, source, payload.name, Some(instance))
+                .await
+        }
+        other => Err(Error::other(format!("未知导入来源：{other}"))),
+    }
+}
+
+
 struct ResolvedImport {
     index: MrIndex,
     links: Vec<(String, String, ContentFile)>,
@@ -644,6 +727,17 @@ pub async fn prepare_import(
     state: &AppState,
     path: &Path,
     name_override: Option<String>,
+) -> Result<PreparedImport> {
+    prepare_import_with_existing(app, state, path, name_override, None, None).await
+}
+
+async fn prepare_import_with_existing(
+    app: &AppHandle,
+    state: &AppState,
+    path: &Path,
+    name_override: Option<String>,
+    existing: Option<Instance>,
+    staged_override: Option<PathBuf>,
 ) -> Result<PreparedImport> {
     let archive = {
         let files = state.files.clone();
@@ -757,6 +851,8 @@ pub async fn prepare_import(
                 origin: ImportOrigin::Archive(import_path.clone()),
             },
             name_override,
+            existing,
+            staged_override,
         )
         .await
     }
@@ -813,6 +909,16 @@ pub async fn prepare_packwiz_import(
     source: &str,
     name_override: Option<String>,
 ) -> Result<PreparedImport> {
+    prepare_packwiz_import_with_existing(app, state, source, name_override, None).await
+}
+
+async fn prepare_packwiz_import_with_existing(
+    app: &AppHandle,
+    state: &AppState,
+    source: &str,
+    name_override: Option<String>,
+    existing: Option<Instance>,
+) -> Result<PreparedImport> {
     let resolved = super::packwiz::resolve(state, source).await?;
     prepare_resolved_import(
         app,
@@ -828,6 +934,8 @@ pub async fn prepare_packwiz_import(
             },
         },
         name_override,
+        existing,
+        None,
     )
     .await
 }
@@ -837,6 +945,8 @@ async fn prepare_resolved_import(
     state: &AppState,
     resolved: ResolvedImport,
     name_override: Option<String>,
+    existing: Option<Instance>,
+    staged_override: Option<PathBuf>,
 ) -> Result<PreparedImport> {
     let ResolvedImport {
         index,
@@ -853,62 +963,77 @@ async fn prepare_resolved_import(
         .ok_or_else(|| Error::other("整合包未声明 Minecraft 版本。"))?;
     let loader = modpack::loader_from_dependencies(&index.dependencies)?;
 
-    let staged_archive = matches!(&origin, ImportOrigin::Archive(_)).then(|| {
-        state
-            .paths
-            .cache()
-            .join("modpacks")
-            .join(format!("import-{}.zip", uuid::Uuid::new_v4()))
-    });
-
-    let base = name_override
-        .map(|name| name.trim().to_string())
-        .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| index.name.clone());
-    let name = modpack::unique_instance_name(state, &base)?;
-
-    let id = uuid::Uuid::new_v4().to_string();
-    let instance_dir = state.paths.new_instance_dir(&name);
-    let instance = Instance {
-        dir: instance_dir.display().to_string(),
-        dir_override: Some(instance_dir.display().to_string()),
-        logo: None,
-        id,
-        name,
-        version_id: game_version,
-        created_at: chrono::Utc::now(),
-        min_memory_mb: None,
-        max_memory_mb: None,
-        java_path: None,
-        last_played_at: None,
-        playtime_secs: 0,
-        loader: loader.as_ref().map(|(name, _)| name.clone()),
-        loader_version: loader.as_ref().map(|(_, version)| version.clone()),
-        launch_version_id: None,
-        pack_provider: None,
-        pack_project_id: None,
-        pack_version_id: match &origin {
-            ImportOrigin::Archive(_) => None,
-            ImportOrigin::Packwiz { revision, .. } => Some(revision.clone()),
-        },
-        import_source: matches!(&origin, ImportOrigin::Packwiz { .. })
-            .then(|| "packwiz".to_string()),
-        import_source_id: match &origin {
-            ImportOrigin::Archive(_) => None,
-            ImportOrigin::Packwiz { source, .. } => Some(source.clone()),
-        },
-        banner_id: None,
-        notes: None,
-        wrapper_command: None,
-        pre_launch_command: None,
-        post_exit_command: None,
-        adjunct_loaders: None,
-        jvm_args: None,
-        jvm_args_mode: None,
-        env_vars: None,
-        env_vars_mode: None,
+    let reuse_staged = staged_override.is_some();
+    let staged_archive = match staged_override {
+        Some(path) => Some(path),
+        None => matches!(&origin, ImportOrigin::Archive(_)).then(|| {
+            state
+                .paths
+                .cache()
+                .join("modpacks")
+                .join(format!("import-{}.zip", uuid::Uuid::new_v4()))
+        }),
     };
-    
+    let copy_archive = staged_archive.is_some() && !reuse_staged;
+
+    let (instance, instance_dir) = match existing {
+        Some(instance) => {
+            let dir = PathBuf::from(&instance.dir);
+            (instance, dir)
+        }
+        None => {
+            let base = name_override
+                .clone()
+                .map(|name| name.trim().to_string())
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| index.name.clone());
+            let name = modpack::unique_instance_name(state, &base)?;
+            let id = uuid::Uuid::new_v4().to_string();
+            let instance_dir = state.paths.new_instance_dir(&name);
+            let instance = Instance {
+                dir: instance_dir.display().to_string(),
+                dir_override: Some(instance_dir.display().to_string()),
+                logo: None,
+                id,
+                name,
+                version_id: game_version,
+                created_at: chrono::Utc::now(),
+                min_memory_mb: None,
+                max_memory_mb: None,
+                java_path: None,
+                last_played_at: None,
+                playtime_secs: 0,
+                loader: loader.as_ref().map(|(name, _)| name.clone()),
+                loader_version: loader.as_ref().map(|(_, version)| version.clone()),
+                launch_version_id: None,
+                pack_provider: None,
+                pack_project_id: None,
+                pack_version_id: match &origin {
+                    ImportOrigin::Archive(_) => None,
+                    ImportOrigin::Packwiz { revision, .. } => Some(revision.clone()),
+                },
+                import_source: matches!(&origin, ImportOrigin::Packwiz { .. })
+                    .then(|| "packwiz".to_string()),
+                import_source_id: match &origin {
+                    ImportOrigin::Archive(_) => None,
+                    ImportOrigin::Packwiz { source, .. } => Some(source.clone()),
+                },
+                banner_id: None,
+                notes: None,
+                wrapper_command: None,
+                pre_launch_command: None,
+                post_exit_command: None,
+                adjunct_loaders: None,
+                jvm_args: None,
+                jvm_args_mode: None,
+                env_vars: None,
+                env_vars_mode: None,
+            };
+            (instance, instance_dir)
+        }
+    };
+
+    let payload = import_payload(&origin, staged_archive.as_deref(), name_override.as_deref(), &instance.id);
 
     let task = state.tasks.start(
         app,
@@ -925,13 +1050,16 @@ async fn prepare_resolved_import(
                     .unwrap_or_default()
             )),
             instance_id: Some(instance.id.clone()),
+            payload: Some(payload),
             ..Default::default()
         },
     )?;
 
     let setup = async {
-        if let (ImportOrigin::Archive(source), Some(staged)) = (&origin, staged_archive.as_ref()) {
-            state.files.copy_external_into(source, staged).await?;
+        if copy_archive {
+            if let (ImportOrigin::Archive(source), Some(staged)) = (&origin, staged_archive.as_ref()) {
+                state.files.copy_external_into(source, staged).await?;
+            }
         }
         state.files.ensure_dir(&instance_dir)?;
         state.db.insert_instance(&instance)?;
@@ -1019,23 +1147,34 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
         }
     };
 
-    if let Some(staged) = &staged_archive {
-        let _ = state.files.remove_file_if_exists(staged);
-    }
-
     let artifacts = match outcome {
         Ok(artifacts) => artifacts,
         Err(error) => {
             let _ = state.db.delete_instance_content_files(&instance.id);
-            let _ = state.db.delete_instance(&instance.id);
-            let _ = state.files.remove_instance_path(&instance_dir);
             match &error {
-                Error::Cancelled => task.cancelled(),
-                other => task.fail(other),
+                Error::Cancelled => {
+                    if let Some(staged) = &staged_archive {
+                        let _ = state.files.remove_file_if_exists(staged);
+                    }
+                    let _ = state.db.delete_instance(&instance.id);
+                    let _ = state.files.remove_instance_path(&instance_dir);
+                    task.cancelled();
+                }
+                other => {
+                    tracing::warn!(
+                        instance = %instance.id,
+                        %other,
+                        "pack install failed, kept the instance and downloaded files for retry"
+                    );
+                    task.fail(other);
+                }
             }
             return;
         }
     };
+    if let Some(staged) = &staged_archive {
+        let _ = state.files.remove_file_if_exists(staged);
+    }
 
     let persist = (|| {
         state
@@ -1052,8 +1191,7 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
     })();
     if let Err(error) = persist {
         let _ = state.db.delete_instance_content_files(&instance.id);
-        let _ = state.db.delete_instance(&instance.id);
-        let _ = state.files.remove_instance_path(&instance_dir);
+        tracing::warn!(instance = %instance.id, %error, "pack install metadata failed, kept for retry");
         task.fail(&error);
         return;
     }

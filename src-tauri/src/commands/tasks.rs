@@ -58,20 +58,37 @@ pub fn recover_interrupted(state: State<AppState>) -> Result<Vec<crate::db::Pend
         return Ok(Vec::new());
     }
 
+    // 中断的整合包实例保留磁盘内容，任务可在「下载」页重试
     for op in &pending {
-        let Some(instance_id) = op.instance_id.as_deref() else {
-            continue;
-        };
         if op.kind == TaskKind::ModpackInstall {
-            let dir = state.db.instance_dir(&state.files, instance_id).ok();
-            let _ = state.db.delete_instance_content_files(instance_id);
-            let _ = state.db.delete_instance(instance_id);
-            if let Some(dir) = dir {
-                let _ = state.files.remove_instance_path(&dir);
-            }
+            tracing::info!(task = %op.title, "interrupted modpack install kept for retry");
         }
     }
 
     state.db.clear_pending_operations()?;
     Ok(pending)
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(app, state), err)]
+pub async fn retry_task(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    task_id: String,
+) -> Result<()> {
+    let (kind, payload) = state.db.task_record(&task_id)?.ok_or_else(|| {
+        crate::error::Error::NotFound(format!("任务 {task_id}"))
+    })?;
+    let payload = payload.ok_or_else(|| crate::error::Error::other("此任务不支持重试。"))?;
+    match kind {
+        TaskKind::ModpackInstall => {
+            let prepared = crate::packs::prepare_retry_import(&app, &state, &payload).await?;
+            crate::commands::pack_commands::finish_import_in_background(&app, prepared);
+            Ok(())
+        }
+        other => Err(crate::error::Error::other(format!(
+            "{} 任务不支持重试。",
+            other.as_str()
+        ))),
+    }
 }

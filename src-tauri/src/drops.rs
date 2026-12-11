@@ -1772,6 +1772,94 @@ pub fn import_instance(
     result
 }
 
+struct DetectedLink {
+    root: PathBuf,
+    version_id: String,
+    version_json: PathBuf,
+}
+
+fn version_json_in(files: &FileManager, folder: &Path) -> Option<(String, PathBuf)> {
+    let name = folder.file_name()?.to_str()?.to_string();
+    let json = folder.join(format!("{name}.json"));
+    files.is_external_file(&json).then_some((name, json))
+}
+
+fn version_parent_root(version_dir: &Path) -> PathBuf {
+    if let Some(versions) = version_dir.parent() {
+        if versions.file_name().is_some_and(|name| name == "versions") {
+            if let Some(root) = versions.parent() {
+                return root.to_path_buf();
+            }
+        }
+    }
+    version_dir.to_path_buf()
+}
+
+fn score_version_json(text: &str, meta: &InstanceMeta) -> i32 {
+    let mut score = 0;
+    if !meta.version_id.is_empty() && text.contains(&meta.version_id) {
+        score += 2;
+    }
+    if let Some(loader) = meta.loader.as_deref() {
+        let hint = match loader {
+            "forge" => "forge",
+            "neoforge" => "neoforge",
+            "fabric" => "fabric-loader",
+            "quilt" => "quilt-loader",
+            other => other,
+        };
+        if text.contains(hint) {
+            score += 3;
+        }
+    }
+    if let Some(version) = meta.loader_version.as_deref() {
+        if text.contains(version) {
+            score += 2;
+        }
+    }
+    score
+}
+
+fn detect_instance_link(
+    files: &FileManager,
+    dir: &Path,
+    data: &Path,
+    meta: &InstanceMeta,
+) -> Option<DetectedLink> {
+    for folder in [dir, data] {
+        if let Some((version_id, version_json)) = version_json_in(files, folder) {
+            return Some(DetectedLink {
+                root: version_parent_root(folder),
+                version_id,
+                version_json,
+            });
+        }
+    }
+
+    let versions = data.join("versions");
+    let entries = files.read_external_dir(&versions).ok()?;
+    let mut best: Option<(i32, String, PathBuf)> = None;
+    for path in entries {
+        if !files.is_external_dir(&path) {
+            continue;
+        }
+        let Some((version_id, version_json)) = version_json_in(files, &path) else {
+            continue;
+        };
+        let score = std::fs::read_to_string(&version_json)
+            .map(|text| score_version_json(&text, meta))
+            .unwrap_or(-1);
+        if best.as_ref().map(|(seen, _, _)| score > *seen).unwrap_or(true) {
+            best = Some((score, version_id, version_json));
+        }
+    }
+    best.map(|(_, version_id, version_json)| DetectedLink {
+        root: data.to_path_buf(),
+        version_id,
+        version_json,
+    })
+}
+
 fn import_folder(
     files: &FileManager,
     db: &Db,
@@ -1782,6 +1870,9 @@ fn import_folder(
     task: &TaskHandle,
 ) -> Result<Instance> {
     let (data, meta) = instance_meta_from_dir(files, path);
+    let detected_link = (mode == ImportMode::Symlink)
+        .then(|| detect_instance_link(files, path, &data, &meta))
+        .flatten();
     if !files.is_external_dir(&data) {
         return Err(Error::other("实例文件夹不存在。"));
     }
@@ -1848,7 +1939,7 @@ fn import_folder(
             logo: None,
             loader: meta.loader.clone(),
             loader_version: meta.loader_version.clone(),
-            launch_version_id: None,
+            launch_version_id: detected_link.as_ref().map(|link| link.version_id.clone()),
             pack_provider: None,
             pack_project_id: None,
             pack_version_id: None,
@@ -1866,8 +1957,25 @@ fn import_folder(
             env_vars_mode: None,
         };
         db.insert_instance(&instance)?;
+        if let Some(link) = &detected_link {
+            let _ = db.set_instance_link(
+                &instance.id,
+                &crate::db::InstanceLink {
+                    root: link.root.to_string_lossy().into_owned(),
+                    version_id: link.version_id.clone(),
+                    version_json: link.version_json.to_string_lossy().into_owned(),
+                },
+            );
+        }
+        let mut extras = files.paths().extra_roots();
         if linked {
-            files.paths().adopt_extras(vec![managed.clone()]);
+            extras.push(managed.clone());
+        }
+        if let Some(link) = &detected_link {
+            extras.push(link.root.clone());
+        }
+        if linked || detected_link.is_some() {
+            files.paths().adopt_extras(extras);
             files.reopen()?;
         }
         Ok(instance)

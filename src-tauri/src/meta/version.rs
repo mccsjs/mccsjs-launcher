@@ -1,8 +1,11 @@
-use std::collections::{HashMap, HashSet};
+use std::{collections::{HashMap, HashSet}, path::Path};
 
 use serde::Deserialize;
 
-use crate::{download::DownloadSpec, paths::Paths};
+use crate::{download::DownloadSpec, paths::VersionRoots};
+
+#[cfg(test)]
+use crate::paths::Paths;
 
 const DEFAULT_MAVEN: &str = "https://libraries.minecraft.net/";
 
@@ -227,11 +230,11 @@ pub fn maven_path(name: &str) -> Option<String> {
 }
 
 impl Artifact {
-    fn to_spec(&self, paths: &Paths) -> Option<DownloadSpec> {
+    fn to_spec(&self, libraries: &Path) -> Option<DownloadSpec> {
         let path = self.path.as_ref()?;
         Some(DownloadSpec {
             url: self.url.clone(),
-            dest: paths.libraries().join(path),
+            dest: libraries.join(path),
             sha1: Some(self.sha1.clone()),
             sha256: None,
             size: Some(self.size),
@@ -240,22 +243,22 @@ impl Artifact {
 }
 
 impl Library {
-    fn to_spec(&self, paths: &Paths) -> Option<DownloadSpec> {
+    fn to_spec(&self, libraries: &Path) -> Option<DownloadSpec> {
         match &self.downloads {
-            Some(downloads) => downloads.artifact.as_ref()?.to_spec(paths),
+            Some(downloads) => downloads.artifact.as_ref()?.to_spec(libraries),
             None if self.natives.is_some() => None,
-            None => self.maven_spec(&self.name, self.sha1.clone(), self.size, paths),
+            None => self.maven_spec(&self.name, self.sha1.clone(), self.size, libraries),
         }
     }
 
-    fn native_spec(&self, classifier: &str, paths: &Paths) -> Option<DownloadSpec> {
+    fn native_spec(&self, classifier: &str, libraries: &Path) -> Option<DownloadSpec> {
         match &self.downloads {
             Some(downloads) => downloads
                 .classifiers
                 .as_ref()?
                 .get(classifier)?
-                .to_spec(paths),
-            None => self.maven_spec(&format!("{}:{classifier}", self.name), None, None, paths),
+                .to_spec(libraries),
+            None => self.maven_spec(&format!("{}:{classifier}", self.name), None, None, libraries),
         }
     }
 
@@ -264,7 +267,7 @@ impl Library {
         name: &str,
         sha1: Option<String>,
         size: Option<u64>,
-        paths: &Paths,
+        libraries: &Path,
     ) -> Option<DownloadSpec> {
         let path = maven_path(name)?;
         let base = self
@@ -278,7 +281,7 @@ impl Library {
         };
         Some(DownloadSpec {
             url: format!("{base}{path}"),
-            dest: paths.libraries().join(&path),
+            dest: libraries.join(&path),
             sha1,
             sha256: None,
             size,
@@ -326,7 +329,7 @@ pub fn merge_versions(parent: VersionJson, child: VersionJson) -> VersionJson {
 }
 
 impl VersionJson {
-    pub fn resolve_libraries(&self, paths: &Paths) -> ResolvedLibraries {
+    pub fn resolve_libraries(&self, roots: &VersionRoots) -> ResolvedLibraries {
         let mut resolved = ResolvedLibraries::default();
 
         for lib in &self.libraries {
@@ -341,7 +344,7 @@ impl VersionJson {
 
             if let Some(template) = lib.natives.as_ref().and_then(|n| n.get(current_os())) {
                 let classifier = template.replace("${arch}", arch_bits());
-                if let Some(spec) = lib.native_spec(&classifier, paths) {
+                if let Some(spec) = lib.native_spec(&classifier, &roots.libraries) {
                     resolved.natives.push(NativeSpec {
                         spec,
                         exclude: exclude.clone(),
@@ -349,7 +352,7 @@ impl VersionJson {
                 }
             }
 
-            if let Some(spec) = lib.to_spec(paths) {
+            if let Some(spec) = lib.to_spec(&roots.libraries) {
                 let is_native =
                     name_classifier(&lib.name).is_some_and(|c| c.starts_with("natives"));
                 if is_native {
@@ -378,11 +381,11 @@ impl VersionJson {
             .unwrap_or_else(|| "legacy".to_string())
     }
 
-    pub fn client_spec(&self, paths: &Paths) -> Option<DownloadSpec> {
+    pub fn client_spec(&self, roots: &VersionRoots) -> Option<DownloadSpec> {
         let client = &self.downloads.as_ref()?.client;
         Some(DownloadSpec {
             url: client.url.clone(),
-            dest: paths.version_jar(self.client_jar_id()),
+            dest: roots.version_jar(self.client_jar_id()),
             sha1: Some(client.sha1.clone()),
             sha256: None,
             size: Some(client.size),
@@ -406,7 +409,7 @@ pub struct AssetObject {
 }
 
 impl AssetIndex {
-    pub fn specs(&self, paths: &Paths) -> Vec<DownloadSpec> {
+    pub fn specs(&self, roots: &VersionRoots) -> Vec<DownloadSpec> {
         self.objects
             .values()
             .map(|obj| {
@@ -416,7 +419,7 @@ impl AssetIndex {
                         "https://resources.download.minecraft.net/{sub}/{}",
                         obj.hash
                     ),
-                    dest: paths.assets_objects().join(sub).join(&obj.hash),
+                    dest: roots.assets_objects().join(sub).join(&obj.hash),
                     sha1: Some(obj.hash.clone()),
                     sha256: None,
                     size: Some(obj.size),
@@ -523,7 +526,7 @@ mod tests {
         .unwrap();
 
         let paths = Paths::plain(std::path::PathBuf::from("/data"));
-        let resolved = version.resolve_libraries(&paths);
+        let resolved = version.resolve_libraries(&paths.version_roots());
         let os = current_os();
 
         let classpath: Vec<&str> = resolved.classpath.iter().map(|s| s.url.as_str()).collect();

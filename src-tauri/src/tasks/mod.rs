@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter};
 use tokio_util::sync::CancellationToken;
 
 const EMIT_INTERVAL: Duration = Duration::from_millis(100);
-const MAX_FINISHED: usize = 50;
+const MAX_FINISHED: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -94,13 +94,35 @@ pub enum TaskState {
     Succeeded,
     Failed,
     Cancelled,
+    Interrupted,
 }
 
 impl TaskState {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            TaskState::Running => "running",
+            TaskState::Succeeded => "succeeded",
+            TaskState::Failed => "failed",
+            TaskState::Cancelled => "cancelled",
+            TaskState::Interrupted => "interrupted",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "running" | "Running" => Some(TaskState::Running),
+            "succeeded" | "Succeeded" => Some(TaskState::Succeeded),
+            "failed" | "Failed" => Some(TaskState::Failed),
+            "cancelled" | "Cancelled" => Some(TaskState::Cancelled),
+            "interrupted" | "Interrupted" => Some(TaskState::Interrupted),
+            _ => None,
+        }
+    }
+
     pub fn is_finished(&self) -> bool {
         matches!(
             self,
-            TaskState::Succeeded | TaskState::Failed | TaskState::Cancelled
+            TaskState::Succeeded | TaskState::Failed | TaskState::Cancelled | TaskState::Interrupted
         )
     }
 }
@@ -126,6 +148,8 @@ pub struct Task {
     pub retry_note: Option<String>,
     pub started_at: i64,
     pub finished_at: Option<i64>,
+    pub payload: Option<String>,
+    pub retryable: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -138,6 +162,7 @@ pub struct TaskSpec {
     pub project_id: Option<String>,
     pub total: u64,
     pub total_bytes: u64,
+    pub payload: Option<String>,
 }
 
 fn is_recoverable(kind: TaskKind) -> bool {
@@ -158,8 +183,19 @@ pub struct Tasks {
 
 impl Tasks {
     pub fn new(db: crate::db::Db) -> Self {
+        if let Err(error) = db.mark_running_tasks_interrupted() {
+            tracing::warn!(%error, "could not mark interrupted tasks");
+        }
+        let mut history = match db.load_task_history(200) {
+            Ok(tasks) => tasks,
+            Err(error) => {
+                tracing::warn!(%error, "could not load the task history");
+                Vec::new()
+            }
+        };
+        history.sort_by_key(|task| task.started_at);
         Self {
-            inner: Mutex::new(Vec::new()),
+            inner: Mutex::new(history),
             tokens: Mutex::new(HashMap::new()),
             db,
         }
@@ -193,6 +229,9 @@ impl Tasks {
             .lock()
             .unwrap()
             .retain(|t| !t.state.is_finished());
+        if let Err(error) = self.db.delete_finished_tasks() {
+            tracing::warn!(%error, "could not clear the task history");
+        }
     }
 
     fn prune(list: &mut Vec<Task>) {
@@ -217,6 +256,7 @@ impl Tasks {
         kind: TaskKind,
         spec: TaskSpec,
     ) -> crate::error::Result<TaskHandle> {
+        let retryable = spec.payload.is_some() && kind == TaskKind::ModpackInstall;
         let task = Task {
             id: uuid::Uuid::new_v4().to_string(),
             kind,
@@ -237,6 +277,8 @@ impl Tasks {
             retry_note: None,
             started_at: chrono::Utc::now().timestamp(),
             finished_at: None,
+            payload: spec.payload,
+            retryable,
         };
 
         let id = task.id.clone();
@@ -246,9 +288,12 @@ impl Tasks {
                 kind,
                 instance_id: task.instance_id.clone(),
                 title: task.title.clone(),
-                payload: None,
+                payload: task.payload.clone(),
                 started_at: task.started_at,
             })?;
+        }
+        if let Err(error) = self.db.insert_task(&task) {
+            tracing::warn!(task_id = %id, %error, "could not persist the task");
         }
 
         {
@@ -435,6 +480,9 @@ impl TaskHandle {
         if let Err(error) = self.tasks.db.end_operation(&self.id) {
             tracing::warn!(task_id = %self.id, %error, "could not clear the recovery journal");
         }
+        if let Err(error) = self.tasks.db.update_task_record(&snapshot) {
+            tracing::warn!(task_id = %self.id, %error, "could not persist the task state");
+        }
         emit(&self.app, &snapshot);
     }
 
@@ -494,6 +542,8 @@ mod tests {
             retry_note: None,
             started_at: 0,
             finished_at: None,
+            payload: None,
+            retryable: false,
         }
     }
 

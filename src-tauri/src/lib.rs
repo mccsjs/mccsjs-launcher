@@ -120,11 +120,27 @@ pub fn run() {
 
             let state = AppState::new(files, db);
             drops::clean_temp(&state.paths.cache());
+            {
+                let paths = state.paths.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = tokio::task::spawn_blocking(move || {
+                        crate::download::content_cache::prune(&paths)
+                    })
+                    .await;
+                });
+            }
             if let Ok(instances) = state.db.list_instances(&state.files) {
-                let extras: Vec<std::path::PathBuf> = instances
+                let mut extras: Vec<std::path::PathBuf> = instances
                     .into_iter()
                     .map(|instance| std::path::PathBuf::from(instance.dir))
                     .collect();
+                if let Ok(links) = state.db.list_instance_links() {
+                    extras.extend(
+                        links
+                            .into_iter()
+                            .map(|(_, link)| std::path::PathBuf::from(link.root)),
+                    );
+                }
                 state.paths.adopt_extras(extras);
                 if let Err(e) = state.files.reopen() {
                     tracing::warn!(error = %e, "could not open linked instance folders");
@@ -238,6 +254,7 @@ pub fn run() {
             commands::tasks::list_tasks,
             commands::tasks::clear_finished_tasks,
             commands::tasks::cancel_task,
+            commands::tasks::retry_task,
             commands::tasks::recover_interrupted,
             commands::terracotta_commands::install_terracotta,
             commands::terracotta_commands::host_terracotta,

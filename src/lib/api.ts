@@ -468,6 +468,7 @@ export const api = {
   listTasks: () => call<Task[]>("list_tasks"),
   clearFinishedTasks: () => call<void>("clear_finished_tasks"),
   cancelTask: (taskId: string) => call<boolean>("cancel_task", { taskId }),
+  retryTask: (taskId: string) => call<void>("retry_task", { taskId }),
   recoverInterrupted: () => call<PendingOperation[]>("recover_interrupted"),
   installInstance: (instanceId: string) =>
     call<void>("install_instance", { instanceId }),

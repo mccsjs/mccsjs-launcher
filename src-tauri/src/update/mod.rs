@@ -146,7 +146,7 @@ pub async fn download_update(
     let _ = std::fs::create_dir_all(&temp);
     let dest = temp.join("update.exe");
 
-    let response = tokio::time::timeout(UPDATE_TIMEOUT, client.get(download_url).send())
+    let response = tokio::time::timeout(UPDATE_TIMEOUT, client.download_get(download_url).send())
         .await
         .map_err(|_| Error::other("更新下载超时"))??;
     if !response.status().is_success() {

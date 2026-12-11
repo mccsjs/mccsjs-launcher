@@ -393,8 +393,43 @@ pub async fn launch_instance(
         .launch_version_id
         .clone()
         .unwrap_or_else(|| instance.version_id.clone());
-    let version: VersionJson = install::load_merged_version(state, &launch_version_id).await?;
-    let launch_jar = install::ensure_launch_jar(state, &version).await?;
+    let shared_roots = state.paths.version_roots();
+    let link = state.db.instance_link(&instance.id)?;
+    let roots = match &link {
+        Some(link) => crate::paths::VersionRoots::linked(
+            std::path::Path::new(&link.root),
+            &shared_roots,
+        ),
+        None => shared_roots.clone(),
+    };
+    let version: VersionJson = if link.is_some() {
+        install::load_merged_version_from(state, &roots, &launch_version_id).await?
+    } else {
+        install::load_merged_version(state, &launch_version_id).await?
+    };
+    let launch_jar = if link.is_some() {
+        let client = roots.version_jar(version.client_jar_id());
+        if client.is_file() {
+            client
+        } else {
+            let shared = shared_roots.version_jar(version.client_jar_id());
+            if shared.is_file() {
+                shared
+            } else {
+                return Err(Error::other(format!(
+                    "缺少客户端 jar：{}",
+                    client.display()
+                )));
+            }
+        }
+    } else {
+        let client = state.paths.version_jar(version.client_jar_id());
+        if state.files.is_file(&client).unwrap_or(false) {
+            client
+        } else {
+            install::ensure_launch_jar(state, &version).await?
+        }
+    };
     let launch_account = ensure_launch_account(state).await?;
     let account = &launch_account.account;
 
@@ -429,7 +464,7 @@ pub async fn launch_instance(
         )));
     }
 
-    let resolved = version.resolve_libraries(&state.paths);
+    let resolved = version.resolve_libraries(&roots);
     let mut classpath: Vec<String> = resolved
         .classpath
         .iter()
@@ -444,8 +479,20 @@ pub async fn launch_instance(
     classpath.push(launch_jar.display().to_string());
     let classpath = classpath.join(classpath_separator());
 
-    let natives_dir = state.paths.natives_dir(&version.id);
+    let natives_dir = if link.is_some() {
+        state.paths.cache().join("natives").join(&instance.id)
+    } else {
+        state.paths.natives_dir(&version.id)
+    };
     state.files.ensure_dir(&natives_dir)?;
+    if link.is_some() {
+        let files = state.files.clone();
+        let natives = resolved.natives.clone();
+        let dest = natives_dir.clone();
+        tokio::task::spawn_blocking(move || crate::install::extract_natives(&files, &natives, &dest))
+            .await
+            .map_err(|error| Error::other(format!("解压本地库任务失败：{error}")))??;
+    }
     let game_dir = PathBuf::from(&instance.dir);
     state.files.ensure_dir(&game_dir)?;
 
@@ -465,12 +512,12 @@ pub async fn launch_instance(
     subs.insert("classpath_separator", classpath_separator().to_string());
     subs.insert(
         "library_directory",
-        state.paths.libraries().display().to_string(),
+        roots.libraries.display().to_string(),
     );
     subs.insert("auth_player_name", account.name.clone());
     subs.insert("version_name", version.id.clone());
     subs.insert("game_directory", game_dir.display().to_string());
-    subs.insert("assets_root", state.paths.assets().display().to_string());
+    subs.insert("assets_root", roots.assets.display().to_string());
     subs.insert("assets_index_name", version.assets_name());
     subs.insert("auth_uuid", account.id.clone());
     subs.insert("auth_access_token", account.mc_access_token.clone());

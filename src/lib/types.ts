@@ -506,7 +506,7 @@ export interface WorldImportInspection {
   candidates: WorldImportCandidate[];
 }
 
-export type TaskState = "running" | "succeeded" | "failed" | "cancelled";
+export type TaskState = "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
 
 export interface Task {
   id: string;
@@ -528,6 +528,8 @@ export interface Task {
   retry_note: string | null;
   started_at: number;
   finished_at: number | null;
+  payload?: string | null;
+  retryable?: boolean;
 }
 
 export interface PendingOperation {

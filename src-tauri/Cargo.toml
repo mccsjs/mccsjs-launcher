@@ -1,6 +1,6 @@
 [package]
 name = "mccsjs-launcher"
-version = "1.0.2"
+version = "1.0.3"
 description = "A visually polished Minecraft launcher with practical instance and content management"
 authors = ["mccsjs"]
 edition = "2021"

@@ -64,6 +64,7 @@ function StateIcon({ task }: { task: Task }) {
   if (task.state === "succeeded") return <Check className="size-3.5 text-ok" />;
   if (task.state === "failed") return <TriangleAlert className="size-3.5 text-danger" />;
   if (task.state === "cancelled") return <CircleSlash className="size-3.5 text-content-faint" />;
+  if (task.state === "interrupted") return <TriangleAlert className="size-3.5 text-warn" />;
   return <Loader2 className="size-3.5 animate-spin text-(--accent)" />;
 }
 

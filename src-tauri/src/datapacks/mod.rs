@@ -366,6 +366,7 @@ pub async fn install(
             project_id: Some(project_id.to_string()),
             total: 1,
             total_bytes: file.size.unwrap_or(0),
+            payload: None,
         },
     )?;
 

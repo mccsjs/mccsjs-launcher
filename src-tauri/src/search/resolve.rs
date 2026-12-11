@@ -538,6 +538,7 @@ pub async fn apply(
                     project_id: plan.primary.as_ref().map(|f| f.project_id.clone()),
                     total: total as u64,
                     total_bytes: plan.total_bytes,
+                    payload: None,
                 },
             )?,
         )

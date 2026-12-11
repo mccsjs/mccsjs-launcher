@@ -69,6 +69,46 @@ impl DataRoot {
     }
 }
 
+
+
+#[derive(Debug, Clone)]
+pub struct VersionRoots {
+    pub versions: PathBuf,
+    pub libraries: PathBuf,
+    pub assets: PathBuf,
+}
+
+impl VersionRoots {
+    pub fn linked(root: &Path, shared: &VersionRoots) -> Self {
+        let pick = |sub: &str, fallback: &PathBuf| {
+            let candidate = root.join(sub);
+            if candidate.is_dir() {
+                candidate
+            } else {
+                fallback.clone()
+            }
+        };
+        Self {
+            versions: pick("versions", &shared.versions),
+            libraries: pick("libraries", &shared.libraries),
+            assets: pick("assets", &shared.assets),
+        }
+    }
+
+    pub fn version_dir(&self, id: &str) -> PathBuf {
+        self.versions.join(id)
+    }
+    pub fn version_json(&self, id: &str) -> PathBuf {
+        self.version_dir(id).join(format!("{id}.json"))
+    }
+    pub fn version_jar(&self, id: &str) -> PathBuf {
+        self.version_dir(id).join(format!("{id}.jar"))
+    }
+    pub fn assets_objects(&self) -> PathBuf {
+        self.assets.join("objects")
+    }
+}
+
 #[allow(dead_code)]
 pub const MAX_EXTRA_ROOTS: usize = 64;
 
@@ -305,6 +345,13 @@ impl Paths {
     pub fn versions(&self) -> PathBuf {
         self.located(DataRoot::Versions)
     }
+    pub fn version_roots(&self) -> VersionRoots {
+        VersionRoots {
+            versions: self.versions(),
+            libraries: self.libraries(),
+            assets: self.assets(),
+        }
+    }
     pub fn version_dir(&self, id: &str) -> PathBuf {
         self.versions().join(id)
     }
@@ -330,10 +377,17 @@ impl Paths {
         self.versions().join(id).join("natives")
     }
     pub fn runtimes(&self) -> PathBuf {
-        self.versions()
-            .parent()
-            .map(|p| p.join("runtime"))
-            .unwrap_or_else(|| self.root.join("runtimes"))
+        if let Some(path) = self.overrides.read().unwrap().get(&DataRoot::Runtimes) {
+            return path.clone();
+        }
+        let managed = self.managed_roots();
+        if let Some(parent) = self.versions().parent() {
+            let candidate = parent.join("runtime");
+            if managed.iter().any(|root| candidate.starts_with(root)) {
+                return candidate;
+            }
+        }
+        self.root.join("runtime")
     }
     pub fn staging(&self) -> PathBuf {
         self.root.join("staging")
@@ -520,7 +574,7 @@ pub fn write_overrides(root: &Path, overrides: &BTreeMap<DataRoot, PathBuf>) -> 
 mod tests {
     use std::path::PathBuf;
 
-    use super::Paths;
+    use super::{DataRoot, Paths};
 
     fn paths() -> Paths {
         Paths::plain(std::env::temp_dir().join("mccsjs-paths-test"))
@@ -562,6 +616,20 @@ mod tests {
         assert!(p.unavailable().is_empty());
     }
 
+    #[test]
+    fn runtimes_stays_inside_a_managed_root() {
+        let root = std::env::temp_dir().join(format!("mccsjs-runtimes-{}", uuid::Uuid::new_v4()));
+        let external = root.join("elsewhere").join(".minecraft");
+        std::fs::create_dir_all(external.join("versions")).unwrap();
+        let mut overrides = std::collections::BTreeMap::new();
+        overrides.insert(DataRoot::Versions, external.join("versions"));
+        overrides.insert(DataRoot::Libraries, external.join("libraries"));
+        overrides.insert(DataRoot::Assets, external.join("assets"));
+        let paths = Paths::relocated(root.join("data"), overrides);
+
+        assert_eq!(paths.runtimes(), root.join("data").join("runtime"));
+        assert!(paths.runtimes().starts_with(&root));
+    }
     #[test]
     fn an_extra_root_replaces_the_nested_ones_it_covers() {
         let p = paths();

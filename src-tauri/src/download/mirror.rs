@@ -5,7 +5,9 @@ use crate::config::DownloadSourceMode;
 const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
 const ALIYUN_MAVEN: &str = "https://maven.aliyun.com/repository/public";
 const CERNET_MAVEN: &str = "https://mirrors.cernet.edu.cn";
-const MCIM: &str = "https://mod.mcimirror.top";
+const TENCENT_MAVEN: &str = "https://mirrors.cloud.tencent.com/nexus/repository/maven-public";
+const MCIM: &str = "http://mod.mcimirror.top";
+const MEDIAFILEZ: &str = "https://mediafilez.forgecdn.net";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RouteSource {
@@ -13,6 +15,7 @@ pub enum RouteSource {
     Bmclapi,
     Aliyun,
     Cernet,
+    Tencent,
     Alternate,
     Mcim,
 }
@@ -28,6 +31,7 @@ impl RouteSource {
             RouteSource::Bmclapi => "bmclapi",
             RouteSource::Aliyun => "aliyun",
             RouteSource::Cernet => "cernet",
+            RouteSource::Tencent => "tencent",
             RouteSource::Alternate => "alternate",
             RouteSource::Mcim => "mcim",
         }
@@ -141,6 +145,11 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
             );
             push(
                 &mut out,
+                with_base(TENCENT_MAVEN, &format!("/repository/public{tail}")),
+                RouteSource::Tencent,
+            );
+            push(
+                &mut out,
                 with_base(CERNET_MAVEN, &format!("/maven{tail}")),
                 RouteSource::Cernet,
             );
@@ -180,21 +189,13 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
         | "piston-data.mojang.com" => {
             push(&mut out, with_base(BMCLAPI, path), RouteSource::Bmclapi);
         }
-        "api.modrinth.com" if path.starts_with("/v2/") => {
-            push(
-                &mut out,
-                with_base(MCIM, &format!("/modrinth{path}")),
-                RouteSource::Mcim,
-            );
+        // 仅作文件兜底：镜像 302 跳到 CDN；API 元数据不走明文镜像
+        "cdn.modrinth.com" => {
+            push(&mut out, with_base(MCIM, path), RouteSource::Mcim);
         }
-        "api.curseforge.com" if path.starts_with("/v1/") => {
-            push(
-                &mut out,
-                with_base(MCIM, &format!("/curseforge{path}")),
-                RouteSource::Mcim,
-            );
-        }
-        "cdn.modrinth.com" | "edge.forgecdn.net" => {
+        "edge.forgecdn.net" => {
+            // edge 对 Range 请求返回 404，直接给同路径的 mediafilez
+            push(&mut out, with_base(MEDIAFILEZ, path), RouteSource::Official);
             push(&mut out, with_base(MCIM, path), RouteSource::Mcim);
         }
         _ => {}

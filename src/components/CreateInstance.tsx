@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, FileArchive, Loader2, Package, Wrench } from "lucide-react";
 
 import { cn } from "../lib/cn";
@@ -55,6 +55,7 @@ export function CreateInstance({
   onImportFile?: () => void;
 }) {
   const createInstance = useStore((s) => s.createInstance);
+  const installInstance = useStore((s) => s.installInstance);
 
   const [mode, setMode] = useState<Mode>(null);
   const [versions, setVersions] = useState<VersionEntry[]>([]);
@@ -67,6 +68,7 @@ export function CreateInstance({
   const [loaderVersions, setLoaderVersions] = useState<string[]>([]);
   const [loaderVersion, setLoaderVersion] = useState<string | null>(null);
   const [loaderLoading, setLoaderLoading] = useState(false);
+  const creating = useRef(false);
 
   useEffect(() => {
     if (open) setMode(null);
@@ -133,6 +135,8 @@ export function CreateInstance({
 
   const create = async () => {
     if (!gameVersion || !finalName || (loaderActive && !loaderVersion)) return;
+    if (creating.current) return;
+    creating.current = true;
     setBusy(true);
     try {
       const instance = await createInstance(
@@ -146,7 +150,12 @@ export function CreateInstance({
       setSelected(null);
       setName(null);
       setLoader(null);
+      // 创建成功后立即开始下载：复用实例卡片的 installInstance 入口，只对刚创建的实例触发一次
+      if (!useStore.getState().installedIds.includes(instance.id)) {
+        void installInstance(instance.id);
+      }
     } finally {
+      creating.current = false;
       setBusy(false);
     }
   };

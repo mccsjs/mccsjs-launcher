@@ -13,6 +13,7 @@ mod core;
 mod datapacks;
 mod groups;
 mod instances;
+mod links;
 mod migrations;
 mod models;
 mod operations;
@@ -20,8 +21,10 @@ mod runs;
 mod settings;
 mod skins;
 mod stats;
+mod tasks;
 
 pub use datapacks::DatapackRecord;
+pub use links::InstanceLink;
 pub use models::{
     ActiveRun, BannerRecord, CachedResponse, ContentFile, ContentUpdate, DayBucket, InstanceGroup,
     InstanceOrganization, InstancePlacement, InstancePlayStat, LoaderPlayStat, PendingOperation,

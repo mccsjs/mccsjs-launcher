@@ -27,6 +27,7 @@ pub const USER_AGENT: &str = concat!(
 
 pub struct NetworkManager {
     client: std::sync::RwLock<reqwest::Client>,
+    download_client: std::sync::RwLock<reqwest::Client>,
     max_attempts: std::sync::atomic::AtomicU32,
     source_mode: std::sync::RwLock<crate::config::DownloadSourceMode>,
     download_concurrency: std::sync::atomic::AtomicUsize,
@@ -34,6 +35,19 @@ pub struct NetworkManager {
 }
 
 pub fn build_client(settings: &crate::config::LauncherSettings) -> Result<reqwest::Client> {
+    build_client_with(settings, false)
+}
+
+pub fn build_download_client(
+    settings: &crate::config::LauncherSettings,
+) -> Result<reqwest::Client> {
+    build_client_with(settings, true)
+}
+
+fn build_client_with(
+    settings: &crate::config::LauncherSettings,
+    http1_only: bool,
+) -> Result<reqwest::Client> {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let mut builder = reqwest::Client::builder()
@@ -41,12 +55,18 @@ pub fn build_client(settings: &crate::config::LauncherSettings) -> Result<reqwes
         .timeout(Duration::from_secs(
             settings.request_timeout_secs.clamp(5, 600),
         ))
-        .pool_max_idle_per_host(64)
+        .pool_max_idle_per_host(if http1_only { 128 } else { 64 })
         .pool_idle_timeout(Duration::from_secs(300))
         .connect_timeout(Duration::from_secs(15))
-        .tcp_nodelay(true)
-        .http2_initial_stream_window_size(1024 * 1024)
-        .http2_initial_connection_window_size(64 * 1024 * 1024);
+        .tcp_nodelay(true);
+    if http1_only {
+        // h2 会把同主机并发复用进一条连接，批量小文件吞吐受限
+        builder = builder.http1_only();
+    } else {
+        builder = builder
+            .http2_initial_stream_window_size(1024 * 1024)
+            .http2_initial_connection_window_size(64 * 1024 * 1024);
+    }
 
     if settings.allow_insecure_tls {
         builder = builder.danger_accept_invalid_certs(true);
@@ -101,8 +121,11 @@ impl NetworkManager {
     }
 
     pub fn with_client(client: reqwest::Client) -> Self {
+        let download_client = build_download_client(&crate::config::LauncherSettings::default())
+            .expect("failed to build the download HTTP client");
         Self {
             client: std::sync::RwLock::new(client),
+            download_client: std::sync::RwLock::new(download_client),
             max_attempts: std::sync::atomic::AtomicU32::new(MAX_ATTEMPTS),
             source_mode: std::sync::RwLock::new(crate::config::DownloadSourceMode::default()),
             download_concurrency: std::sync::atomic::AtomicUsize::new(64),
@@ -116,6 +139,10 @@ impl NetworkManager {
 
     pub(crate) fn client(&self) -> reqwest::Client {
         self.client.read().unwrap().clone()
+    }
+
+    pub(crate) fn download_client(&self) -> reqwest::Client {
+        self.download_client.read().unwrap().clone()
     }
 
     pub(crate) fn source_mode(&self) -> crate::config::DownloadSourceMode {
@@ -133,7 +160,9 @@ impl NetworkManager {
 
     pub fn reconfigure(&self, settings: &crate::config::LauncherSettings) -> Result<()> {
         let client = build_client(settings)?;
+        let download_client = build_download_client(settings)?;
         *self.client.write().unwrap() = client;
+        *self.download_client.write().unwrap() = download_client;
         self.max_attempts.store(
             settings.max_retries.clamp(1, 10),
             std::sync::atomic::Ordering::Relaxed,
@@ -149,6 +178,10 @@ impl NetworkManager {
 
     pub fn get(&self, url: impl IntoUrl) -> RequestBuilder {
         self.client().get(url)
+    }
+
+    pub fn download_get(&self, url: impl IntoUrl) -> RequestBuilder {
+        self.download_client().get(url)
     }
 
     pub fn post(&self, url: impl IntoUrl) -> RequestBuilder {

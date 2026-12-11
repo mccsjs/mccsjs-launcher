@@ -222,6 +222,9 @@ pub async fn repair(app: &AppHandle, state: &AppState, instance: Instance) -> Re
     if instance_busy(state, &instance.id) {
         return Err(Error::other("请先停止实例并等待当前任务完成，再修复。"));
     }
+    if state.db.instance_link(&instance.id)?.is_some() {
+        return Err(Error::other("此实例是链接实例，由源启动器维护，无法修复。"));
+    }
     let task = Arc::new(state.tasks.start(
         app,
         TaskKind::InstanceRepair,

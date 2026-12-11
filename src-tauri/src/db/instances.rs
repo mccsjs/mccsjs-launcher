@@ -382,6 +382,7 @@ impl Db {
     }
 
     pub fn delete_instance(&self, instance_id: &str) -> Result<()> {
+        self.delete_instance_link(instance_id)?;
         let conn = self.0.lock().unwrap();
         conn.execute("DELETE FROM instances WHERE id = ?1", params![instance_id])?;
         Ok(())

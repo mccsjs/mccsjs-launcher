@@ -601,6 +601,217 @@ async fn prefetch_installer_libraries(
     Ok(())
 }
 
+const PROCESSOR_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+const PROCESSOR_OUTPUT_TAIL: usize = 40;
+
+fn artifact_path(libraries: &Path, coordinate: &str) -> Option<PathBuf> {
+    let (name, extension) = match coordinate.split_once('@') {
+        Some((name, extension)) => (name, extension),
+        None => (coordinate, "jar"),
+    };
+    let mut parts = name.split(':');
+    let group = parts.next()?;
+    let artifact = parts.next()?;
+    let version = parts.next()?;
+    let classifier = parts.next();
+    let file = match classifier {
+        Some(classifier) => format!("{artifact}-{version}-{classifier}.{extension}"),
+        None => format!("{artifact}-{version}.{extension}"),
+    };
+    Some(
+        libraries
+            .join(group.replace('.', "/"))
+            .join(artifact)
+            .join(version)
+            .join(file),
+    )
+}
+
+struct ProcessorVars {
+    values: HashMap<String, String>,
+    libraries: PathBuf,
+}
+
+impl ProcessorVars {
+    fn render(&self, argument: &str) -> String {
+        if argument.len() >= 2 && argument.starts_with('\'') && argument.ends_with('\'') {
+            return argument[1..argument.len() - 1].to_string();
+        }
+        let mut out = String::with_capacity(argument.len());
+        let mut rest = argument;
+        while let Some(current) = rest.chars().next() {
+            match current {
+                '{' => {
+                    if let Some(end) = rest.find('}') {
+                        let key = &rest[1..end];
+                        if let Some(value) = self.values.get(key) {
+                            out.push_str(value);
+                            rest = &rest[end + 1..];
+                            continue;
+                        }
+                    }
+                    out.push('{');
+                    rest = &rest[1..];
+                }
+                '[' => {
+                    if let Some(end) = rest.find(']') {
+                        let coordinate = &rest[1..end];
+                        if let Some(path) = artifact_path(&self.libraries, coordinate) {
+                            out.push_str(&path.to_string_lossy());
+                            rest = &rest[end + 1..];
+                            continue;
+                        }
+                    }
+                    out.push('[');
+                    rest = &rest[1..];
+                }
+                '\\' => {
+                    let mut chars = rest.chars();
+                    chars.next();
+                    match chars.next() {
+                        Some(next) => {
+                            out.push(next);
+                            rest = &rest[1 + next.len_utf8()..];
+                        }
+                        None => {
+                            out.push('\\');
+                            rest = &rest[1..];
+                        }
+                    }
+                }
+                other => {
+                    out.push(other);
+                    rest = &rest[other.len_utf8()..];
+                }
+            }
+        }
+        out
+    }
+}
+
+fn manifest_main_class(jar: &Path) -> Result<String> {
+    let bytes = std::fs::read(jar)
+        .map_err(|error| Error::other(format!("读取 {} 失败：{error}", jar.display())))?;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+        .map_err(|error| Error::other(format!("打开 {} 失败：{error}", jar.display())))?;
+    let mut entry = archive
+        .by_name("META-INF/MANIFEST.MF")
+        .map_err(|error| Error::other(format!("{} 缺少清单：{error}", jar.display())))?;
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut entry, &mut text)
+        .map_err(|error| Error::other(format!("读取 {} 清单失败：{error}", jar.display())))?;
+    let mut unfolded = String::new();
+    for line in text.lines() {
+        match line.strip_prefix(' ') {
+            Some(continuation) => unfolded.push_str(continuation),
+            None => {
+                unfolded.push('\n');
+                unfolded.push_str(line);
+            }
+        }
+    }
+    for line in unfolded.lines() {
+        if let Some((key, value)) = line.split_once(':') {
+            if key.trim().eq_ignore_ascii_case("Main-Class") {
+                return Ok(value.trim().to_string());
+            }
+        }
+    }
+    Err(Error::other(format!("{} 缺少 Main-Class", jar.display())))
+}
+
+fn output_pairs(processor: &serde_json::Value, vars: &ProcessorVars) -> Vec<(PathBuf, String)> {
+    let Some(outputs) = processor.get("outputs").and_then(|value| value.as_object()) else {
+        return Vec::new();
+    };
+    outputs
+        .iter()
+        .map(|(path, sha)| {
+            (
+                PathBuf::from(vars.render(path)),
+                vars.render(sha.as_str().unwrap_or_default()),
+            )
+        })
+        .collect()
+}
+
+fn outputs_are_valid(outputs: &[(PathBuf, String)]) -> bool {
+    !outputs.is_empty()
+        && outputs.iter().all(|(path, expected)| {
+            std::fs::read(path)
+                .map(|bytes| crate::download::sha1_hex(&bytes) == *expected)
+                .unwrap_or(false)
+        })
+}
+
+fn verify_outputs(outputs: &[(PathBuf, String)], processor: &str) -> Result<()> {
+    for (path, expected) in outputs {
+        let bytes = std::fs::read(path).map_err(|error| {
+            Error::other(format!(
+                "processor {processor} 未生成 {}：{error}",
+                path.display()
+            ))
+        })?;
+        if crate::download::sha1_hex(&bytes) != *expected {
+            let _ = std::fs::remove_file(path);
+            return Err(Error::other(format!(
+                "processor {processor} 产物校验失败：{}",
+                path.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn tail_text(bytes: &[u8], lines: usize) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    let collected: Vec<&str> = text.lines().collect();
+    let start = collected.len().saturating_sub(lines);
+    collected[start..].join("\n")
+}
+
+fn resolve_processor_data(
+    profile: &serde_json::Value,
+    installer_path: &Path,
+    work: &Path,
+    libraries: &Path,
+    values: &mut HashMap<String, String>,
+) -> Result<()> {
+    let Some(data) = profile.get("data").and_then(|value| value.as_object()) else {
+        return Ok(());
+    };
+    for (key, entry) in data {
+        let raw = match entry {
+            serde_json::Value::String(text) => Some(text.as_str()),
+            serde_json::Value::Object(map) => map.get("client").and_then(|value| value.as_str()),
+            _ => None,
+        };
+        let Some(raw) = raw else { continue };
+        let trimmed = raw.trim();
+        let resolved = if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            let coordinate = &trimmed[1..trimmed.len() - 1];
+            let path = artifact_path(libraries, coordinate)
+                .ok_or_else(|| Error::other(format!("无法解析库坐标 {coordinate}")))?;
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            path.to_string_lossy().into_owned()
+        } else if trimmed.len() >= 2 && trimmed.starts_with('\'') && trimmed.ends_with('\'') {
+            trimmed[1..trimmed.len() - 1].to_string()
+        } else {
+            let entry_name = trimmed.trim_start_matches('/');
+            let destination = work.join(entry_name);
+            if let Some(parent) = destination.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            extract_zip_entry(installer_path, entry_name, &destination)?;
+            destination.to_string_lossy().into_owned()
+        };
+        values.insert(key.clone(), resolved);
+    }
+    Ok(())
+}
+
 async fn run_installer_processors(
     state: &AppState,
     installer_path: &Path,
@@ -613,81 +824,190 @@ async fn run_installer_processors(
     let Some(processors) = profile.get("processors").and_then(|value| value.as_array()) else {
         return Err(Error::other("安装器配置缺少 processors"));
     };
-    if processors.is_empty() {
-        return Err(Error::other("安装器没有 processors"));
+    let runnable: Vec<&serde_json::Value> = processors
+        .iter()
+        .filter(|processor| {
+            processor
+                .get("sides")
+                .and_then(|value| value.as_array())
+                .map(|sides| sides.iter().any(|side| side.as_str() == Some("client")))
+                .unwrap_or(true)
+        })
+        .collect();
+    if runnable.is_empty() {
+        return Err(Error::other("安装器没有可执行的 processors"));
     }
+
     let libraries = state.paths.libraries();
     task.stage("预取库");
     prefetch_installer_libraries(state, profile, task).await?;
-    task.set_total(processors.len() as u64, 0);
-    let mut steps = 0;
 
-    for processor in processors {
-        let Some(jar) = processor.get("jar").and_then(|value| value.as_str()) else {
+    let installer_stem = installer_path
+        .file_stem()
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "installer".to_string());
+    let work = state
+        .paths
+        .cache()
+        .join("installers")
+        .join(format!("{installer_stem}-work"));
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work)?;
+
+    let minecraft_version = profile
+        .get("minecraft")
+        .and_then(|value| value.as_str())
+        .unwrap_or_default()
+        .to_string();
+    if minecraft_version.is_empty() {
+        return Err(Error::other("安装器配置缺少 minecraft 版本"));
+    }
+    let vanilla_jar = state.paths.version_jar(&minecraft_version);
+    if !state.files.is_file(&vanilla_jar)? {
+        return Err(Error::other(format!(
+            "缺少原版客户端 {}，无法执行 processors",
+            vanilla_jar.display()
+        )));
+    }
+    let isolated_jar = work.join("minecraft.jar");
+    std::fs::copy(&vanilla_jar, &isolated_jar)?;
+
+    let mut values: HashMap<String, String> = HashMap::new();
+    values.insert("SIDE".to_string(), "client".to_string());
+    values.insert("MINECRAFT_VERSION".to_string(), minecraft_version);
+    values.insert("ROOT".to_string(), target.to_string_lossy().into_owned());
+    values.insert(
+        "INSTALLER".to_string(),
+        installer_path.to_string_lossy().into_owned(),
+    );
+    values.insert(
+        "LIBRARY_DIR".to_string(),
+        libraries.to_string_lossy().into_owned(),
+    );
+    values.insert(
+        "MINECRAFT_JAR".to_string(),
+        isolated_jar.to_string_lossy().into_owned(),
+    );
+    resolve_processor_data(profile, installer_path, &work, &libraries, &mut values)?;
+
+    let vars = ProcessorVars {
+        values,
+        libraries: libraries.clone(),
+    };
+
+    let total = runnable.len() as u64;
+    task.set_total(total, 0);
+    let mut steps = 0u64;
+
+    for processor in runnable {
+        if task.token().is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let Some(jar_coordinate) = processor.get("jar").and_then(|value| value.as_str()) else {
             continue;
         };
-        let jar_name = Path::new(jar)
-            .file_name()
-            .map(|value| value.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "processor.jar".to_string());
-        let jar_path = state.paths.cache().join("installers").join(&jar_name);
-        extract_zip_entry(installer_path, jar, &jar_path)?;
-
-        if let Some(outputs) = processor.get("outputs").and_then(|value| value.as_array()) {
-            for output in outputs {
-                let Some(from) = output.get("from").and_then(|value| value.as_str()) else {
-                    continue;
-                };
-                let Some(to) = output.get("to").and_then(|value| value.as_str()) else {
-                    continue;
-                };
-                let destination = target.join(to);
-                state
-                    .files
-                    .ensure_dir(destination.parent().unwrap_or(Path::new(".")))?;
-                extract_zip_entry(installer_path, from, &destination)?;
-            }
+        let jar = artifact_path(&libraries, jar_coordinate)
+            .ok_or_else(|| Error::other(format!("无法解析 processor 坐标 {jar_coordinate}")))?;
+        if !state.files.is_file(&jar)? {
+            return Err(Error::other(format!(
+                "缺少 processor 库 {}（应已在预取阶段下载）",
+                jar.display()
+            )));
         }
 
-        let args: Vec<String> = processor
+        let outputs = output_pairs(processor, &vars);
+        if outputs_are_valid(&outputs) {
+            tracing::info!(processor = jar_coordinate, "processor 产物已有效，跳过");
+            steps += 1;
+            task.progress(steps, total, 0, 0);
+            continue;
+        }
+
+        let mut classpath = vec![jar.clone()];
+        for coordinate in processor
+            .get("classpath")
+            .and_then(|value| value.as_array())
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|item| item.as_str())
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+        {
+            let path = artifact_path(&libraries, coordinate)
+                .ok_or_else(|| Error::other(format!("无法解析 classpath 坐标 {coordinate}")))?;
+            if !state.files.is_file(&path)? {
+                return Err(Error::other(format!(
+                    "缺少 processor 依赖 {}（应已在预取阶段下载）",
+                    path.display()
+                )));
+            }
+            classpath.push(path);
+        }
+        let classpath = classpath
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(";");
+        let main_class = manifest_main_class(&jar)?;
+
+        let rendered: Vec<String> = processor
             .get("args")
             .and_then(|value| value.as_array())
-            .map(|value| {
-                value
+            .map(|items| {
+                items
                     .iter()
-                    .filter_map(|item| item.as_str().map(str::to_string))
+                    .filter_map(|item| item.as_str())
+                    .map(|argument| vars.render(argument))
                     .collect()
             })
             .unwrap_or_default();
-        let mut rendered = Vec::with_capacity(args.len());
-        for arg in &args {
-            rendered.push(
-                arg.replace("ROOT", &target.to_string_lossy())
-                    .replace("LIBRARY_DIR", &libraries.to_string_lossy()),
-            );
-        }
+
         let mut command = tokio::process::Command::new(java_path);
         crate::process::hide_window(&mut command);
-        let status = command
-            .arg("-jar")
-            .arg(&jar_path)
-            .args(&rendered)
-            .status()
-            .await?;
-        if !status.success() {
+        command.kill_on_drop(true);
+        let output = tokio::time::timeout(
+            PROCESSOR_TIMEOUT,
+            command
+                .arg("-cp")
+                .arg(&classpath)
+                .arg(&main_class)
+                .args(&rendered)
+                .output(),
+        )
+        .await;
+        let output = match output {
+            Ok(result) => result?,
+            Err(_) => {
+                return Err(Error::other(format!(
+                    "processor {jar_coordinate} 超时（{} 分钟）",
+                    PROCESSOR_TIMEOUT.as_secs() / 60
+                )))
+            }
+        };
+        if !output.status.success() {
+            let mut text = tail_text(&output.stdout, PROCESSOR_OUTPUT_TAIL);
+            let errors = tail_text(&output.stderr, PROCESSOR_OUTPUT_TAIL);
+            if !errors.is_empty() {
+                text.push('\n');
+                text.push_str(&errors);
+            }
             return Err(Error::other(format!(
-                "加载器 processor 失败（退出码 {}）",
-                status.code().unwrap_or(-1)
+                "processor {jar_coordinate} 失败（退出码 {}）：{text}",
+                output.status.code().unwrap_or(-1)
             )));
         }
+        verify_outputs(&outputs, jar_coordinate)?;
         steps += 1;
-        task.progress(steps, processors.len() as u64, 0, 0);
+        task.progress(steps, total, 0, 0);
     }
 
     let version_entry = profile
         .get("json")
         .and_then(|value| value.as_str())
-        .unwrap_or("version.json");
+        .unwrap_or("version.json")
+        .trim_start_matches('/');
     let Some(version_text) = read_zip_text(installer_path, version_entry) else {
         return Err(Error::other("安装器压缩包缺少版本 json"));
     };
@@ -708,6 +1028,7 @@ async fn run_installer_java(
     task: &crate::tasks::TaskHandle,
 ) -> Result<()> {
     task.stage("安装加载器");
+    tracing::info!(installer = %installer_path.display(), "运行官方安装器进程");
     let mut command = tokio::process::Command::new(java_path);
     crate::process::hide_window(&mut command);
     let output = command
@@ -723,8 +1044,10 @@ async fn run_installer_java(
         text.push_str(&String::from_utf8_lossy(&output.stderr));
         return Err(Error::other(format!("加载器安装失败：{text}")));
     }
+    tracing::info!("官方安装器进程完成");
     Ok(())
 }
+
 
 #[tracing::instrument(skip_all, fields(installer = installer_name, expected_id), err)]
 async fn run_installer(
@@ -1017,7 +1340,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::{
-        adopt_installer_output, installer_target, neoforge_prefix, stage_installer_target,
+        adopt_installer_output, artifact_path, installer_target, neoforge_prefix,
+        stage_installer_target, ProcessorVars,
     };
     use crate::files::FileManager;
     use crate::paths::{DataRoot, Paths};
@@ -1114,5 +1438,49 @@ mod tests {
         );
         assert!(!files.exists(&target).unwrap());
         std::fs::remove_dir_all(base).ok();
+    }
+
+    #[test]
+    fn artifact_paths_follow_maven_layout() {
+        let libraries = PathBuf::from("libs");
+        assert!(artifact_path(&libraries, "net.minecraftforge:installertools:1.4.1")
+            .unwrap()
+            .ends_with("net/minecraftforge/installertools/1.4.1/installertools-1.4.1.jar"));
+        assert!(
+            artifact_path(&libraries, "net.minecraftforge:ForgeAutoRenamingTool:0.1.22:all")
+                .unwrap()
+                .ends_with(
+                    "net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar"
+                )
+        );
+        assert!(
+            artifact_path(
+                &libraries,
+                "de.oceanlabs.mcp:mcp_config:1.20.1-20230612.114412:mappings@txt"
+            )
+            .unwrap()
+            .ends_with(
+                "de/oceanlabs/mcp/mcp_config/1.20.1-20230612.114412/mcp_config-1.20.1-20230612.114412-mappings.txt"
+            )
+        );
+        assert!(artifact_path(&libraries, "broken").is_none());
+    }
+
+    #[test]
+    fn processor_arguments_expand_placeholders_and_coordinates() {
+        let mut values = std::collections::HashMap::new();
+        values.insert("SIDE".to_string(), "client".to_string());
+        values.insert("ROOT".to_string(), "C:/game".to_string());
+        let vars = ProcessorVars {
+            values,
+            libraries: PathBuf::from("libs"),
+        };
+        assert_eq!(vars.render("{SIDE}"), "client");
+        assert_eq!(vars.render("{ROOT}/run.sh"), "C:/game/run.sh");
+        assert_eq!(vars.render("'de86b035'"), "de86b035");
+        assert!(vars
+            .render("[net.minecraftforge:forge:1.20.1-47.4.18:client]")
+            .ends_with("net/minecraftforge/forge/1.20.1-47.4.18/forge-1.20.1-47.4.18-client.jar"));
+        assert_eq!(vars.render("--output"), "--output");
     }
 }

@@ -4,7 +4,8 @@ pub(crate) mod packwiz;
 
 pub use export::{export_instance, PackExport};
 pub use import::{
-    finish_import, inspect_pack, prepare_import, prepare_packwiz_import, PackPreview,
+    finish_import, inspect_pack, prepare_import, prepare_packwiz_import, prepare_retry_import,
+    PackPreview,
 };
 pub(crate) use import::{plan_curseforge_archive, PreparedImport};
 

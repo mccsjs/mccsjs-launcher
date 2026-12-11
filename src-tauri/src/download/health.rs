@@ -366,12 +366,10 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
     };
     let prefer_mirror = match mode {
         DownloadSourceMode::MirrorPreferred => true,
-        DownloadSourceMode::OfficialPreferred | DownloadSourceMode::OfficialOnly => false,
-        // Auto：内容资源镜像优先（学 HMCL），元数据官方优先（学 Axolotl）
-        DownloadSourceMode::Auto => matches!(
-            class,
-            ResourceClass::MinecraftAsset | ResourceClass::MinecraftLibrary
-        ),
+        // Auto：官方优先，官方失败或冷却时才让镜像顶上来
+        DownloadSourceMode::OfficialPreferred
+        | DownloadSourceMode::OfficialOnly
+        | DownloadSourceMode::Auto => false,
     };
     routes.sort_by(|left, right| {
         let (cool_l, fail_l, succ_l, rate_l) = score(left);

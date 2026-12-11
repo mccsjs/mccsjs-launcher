@@ -34,7 +34,7 @@ pub async fn ensure_agent(state: &AppState) -> crate::error::Result<PathBuf> {
     );
     let response = match state
         .network
-        .send_download_once(state.network.get(&url))
+        .send_download_once(state.network.download_get(&url))
         .await
     {
         Ok(response) => response,
@@ -45,7 +45,7 @@ pub async fn ensure_agent(state: &AppState) -> crate::error::Result<PathBuf> {
             );
             state
                 .network
-                .send_download_once(state.network.get(&mirror))
+                .send_download_once(state.network.download_get(&mirror))
                 .await?
         }
     };

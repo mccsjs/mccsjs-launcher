@@ -48,6 +48,38 @@ pub async fn load_version_json(state: &AppState, version_id: &str) -> Result<Ver
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+pub async fn load_version_json_from(
+    roots: &crate::paths::VersionRoots,
+    version_id: &str,
+) -> Result<VersionJson> {
+    let path = roots.version_json(version_id);
+    let text = std::fs::read_to_string(&path)
+        .map_err(|error| Error::other(format!("读取版本 {} 失败：{error}", path.display())))?;
+    serde_json::from_str(&text)
+        .map_err(|error| Error::other(format!("解析版本 {} 失败：{error}", path.display())))
+}
+
+pub async fn load_merged_version_from(
+    state: &AppState,
+    roots: &crate::paths::VersionRoots,
+    version_id: &str,
+) -> Result<VersionJson> {
+    let mut current = load_version_json_from(roots, version_id).await?;
+    let mut depth = 0;
+    while let Some(parent_id) = current.inherits_from.clone() {
+        if depth > 5 {
+            return Err(Error::other(format!("版本继承层级过深：{version_id}")));
+        }
+        let parent = match load_version_json_from(roots, &parent_id).await {
+            Ok(parent) => parent,
+            Err(_) => load_version_json(state, &parent_id).await?,
+        };
+        current = merge_versions(parent, current);
+        depth += 1;
+    }
+    Ok(current)
+}
+
 pub async fn load_merged_version(state: &AppState, version_id: &str) -> Result<VersionJson> {
     let mut current = load_version_json(state, version_id).await?;
     let mut depth = 0;
@@ -130,7 +162,7 @@ async fn load_asset_index(
 }
 
 #[tracing::instrument(skip_all, fields(count = natives.len(), dest = %dest.display()), err)]
-fn extract_natives(
+pub(crate) fn extract_natives(
     files: &crate::files::FileManager,
     natives: &[NativeSpec],
     dest: &Path,
@@ -171,8 +203,9 @@ pub async fn install_version(
     let started = std::time::Instant::now();
     task.stage("metadata");
     let version = load_merged_version(state, version_id).await?;
+    let roots = state.paths.version_roots();
 
-    let resolved = version.resolve_libraries(&state.paths);
+    let resolved = version.resolve_libraries(&roots);
 
     task.stage("assets-index");
     let asset_index = load_asset_index(state, &version).await?;
@@ -182,10 +215,10 @@ pub async fn install_version(
     specs.extend(resolved.natives.iter().map(|n| n.spec.clone()));
     specs.push(
         version
-            .client_spec(&state.paths)
+            .client_spec(&roots)
             .ok_or_else(|| Error::other(format!("版本 {} 没有客户端下载", version.id)))?,
     );
-    specs.extend(asset_index.specs(&state.paths));
+    specs.extend(asset_index.specs(&roots));
 
     let concurrency = state.db.load_settings()?.concurrent_downloads;
     let planned = specs.len();
@@ -227,8 +260,6 @@ pub async fn install_version(
     }
     task.finish_phase();
 
-    task.stage("version-jar");
-    ensure_launch_jar(state, &version).await?;
 
     task.stage("natives");
     let natives = resolved.natives.clone();

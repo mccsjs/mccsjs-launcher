@@ -1114,12 +1114,33 @@ pub(crate) async fn install_pack_files(
     }
     let concurrency = state.db.load_settings()?.concurrent_downloads;
     let specs = download::retain_missing(&state.files, specs, concurrency).await;
-    let total_files = specs.len() + local_specs.len();
+    let (seeded, specs) = tokio::task::spawn_blocking({
+        let files = state.files.clone();
+        let paths = state.paths.clone();
+        move || {
+            let mut seeded = Vec::new();
+            let mut pending = Vec::new();
+            for spec in specs {
+                if download::content_cache::seed(&files, &paths, &spec) {
+                    seeded.push(spec);
+                } else {
+                    pending.push(spec);
+                }
+            }
+            (seeded, pending)
+        }
+    })
+    .await
+    .map_err(|error| Error::other(format!("内容缓存任务失败：{error}")))?;
+    let seeded_bytes: u64 = seeded.iter().filter_map(|spec| spec.size).sum();
+    let store_candidates = specs.clone();
+    let total_files = specs.len() + local_specs.len() + seeded.len();
     let total_bytes = specs.iter().filter_map(|spec| spec.size).sum::<u64>()
         + local_specs
             .iter()
             .filter_map(|(_, _, _, size)| *size)
-            .sum::<u64>();
+            .sum::<u64>()
+        + seeded_bytes;
     let network_known_bytes = specs.iter().filter_map(|spec| spec.size).sum::<u64>();
     task.set_total(total_files as u64, total_bytes);
     let report = download::download_many_reporting(
@@ -1129,9 +1150,9 @@ pub(crate) async fn install_pack_files(
         concurrency,
         |progress| {
             task.progress(
-                progress.completed as u64,
+                progress.completed as u64 + seeded.len() as u64,
                 total_files as u64,
-                progress.downloaded_bytes,
+                progress.downloaded_bytes + seeded_bytes,
                 total_bytes,
             );
         },
@@ -1147,6 +1168,25 @@ pub(crate) async fn install_pack_files(
         if let Some(relative) = dest_paths.get(dest) {
             failed_paths.insert(relative.clone());
         }
+    }
+
+    let failed: HashSet<std::path::PathBuf> =
+        report.failed.iter().map(|(dest, _)| dest.clone()).collect();
+    let store_items: Vec<crate::download::DownloadSpec> = store_candidates
+        .into_iter()
+        .filter(|spec| !failed.contains(&spec.dest))
+        .collect();
+    {
+        let files = state.files.clone();
+        let paths = state.paths.clone();
+        tokio::task::spawn_blocking(move || {
+            for spec in &store_items {
+                crate::download::content_cache::store(&files, &paths, spec);
+            }
+            crate::download::content_cache::prune(&paths);
+        })
+        .await
+        .map_err(|error| Error::other(format!("内容缓存写入失败：{error}")))?;
     }
 
     let downloaded_files = total_files - local_specs.len();
