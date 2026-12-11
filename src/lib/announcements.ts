@@ -6,6 +6,27 @@ export interface BundledAnnouncement {
 
 export const BUNDLED_ANNOUNCEMENTS: BundledAnnouncement[] = [
   {
+    version: "1.0.5",
+    notes: `## 1.0.5 更新内容
+
+### Java 运行时
+- 实装 PCL 风格 Java 选择与约束：按游戏版本、加载器、OptiFine 计算合法 Java 版本区间
+- 实例设置新增四种模式：自动选择 / 指定版本范围 / 使用版本文件夹中的 Java / 使用指定 Java
+- 版本范围支持 8+、17+、8..21、<9 等写法，旧实例指定的 java_path 自动视为「使用指定 Java」
+- 启动时按区间选择最合适的 Java；自动与范围模式找不到时会自动安装匹配版本的 Temurin
+
+### 实例与链接
+- 分离游戏数据与共享版本库：实例落在安装根 .minecraft/versions，共享版本库保留在 mcl/meta/versions
+- 迁移向导的「链接」导入正确关联源启动器版本，导入后无需重复下载
+- 链接实例与拖入实例的版本识别更准确，不再误显示「要下载」
+- 启动时自动扫描 .minecraft/versions，放入整实例文件夹即可识别并直接游玩，无需再次下载
+- 身份识别增强：支持从版本清单的 mainClass、启动参数与依赖坐标推断游戏版本和加载器
+
+### 版本
+- 版本号 1.0.4 → 1.0.5`,
+    published_at: "2026-12-11T12:45:00Z",
+  },
+  {
     version: "1.0.4",
     notes: `## 1.0.4 更新内容
 
