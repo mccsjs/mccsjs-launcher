@@ -66,6 +66,8 @@ pub struct LauncherSettings {
     pub warn_color: String,
     #[serde(default = "default_danger_color")]
     pub danger_color: String,
+    #[serde(default)]
+    pub home_background: Option<String>,
     #[serde(default = "default_true")]
     pub show_suggestions: bool,
     #[serde(default)]
@@ -149,6 +151,7 @@ impl Default for LauncherSettings {
             ok_color: default_ok_color(),
             warn_color: default_warn_color(),
             danger_color: default_danger_color(),
+            home_background: None,
             show_suggestions: true,
             download_source_mode: DownloadSourceMode::default(),
             pack_content_updates: false,

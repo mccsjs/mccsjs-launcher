@@ -159,6 +159,60 @@ pub fn update_settings(state: State<AppState>, settings: LauncherSettings) -> Re
     state.network.reconfigure(&runtime)
 }
 
+const HOME_BACKGROUND_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "webp", "gif"];
+const HOME_BACKGROUND_MAX_BYTES: u64 = 20 * 1024 * 1024;
+
+#[tauri::command]
+#[tracing::instrument(skip_all, err)]
+pub async fn set_home_background(
+    state: State<'_, AppState>,
+    source_path: Option<String>,
+) -> Result<LauncherSettings> {
+    let mut settings = state.db.load_settings()?;
+    let previous = settings.home_background.take();
+    if let Some(source) = source_path {
+        if source.trim().is_empty() {
+            return Err(Error::other("未选择背景图片。"));
+        }
+        let source = Path::new(&source);
+        let extension = source
+            .extension()
+            .and_then(|value| value.to_str())
+            .map(|value| value.to_lowercase())
+            .unwrap_or_default();
+        if !HOME_BACKGROUND_EXTENSIONS.contains(&extension.as_str()) {
+            return Err(Error::other(format!(
+                "mccsjs cannot use .{extension} as a home background. Try png, jpg, webp or gif."
+            )));
+        }
+        let size = state.files.external_symlink_metadata(source)?.len();
+        if size > HOME_BACKGROUND_MAX_BYTES {
+            return Err(Error::other(format!(
+                "该文件为 {} MB。首页背景上限为 {} MB。",
+                size / (1024 * 1024),
+                HOME_BACKGROUND_MAX_BYTES / (1024 * 1024)
+            )));
+        }
+        let bytes = state.files.read_external_async(source).await?;
+        let destination = state.files.paths().home_background(&extension);
+        if let Some(parent) = destination.parent() {
+            state.files.ensure_dir_async(parent).await?;
+        }
+        state
+            .files
+            .write_atomic_async(&destination, bytes)
+            .await?;
+        settings.home_background = Some(destination.display().to_string());
+    } else if let Some(previous) = previous {
+        let _ = state
+            .files
+            .remove_file_if_exists_async(PathBuf::from(&previous))
+            .await;
+    }
+    state.db.save_settings(&settings)?;
+    Ok(settings)
+}
+
 #[derive(Debug, serde::Serialize)]
 pub struct NetworkProbe {
     pub ok: bool,

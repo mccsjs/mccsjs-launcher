@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ChevronDown,
@@ -37,10 +38,12 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 function GridFallback() {
+  const homeBackground = useStore((s) => s.settings?.home_background ?? null);
+  const src = homeBackground ? convertFileSrc(homeBackground) : "/bg.webp";
   return (
     <div className="hero-breathe absolute inset-0">
       <img
-        src="/bg.webp"
+        src={src}
         alt=""
         draggable={false}
         className="absolute inset-0 h-full w-full object-cover"

@@ -14,11 +14,11 @@ interface HeroImage {
 
 const DEFAULT_BACKDROP = "/bg.webp";
 
-function GridFallback() {
+function GridFallback({ src }: { src: string }) {
   return (
     <div className="hero-breathe absolute inset-0">
       <img
-        src={DEFAULT_BACKDROP}
+        src={src}
         alt=""
         draggable={false}
         className="absolute inset-0 h-full w-full object-cover"
@@ -35,11 +35,13 @@ export function HeroArt({
   instanceId: string;
 }) {
   const anyRunning = useStore((s) => Object.values(s.running).some((r) => r.state === "running"));
+  const homeBackground = useStore((s) => s.settings?.home_background ?? null);
+  const backdrop = homeBackground ? convertFileSrc(homeBackground) : DEFAULT_BACKDROP;
   const [images, setImages] = useState<HeroImage[]>([]);
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
-    const base: HeroImage[] = [{ src: DEFAULT_BACKDROP, pixelated: false }];
+    const base: HeroImage[] = [{ src: backdrop, pixelated: false }];
     const cover: HeroImage[] = media
       ? [{ src: mediaSrc(media), pixelated: !media.local }]
       : [];
@@ -60,7 +62,7 @@ export function HeroArt({
     return () => {
       alive = false;
     };
-  }, [instanceId, media?.image_url]);
+  }, [instanceId, media?.image_url, backdrop]);
 
   useEffect(() => {
     if (images.length < 2 || anyRunning) return;
@@ -71,7 +73,7 @@ export function HeroArt({
   }, [images.length, anyRunning]);
 
   const image = images[index];
-  if (!image) return <GridFallback />;
+  if (!image) return <GridFallback src={backdrop} />;
 
   return (
     <div className="hero-breathe absolute inset-0">

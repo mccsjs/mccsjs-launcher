@@ -208,6 +208,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app::get_settings,
             commands::app::update_settings,
+            commands::app::set_home_background,
             commands::app::get_app_info,
             commands::app::get_memory_status,
             commands::app::optimize_memory,

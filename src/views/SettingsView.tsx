@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { motion } from "motion/react";
+import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "sonner";
 import {
@@ -283,6 +285,35 @@ export function SettingsView() {
   if (!draft) return null;
 
   const set = (patch: Partial<LauncherSettings>) => setDraft({ ...draft, ...patch });
+
+  const pickHomeBackground = async (clear: boolean) => {
+    if (draft.home_background && clear) {
+      try {
+        const next = await api.setHomeBackground(null);
+        set({ home_background: next.home_background });
+        useStore.setState({ settings: next });
+        toast.success("已恢复默认首页背景");
+      } catch (error) {
+        toast.error("无法恢复默认背景", { description: String(error) });
+      }
+      return;
+    }
+    const chosen = await openFileDialog({
+      multiple: false,
+      directory: false,
+      title: "选择首页背景",
+      filters: [{ name: "图片", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
+    });
+    if (typeof chosen !== "string") return;
+    try {
+      const next = await api.setHomeBackground(chosen);
+      set({ home_background: next.home_background });
+      useStore.setState({ settings: next });
+      toast.success("首页背景已更新");
+    } catch (error) {
+      toast.error("无法设置首页背景", { description: String(error) });
+    }
+  };
 
   const javaLabel = (j: JavaInfo) => `Java ${j.major} · ${j.path}`;
   const detectedMatch = javas.find((j) => j.path === draft.java_path);
@@ -1299,6 +1330,45 @@ export function SettingsView() {
               fallback={DEFAULTS.danger}
               onChange={(danger_color) => set({ danger_color })}
             />
+          </Section>
+
+          <Section
+            title="首页背景"
+            description="首页大图区域的底图。已选实例时会优先轮播实例图片。"
+          >
+            <Row
+              label="背景图"
+              hint="未选择时显示启动器自带的默认背景"
+            >
+              <button
+                onClick={() => pickHomeBackground(draft.home_background !== null)}
+                className={cn(
+                  actionCls,
+                  !draft.home_background && "border-(--accent) text-(--accent)",
+                )}
+              >
+                {draft.home_background ? "更换图片" : "默认背景"}
+              </button>
+              {draft.home_background && (
+                <button
+                  onClick={() => pickHomeBackground(true)}
+                  title="恢复默认背景"
+                  className={cn(
+                    actionCls,
+                    "text-content-faint hover:text-content",
+                  )}
+                >
+                  <RotateCcw className="size-3.5" />
+                </button>
+              )}
+            </Row>
+            {draft.home_background && (
+              <img
+                src={convertFileSrc(draft.home_background)}
+                alt="首页背景预览"
+                className="h-28 w-full rounded-lg border border-border object-cover"
+              />
+            )}
           </Section>
 
           <Section title="行为" description="启动器在使用过程中的行为。">

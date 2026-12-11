@@ -28,6 +28,7 @@ export interface LauncherSettings {
   ok_color: string;
   warn_color: string;
   danger_color: string;
+  home_background: string | null;
   download_source_mode: DownloadSourceMode;
   show_suggestions: boolean;
   pack_content_updates: boolean;

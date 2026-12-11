@@ -121,6 +121,8 @@ export const api = {
     call<JavaInfo>("install_java_runtime", { major, instanceId }),
   updateSettings: (settings: LauncherSettings) =>
     call<void>("update_settings", { settings }),
+  setHomeBackground: (sourcePath: string | null) =>
+    call<LauncherSettings>("set_home_background", { sourcePath }),
   listInstances: () => call<Instance[]>("list_instances"),
   getInstanceLaunchCommand: (instanceId: string) =>
     call<string>("get_instance_launch_command", { instanceId }),

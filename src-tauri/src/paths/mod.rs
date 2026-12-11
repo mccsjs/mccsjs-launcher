@@ -458,6 +458,10 @@ impl Paths {
         self.root.join("media").join("library")
     }
 
+    pub fn home_background(&self, extension: &str) -> PathBuf {
+        self.media().join(format!("home-background.{extension}"))
+    }
+
     pub fn skins(&self) -> PathBuf {
         self.root.join("media").join("skins")
     }
