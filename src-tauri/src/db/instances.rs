@@ -87,7 +87,7 @@ impl Db {
             Ok(Instance {
                 dir: row
                     .get::<_, Option<String>>(26)?
-                    .unwrap_or_else(|| paths.version_dir(&id).display().to_string()),
+                    .unwrap_or_else(|| paths.minecraft_versions().join(&id).display().to_string()),
                 dir_override: row.get(26)?,
                 logo: crate::meta::media::instance_logo(files, &id),
                 id,

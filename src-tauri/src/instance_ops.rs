@@ -245,7 +245,6 @@ pub async fn repair(app: &AppHandle, state: &AppState, instance: Instance) -> Re
             (Some(_), _) => {
                 let id = loaders::install_loader(app, state, &instance, &task).await?;
                 state.db.set_launch_version(&instance.id, &id)?;
-                crate::compat::sync_manifest(&state, &instance, &id);
                 id
             }
             (None, _) => instance.version_id.clone(),
@@ -254,7 +253,6 @@ pub async fn repair(app: &AppHandle, state: &AppState, instance: Instance) -> Re
         task.stage("game-files");
         install::install_version(app, state, &instance.id, &launch_id, &task).await?;
         loaders::materialize_adjuncts(state, &instance).await?;
-        crate::compat::sync_manifest(state, &instance, &launch_id);
         task.stage("content-files");
         repair_content(state, &instance, &task).await
     }
@@ -447,9 +445,6 @@ pub async fn duplicate(app: &AppHandle, state: &AppState, source: Instance) -> R
         return Err(error);
     }
 
-    if let Some(launch_id) = duplicate.launch_version_id.clone() {
-        crate::compat::sync_manifest(state, &duplicate, &launch_id);
-    }
     task.succeed();
     state
         .db

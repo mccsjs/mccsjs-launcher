@@ -469,7 +469,7 @@ mod tests {
         drop(connection);
 
         let error = read_profiles(&root).unwrap_err();
-        assert!(error.to_string().contains("Modrinth instance row"));
+        assert!(error.to_string().contains("读取 Modrinth 实例记录失败"));
 
         std::fs::remove_dir_all(root).unwrap();
     }

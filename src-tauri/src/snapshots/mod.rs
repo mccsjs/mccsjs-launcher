@@ -938,7 +938,7 @@ mod tests {
             java_path: None,
             last_played_at: None,
             playtime_secs: 0,
-            dir: store.paths.version_dir(id).display().to_string(),
+            dir: store.paths.minecraft_versions().join(id).display().to_string(),
             dir_override: None,
             logo: None,
             loader: None,
@@ -1110,7 +1110,7 @@ mod tests {
     #[test]
     fn snapshot_collection_keeps_gameplay_data_and_skips_volatile_files() {
         let (store, root) = test_store();
-        let instance = store.paths.version_dir("test");
+        let instance = store.paths.minecraft_versions().join("test");
         store
             .files
             .write_atomic(instance.join("saves/world/level.dat"), b"world")
@@ -1147,7 +1147,7 @@ mod tests {
     #[test]
     fn identical_files_share_one_compressed_blob_and_restore_verifies_it() {
         let (store, root) = test_store();
-        let source = store.paths.version_dir("source");
+        let source = store.paths.minecraft_versions().join("source");
         let original = b"the same content repeated across snapshots".repeat(128);
         store
             .files
@@ -1192,7 +1192,7 @@ mod tests {
         let shard = store.paths.snapshot_blobs().join(&hashes[0][..2]);
         assert_eq!(store.files.read_dir(shard).unwrap().len(), 1);
 
-        let target = store.paths.version_dir("restored").join("first.txt");
+        let target = store.paths.minecraft_versions().join("restored").join("first.txt");
         let entry = SnapshotFile {
             path: PathBuf::from("first.txt"),
             size: original.len() as u64,
@@ -1228,7 +1228,7 @@ mod tests {
         assert!(restore_blob(
             &store,
             &entry,
-            &store.paths.version_dir("restore").join("options.txt"),
+            &store.paths.minecraft_versions().join("restore").join("options.txt"),
             &progress,
             None,
         )

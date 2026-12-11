@@ -70,10 +70,13 @@ pub async fn load_merged_version_from(
         if depth > 5 {
             return Err(Error::other(format!("版本继承层级过深：{version_id}")));
         }
-        let parent = match load_version_json_from(roots, &parent_id).await {
+        let mut parent = match load_version_json_from(roots, &parent_id).await {
             Ok(parent) => parent,
             Err(_) => load_version_json(state, &parent_id).await?,
         };
+        if parent.base_id.is_none() {
+            parent.base_id = Some(parent.id.clone());
+        }
         current = merge_versions(parent, current);
         depth += 1;
     }
@@ -87,7 +90,10 @@ pub async fn load_merged_version(state: &AppState, version_id: &str) -> Result<V
         if depth > 5 {
             return Err(Error::other(format!("版本继承层级过深：{version_id}")));
         }
-        let parent = load_version_json(state, &parent_id).await?;
+        let mut parent = load_version_json(state, &parent_id).await?;
+        if parent.base_id.is_none() {
+            parent.base_id = Some(parent.id.clone());
+        }
         current = merge_versions(parent, current);
         depth += 1;
     }
@@ -95,6 +101,14 @@ pub async fn load_merged_version(state: &AppState, version_id: &str) -> Result<V
         tracing::debug!(version_id, depth, "merged inherited version json");
     }
     Ok(current)
+}
+
+/// natives 共享键：继承链根的原版版本 id
+pub fn natives_key(version: &VersionJson) -> String {
+    version
+        .base_id
+        .clone()
+        .unwrap_or_else(|| version.id.clone())
 }
 
 pub async fn ensure_launch_jar(
@@ -263,7 +277,7 @@ pub async fn install_version(
 
     task.stage("natives");
     let natives = resolved.natives.clone();
-    let natives_dir = state.paths.natives_dir(version_id);
+    let natives_dir = state.paths.natives_dir(&natives_key(&version));
     let files = state.files.clone();
     tokio::task::spawn_blocking(move || extract_natives(&files, &natives, &natives_dir))
         .await

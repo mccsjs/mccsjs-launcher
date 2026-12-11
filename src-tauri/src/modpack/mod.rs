@@ -977,7 +977,6 @@ pub async fn install_modpack(
         state
             .db
             .set_launch_version(&instance.id, &artifacts.launch_id)?;
-        crate::compat::sync_manifest(&state, &instance, &artifacts.launch_id);
         upgrade::write_pack_state(state, &instance_dir, &target.id, &index, &archive_path)?;
         for (kind, _, file) in &curseforge_links {
             state.db.record_content_file(&instance.id, kind, file)?;
@@ -1348,10 +1347,10 @@ mod tests {
         ]);
         let message = error.to_string();
 
-        assert!(message.contains("authors may have disabled third-party downloads"));
+        assert!(message.contains("作者可能已关闭第三方下载"));
         assert!(message.contains("first.jar"));
         assert!(message.contains("second.jar"));
-        assert!(message.contains("cannot install this pack completely"));
+        assert!(message.contains("无法完整安装此整合包"));
     }
 
     #[test]

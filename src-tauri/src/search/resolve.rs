@@ -784,7 +784,7 @@ mod tests {
         let error = ensure_loader_for(ContentKind::Mod, None).unwrap_err();
         assert_eq!(
             error.to_string(),
-            "Mods cannot be installed to a vanilla instance. Add a mod loader first."
+            "无法将模组安装到原版实例。请先添加模组加载器。"
         );
         assert!(ensure_loader_for(ContentKind::Mod, Some("fabric")).is_ok());
         assert!(ensure_loader_for(ContentKind::ResourcePack, None).is_ok());

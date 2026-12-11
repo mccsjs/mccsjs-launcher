@@ -37,7 +37,7 @@ impl DataRoot {
 
     pub fn directory(self) -> &'static str {
         match self {
-            DataRoot::Versions => "versions",
+            DataRoot::Versions => "meta/versions",
             DataRoot::Libraries => "libraries",
             DataRoot::Assets => "assets",
             DataRoot::Runtimes => "runtimes",
@@ -48,7 +48,7 @@ impl DataRoot {
 
     pub fn label(self) -> &'static str {
         match self {
-            DataRoot::Versions => "游戏版本",
+            DataRoot::Versions => "版本库",
             DataRoot::Libraries => "依赖库",
             DataRoot::Assets => "资源文件",
             DataRoot::Runtimes => "Java 运行时",
@@ -59,7 +59,7 @@ impl DataRoot {
 
     pub fn summary(self) -> &'static str {
         match self {
-            DataRoot::Versions => "实例与客户端 jar，游戏目录即实例目录。",
+            DataRoot::Versions => "所有实例共享的游戏版本 json 与客户端 jar。",
             DataRoot::Libraries => "所有实例共用的依赖 jar。",
             DataRoot::Assets => "各版本共用的音效、语言和材质。",
             DataRoot::Runtimes => "mccsjs 为你安装的 Java 版本。",
@@ -374,18 +374,20 @@ impl Paths {
         self.assets().join("objects")
     }
     pub fn natives_dir(&self, id: &str) -> PathBuf {
-        self.versions().join(id).join("natives")
+        self.meta_dir().join("natives").join(id)
+    }
+    pub fn meta_dir(&self) -> PathBuf {
+        self.root.join("meta")
+    }
+    pub fn minecraft_dir(&self) -> PathBuf {
+        self.root.join(".minecraft")
+    }
+    pub fn minecraft_versions(&self) -> PathBuf {
+        self.minecraft_dir().join("versions")
     }
     pub fn runtimes(&self) -> PathBuf {
         if let Some(path) = self.overrides.read().unwrap().get(&DataRoot::Runtimes) {
             return path.clone();
-        }
-        let managed = self.managed_roots();
-        if let Some(parent) = self.versions().parent() {
-            let candidate = parent.join("runtime");
-            if managed.iter().any(|root| candidate.starts_with(root)) {
-                return candidate;
-            }
         }
         self.root.join("runtime")
     }
@@ -477,7 +479,7 @@ impl Paths {
         } else {
             stem.chars().take(64).collect::<String>()
         };
-        let base = self.versions();
+        let base = self.minecraft_versions();
         let mut candidate = base.join(&stem);
         let mut suffix = 2;
         while candidate.exists() {

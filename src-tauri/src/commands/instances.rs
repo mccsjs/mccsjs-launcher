@@ -233,7 +233,6 @@ pub fn update_instance(
     }
     if needs_reset {
         let _ = state.db.delete_instance_link(&instance_id);
-        crate::compat::clear_manifest(&existing);
     }
     tracing::info!(needs_reset, "instance updated");
     find_instance(&state, &instance_id)
@@ -631,7 +630,6 @@ pub async fn install_instance(
         };
         install::install_version(&app, &state, &instance.id, &launch_id, &task).await?;
         loaders::materialize_adjuncts(&state, &instance).await?;
-        crate::compat::sync_manifest(&state, &instance, &launch_id);
         Ok(())
     }
     .await;

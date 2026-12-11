@@ -34,6 +34,9 @@ pub struct VersionJson {
     pub java_version: Option<JavaVersion>,
     #[serde(rename = "type", default)]
     pub kind: String,
+    /// 合并链根的原版版本 id（natives 共享键）
+    #[serde(default, skip_serializing)]
+    pub base_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -316,6 +319,7 @@ pub fn merge_versions(parent: VersionJson, child: VersionJson) -> VersionJson {
         id: child.id,
         main_class: child.main_class,
         inherits_from: None,
+        base_id: parent.base_id.or(child.base_id),
         jar: child.jar.or(parent.jar).or(Some(parent_id)),
         asset_index: child.asset_index.or(parent.asset_index),
         assets: child.assets.or(parent.assets),

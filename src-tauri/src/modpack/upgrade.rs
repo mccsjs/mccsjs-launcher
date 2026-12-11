@@ -886,7 +886,6 @@ pub async fn upgrade_modpack(
             state
                 .db
                 .set_modpack_version(&upgraded, &artifacts.launch_id)?;
-            crate::compat::sync_manifest(&state, &upgraded, &artifacts.launch_id);
             state.db.delete_pack_content_files(&instance.id)?;
             for (kind, path, file) in &prepared.curseforge_links {
                 if artifacts.failed_paths.contains(path) {
@@ -974,7 +973,12 @@ mod tests {
             java_path: None,
             last_played_at: None,
             playtime_secs: 0,
-            dir: root.join("versions").join(id).display().to_string(),
+            dir: root
+                .join(".minecraft")
+                .join("versions")
+                .join(id)
+                .display()
+                .to_string(),
             dir_override: None,
             logo: None,
             loader: Some("fabric".to_string()),

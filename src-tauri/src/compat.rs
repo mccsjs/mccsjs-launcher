@@ -6,73 +6,7 @@ use std::{
 use serde_json::Value;
 use tauri::State;
 
-use crate::{config::Instance, error::Result, state::AppState};
-
-/// 同步通用版本清单
-pub fn sync_manifest(state: &AppState, instance: &Instance, launch_id: &str) {
-    if let Err(error) = write_manifest(state, instance, launch_id) {
-        tracing::warn!(%error, "could not write compatible version manifest");
-    }
-}
-
-/// 实例改版本后清掉旧清单
-pub fn clear_manifest(instance: &Instance) {
-    let dir = PathBuf::from(&instance.dir);
-    let Some(name) = dir.file_name().and_then(|value| value.to_str()) else {
-        return;
-    };
-    let path = dir.join(format!("{name}.json"));
-    if let Ok(text) = std::fs::read_to_string(&path) {
-        if serde_json::from_str::<serde_json::Value>(&text)
-            .ok()
-            .and_then(|value| value.get("inheritsFrom").map(|v| v.is_string()))
-            .unwrap_or(false)
-        {
-            let _ = std::fs::remove_file(&path);
-        }
-    }
-}
-
-fn write_manifest(state: &AppState, instance: &Instance, launch_id: &str) -> Result<()> {
-    let dir = PathBuf::from(&instance.dir);
-    let Some(name) = dir.file_name().and_then(|value| value.to_str()) else {
-        return Ok(());
-    };
-    if name == launch_id || !dir.is_dir() {
-        return Ok(());
-    }
-    let path = dir.join(format!("{name}.json"));
-    if let Ok(text) = std::fs::read_to_string(&path) {
-        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) {
-            if value.get("inheritsFrom").and_then(|v| v.as_str()) == Some(launch_id)
-                && value.get("jar").and_then(|v| v.as_str()) == Some(launch_id)
-            {
-                return Ok(());
-            }
-        }
-    }
-    let release_time = std::fs::read_to_string(state.paths.version_json(launch_id))
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .and_then(|value| {
-            value
-                .get("releaseTime")
-                .and_then(|v| v.as_str())
-                .map(str::to_string)
-        });
-    let now = chrono::Utc::now().to_rfc3339();
-    let manifest = serde_json::json!({
-        "id": name,
-        "inheritsFrom": launch_id,
-        "jar": launch_id,
-        "time": now,
-        "releaseTime": release_time.unwrap_or_else(|| now.clone()),
-        "type": "release",
-        "libraries": []
-    });
-    let bytes = serde_json::to_vec_pretty(&manifest)?;
-    state.files.write_atomic(&path, &bytes)
-}
+use crate::{error::Result, state::AppState};
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ScanReport {
@@ -178,7 +112,7 @@ fn import_folder(state: &AppState, dir: &Path, name: &str) -> Result<bool> {
     if identity.version.is_empty() {
         return Ok(false);
     }
-    let instance = Instance {
+    let instance = crate::config::Instance {
         id: format!("local:{}", uuid::Uuid::new_v4()),
         name: name.to_string(),
         version_id: identity.version,

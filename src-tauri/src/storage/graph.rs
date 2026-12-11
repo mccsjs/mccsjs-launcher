@@ -84,11 +84,10 @@ pub fn resolve(files: &FileManager, paths: &Paths, instances: &[Instance]) -> Re
             roots.push(launch.to_string());
         }
         let dir = PathBuf::from(&instance.dir);
-        if let Ok(relative) = dir.strip_prefix(paths.versions()) {
+        if let Ok(relative) = dir.strip_prefix(paths.minecraft_versions()) {
             if relative.components().count() == 1 {
                 if let Some(name) = relative.file_name().and_then(|name| name.to_str()) {
                     instance_dirs.insert(name.to_string());
-                    roots.push(name.to_string());
                 }
             }
         }

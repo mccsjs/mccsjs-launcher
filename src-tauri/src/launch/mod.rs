@@ -482,10 +482,16 @@ pub async fn launch_instance(
     let natives_dir = if link.is_some() {
         state.paths.cache().join("natives").join(&instance.id)
     } else {
-        state.paths.natives_dir(&version.id)
+        state.paths.natives_dir(&install::natives_key(&version))
     };
     state.files.ensure_dir(&natives_dir)?;
-    if link.is_some() {
+    let needs_extract = link.is_some()
+        || state
+            .files
+            .read_dir(&natives_dir)
+            .map(|entries| entries.is_empty())
+            .unwrap_or(true);
+    if needs_extract {
         let files = state.files.clone();
         let natives = resolved.natives.clone();
         let dest = natives_dir.clone();
@@ -699,8 +705,11 @@ mod tests {
     #[test]
     fn fills_the_default_template() {
         let rendered = render_placeholders(crate::config::DEFAULT_JVM_ARGS, &values());
-        assert_eq!(rendered, "-Xms512M -Xmx4096M");
-        assert_eq!(split_args(&rendered), vec!["-Xms512M", "-Xmx4096M"]);
+        assert_eq!(rendered, "-Xms512M -Xmx4096M @mccsjs:gc:auto");
+        assert_eq!(
+            split_args(&rendered),
+            vec!["-Xms512M", "-Xmx4096M", "@mccsjs:gc:auto"]
+        );
     }
 
     #[test]
