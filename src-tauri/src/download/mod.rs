@@ -142,56 +142,92 @@ fn adapt_concurrency(base: usize, bytes_per_second: f64) {
 const RETRY_BASE: Duration = Duration::from_millis(300);
 const RETRY_CEILING: Duration = Duration::from_secs(8);
 pub(crate) const PART_SUFFIX: &str = ".mccsjs-part";
-const IDLE_STALL: Duration = Duration::from_secs(20);
 const HEDGE_POLL: Duration = Duration::from_secs(5);
 const MAX_HEDGES: u32 = 2;
 const HEDGE_MIN_BYTES: u64 = 16 * 1024 * 1024;
 const HEDGE_FRACTION: u64 = 10;
 const MAX_DOWNLOAD_ATTEMPTS: u32 = 5;
-const SLOW_WINDOW: Duration = Duration::from_secs(6);
-const SLOW_RATE: u64 = 16 * 1024;
+const SLOW_WINDOW: Duration = Duration::from_secs(3);
+const SLOW_MIN_FLOW: Duration = Duration::from_secs(6);
+const SLOW_FLOOR_BASE: u64 = 256 * 1024;
+const SLOW_FLOOR_PERCENT: u64 = 85;
+const SLOW_REQUIRED_WINDOWS: u8 = 2;
+const TRICKLE_GAP: Duration = Duration::from_secs(5);
 const SEGMENT_PARALLEL: usize = 8;
-const SLOW_ETA_SECS: f64 = 30.0;
 const DEST_LOCK_TIMEOUT: Duration = Duration::from_secs(20);
 const ADMISSION_LOG: Duration = Duration::from_millis(25);
 const FAIL_LOG_INTERVAL: Duration = Duration::from_secs(30);
 
+/// 停滞超时按连续停滞次数递增
+const STALL_TIMEOUTS: [Duration; 3] = [
+    Duration::from_secs(10),
+    Duration::from_secs(15),
+    Duration::from_secs(20),
+];
+
 struct SlowGuard {
+    started_at: std::time::Instant,
     window_start: std::time::Instant,
     window_bytes: u64,
-    downloaded: u64,
-    expected: Option<u64>,
+    peak_rate: u64,
+    slow_windows: u8,
+    last_data_at: std::time::Instant,
+    stall_strikes: usize,
 }
 
 impl SlowGuard {
-    fn with_expected(expected: Option<u64>) -> Self {
+    fn new() -> Self {
+        let now = std::time::Instant::now();
         Self {
-            window_start: std::time::Instant::now(),
+            started_at: now,
+            window_start: now,
             window_bytes: 0,
-            downloaded: 0,
-            expected,
+            peak_rate: 0,
+            slow_windows: 0,
+            last_data_at: now,
+            stall_strikes: 0,
         }
     }
 
+    fn idle_timeout(&self) -> Duration {
+        STALL_TIMEOUTS[self.stall_strikes.min(STALL_TIMEOUTS.len() - 1)]
+    }
+
+    fn on_idle(&mut self) {
+        self.stall_strikes = self.stall_strikes.saturating_add(1);
+    }
+
+    fn floor(&self) -> u64 {
+        SLOW_FLOOR_BASE.max(self.peak_rate * SLOW_FLOOR_PERCENT / 100)
+    }
+
     fn on_chunk(&mut self, bytes: u64) -> Result<()> {
+        let now = std::time::Instant::now();
+        let gap = now.saturating_duration_since(self.last_data_at);
+        // 逐块低速率：间隔超过 5 秒且低于 1KB/s
+        if gap >= TRICKLE_GAP && gap.as_millis() as u64 > bytes {
+            return Err(Error::other("download too slow"));
+        }
+        self.last_data_at = now;
         self.window_bytes = self.window_bytes.saturating_add(bytes);
-        self.downloaded = self.downloaded.saturating_add(bytes);
         let elapsed = self.window_start.elapsed();
         if elapsed < SLOW_WINDOW {
             return Ok(());
         }
         let rate = self.window_bytes as f64 / elapsed.as_secs_f64();
-        // 已知大小时按“预计剩余时间”判定，小文件不再被瞬时低速误杀
-        let too_slow = match self.expected.map(|total| total.saturating_sub(self.downloaded)) {
-            Some(0) => false,
-            Some(remaining) => remaining as f64 / rate.max(1.0) > SLOW_ETA_SECS,
-            None => rate < SLOW_RATE as f64,
+        self.peak_rate = self.peak_rate.max(rate as u64);
+        let slow = self.started_at.elapsed() >= SLOW_MIN_FLOW && (rate as u64) < self.floor();
+        self.slow_windows = if slow {
+            self.slow_windows.saturating_add(1)
+        } else {
+            0
         };
-        if too_slow {
+        self.window_start = now;
+        self.window_bytes = 0;
+        if self.slow_windows >= SLOW_REQUIRED_WINDOWS {
+            self.slow_windows = 0;
             return Err(Error::other("download too slow"));
         }
-        self.window_start = std::time::Instant::now();
-        self.window_bytes = 0;
         Ok(())
     }
 }
@@ -289,6 +325,73 @@ pub fn is_retryable(error: &Error) -> bool {
     }
 }
 
+/// 失败后动作
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FailureAction {
+    /// 换下一个源
+    SwitchRoute,
+    /// 同源重试
+    Retry,
+    /// 从头重下
+    Restart,
+    /// 直接失败
+    Fatal,
+}
+
+fn status_action(status: reqwest::StatusCode) -> FailureAction {
+    if status.is_client_error()
+        && status != reqwest::StatusCode::REQUEST_TIMEOUT
+        && status != reqwest::StatusCode::TOO_MANY_REQUESTS
+        && status != reqwest::StatusCode::TOO_EARLY
+    {
+        return FailureAction::SwitchRoute;
+    }
+    if status.is_server_error()
+        || status == reqwest::StatusCode::REQUEST_TIMEOUT
+        || status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        || status == reqwest::StatusCode::TOO_EARLY
+    {
+        return FailureAction::SwitchRoute;
+    }
+    FailureAction::Retry
+}
+
+fn classify_failure(error: &Error) -> FailureAction {
+    match error {
+        Error::Cancelled => FailureAction::Fatal,
+        Error::Checksum { .. } => FailureAction::Restart,
+        Error::SizeMismatch { expected, actual, .. } if actual > expected => {
+            FailureAction::Restart
+        }
+        Error::SizeMismatch { .. } => FailureAction::Retry,
+        Error::HttpStatus(status) | Error::HttpResponse { status, .. } => status_action(*status),
+        Error::Http(e) => {
+            if let Some(status) = e.status() {
+                return status_action(status);
+            }
+            if e.is_timeout() || e.is_connect() || e.is_body() || e.is_decode() || e.is_request() {
+                FailureAction::SwitchRoute
+            } else {
+                FailureAction::Retry
+            }
+        }
+        Error::Io(error) => match error.kind() {
+            std::io::ErrorKind::Interrupted
+            | std::io::ErrorKind::TimedOut
+            | std::io::ErrorKind::WouldBlock => FailureAction::Retry,
+            _ => FailureAction::Fatal,
+        },
+        Error::Other(text) => {
+            if text.contains("too slow") || text.contains("stalled") {
+                FailureAction::SwitchRoute
+            } else {
+                FailureAction::Retry
+            }
+        }
+        _ => FailureAction::Retry,
+    }
+}
+
 pub fn retry_delay(attempt: u32) -> Duration {
     Duration::from_millis(RETRY_BASE.as_millis() as u64 * 2u64.pow(attempt.min(6)))
         .min(RETRY_CEILING)
@@ -333,8 +436,10 @@ pub async fn download_one_reporting(
     };
     let mut attempt = 0;
     let mut hedges = 0;
+    let mut route_offset = 0usize;
+    let route_total = mirror::resolve_routes(&spec.url, client.source_mode()).len();
     loop {
-        match download_once(client, files, spec, on_bytes).await {
+        match download_once(client, files, spec, on_bytes, route_offset).await {
             Ok(created) => return Ok(created),
             Err(e) => {
                 if is_tail_stall(&e) && hedges < MAX_HEDGES {
@@ -346,6 +451,29 @@ pub async fn download_one_reporting(
                     );
                     continue;
                 }
+                let action = classify_failure(&e);
+                if action == FailureAction::Fatal {
+                    return Err(e);
+                }
+                // 换源不消耗重试次数
+                if action == FailureAction::SwitchRoute && route_offset + 1 < route_total {
+                    route_offset += 1;
+                    tracing::warn!(
+                        url = %spec.url,
+                        route = route_offset,
+                        error = %e,
+                        "switch download route"
+                    );
+                    if let Some(hook) = on_retry {
+                        hook(
+                            attempt + 1,
+                            attempts,
+                            &format!("{}; switching source", short_reason(&e)),
+                        );
+                    }
+                    continue;
+                }
+                route_offset = 0;
                 attempt += 1;
                 if matches!(e, Error::Checksum { .. })
                     || matches!(e, Error::SizeMismatch { expected, actual, .. } if actual > expected)
@@ -476,6 +604,7 @@ async fn send_download_range(
     url: &str,
     offset: u64,
     end: Option<u64>,
+    route_offset: usize,
 ) -> Result<crate::network::ManagedResponse> {
     let class = mirror::resource_class(url);
     let mode = client.source_mode();
@@ -489,7 +618,7 @@ async fn send_download_range(
         .map(|route| health::breaker_open(route, class))
         .collect();
     let all_open = total > 0 && open.iter().all(|flag| *flag);
-    for (index, route) in routes.iter().enumerate() {
+    for (index, route) in routes.iter().enumerate().skip(route_offset) {
         tracing::info!(i = index, url = %route.url, "download route start");
         if open[index] && !(all_open && index == 0) {
             tracing::debug!(url = %route.url, "route breaker open, skipping");
@@ -597,8 +726,9 @@ async fn send_download_request(
     client: &NetworkManager,
     url: &str,
     offset: u64,
+    route_offset: usize,
 ) -> Result<crate::network::ManagedResponse> {
-    send_download_range(client, url, offset, None).await
+    send_download_range(client, url, offset, None, route_offset).await
 }
 
 async fn verify_partial(files: &FileManager, path: &Path, spec: &DownloadSpec) -> Result<u64> {
@@ -673,6 +803,7 @@ async fn download_small(
     files: &FileManager,
     spec: &DownloadSpec,
     on_bytes: ByteHook<'_>,
+    route_offset: usize,
 ) -> Result<bool> {
     let mode = client.source_mode();
     let class = mirror::resource_class(&spec.url);
@@ -687,7 +818,7 @@ async fn download_small(
         .map(|route| health::breaker_open(route, class))
         .collect();
     let all_open = !open.is_empty() && open.iter().all(|flag| *flag);
-    for (index, route) in routes.iter().enumerate() {
+    for (index, route) in routes.iter().enumerate().skip(route_offset) {
         if open[index] && !(all_open && index == 0) {
             tracing::debug!(url = %route.url, "route breaker open, skipping");
             continue;
@@ -754,10 +885,10 @@ async fn download_small(
             let mut writer = files.open_download_part(&partial, offset > 0).await?;
             let mut downloaded = offset;
             let mut last_progress = std::time::Instant::now();
-            let mut slow = SlowGuard::with_expected(spec.size);
+            let mut slow = SlowGuard::new();
             let mut stream = response.bytes_stream();
             loop {
-                let idle = IDLE_STALL.saturating_sub(last_progress.elapsed());
+                let idle = slow.idle_timeout().saturating_sub(last_progress.elapsed());
                 match tokio::time::timeout(idle, stream.next()).await {
                     Ok(Some(Ok(chunk))) => {
                         downloaded += chunk.len() as u64;
@@ -767,7 +898,10 @@ async fn download_small(
                     }
                     Ok(Some(Err(error))) => return Err(Error::Http(error)),
                     Ok(None) => break,
-                    Err(_) => return Err(Error::other("download stalled with no data")),
+                    Err(_) => {
+                        slow.on_idle();
+                        return Err(Error::other("download stalled with no data"));
+                    }
                 }
             }
             writer.flush().await?;
@@ -832,6 +966,7 @@ async fn download_segmented(
     spec: &DownloadSpec,
     segments: &[segment::Segment],
     on_bytes: ByteHook<'_>,
+    route_offset: usize,
 ) -> Result<bool> {
     let partial = partial_path(&spec.dest);
     let total: u64 = segments.iter().map(|seg| seg.end - seg.start).sum();
@@ -858,6 +993,7 @@ async fn download_segmented(
                 total,
                 &reported,
                 on_bytes,
+                route_offset,
             ));
         }
         for result in futures::future::join_all(tasks).await {
@@ -890,6 +1026,7 @@ async fn download_segment(
     total: u64,
     reported: &AtomicU64,
     on_bytes: ByteHook<'_>,
+    route_offset: usize,
 ) -> Result<()> {
     let seg_path = segment::path(partial, seg.index);
     let expected = seg.end - seg.start;
@@ -899,8 +1036,14 @@ async fn download_segment(
             return Ok(());
         }
         let start = seg.start + have;
-        let response =
-            send_download_range(client, &spec.url, start, Some(seg.end.saturating_sub(1))).await?;
+        let response = send_download_range(
+            client,
+            &spec.url,
+            start,
+            Some(seg.end.saturating_sub(1)),
+            route_offset,
+        )
+        .await?;
         let status = response.status();
         if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
             files.remove_file_if_exists(&seg_path)?;
@@ -977,6 +1120,7 @@ async fn download_once(
     files: &FileManager,
     spec: &DownloadSpec,
     on_bytes: ByteHook<'_>,
+    route_offset: usize,
 ) -> Result<bool> {
     if already_valid(files, spec).await {
         if let Some(hook) = on_bytes {
@@ -997,7 +1141,7 @@ async fn download_once(
     }
 
     if spec.size.is_none_or(|size| size < 4 * 1024 * 1024) {
-        return download_small(client, files, spec, on_bytes).await;
+        return download_small(client, files, spec, on_bytes, route_offset).await;
     }
 
     if let Some(size) = spec.size {
@@ -1011,7 +1155,8 @@ async fn download_once(
         if !domestic {
             let segments = segment::plan(size, client.download_concurrency());
             if !segments.is_empty() {
-                return download_segmented(client, files, spec, &segments, on_bytes).await;
+                return download_segmented(client, files, spec, &segments, on_bytes, route_offset)
+                    .await;
             }
         }
     }
@@ -1044,7 +1189,7 @@ async fn download_once(
         hook(offset);
     }
     let response = loop {
-        let response = send_download_request(client, &spec.url, offset).await?;
+        let response = send_download_request(client, &spec.url, offset, route_offset).await?;
         if offset == 0 {
             let response = response.error_for_status()?;
             if response.status() == reqwest::StatusCode::PARTIAL_CONTENT {
@@ -1102,7 +1247,7 @@ async fn download_once(
     let mut stream = response.bytes_stream();
     let mut writer = files.open_download_part(&partial, offset > 0).await?;
     let mut downloaded = offset;
-    let mut slow = SlowGuard::with_expected(spec.size);
+    let mut slow = SlowGuard::new();
     let mut last_progress = std::time::Instant::now();
 
     loop {
@@ -1129,7 +1274,8 @@ async fn download_once(
             Ok(Some(Err(error))) => return Err(Error::Http(error)),
             Ok(None) => break,
             Err(_) => {
-                if last_progress.elapsed() >= IDLE_STALL {
+                if last_progress.elapsed() >= slow.idle_timeout() {
+                    slow.on_idle();
                     return Err(Error::other("download stalled with no data"));
                 }
                 let tail = spec.size.is_some_and(|total| {
