@@ -366,10 +366,9 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
     };
     let prefer_mirror = match mode {
         DownloadSourceMode::MirrorPreferred => true,
-        // Auto：官方优先，官方失败或冷却时才让镜像顶上来
-        DownloadSourceMode::OfficialPreferred
-        | DownloadSourceMode::OfficialOnly
-        | DownloadSourceMode::Auto => false,
+        // loader 类镜像优先
+        DownloadSourceMode::Auto => class == ResourceClass::Loader,
+        DownloadSourceMode::OfficialPreferred | DownloadSourceMode::OfficialOnly => false,
     };
     routes.sort_by(|left, right| {
         let (cool_l, fail_l, succ_l, rate_l) = score(left);

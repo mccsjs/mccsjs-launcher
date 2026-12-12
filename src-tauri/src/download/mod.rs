@@ -1001,9 +1001,14 @@ async fn download_once(
     }
 
     if let Some(size) = spec.size {
-        if mirror::is_domestic(&spec.url) {
-            // domestic mirrors dislike range multi-threading
-        } else {
+        // 国内镜像不并行分段
+        let mode = client.source_mode();
+        let mut routes = mirror::resolve_routes(&spec.url, mode);
+        health::sort_routes(&mut routes, mirror::resource_class(&spec.url), mode);
+        let domestic = routes
+            .first()
+            .is_some_and(|route| mirror::is_domestic(&route.url));
+        if !domestic {
             let segments = segment::plan(size, client.download_concurrency());
             if !segments.is_empty() {
                 return download_segmented(client, files, spec, &segments, on_bytes).await;

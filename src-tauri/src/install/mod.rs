@@ -155,6 +155,14 @@ async fn load_asset_index(
         .paths
         .assets_indexes()
         .join(format!("{}.json", asset_index.id));
+    if let Ok(bytes) = state.files.read_async(&path).await {
+        if asset_index.sha1.is_empty() || crate::download::sha1_hex(&bytes) == asset_index.sha1 {
+            if let Ok(parsed) = serde_json::from_slice(&bytes) {
+                tracing::debug!(id = %asset_index.id, "asset index read from cache");
+                return Ok(parsed);
+            }
+        }
+    }
     tracing::info!(id = %asset_index.id, url = %asset_index.url, "downloading asset index");
     tracing::info!(url = %asset_index.url, "asset index request start");
     let response = state
