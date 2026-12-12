@@ -100,7 +100,6 @@ function RecentTile({
   media,
   active,
   running,
-  pinned,
   onClick,
   onContextMenu,
 }: {
@@ -108,7 +107,6 @@ function RecentTile({
   media: VersionMedia | null;
   active: boolean;
   running: boolean;
-  pinned: boolean;
   onClick: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }) {
@@ -172,11 +170,6 @@ function RecentTile({
                   : "ring-1 ring-white/10",
           )}
         />
-        {pinned && (
-          <span className="pointer-events-none absolute -right-1 -top-1 grid size-3.75 place-items-center rounded-full bg-surface-3 text-content-muted ring-2 ring-void">
-            <Pin className="size-2.5" />
-          </span>
-        )}
         <RailLabel>{instance.name}</RailLabel>
       </button>
     </div>
@@ -427,7 +420,6 @@ export function Sidebar() {
               media={mediaMap[instance.id] ?? null}
               active={view === "instance" && detailInstanceId === instance.id}
               running={runningIds.has(instance.id)}
-              pinned={pins.includes(instance.id)}
               onClick={() => openInstance(instance.id)}
               onContextMenu={(e) =>
                 openMenu(e, tileMenu(instance), instance.name, { fromElement: true })
