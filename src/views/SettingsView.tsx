@@ -53,11 +53,11 @@ import type {
 import { StoragePanel } from "../components/storage/StoragePanel";
 import {
   clearIgnoredUpdateVersion,
-  loadAnnouncementHistory,
-  saveAnnouncement,
-  type SavedAnnouncement,
 } from "../components/UpdateModal";
-import { BUNDLED_ANNOUNCEMENTS } from "../lib/announcements";
+import {
+  BUNDLED_ANNOUNCEMENTS,
+  type BundledAnnouncement,
+} from "../lib/announcements";
 import { useStore } from "../store";
 import { formatMegabytes } from "../lib/format";
 
@@ -203,15 +203,8 @@ export function SettingsView() {
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(false);
   const [checkInfo, setCheckInfo] = useState<UpdateInfo | null>(null);
-  const [history, setHistory] = useState<SavedAnnouncement[]>(() => {
-    const saved = loadAnnouncementHistory();
-    const seen = new Set(saved.map((e) => e.version));
-    const merged = [
-      ...BUNDLED_ANNOUNCEMENTS.filter((e) => !seen.has(e.version)),
-      ...saved,
-    ];
-    return merged.slice(0, 30);
-  });
+  // 历史公告只显示内置版本，线上更新公告只在更新弹窗展示
+  const [history] = useState<BundledAnnouncement[]>(() => [...BUNDLED_ANNOUNCEMENTS]);
   const [saved, setSaved] = useState(false);
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
@@ -1548,17 +1541,6 @@ export function SettingsView() {
                       setChecked(true);
                       if (info) {
                         clearIgnoredUpdateVersion(info.version);
-                        saveAnnouncement({
-                          version: info.version,
-                          notes: info.notes,
-                          published_at: info.published_at,
-                        });
-                        setHistory([
-                          ...BUNDLED_ANNOUNCEMENTS.filter(
-                            (e) => !loadAnnouncementHistory().some((s) => s.version === e.version),
-                          ),
-                          ...loadAnnouncementHistory(),
-                        ].slice(0, 30));
                         useStore.setState({ pendingUpdate: info });
                       }
                     } catch {
