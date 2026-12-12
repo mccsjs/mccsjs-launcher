@@ -1,4 +1,6 @@
-use std::path::PathBuf;
+use std::{io::Read, path::PathBuf};
+
+use sha1_smol::Sha1;
 
 use crate::{download::DownloadSpec, files::FileManager, paths::Paths};
 
@@ -14,6 +16,23 @@ pub fn cache_path(paths: &Paths, sha1: &str) -> Option<PathBuf> {
         return None;
     }
     Some(store_dir(paths).join(&sha1[..2]).join(&sha1))
+}
+
+/// 流式校验文件 SHA-1，避免整文件读入内存
+fn verify_sha1(path: &std::path::Path, expected: &str) -> bool {
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut hasher = Sha1::new();
+    let mut buffer = [0_u8; 64 * 1024];
+    loop {
+        match file.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(read) => hasher.update(&buffer[..read]),
+            Err(_) => return false,
+        }
+    }
+    hasher.digest().to_string().eq_ignore_ascii_case(expected)
 }
 
 /// 命中共享缓存时直接落盘，返回 true
@@ -38,6 +57,11 @@ pub fn seed(files: &FileManager, paths: &Paths, spec: &DownloadSpec) -> bool {
             return false;
         }
     }
+    // 先校验缓存本身，损坏条目直接跳过
+    if !verify_sha1(&cache, sha1) {
+        tracing::warn!(path = %cache.display(), "content cache entry failed verification");
+        return false;
+    }
     if let Some(parent) = spec.dest.parent() {
         if files.ensure_dir(parent).is_err() {
             return false;
@@ -48,13 +72,13 @@ pub fn seed(files: &FileManager, paths: &Paths, spec: &DownloadSpec) -> bool {
         let _ = std::fs::remove_file(&spec.dest);
         return false;
     }
-    match std::fs::read(&spec.dest) {
-        Ok(bytes) if crate::download::sha1_hex(&bytes).eq_ignore_ascii_case(sha1) => true,
-        _ => {
-            let _ = std::fs::remove_file(&spec.dest);
-            false
-        }
-    }
+    tracing::debug!(
+        sha1 = %sha1,
+        bytes = metadata.len(),
+        dest = %spec.dest.display(),
+        "content cache hit"
+    );
+    true
 }
 
 /// 下载成功后写入共享缓存，每个哈希一份

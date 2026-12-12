@@ -1135,7 +1135,11 @@ pub(crate) async fn install_pack_files(
     .await
     .map_err(|error| Error::other(format!("内容缓存任务失败：{error}")))?;
     let seeded_bytes: u64 = seeded.iter().filter_map(|spec| spec.size).sum();
-    let store_candidates = specs.clone();
+    tracing::info!(
+        files = seeded.len(),
+        bytes = seeded_bytes,
+        "content cache reused for modpack"
+    );
     let total_files = specs.len() + local_specs.len() + seeded.len();
     let total_bytes = specs.iter().filter_map(|spec| spec.size).sum::<u64>()
         + local_specs
@@ -1145,7 +1149,12 @@ pub(crate) async fn install_pack_files(
         + seeded_bytes;
     let network_known_bytes = specs.iter().filter_map(|spec| spec.size).sum::<u64>();
     task.set_total(total_files as u64, total_bytes);
-    let report = download::download_many_reporting(
+    let cache_files = state.files.clone();
+    let cache_paths = state.paths.clone();
+    let on_success = |spec: &crate::download::DownloadSpec| {
+        crate::download::content_cache::store(&cache_files, &cache_paths, spec);
+    };
+    let report = download::download_many_reporting_with_success(
         &state.network,
         &state.files,
         specs,
@@ -1161,6 +1170,7 @@ pub(crate) async fn install_pack_files(
         Some(task.token()),
         Some(task.written()),
         Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
+        Some(&on_success),
     )
     .await?;
 
@@ -1172,23 +1182,13 @@ pub(crate) async fn install_pack_files(
         }
     }
 
-    let failed: HashSet<std::path::PathBuf> =
-        report.failed.iter().map(|(dest, _)| dest.clone()).collect();
-    let store_items: Vec<crate::download::DownloadSpec> = store_candidates
-        .into_iter()
-        .filter(|spec| !failed.contains(&spec.dest))
-        .collect();
     {
-        let files = state.files.clone();
         let paths = state.paths.clone();
         tokio::task::spawn_blocking(move || {
-            for spec in &store_items {
-                crate::download::content_cache::store(&files, &paths, spec);
-            }
             crate::download::content_cache::prune(&paths);
         })
         .await
-        .map_err(|error| Error::other(format!("内容缓存写入失败：{error}")))?;
+        .map_err(|error| Error::other(format!("内容缓存清理失败：{error}")))?;
     }
 
     let downloaded_files = total_files - local_specs.len();

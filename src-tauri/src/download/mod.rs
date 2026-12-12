@@ -1592,7 +1592,7 @@ where
     F: Fn(DownloadProgress) + Send + Sync,
 {
     let report = download_many_inner(
-        client, files, specs, concurrency, on_progress, cancel, written, on_retry,
+        client, files, specs, concurrency, on_progress, cancel, written, on_retry, None,
     )
     .await?;
     if let Some((path, error)) = report.failed.first() {
@@ -1604,6 +1604,9 @@ where
     }
     Ok(())
 }
+
+/// 文件下载成功回调
+pub type FileSuccessHook<'a> = Option<&'a (dyn Fn(&DownloadSpec) + Send + Sync)>;
 
 #[allow(clippy::too_many_arguments)]
 pub async fn download_many_reporting<F>(
@@ -1619,8 +1622,29 @@ pub async fn download_many_reporting<F>(
 where
     F: Fn(DownloadProgress) + Send + Sync,
 {
+    download_many_reporting_with_success(
+        client, files, specs, concurrency, on_progress, cancel, written, on_retry, None,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn download_many_reporting_with_success<F>(
+    client: &NetworkManager,
+    files: &FileManager,
+    specs: Vec<DownloadSpec>,
+    concurrency: usize,
+    on_progress: F,
+    cancel: Option<CancellationToken>,
+    written: Option<&std::sync::Mutex<Vec<PathBuf>>>,
+    on_retry: RetryHook<'_>,
+    on_success: FileSuccessHook<'_>,
+) -> Result<DownloadBatchReport>
+where
+    F: Fn(DownloadProgress) + Send + Sync,
+{
     download_many_inner(
-        client, files, specs, concurrency, on_progress, cancel, written, on_retry,
+        client, files, specs, concurrency, on_progress, cancel, written, on_retry, on_success,
     )
     .await
 }
@@ -1635,6 +1659,7 @@ async fn download_many_inner<F>(
     cancel: Option<CancellationToken>,
     written: Option<&std::sync::Mutex<Vec<PathBuf>>>,
     on_retry: RetryHook<'_>,
+    on_success: FileSuccessHook<'_>,
 ) -> Result<DownloadBatchReport>
 where
     F: Fn(DownloadProgress) + Send + Sync,
@@ -1713,6 +1738,9 @@ where
         if created {
             if let Some(sink) = written {
                 sink.lock().unwrap().push(spec.dest.clone());
+            }
+            if let Some(hook) = on_success {
+                hook(&spec);
             }
         }
         let c = completed.fetch_add(1, Ordering::Relaxed) + 1;
