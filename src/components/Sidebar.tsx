@@ -406,7 +406,12 @@ export function Sidebar() {
 
       <nav className="flex w-full flex-col items-center gap-2">
         {NAV.map(({ id, label, icon: Icon }) => (
-          <RailButton key={id} label={label} active={view === id} onClick={() => setView(id)}>
+          <RailButton
+            key={id}
+            label={label}
+            active={view === id}
+            onClick={() => (id === "discover" ? openDiscover("vanilla", null) : setView(id))}
+          >
             <Icon className="size-5" />
           </RailButton>
         ))}

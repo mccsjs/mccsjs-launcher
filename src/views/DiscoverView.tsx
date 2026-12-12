@@ -94,9 +94,6 @@ export function DiscoverView() {
   const setTarget = useStore((s) => s.setDiscoverTarget);
   const instances = useStore((s) => s.instances);
 
-  useEffect(() => {
-    setKind("vanilla");
-  }, [setKind]);
   const target = useMemo<InstallTarget | null>(() => {
     const instance = instances.find((entry) => entry.id === targetId);
     return instance
