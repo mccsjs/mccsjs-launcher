@@ -5,7 +5,9 @@
 ## 项目定位
 
 Tauri 2 + React + TypeScript 的 Minecraft 启动器，对标 MCL/Axolotl/Lumi。
-后端 Rust（约 40 个模块），前端 React SPA。
+后端 Rust（约 40 个模块），前端 React SPA。当前版本 **1.0.6**（最新版号见 `src-tauri/Cargo.toml`，本地公告在 `src/lib/announcements.ts`）。
+
+> 协作约定（必读）：只做静态检查（`cargo check` + `tsc --noEmit`），零错误零 warning；**禁止跑 build 和任何网络测试**；动手前打回滚标签，每个阶段本地提交；注释 ≤10 字、只写功能；简体中文回答。参考项目先读真实代码再提炼，不臆测。
 
 ## 关键路径
 
@@ -143,12 +145,42 @@ let result = match tokio::time::timeout(
 8. LegacyFabric 缺 game 字段解析失败 → `#[serde(default)]`
 9. LiteLoader 不支持版本报错 → 返回空列表
 
-## 当前待验证
+## 实例链接与自动扫描（2026-12-11）
+
+实例"链接外部启动器"是一等身份：`instance_links` 表（root / version_id / version_json）。有 link 的实例启动走 `VersionRoots::linked` 从源 `.minecraft` 就地读，不下载；`list_installed_versions` 也据 link 判定已安装。
+
+- 拖入导入（`drops.rs`）：`version_id` 为空时用版本 json 的 file_stem 兜底
+- 前端 `isInstanceInstalled`（`src/lib/loader.ts`）：优先按 `launch_version_id` 判定
+- 迁移向导链接模式（`migrate/gamedir.rs`）：Symlink 时写 link + launch_version_id，否则启动会退回下载
+- 启动自动扫描（`compat.rs` + `lib.rs` setup）：扫 `.minecraft/versions`，文件夹即实例；注册时写 link → 免下载；身份识别支持 mainClass / `--fml.*` 参数 / libraries 坐标
+
+## 发现页：全部来源（2026-12-12，进行中）
+
+来源切换是竖排抽屉（`DiscoverView.tsx` 的 `SourceDrawer`），三选项：全部来源 / Modrinth / CurseForge，**默认全部来源**。地图强制 CurseForge、服务器强制 Modrinth（不显示抽屉）。
+
+- 类型：`BrowseSource = SearchProvider | "all"`（`src/lib/types.ts`）；`SearchProvider` 保持两值，项目详情/安装仍需具体来源
+- store：`DiscoverBrowse.provider: BrowseSource`，默认 `all`
+- **后端跨源聚合**（`search/`）：`Provider::All` → `tokio::join!` 并发拉两源；`search/merge.rs` 做交错排序 + 名字/作者去重 + 下载量相加；单源失败不挡另一源；`ProjectSummary.source` 标记结果来源，前端安装/详情用 `projectProvider(project)` 读它
+- **已知边界**：offset 分页 + 每源拉取深度 ≤100 → "全部来源"最多归并两源各前 100 条，`total` 受限。翻页靠每页从头归并再切片（不错位，但翻不出 100 条以后）。**待办：改成 Axolotl 式后端游标会话才能无限翻页**（改 API 契约 + 前端分页改 cursor 驱动）
+- 方案出处：Axolotl 架构（后端通用资源引擎、sources=[] 即全部、MCP 多端复用、身份持久化）+ Lumi 算法内核（interleave / merge / addPages 下沉后端）。长远结论：跨源是数据层能力，放后端；去重排序用 Lumi 精细算法
+
+## 其他近期改动（2026-12-12）
+
+- 崩溃诊断：启动失败弹诊断窗、规则分析、最近 30 次启动记录（见 1.0.6 公告）
+- MC 百科中文名：内置词表，中文搜索自动转平台名，同名词条按浏览量消歧
+- 实例详情页：有 logo 时也显示封面 banner 作背景（`InstanceView.tsx`）
+- 实例"更多操作"菜单加入「固定到侧栏 / 取消固定」；侧栏磁贴右上角的 Pin 角标已移除（固定功能保留）
+- 「浏览整合包」跳到发现页整合包 tab（删了 `DiscoverView` 挂载时强制 `setKind("vanilla")` 的 effect）
+
+## 当前待验证 / 待办
 
 - [ ] 整合包导入全流程（资源索引 + 资源文件下载 + loader 安装）
 - [ ] 头像第三方双层显示
 - [ ] NeoForge 版本列表走镜像
 - [ ] 限流器调高后下载速度
+- [ ] **跨源搜索实测**：全部来源是否真的混合两平台、翻页边界、单源失败提示（当前只做了静态检查 + 归并单测，未跑网络）
+- [ ] 3 个未推送提交（目录见下）
+- [ ] `latest.json` 仍是 1.0.2 旧清单，发布时需由发布流程重新生成（不要本地手改指向新包）
 
 ## 回滚标签
 
@@ -158,3 +190,22 @@ let result = match tokio::time::timeout(
 - `before-neoforge-mirror` — NeoForge 镜像前
 - `before-mcim-mirror` — MCIM 镜像前
 - `before-avatar-fix` — 头像修复前
+- `before-link-install-fix` — 链接实例版本识别修复前
+- `before-migrate-link-fix` — 迁移向导链接修复前
+- `before-autoscan-compat` — 启动自动扫描前
+- `before-1.0.5` — 版本升级前
+- `before-discover-tab-nav` — 发现页 tab 跳转修复前
+- `before-banner-backdrop` — 封面背景前
+- `before-pin-in-menu` — 菜单固定项前
+- `before-remove-pin-badge` — 移除 Pin 角标前
+- `before-source-drawer` — 来源抽屉前
+- `before-cross-source-search` — 跨源聚合搜索前
+
+## Git 状态（交接时）
+
+- 分支 `main`，**领先 origin/main 3 个提交未推送**：
+  - `99a304d` 移除侧栏磁贴右上角固定标
+  - `3bf19d7` 来源抽屉 + 默认全部来源（前端）
+  - `b21cd57` 后端跨源聚合搜索 + 前端接入
+- 工作区有未跟踪目录 `.box-agent/`（非本会话创建，未碰、未提交）
+- 所有近期改动已过 `cargo check` + `tsc --noEmit`；归并单测 2 passed
