@@ -27,12 +27,14 @@ export function DiagnosisPanel({
   crash = false,
   text = null,
   record = null,
+  primaryOnly = false,
 }: {
   instance: Instance;
   logName?: string | null;
   crash?: boolean;
   text?: string | null;
   record?: string | null;
+  primaryOnly?: boolean;
 }) {
   const openDiscover = useStore((s) => s.openDiscover);
   const resetDiscoverBrowse = useStore((s) => s.resetDiscoverBrowse);
@@ -44,14 +46,16 @@ export function DiagnosisPanel({
 
   useEffect(() => {
     let live = true;
-    api
-      .diagnoseInstance(instance.id, logName, crash, text, record)
+    const request = primaryOnly
+      ? api.diagnosePrimary(instance.id, text, record).then((one) => (one ? [one] : []))
+      : api.diagnoseInstance(instance.id, logName, crash, text, record);
+    request
       .then((list) => live && setFound(list))
       .catch(() => live && setFound([]));
     return () => {
       live = false;
     };
-  }, [instance.id, logName, crash, text, record]);
+  }, [instance.id, logName, crash, text, record, primaryOnly]);
 
   const apply = async (fix: DiagnosisFix) => {
     if (fix === "open_mods_folder") {
@@ -133,6 +137,47 @@ export function DiagnosisPanel({
   };
 
   if (found.length === 0) return null;
+
+  if (primaryOnly) {
+    const entry = found[0];
+    const action = fixLabel(entry.fix);
+    return (
+      <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border-soft bg-surface-2/60 px-3.5 py-3">
+        <Stethoscope className="size-4 shrink-0 self-start text-warn" aria-hidden />
+        <div role="status" className="min-w-40 flex-1 select-text">
+          <p className="text-[13px] font-semibold text-content">{entry.title}</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-content-muted">{entry.detail}</p>
+          {entry.subjects.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {entry.subjects.map((subject) => (
+                <span
+                  key={subject}
+                  className="rounded border border-border bg-surface-3 px-1.5 py-0.5 font-mono text-[10px] text-content-muted"
+                >
+                  {subject}
+                </span>
+              ))}
+            </div>
+          )}
+          {entry.evidence && (
+            <p className="mt-1.5 break-all font-mono text-[10px] text-content-faint">
+              {entry.evidence}
+            </p>
+          )}
+        </div>
+        {action && (
+          <button
+            onClick={() => void apply(entry.fix)}
+            disabled={busy}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-black shadow-md shadow-(color:--accent-glow) transition-colors disabled:opacity-50 [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))]"
+          >
+            <action.icon className="size-3.5" />
+            {action.label}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="shrink-0 border-b border-border-soft bg-surface/60">

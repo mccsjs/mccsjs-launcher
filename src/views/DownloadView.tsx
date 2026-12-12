@@ -20,7 +20,7 @@ import {
 
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
-import { localizeError } from "../lib/errorText";
+import { classifyFailure, localizeError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { formatDateTime, formatDateTimeSeconds } from "../lib/time";
 import type { Task, TaskState } from "../lib/types";
@@ -399,7 +399,14 @@ function DownloadCard({
           {task.error && (
             <div className="mt-3 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              <span className="whitespace-pre-wrap break-words">{localizeError(task.error)}</span>
+              <div className="min-w-0">
+                <p className="whitespace-pre-wrap break-words">{localizeError(task.error)}</p>
+                {classifyFailure(task.error) && (
+                  <p className="mt-1 text-xs text-content-muted">
+                    {classifyFailure(task.error)!.summary}：{classifyFailure(task.error)!.hint}
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </div>

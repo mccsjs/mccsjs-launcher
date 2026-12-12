@@ -273,6 +273,48 @@ pub fn diagnose_instance(
     Ok(crate::diagnose::analyze(&combined, &context))
 }
 
+/// 启动失败弹窗用的单一诊断
+#[tauri::command]
+pub fn diagnose_primary(
+    state: State<AppState>,
+    instance_id: String,
+    text: Option<String>,
+    record: Option<String>,
+) -> Result<Option<crate::diagnose::Diagnosis>> {
+    let instance = super::find_instance(&state, &instance_id)?;
+    let settings = state.db.load_settings()?;
+    let memory = instance.effective_memory_limits(&settings)?;
+    let record = match record {
+        Some(id) => state.db.launch_record(&id)?,
+        None => None,
+    };
+    let before = record.as_ref().map_or_else(
+        || chrono::Utc::now().timestamp(),
+        |record| record.ended_at.unwrap_or(record.started_at),
+    );
+    let context = crate::diagnose::Context {
+        memory,
+        total_memory_mb: crate::sysinfo_probe::usage(&state.paths).total_memory_mb,
+        recent_mods: recent_mods(&state, &instance_id, before),
+    };
+    let mut combined = String::new();
+    if let Some(record) = record {
+        if let Some(report) = record.crash_report {
+            combined.push_str(&report);
+            combined.push('\n');
+        }
+        if let Some(excerpt) = record.log_excerpt {
+            combined.push_str(&excerpt);
+            combined.push('\n');
+        }
+    }
+    if let Some(extra) = text {
+        combined.push_str(&extra);
+    }
+    let found = crate::diagnose::analyze(&combined, &context);
+    Ok(crate::diagnose::primary(&found).cloned())
+}
+
 fn recent_mods(state: &AppState, instance_id: &str, before: i64) -> Vec<String> {
     let cutoff = before - 24 * 60 * 60;
     state

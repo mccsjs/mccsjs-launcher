@@ -29,3 +29,78 @@ export function localizeError(text: string | null | undefined): string {
   }
   return trimmed;
 }
+
+export type FailureCause =
+  | "rate_limited"
+  | "integrity"
+  | "auth"
+  | "disk"
+  | "timeout"
+  | "network"
+  | "unknown";
+
+export interface FailureAdvice {
+  cause: FailureCause;
+  summary: string;
+  hint: string;
+}
+
+const RULES: Array<[RegExp, () => FailureAdvice]> = [
+  [
+    /(429|too many requests|限流)/i,
+    () => ({
+      cause: "rate_limited",
+      summary: "下载源限流",
+      hint: "并发连接过高，可在设置中降低最大并发数后重试。",
+    }),
+  ],
+  [
+    /(checksum|校验|size mismatch|大小不匹配|verification)/i,
+    () => ({
+      cause: "integrity",
+      summary: "文件校验未通过",
+      hint: "内容可能被截断，重试会自动更换下载源。",
+    }),
+  ],
+  [
+    /(403|401|forbidden|unauthorized|拒绝)/i,
+    () => ({
+      cause: "auth",
+      summary: "下载源拒绝访问",
+      hint: "检查网络代理设置，或切换到其他下载源后重试。",
+    }),
+  ],
+  [
+    /(disk|磁盘|storage full|os error 28|os error 112|locked|占用)/i,
+    () => ({
+      cause: "disk",
+      summary: "本地磁盘错误",
+      hint: "检查磁盘空间，或等待杀毒软件扫描完成后重试。",
+    }),
+  ],
+  [
+    /(timeout|超时|stalled|too slow|速度过慢|中断)/i,
+    () => ({
+      cause: "timeout",
+      summary: "下载超时或停滞",
+      hint: "网络不稳定，会自动切换下载源重试；也可降低并发数。",
+    }),
+  ],
+  [
+    /(error decoding|decoding response|tcp|reset|connect|连接|no download source)/i,
+    () => ({
+      cause: "network",
+      summary: "网络连接异常",
+      hint: "检查网络或代理设置，重试会自动更换下载源。",
+    }),
+  ],
+];
+
+/// 从错误文本推断根因与建议
+export function classifyFailure(text: string | null | undefined): FailureAdvice | null {
+  if (!text) return null;
+  for (const [pattern, build] of RULES) {
+    if (pattern.test(text)) return build();
+  }
+  return null;
+}

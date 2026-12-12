@@ -496,6 +496,13 @@ pub fn analyze(text: &str, context: &Context) -> Vec<Diagnosis> {
     with_recent(analyze_lines(&lines, context), context)
 }
 
+/// 选出首要可操作诊断，供启动失败弹窗展示
+pub fn primary(found: &[Diagnosis]) -> Option<&Diagnosis> {
+    found
+        .iter()
+        .find(|item| item.kind != Kind::Hint && item.id != "recent-mods" && item.fix != Fix::None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -598,6 +605,19 @@ mod tests {
         assert_eq!(found[0].id, "native-crash");
         assert_eq!(found[0].kind, Kind::Native);
         assert_eq!(found[0].subjects, vec!["Intel 显卡驱动".to_string()]);
+    }
+
+    #[test]
+    fn primary_skips_hints_and_returns_actionable_cause() {
+        let context = Context {
+            memory: crate::config::MemoryLimits::new(512, 4096).unwrap(),
+            total_memory_mb: 16_384,
+            recent_mods: vec!["create-1.20.1.jar".to_string()],
+        };
+        let found = analyze("java.lang.OutOfMemoryError: Java heap space", &context);
+        let chosen = primary(&found).expect("expected a primary cause");
+        assert_eq!(chosen.id, "out-of-memory");
+        assert_eq!(chosen.kind, Kind::Memory);
     }
 
     #[test]

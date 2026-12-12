@@ -30,6 +30,7 @@ export function LaunchFailureModal() {
             instance={instance}
             text={launchError?.message}
             record={launchError?.recordId ?? null}
+            primaryOnly
           />
         )}
       </ModalBody>
