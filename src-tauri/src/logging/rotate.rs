@@ -69,7 +69,7 @@ where
 fn prune_entries(contents: &[u8]) -> Option<Vec<u8>> {
     let now = chrono::Local::now().fixed_offset();
     filter_entries(contents, |stamp: DateTime<FixedOffset>, ordinal: u8| {
-        let age = stamp.signed_duration_since(now).to_std().unwrap_or_default();
+        let age = now.signed_duration_since(stamp).to_std().unwrap_or_default();
         ordinal >= fidelity_ordinal(age)
     })
 }
@@ -215,7 +215,7 @@ fn segment_path(dir: &Path, stamp: &str, segment: u32) -> PathBuf {
 }
 
 fn today_stamp() -> String {
-    chrono::Utc::now().format("%Y-%m-%d").to_string()
+    chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
 pub struct RotateWriter {
@@ -312,32 +312,30 @@ impl RotateWriter {
 mod tests {
     use super::*;
 
-    fn line(now: DateTime<FixedOffset>, age: chrono::Duration, level: &str) -> String {
-        format!(
-            "{} {} target: msg\n",
-            (now - age).to_rfc3339(),
-            level
-        )
-    }
-
     #[test]
     fn ladder_keeps_hot_trace_and_prunes_verbose_old_lines() {
         let now = chrono::Local::now().fixed_offset();
+        let row = |age: chrono::Duration, level: &str, tag: &str| {
+            let stamp = (now - age).to_rfc3339();
+            format!("{stamp} {level} target: {tag}\n")
+        };
         let contents = [
-            line(now, chrono::Duration::minutes(1), "TRACE"),
-            line(now, chrono::Duration::minutes(45), "TRACE"),
-            line(now, chrono::Duration::minutes(45), "DEBUG"),
-            line(now, chrono::Duration::hours(3), "DEBUG"),
-            line(now, chrono::Duration::hours(3), "INFO"),
-            line(now, chrono::Duration::hours(3), "ERROR"),
+            row(chrono::Duration::minutes(1), "TRACE", "hot-trace"),
+            row(chrono::Duration::minutes(45), "TRACE", "warm-trace"),
+            row(chrono::Duration::minutes(45), "DEBUG", "warm-debug"),
+            row(chrono::Duration::hours(3), "DEBUG", "cold-debug"),
+            row(chrono::Duration::hours(3), "INFO", "cold-info"),
+            row(chrono::Duration::hours(3), "ERROR", "cold-error"),
         ]
         .concat();
         let pruned = prune_entries(contents.as_bytes()).unwrap();
         let text = String::from_utf8(pruned).unwrap();
-        assert!(text.contains("hours(3)") || text.contains("INFO") || text.contains("ERROR"));
-        assert!(!text.contains("DEBUG target: msg\n") || text.contains("cold debug"));
-        assert!(text.contains("stale info"));
-        assert!(text.contains("stale error"));
+        assert!(text.contains("hot-trace"), "1 分钟内 TRACE 保留");
+        assert!(!text.contains("warm-trace"), "45 分钟 TRACE 精简");
+        assert!(text.contains("warm-debug"), "45 分钟 DEBUG 保留");
+        assert!(!text.contains("cold-debug"), "3 小时 DEBUG 精简");
+        assert!(text.contains("cold-info"), "3 小时 INFO 保留");
+        assert!(text.contains("cold-error"), "3 小时 ERROR 保留");
     }
 
     #[test]

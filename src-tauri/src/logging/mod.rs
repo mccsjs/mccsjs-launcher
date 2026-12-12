@@ -256,7 +256,7 @@ pub fn env_override() -> Option<String> {
 }
 
 pub fn log_file(files: &FileManager) -> PathBuf {
-    let stamp = chrono::Utc::now().format("%Y-%m-%d");
+    let stamp = chrono::Local::now().format("%Y-%m-%d");
     files
         .paths()
         .logs()
