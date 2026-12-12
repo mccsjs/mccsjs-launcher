@@ -10,15 +10,21 @@ use super::mirror::{Route, RouteSource};
 
 const BMCLAPI_LIMIT: usize = 64;
 const MIRROR_LIMIT: usize = 64;
-const DOMESTIC_INTERVAL: Duration = Duration::from_millis(100);
+const DOMESTIC_RATE: f64 = 64.0;
+const DOMESTIC_BURST: f64 = 64.0;
 const WAIT_TIMEOUT: Duration = Duration::from_secs(30);
 const ADMISSION_LOG: Duration = Duration::from_millis(25);
 
 static BUDGETS: LazyLock<Mutex<HashMap<(String, usize), Arc<Semaphore>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-static DOMESTIC_THROTTLE: LazyLock<Mutex<Instant>> =
-    LazyLock::new(|| Mutex::new(Instant::now()));
+static BUCKETS: LazyLock<Mutex<HashMap<String, Bucket>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+struct Bucket {
+    tokens: f64,
+    updated: Instant,
+}
 
 fn limit_for(source: RouteSource, official_concurrency: usize) -> usize {
     match source {
@@ -61,21 +67,35 @@ pub async fn acquire(
     Ok(permit)
 }
 
+/// 按 host 令牌桶限速，互不阻塞
 pub async fn throttle_domestic(url: &str) {
     if !super::mirror::is_domestic(url) {
         return;
     }
-    let wait = {
-        let last = DOMESTIC_THROTTLE.lock().unwrap();
-        let elapsed = last.elapsed();
-        if elapsed < DOMESTIC_INTERVAL {
-            Some(DOMESTIC_INTERVAL - elapsed)
-        } else {
-            None
+    let host = super::mirror::host_of(url);
+    for _ in 0..64 {
+        let wait = {
+            let mut map = BUCKETS.lock().unwrap();
+            let now = Instant::now();
+            let bucket = map.entry(host.clone()).or_insert(Bucket {
+                tokens: DOMESTIC_BURST,
+                updated: now,
+            });
+            let elapsed = now.saturating_duration_since(bucket.updated).as_secs_f64();
+            bucket.tokens = (bucket.tokens + elapsed * DOMESTIC_RATE).min(DOMESTIC_BURST);
+            bucket.updated = now;
+            if bucket.tokens >= 1.0 {
+                bucket.tokens -= 1.0;
+                None
+            } else {
+                Some(Duration::from_secs_f64(
+                    (1.0 - bucket.tokens) / DOMESTIC_RATE,
+                ))
+            }
+        };
+        match wait {
+            None => return,
+            Some(delay) => tokio::time::sleep(delay).await,
         }
-    };
-    if let Some(delay) = wait {
-        tokio::time::sleep(delay).await;
     }
-    *DOMESTIC_THROTTLE.lock().unwrap() = Instant::now();
 }

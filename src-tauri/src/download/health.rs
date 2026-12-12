@@ -68,20 +68,27 @@ impl Drop for ProbeGuard {
 }
 
 pub fn try_claim_probe(route: &Route, class: ResourceClass) -> Option<ProbeGuard> {
-    let cold = {
+    let needs = {
         let map = HEALTH.lock().unwrap();
-        let samples = map
-            .get(&key(route, class))
-            .or_else(|| {
-                map.iter().find_map(|(k, health)| {
-                    (k.0 == class && k.2 == super::mirror::host_of(&route.url)).then_some(health)
-                })
-            })
-            .map(|health| health.successes)
-            .unwrap_or(0);
-        samples < COLD_START_SAMPLES
+        let host = super::mirror::host_of(&route.url);
+        let health = map.get(&key(route, class)).or_else(|| {
+            map.iter()
+                .find_map(|(k, entry)| (k.0 == class && k.2 == host).then_some(entry))
+        });
+        match health {
+            None => true,
+            // 冷启动或已劣化才探测
+            Some(health) => {
+                health.successes < COLD_START_SAMPLES
+                    || health.cooldown_until.is_some_and(|until| until > Instant::now())
+                    || health.failures >= 2
+                    || health
+                        .throughput
+                        .is_some_and(|rate| rate < SLOW_THRESHOLD)
+            }
+        }
     };
-    if !cold {
+    if !needs {
         return None;
     }
     let mut map = PROBES.lock().unwrap();
@@ -345,49 +352,73 @@ pub fn record_breaker_success(route: &Route, class: ResourceClass) {
     map.retain(|(entry, _), _| *entry != key);
 }
 
+/// 冷源先验吞吐，避免无样本的路由排到最后
+const COLD_PRIOR_BPS: f64 = 96.0 * 1024.0;
+
+fn route_score(health: Option<&Health>) -> f64 {
+    let Some(health) = health else {
+        return COLD_PRIOR_BPS;
+    };
+    let rate = health.throughput.unwrap_or(COLD_PRIOR_BPS);
+    let total = health.successes.saturating_add(health.failures);
+    let reliability = if total == 0 {
+        1.0
+    } else {
+        (health.successes as f64 + 1.0) / (total as f64 + 1.0)
+    };
+    rate * reliability
+}
+
 pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSourceMode) {
+    if routes.len() < 2 {
+        return;
+    }
     let now = Instant::now();
-    let map = HEALTH.lock().unwrap();
-    let score = |route: &Route| -> (bool, u32, bool, Option<f64>) {
-        let host = super::mirror::host_of(&route.url);
-        let lookup = map.get(&key(route, class)).or_else(|| {
-            map.iter()
-                .find_map(|(key, health)| (key.0 == class && key.2 == host).then_some(health))
-        });
-        match lookup {
-            Some(health) => (
-                health.cooldown_until.is_some_and(|until| until > now),
-                health.failures,
-                health.successes > 0,
-                health.throughput,
-            ),
-            None => (false, 0, false, None),
-        }
-    };
-    let prefer_mirror = match mode {
-        DownloadSourceMode::MirrorPreferred => true,
-        // loader 类镜像优先
-        DownloadSourceMode::Auto => class == ResourceClass::Loader,
-        DownloadSourceMode::OfficialPreferred | DownloadSourceMode::OfficialOnly => false,
-    };
-    routes.sort_by(|left, right| {
-        let (cool_l, fail_l, succ_l, rate_l) = score(left);
-        let (cool_r, fail_r, succ_r, rate_r) = score(right);
-        cool_l
-            .cmp(&cool_r)
-            .then_with(|| {
-                if prefer_mirror {
-                    right.source.is_mirror().cmp(&left.source.is_mirror())
-                } else {
-                    left.source.is_mirror().cmp(&right.source.is_mirror())
-                }
+    let mut scored: Vec<(Route, bool, u8, f64, u32)> = {
+        let map = HEALTH.lock().unwrap();
+        routes
+            .iter()
+            .map(|route| {
+                let host = super::mirror::host_of(&route.url);
+                let health = map.get(&key(route, class)).or_else(|| {
+                    map.iter()
+                        .find_map(|(k, entry)| (k.0 == class && k.2 == host).then_some(entry))
+                });
+                let cooled = health
+                    .and_then(|entry| entry.cooldown_until)
+                    .is_some_and(|until| until > now);
+                let failures = health.map(|entry| entry.failures).unwrap_or(0);
+                let mode_rank = match mode {
+                    DownloadSourceMode::MirrorPreferred => u8::from(!route.source.is_mirror()),
+                    DownloadSourceMode::OfficialPreferred | DownloadSourceMode::OfficialOnly => {
+                        u8::from(route.source.is_mirror())
+                    }
+                    DownloadSourceMode::Auto => 0,
+                };
+                (
+                    route.clone(),
+                    cooled,
+                    mode_rank,
+                    route_score(health),
+                    failures,
+                )
             })
-            .then_with(|| fail_l.cmp(&fail_r))
-            .then_with(|| succ_r.cmp(&succ_l))
+            .collect()
+    };
+    scored.sort_by(|left, right| {
+        left.1
+            .cmp(&right.1)
+            .then_with(|| left.2.cmp(&right.2))
             .then_with(|| {
-                rate_r
-                    .partial_cmp(&rate_l)
+                right
+                    .3
+                    .partial_cmp(&left.3)
                     .unwrap_or(std::cmp::Ordering::Equal)
             })
+            .then_with(|| left.4.cmp(&right.4))
+            .then_with(|| right.0.source.is_mirror().cmp(&left.0.source.is_mirror()))
     });
+    for (slot, entry) in routes.iter_mut().zip(scored) {
+        *slot = entry.0;
+    }
 }
