@@ -101,12 +101,25 @@ function buildNormalized(source: Record<string, string>): Map<string, string> {
   return map;
 }
 
+type WikiTable = Record<string, [string, number]>;
+
+function buildWikiNormalized(source: WikiTable): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const [key, [name]] of Object.entries(source)) {
+    const normalized = normalizeKey(key);
+    if (!map.has(normalized)) {
+      map.set(normalized, name);
+    }
+  }
+  return map;
+}
+
 const NORMALIZED_NAMES = buildNormalized(PROJECT_NAMES);
-const WIKI_CURSEFORGE = buildNormalized(WIKI_CURSEFORGE_NAMES);
-const WIKI_MODRINTH = buildNormalized(WIKI_MODRINTH_NAMES);
+const WIKI_CURSEFORGE = buildWikiNormalized(WIKI_CURSEFORGE_NAMES);
+const WIKI_MODRINTH = buildWikiNormalized(WIKI_MODRINTH_NAMES);
 const WIKI_ENGLISH = new Map<string, string>();
 for (const source of [WIKI_CURSEFORGE_NAMES, WIKI_MODRINTH_NAMES]) {
-  for (const name of Object.values(source)) {
+  for (const [name] of Object.values(source)) {
     for (const match of name.matchAll(/\(([^)]+)\)/g)) {
       const key = normalizeEnglish(match[1]);
       if (key && !WIKI_ENGLISH.has(key)) {
@@ -222,19 +235,53 @@ function resolveFrom(
   return (preferEnglish && englishPart(best.name)) || best.slug;
 }
 
+interface WikiHit {
+  platform: "curseforge" | "modrinth";
+  slug: string;
+  name: string;
+  rank: number;
+  popularity: number;
+}
+
+function bestWikiHit(
+  query: string,
+  searched: "curseforge" | "modrinth",
+): WikiHit | undefined {
+  let best: WikiHit | undefined;
+  for (const [platform, table] of [
+    ["curseforge", WIKI_CURSEFORGE_NAMES],
+    ["modrinth", WIKI_MODRINTH_NAMES],
+  ] as const) {
+    for (const slug in table) {
+      const [name, popularity] = table[slug];
+      const rank = matchRank(name, query, false);
+      if (rank < 0) continue;
+      if (
+        !best ||
+        rank < best.rank ||
+        (rank === best.rank &&
+          (popularity > best.popularity ||
+            (popularity === best.popularity &&
+              platform === searched &&
+              best.platform !== searched)))
+      ) {
+        best = { platform, slug, name, rank, popularity };
+      }
+    }
+  }
+  return best;
+}
+
 export function resolveSearchQuery(query: string, provider?: string | null): string {
   const trimmed = query.trim();
   // 只改写含中文且不含拉丁字母的查询
   if (!trimmed || !/[\u4e00-\u9fff]/.test(trimmed) || /[A-Za-z]/.test(trimmed)) return query;
-  // CurseForge 按名称模糊搜索，英文名比 slug 更容易命中
-  const preferEnglish = provider === "curseforge";
-  const wikiTables =
-    provider === "curseforge"
-      ? [WIKI_CURSEFORGE_NAMES, WIKI_MODRINTH_NAMES]
-      : [WIKI_MODRINTH_NAMES, WIKI_CURSEFORGE_NAMES];
-  return (
-    resolveFrom([PROJECT_NAMES], trimmed, preferEnglish, true) ??
-    resolveFrom(wikiTables, trimmed, preferEnglish, false) ??
-    query
-  );
+  const searched = provider === "curseforge" ? "curseforge" : "modrinth";
+  const hit = bestWikiHit(trimmed, searched);
+  if (hit) {
+    if (hit.platform === searched) return hit.slug;
+    // 跨平台时用英文名
+    return englishPart(hit.name) ?? hit.slug;
+  }
+  return resolveFrom([PROJECT_NAMES], trimmed, false, true) ?? query;
 }

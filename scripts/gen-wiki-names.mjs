@@ -10,8 +10,25 @@ const target = resolve(process.argv[3] ?? resolve(here, "../src/lib/wikiNames.ts
 
 const lines = readFileSync(source, "utf8").replace(/^\uFEFF/, "").split(/\r?\n/);
 while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
-// 末行是浏览量数据
-const dataLines = lines.slice(0, -1);
+// 末行是浏览量数据：每位 3 字符、86 进制
+const popularityLine = lines.pop();
+const alphabet =
+  "0123456789" +
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
+  "abcdefghijklmnopqrstuvwxyz" +
+  [...new Set(popularityLine)]
+    .sort()
+    .filter((c) => !/[0-9A-Za-z]/.test(c))
+    .join("");
+const digits = new Map([...alphabet].map((char, index) => [char, index]));
+const popularities = [];
+for (let i = 0; i < popularityLine.length; i += 3) {
+  const value =
+    digits.get(popularityLine[i]) * 86 * 86 +
+    digits.get(popularityLine[i + 1]) * 86 +
+    digits.get(popularityLine[i + 2]);
+  popularities.push(value);
+}
 
 const curseforge = new Map();
 const modrinth = new Map();
@@ -25,14 +42,16 @@ function put(map, kind, key, value) {
   if (!key) return;
   const existing = map.get(key);
   if (existing !== undefined) {
-    if (existing !== value) conflicts[kind] += 1;
+    if (existing[0] !== value[0]) conflicts[kind] += 1;
     return;
   }
   map.set(key, value);
 }
 
-for (const line of dataLines) {
+let popularityIndex = 0;
+for (const line of lines) {
   if (line === "") continue;
+  const popularity = popularities[popularityIndex++] ?? 0;
   for (const entry of line.split("¨")) {
     const parts = entry.split("|");
     if (parts.length < 2) continue;
@@ -60,15 +79,18 @@ for (const line of dataLines) {
       name = name.replaceAll("*", ` (${capitalize(first.replaceAll("-", " "))})`);
     }
 
-    put(curseforge, "curseforge", curseforgeSlug, name);
-    put(modrinth, "modrinth", modrinthSlug, name);
+    put(curseforge, "curseforge", curseforgeSlug, [name, popularity]);
+    put(modrinth, "modrinth", modrinthSlug, [name, popularity]);
   }
 }
 
 function render(map) {
   const body = [...map.entries()]
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-    .map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)},`)
+    .map(
+      ([key, [name, popularity]]) =>
+        `  ${JSON.stringify(key)}: [${JSON.stringify(name)}, ${popularity}],`,
+    )
     .join("\n");
   return `{\n${body}\n}`;
 }
@@ -76,9 +98,9 @@ function render(map) {
 const output = `// 由 scripts/gen-wiki-names.mjs 生成，勿手改
 // 来源：MC 百科词表
 
-export const WIKI_CURSEFORGE_NAMES: Record<string, string> = ${render(curseforge)};
+export const WIKI_CURSEFORGE_NAMES: Record<string, [string, number]> = ${render(curseforge)};
 
-export const WIKI_MODRINTH_NAMES: Record<string, string> = ${render(modrinth)};
+export const WIKI_MODRINTH_NAMES: Record<string, [string, number]> = ${render(modrinth)};
 `;
 
 writeFileSync(target, output, "utf8");
