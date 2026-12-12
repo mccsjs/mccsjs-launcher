@@ -363,7 +363,7 @@ export function DiscoverView() {
     debounceRef.current = setTimeout(async () => {
       try {
         const result = await api.searchContent(provider, kind, {
-          query: resolveSearchQuery(query),
+          query: resolveSearchQuery(query, provider),
           game_versions: filters.gameVersions,
           loaders: filters.loaders,
           categories: filters.categories,

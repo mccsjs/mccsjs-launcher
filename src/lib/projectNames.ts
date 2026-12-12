@@ -182,14 +182,59 @@ export function localizedNameBySource(
   );
 }
 
-export function resolveSearchQuery(query: string): string {
-  const trimmed = query.trim();
-  if (!trimmed || /[\x00-\x7F]/.test(trimmed)) return query;
-  for (const [slug, name] of Object.entries(PROJECT_NAMES)) {
-    const chinese = name.replace(/\s*\([^)]*\)\s*/g, "").trim();
-    if (chinese === trimmed || chinese.includes(trimmed) || trimmed.includes(chinese)) {
-      return slug;
+function chinesePart(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*/g, "").trim();
+}
+
+function englishPart(name: string): string | null {
+  const match = name.match(/\(([^)]+)\)/);
+  return match ? match[1].trim() : null;
+}
+
+function matchRank(name: string, query: string, allowReverse: boolean): number {
+  const chinese = chinesePart(name);
+  if (!chinese) return -1;
+  if (chinese === query) return 0;
+  if (chinese.includes(query)) return 1;
+  if (allowReverse && query.includes(chinese)) return 2;
+  return -1;
+}
+
+function resolveFrom(
+  tables: Record<string, string>[],
+  query: string,
+  preferEnglish: boolean,
+  allowReverse: boolean,
+): string | undefined {
+  let best: { slug: string; name: string; rank: number; length: number } | undefined;
+  for (const table of tables) {
+    for (const slug in table) {
+      const name = table[slug];
+      const rank = matchRank(name, query, allowReverse);
+      if (rank < 0) continue;
+      const length = chinesePart(name).length;
+      if (!best || rank < best.rank || (rank === best.rank && length < best.length)) {
+        best = { slug, name, rank, length };
+      }
     }
   }
-  return query;
+  if (!best) return undefined;
+  return (preferEnglish && englishPart(best.name)) || best.slug;
+}
+
+export function resolveSearchQuery(query: string, provider?: string | null): string {
+  const trimmed = query.trim();
+  // 只改写含中文且不含拉丁字母的查询
+  if (!trimmed || !/[\u4e00-\u9fff]/.test(trimmed) || /[A-Za-z]/.test(trimmed)) return query;
+  // CurseForge 按名称模糊搜索，英文名比 slug 更容易命中
+  const preferEnglish = provider === "curseforge";
+  const wikiTables =
+    provider === "curseforge"
+      ? [WIKI_CURSEFORGE_NAMES, WIKI_MODRINTH_NAMES]
+      : [WIKI_MODRINTH_NAMES, WIKI_CURSEFORGE_NAMES];
+  return (
+    resolveFrom([PROJECT_NAMES], trimmed, preferEnglish, true) ??
+    resolveFrom(wikiTables, trimmed, preferEnglish, false) ??
+    query
+  );
 }
