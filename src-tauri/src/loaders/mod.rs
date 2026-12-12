@@ -16,7 +16,7 @@ use crate::{
     files::FileManager,
     install, java,
     network::NetworkManager,
-    paths::{DataRoot, Paths},
+    paths::Paths,
     state::AppState,
 };
 
@@ -268,13 +268,7 @@ async fn install_profile_json(state: &AppState, url: &str) -> Result<String> {
 }
 
 fn installer_target(paths: &Paths, expected_id: &str) -> PathBuf {
-    if paths.versions() == paths.default_for(DataRoot::Versions)
-        && paths.libraries() == paths.default_for(DataRoot::Libraries)
-    {
-        paths.root.clone()
-    } else {
-        paths.cache().join("installers").join(expected_id)
-    }
+    paths.cache().join("installers").join(expected_id)
 }
 
 fn stage_installer_target(
@@ -286,9 +280,6 @@ fn stage_installer_target(
     let profiles = target.join("launcher_profiles.json");
     if !files.exists(&profiles)? {
         files.write_atomic(&profiles, b"{\"profiles\":{}}")?;
-    }
-    if target == paths.root {
-        return Ok(());
     }
 
     let staged = target.join("versions").join(version_id);
@@ -338,10 +329,6 @@ fn adopt_installer_output(
     target: &Path,
     version_id: &str,
 ) -> Result<()> {
-    if target == paths.root {
-        return Ok(());
-    }
-
     adopt_tree(
         files,
         &target.join("versions").join(version_id),
@@ -379,7 +366,7 @@ async fn run_cleanroom_installer(
             dest: installer_path.clone(),
             sha1: None,
             sha256: None,
-            size: None,
+            size: installer_size(state, installer_url, &installer_path).await,
         },
     )
     .await?;
@@ -533,6 +520,24 @@ fn extract_zip_entry(installer_path: &Path, name: &str, destination: &Path) -> R
     Ok(())
 }
 
+/// 探测安装器大小
+async fn installer_size(state: &AppState, url: &str, path: &Path) -> Option<u64> {
+    if state.files.is_file(path).unwrap_or(false) {
+        return None;
+    }
+    let response = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        state.network.send_once(state.network.head(url)),
+    )
+    .await
+    .ok()?
+    .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    response.content_length()
+}
+
 async fn prefetch_installer_libraries(
     state: &AppState,
     profile: &serde_json::Value,
@@ -570,13 +575,16 @@ async fn prefetch_installer_libraries(
                 .and_then(|value| value.as_str())
                 .map(str::to_string),
             sha256: None,
-            size: None,
+            size: artifact.get("size").and_then(|value| value.as_u64()),
         });
     }
     if specs.is_empty() {
         return Ok(());
     }
-    task.set_total(specs.len() as u64, 0);
+    task.set_total(
+        specs.len() as u64,
+        specs.iter().filter_map(|spec| spec.size).sum(),
+    );
     let report = download::download_many_reporting(
         &state.network,
         &state.files,
@@ -1011,7 +1019,7 @@ async fn run_installer_processors(
     let Some(version_text) = read_zip_text(installer_path, version_entry) else {
         return Err(Error::other("安装器压缩包缺少版本 json"));
     };
-    let version_target = target.join("versions").join(expected_id);
+    let version_target = state.paths.version_dir(expected_id);
     state.files.ensure_dir(&version_target)?;
     state.files.write_atomic(
         &version_target.join(format!("{expected_id}.json")),
@@ -1074,7 +1082,7 @@ async fn run_installer(
             dest: installer_path.clone(),
             sha1: None,
             sha256: None,
-            size: None,
+            size: installer_size(state, installer_url, &installer_path).await,
         },
     )
     .await?;
@@ -1369,22 +1377,28 @@ mod tests {
     }
 
     #[test]
-    fn installs_into_the_launcher_root_by_default() {
+    fn adopts_installer_output_into_the_shared_library_by_default() {
         let root = std::env::temp_dir().join(format!("mccsjs-loaders-{}", uuid::Uuid::new_v4()));
         let paths = Paths::plain(root.clone());
         let files = FileManager::new(paths.clone()).unwrap();
         let id = "neoforge-26.2.0.59";
         let target = installer_target(&paths, id);
-        assert_eq!(target, paths.root);
+        assert_ne!(target, paths.root);
 
+        files
+            .write_atomic(paths.version_json("26.2"), b"{}")
+            .unwrap();
         stage_installer_target(&files, &paths, &target, "26.2").unwrap();
-        files.write_atomic(paths.version_json(id), b"{}").unwrap();
+        files
+            .write_atomic(
+                target.join("versions").join(id).join(format!("{id}.json")),
+                b"{}",
+            )
+            .unwrap();
         adopt_installer_output(&files, &paths, &target, id).unwrap();
 
-        assert!(files
-            .is_file(paths.root.join("launcher_profiles.json"))
-            .unwrap());
         assert!(files.is_file(paths.version_json(id)).unwrap());
+        assert!(!files.exists(&target).unwrap());
         std::fs::remove_dir_all(root).ok();
     }
 

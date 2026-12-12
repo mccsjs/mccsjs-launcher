@@ -180,6 +180,10 @@ impl NetworkManager {
         self.client().get(url)
     }
 
+    pub fn head(&self, url: impl IntoUrl) -> RequestBuilder {
+        self.client().head(url)
+    }
+
     pub fn download_get(&self, url: impl IntoUrl) -> RequestBuilder {
         self.download_client().get(url)
     }
