@@ -16,6 +16,8 @@ import {
   List,
   ListChecks,
   Pencil,
+  Pin,
+  PinOff,
   RotateCw,
   Trash2,
   Plus,
@@ -219,6 +221,8 @@ export function InstancesView() {
   const mediaMap = useStore((s) => s.media);
   const loadMedia = useStore((s) => s.loadMedia);
   const openInstance = useStore((s) => s.openInstance);
+  const pins = useStore((s) => s.pins);
+  const togglePin = useStore((s) => s.togglePin);
   const { menu, open: openMenu, close: closeMenu } = useContextMenu();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -409,6 +413,11 @@ export function InstancesView() {
               toast.error("无法复制启动命令", { description: String(error) }),
             );
         },
+      },
+      {
+        label: pins.includes(instance.id) ? "从侧栏取消固定" : "固定到侧栏",
+        icon: pins.includes(instance.id) ? PinOff : Pin,
+        onSelect: () => togglePin(instance.id),
       },
       ...(groups.length > 0
         ? [
