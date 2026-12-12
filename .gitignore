@@ -39,6 +39,7 @@ target/
 
 # WorkBuddy local notes
 .workbuddy/
+HANDOVER.md
 
 src-tauri/target-check/
 
