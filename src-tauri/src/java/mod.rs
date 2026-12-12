@@ -638,7 +638,7 @@ pub fn install_major_for(range: &JavaRange) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{install_roots, java_binary, parse_major, pick, runtime_binaries_in, JavaInfo, JavaRange, JavaVersion};
+    use super::{install_roots, java_binary, parse_major, pick, runtime_binaries_in, JavaInfo, JavaVersion};
     use crate::{files::FileManager, paths::Paths};
 
     fn java(major: u32) -> JavaInfo {

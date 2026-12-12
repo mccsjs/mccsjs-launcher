@@ -147,9 +147,11 @@ const HEDGE_POLL: Duration = Duration::from_secs(5);
 const MAX_HEDGES: u32 = 2;
 const HEDGE_MIN_BYTES: u64 = 16 * 1024 * 1024;
 const HEDGE_FRACTION: u64 = 10;
-const MAX_DOWNLOAD_ATTEMPTS: u32 = 3;
+const MAX_DOWNLOAD_ATTEMPTS: u32 = 5;
 const SLOW_WINDOW: Duration = Duration::from_secs(6);
 const SLOW_RATE: u64 = 16 * 1024;
+const SEGMENT_PARALLEL: usize = 8;
+const SLOW_ETA_SECS: f64 = 30.0;
 const DEST_LOCK_TIMEOUT: Duration = Duration::from_secs(20);
 const ADMISSION_LOG: Duration = Duration::from_millis(25);
 const FAIL_LOG_INTERVAL: Duration = Duration::from_secs(30);
@@ -157,24 +159,35 @@ const FAIL_LOG_INTERVAL: Duration = Duration::from_secs(30);
 struct SlowGuard {
     window_start: std::time::Instant,
     window_bytes: u64,
+    downloaded: u64,
+    expected: Option<u64>,
 }
 
 impl SlowGuard {
-    fn new() -> Self {
+    fn with_expected(expected: Option<u64>) -> Self {
         Self {
             window_start: std::time::Instant::now(),
             window_bytes: 0,
+            downloaded: 0,
+            expected,
         }
     }
 
     fn on_chunk(&mut self, bytes: u64) -> Result<()> {
         self.window_bytes = self.window_bytes.saturating_add(bytes);
+        self.downloaded = self.downloaded.saturating_add(bytes);
         let elapsed = self.window_start.elapsed();
         if elapsed < SLOW_WINDOW {
             return Ok(());
         }
         let rate = self.window_bytes as f64 / elapsed.as_secs_f64();
-        if rate < SLOW_RATE as f64 {
+        // 已知大小时按“预计剩余时间”判定，小文件不再被瞬时低速误杀
+        let too_slow = match self.expected.map(|total| total.saturating_sub(self.downloaded)) {
+            Some(0) => false,
+            Some(remaining) => remaining as f64 / rate.max(1.0) > SLOW_ETA_SECS,
+            None => rate < SLOW_RATE as f64,
+        };
+        if too_slow {
             return Err(Error::other("download too slow"));
         }
         self.window_start = std::time::Instant::now();
@@ -471,10 +484,15 @@ async fn send_download_range(
 
     let mut last_error = None;
     let total = routes.len();
+    let open: Vec<bool> = routes
+        .iter()
+        .map(|route| health::breaker_open(route, class))
+        .collect();
+    let all_open = total > 0 && open.iter().all(|flag| *flag);
     for (index, route) in routes.iter().enumerate() {
         tracing::info!(i = index, url = %route.url, "download route start");
-        if health::breaker_open(route, class) && index + 1 < total {
-            tracing::debug!(url = %route.url, "route cooling down, skipping for alternate");
+        if open[index] && !(all_open && index == 0) {
+            tracing::debug!(url = %route.url, "route breaker open, skipping");
             continue;
         }
         budget::throttle_domestic(&route.url).await;
@@ -663,30 +681,87 @@ async fn download_small(
     let mut last_error = None;
     let started_all = std::time::Instant::now();
     tracing::debug!(url = %spec.url, dest = %spec.dest.display(), "small download start");
+    let partial = partial_path(&spec.dest);
+    let open: Vec<bool> = routes
+        .iter()
+        .map(|route| health::breaker_open(route, class))
+        .collect();
+    let all_open = !open.is_empty() && open.iter().all(|flag| *flag);
     for (index, route) in routes.iter().enumerate() {
-        let total = routes.len();
-        if health::breaker_open(&route, class) && index + 1 < total {
-            tracing::debug!(url = %route.url, "route breaker open, skipping for alternate");
+        if open[index] && !(all_open && index == 0) {
+            tracing::debug!(url = %route.url, "route breaker open, skipping");
             continue;
         }
         budget::throttle_domestic(&route.url).await;
-        let (first_timeout, total_timeout) = health::source_timeouts(&route, class);
+        let (first_timeout, base_total) = health::source_timeouts(&route, class);
+        let total_timeout = match spec.size {
+            Some(size) => base_total
+                .max(Duration::from_secs(size / (16 * 1024) + 30))
+                .min(Duration::from_secs(600)),
+            None => base_total,
+        };
         let started = std::time::Instant::now();
         let outcome = tokio::time::timeout(total_timeout, async {
-            let response = tokio::time::timeout(first_timeout, client.send_download_once(client.download_get(&route.url)))
-                .await
-                .map_err(|_| Error::other("connect timed out"))??;
+            let mut offset = partial_len(files, &partial);
+            if spec.size.is_some_and(|expected| offset > expected) {
+                files.remove_file_if_exists(&partial)?;
+                offset = 0;
+            }
+            if spec.size == Some(offset) && offset > 0 {
+                match verify_partial(files, &partial, spec).await {
+                    Ok(_) => {
+                        files.remove_file_if_exists(&spec.dest)?;
+                        files.commit_download_part(&partial, &spec.dest).await?;
+                        return Ok(offset);
+                    }
+                    Err(Error::Checksum { .. }) | Err(Error::SizeMismatch { .. }) => {
+                        files.remove_file_if_exists(&partial)?;
+                        offset = 0;
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+            let mut request = client.download_get(&route.url);
+            if offset > 0 {
+                request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+            }
+            let response =
+                tokio::time::timeout(first_timeout, client.send_download_once(request))
+                    .await
+                    .map_err(|_| Error::other("connect timed out"))??;
             health::record_connect_ms(&route, class, started.elapsed().as_millis() as u64);
-            let response = response.error_for_status()?;
-            let mut bytes = Vec::new();
+            let status = response.status();
+            let response = if offset > 0 {
+                if status == reqwest::StatusCode::PARTIAL_CONTENT {
+                    response
+                } else if status.is_success() {
+                    files.remove_file_if_exists(&partial)?;
+                    offset = 0;
+                    response
+                } else {
+                    if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+                        files.remove_file_if_exists(&partial)?;
+                    }
+                    let error = response
+                        .error_for_status()
+                        .err()
+                        .unwrap_or_else(|| Error::other("unexpected response"));
+                    return Err(error);
+                }
+            } else {
+                response.error_for_status()?
+            };
+            let mut writer = files.open_download_part(&partial, offset > 0).await?;
+            let mut downloaded = offset;
             let mut last_progress = std::time::Instant::now();
-            let mut slow = SlowGuard::new();
+            let mut slow = SlowGuard::with_expected(spec.size);
             let mut stream = response.bytes_stream();
             loop {
                 let idle = IDLE_STALL.saturating_sub(last_progress.elapsed());
                 match tokio::time::timeout(idle, stream.next()).await {
                     Ok(Some(Ok(chunk))) => {
-                        bytes.extend_from_slice(&chunk);
+                        downloaded += chunk.len() as u64;
+                        writer.write_all(&chunk).await?;
                         last_progress = std::time::Instant::now();
                         slow.on_chunk(chunk.len() as u64)?;
                     }
@@ -695,18 +770,18 @@ async fn download_small(
                     Err(_) => return Err(Error::other("download stalled with no data")),
                 }
             }
-            if let Some(expected) = &spec.sha1 {
-                let actual = sha1_hex(&bytes);
-                if &actual != expected {
-                    return Err(Error::Checksum {
-                        path: spec.dest.display().to_string(),
-                        expected: expected.clone(),
-                        actual,
-                    });
+            writer.flush().await?;
+            writer.sync_all().await?;
+            drop(writer);
+            if let Err(error) = verify_partial(files, &partial, spec).await {
+                if matches!(error, Error::Checksum { .. } | Error::SizeMismatch { .. }) {
+                    let _ = files.remove_file_if_exists(&partial);
                 }
+                return Err(error);
             }
-            files.write_atomic_async(&spec.dest, &bytes).await?;
-            Ok::<u64, Error>(bytes.len() as u64)
+            files.remove_file_if_exists(&spec.dest)?;
+            files.commit_download_part(&partial, &spec.dest).await?;
+            Ok::<u64, Error>(downloaded)
         })
         .await;
         match outcome {
@@ -760,66 +835,33 @@ async fn download_segmented(
 ) -> Result<bool> {
     let partial = partial_path(&spec.dest);
     let total: u64 = segments.iter().map(|seg| seg.end - seg.start).sum();
-    let mut reported: u64 = segments
-        .iter()
-        .map(|seg| segment::downloaded(files, &partial, seg.index))
-        .sum();
+    let reported = AtomicU64::new(
+        segments
+            .iter()
+            .map(|seg| segment::downloaded(files, &partial, seg.index))
+            .sum(),
+    );
     if let Some(hook) = on_bytes {
-        hook(reported);
+        hook(reported.load(Ordering::Relaxed).min(total));
     }
 
-    for seg in segments {
-        let seg_path = segment::path(&partial, seg.index);
-        let expected = seg.end - seg.start;
-        loop {
-            let have = segment::downloaded(files, &partial, seg.index);
-            if have >= expected {
-                break;
-            }
-            let start = seg.start + have;
-            let response =
-                send_download_range(client, &spec.url, start, Some(seg.end.saturating_sub(1)))
-                    .await?;
-            let status = response.status();
-            if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
-                files.remove_file_if_exists(&seg_path)?;
-                reported = reported.saturating_sub(have);
-                continue;
-            }
-            if !status.is_success() && status != reqwest::StatusCode::PARTIAL_CONTENT {
-                return Err(Error::HttpResponse {
-                    status,
-                    message: format!("segment {} failed", seg.index),
-                });
-            }
-            let mut writer = files.open_download_part(&seg_path, have > 0).await?;
-            let mut stream = response.bytes_stream();
-            while let Some(chunk) = stream.next().await {
-                let chunk = chunk?;
-                writer.write_all(&chunk).await?;
-                reported += chunk.len() as u64;
-                if let Some(hook) = on_bytes {
-                    hook(reported.min(total));
-                }
-            }
-            writer.flush().await?;
-            writer.sync_all().await?;
-            drop(writer);
-
-            let now = segment::downloaded(files, &partial, seg.index);
-            if now <= have {
-                return Err(Error::other(format!(
-                    "segment {} made no progress",
-                    seg.index
-                )));
-            }
-            if now > expected {
-                return Err(Error::SizeMismatch {
-                    path: spec.dest.display().to_string(),
-                    expected: spec.size.unwrap_or(total),
-                    actual: now,
-                });
-            }
+    // 多个段并行下载，尾段的大文件不再只占一条连接
+    for chunk in segments.chunks(SEGMENT_PARALLEL) {
+        let mut tasks = Vec::with_capacity(chunk.len());
+        for seg in chunk {
+            tasks.push(download_segment(
+                client,
+                files,
+                spec,
+                partial.as_path(),
+                seg,
+                total,
+                &reported,
+                on_bytes,
+            ));
+        }
+        for result in futures::future::join_all(tasks).await {
+            result?;
         }
     }
 
@@ -837,6 +879,70 @@ async fn download_segmented(
     files.remove_file_if_exists(&spec.dest)?;
     files.commit_download_part(&partial, &spec.dest).await?;
     Ok(true)
+}
+
+async fn download_segment(
+    client: &NetworkManager,
+    files: &FileManager,
+    spec: &DownloadSpec,
+    partial: &Path,
+    seg: &segment::Segment,
+    total: u64,
+    reported: &AtomicU64,
+    on_bytes: ByteHook<'_>,
+) -> Result<()> {
+    let seg_path = segment::path(partial, seg.index);
+    let expected = seg.end - seg.start;
+    loop {
+        let have = segment::downloaded(files, partial, seg.index);
+        if have >= expected {
+            return Ok(());
+        }
+        let start = seg.start + have;
+        let response =
+            send_download_range(client, &spec.url, start, Some(seg.end.saturating_sub(1))).await?;
+        let status = response.status();
+        if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+            files.remove_file_if_exists(&seg_path)?;
+            let current = reported.load(Ordering::Relaxed);
+            reported.fetch_sub(have.min(current), Ordering::Relaxed);
+            continue;
+        }
+        if !status.is_success() && status != reqwest::StatusCode::PARTIAL_CONTENT {
+            return Err(Error::HttpResponse {
+                status,
+                message: format!("segment {} failed", seg.index),
+            });
+        }
+        let mut writer = files.open_download_part(&seg_path, have > 0).await?;
+        let mut stream = response.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk?;
+            writer.write_all(&chunk).await?;
+            let now = reported.fetch_add(chunk.len() as u64, Ordering::Relaxed) + chunk.len() as u64;
+            if let Some(hook) = on_bytes {
+                hook(now.min(total));
+            }
+        }
+        writer.flush().await?;
+        writer.sync_all().await?;
+        drop(writer);
+
+        let now = segment::downloaded(files, partial, seg.index);
+        if now <= have {
+            return Err(Error::other(format!(
+                "segment {} made no progress",
+                seg.index
+            )));
+        }
+        if now > expected {
+            return Err(Error::SizeMismatch {
+                path: spec.dest.display().to_string(),
+                expected: spec.size.unwrap_or(total),
+                actual: now,
+            });
+        }
+    }
 }
 
 async fn reuse_global(files: &FileManager, spec: &DownloadSpec) -> Result<bool> {
@@ -991,7 +1097,7 @@ async fn download_once(
     let mut stream = response.bytes_stream();
     let mut writer = files.open_download_part(&partial, offset > 0).await?;
     let mut downloaded = offset;
-    let mut slow = SlowGuard::new();
+    let mut slow = SlowGuard::with_expected(spec.size);
     let mut last_progress = std::time::Instant::now();
 
     loop {

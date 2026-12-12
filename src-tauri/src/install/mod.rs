@@ -253,7 +253,7 @@ pub async fn install_version(
         specs.iter().filter_map(|s| s.size).sum(),
     );
     if !specs.is_empty() {
-        download::download_many_cancellable(
+        let report = download::download_many_reporting(
             &state.network,
             &state.files,
             specs,
@@ -271,6 +271,28 @@ pub async fn install_version(
             Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
         )
         .await?;
+        // 资源文件失败不阻塞安装，关键文件（客户端 jar、依赖库、原生库）失败才中止
+        let assets_root = state.paths.assets_objects();
+        let mut critical = Vec::new();
+        let mut asset_failures = 0usize;
+        for (dest, error) in &report.failed {
+            if dest.starts_with(&assets_root) {
+                asset_failures += 1;
+                tracing::warn!(path = %dest.display(), %error, "asset download failed, continuing");
+            } else {
+                critical.push((dest.clone(), error.clone()));
+            }
+        }
+        if let Some((path, error)) = critical.first() {
+            return Err(Error::other(format!(
+                "{} 个关键文件下载失败（例如 {}：{error}）",
+                critical.len(),
+                path.display()
+            )));
+        }
+        if asset_failures > 0 {
+            tracing::warn!(count = asset_failures, "some assets failed to download");
+        }
     }
     task.finish_phase();
 

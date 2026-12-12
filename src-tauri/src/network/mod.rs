@@ -201,7 +201,8 @@ impl NetworkManager {
     }
 
     pub async fn send_download_once(&self, request: RequestBuilder) -> Result<ManagedResponse> {
-        let response = self.client().execute(request.build()?).await?;
+        // 下载必须走 h1 客户端：h2 会把并发复用进一条连接
+        let response = self.download_client().execute(request.build()?).await?;
         Ok(ManagedResponse {
             response,
             _lease: None,
