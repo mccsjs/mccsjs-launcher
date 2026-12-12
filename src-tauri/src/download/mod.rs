@@ -114,26 +114,44 @@ pub async fn retain_missing(
 
 static ADAPTIVE_CONCURRENCY: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
+static THROUGHPUT_BASELINE: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+const ADAPT_STEP: usize = 16;
+const ADAPT_MAX: usize = 256;
+const ADAPT_GAIN_RATIO: f64 = 1.05;
+const ADAPT_DROP_RATIO: f64 = 0.7;
+const ADAPT_EWMA_ALPHA: f64 = 0.25;
 
 fn effective_concurrency(base: usize) -> usize {
     let adaptive = ADAPTIVE_CONCURRENCY.load(std::sync::atomic::Ordering::Relaxed);
     if adaptive == 0 {
         base
     } else {
-        adaptive
+        adaptive.max(base).min(ADAPT_MAX)
     }
 }
 
 fn adapt_concurrency(base: usize, bytes_per_second: f64) {
+    let previous = THROUGHPUT_BASELINE.load(std::sync::atomic::Ordering::Relaxed) as f64;
+    let baseline = if previous <= 0.0 {
+        bytes_per_second
+    } else {
+        previous * (1.0 - ADAPT_EWMA_ALPHA) + bytes_per_second * ADAPT_EWMA_ALPHA
+    };
+    THROUGHPUT_BASELINE.store(baseline as u64, std::sync::atomic::Ordering::Relaxed);
+    if baseline <= 0.0 {
+        return;
+    }
     let current = effective_concurrency(base);
-    if bytes_per_second >= 10_000_000.0 && current < 256 {
+    if bytes_per_second >= baseline * ADAPT_GAIN_RATIO && current < ADAPT_MAX {
         ADAPTIVE_CONCURRENCY.store(
-            (current + 32).min(256),
+            (current + ADAPT_STEP).min(ADAPT_MAX),
             std::sync::atomic::Ordering::Relaxed,
         );
-    } else if bytes_per_second < 3_000_000.0 && current > base.max(64) {
+    } else if bytes_per_second <= baseline * ADAPT_DROP_RATIO && current > base {
         ADAPTIVE_CONCURRENCY.store(
-            (current - 32).max(base.max(64)),
+            (current - ADAPT_STEP).max(base),
             std::sync::atomic::Ordering::Relaxed,
         );
     }
@@ -410,6 +428,57 @@ fn hedge_window(total: u64) -> u64 {
 
 pub type RetryHook<'a> = Option<&'a (dyn Fn(u32, u32, &str) + Send + Sync)>;
 type ByteHook<'a> = Option<&'a (dyn Fn(u64) + Send + Sync)>;
+
+/// 元数据请求硬超时，避免重定向下 reqwest timeout 失效
+const METADATA_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// 按镜像路由拉取元数据，逐源尝试且带硬超时
+pub async fn fetch_metadata(client: &NetworkManager, url: &str) -> Result<Vec<u8>> {
+    let class = mirror::resource_class(url);
+    let mode = client.source_mode();
+    let mut routes = mirror::resolve_routes(url, mode);
+    health::sort_routes(&mut routes, class, mode);
+
+    let mut last_error = None;
+    for route in routes {
+        if health::breaker_open(&route, class) {
+            continue;
+        }
+        let started = std::time::Instant::now();
+        let attempt = tokio::time::timeout(METADATA_TIMEOUT, async {
+            let request = client.get(&route.url);
+            let response = client.send_once(request).await?;
+            response.error_for_status()?.bytes().await
+        })
+        .await;
+        match attempt {
+            Ok(Ok(bytes)) => {
+                health::record_success(&route, class, bytes.len() as u64, started.elapsed());
+                health::record_breaker_success(&route, class);
+                return Ok(bytes);
+            }
+            Ok(Err(error)) => {
+                last_error = Some(error);
+                health::record_breaker_failure(
+                    &route,
+                    class,
+                    health::FailCause::Other,
+                    None,
+                );
+            }
+            Err(_) => {
+                last_error = Some(Error::other("metadata request timed out"));
+                health::record_breaker_failure(
+                    &route,
+                    class,
+                    health::FailCause::Stall,
+                    None,
+                );
+            }
+        }
+    }
+    Err(last_error.unwrap_or_else(|| Error::other("no metadata source available")))
+}
 
 pub async fn download_one(
     client: &NetworkManager,
@@ -730,6 +799,66 @@ async fn send_download_request(
     send_download_range(client, url, offset, None, route_offset).await
 }
 
+/// 流式写入时同步计算哈希，避免下载后再全文件重读
+struct LiveHash {
+    sha1: Option<Sha1>,
+    sha256: Option<Sha256>,
+    bytes: u64,
+}
+
+impl LiveHash {
+    fn new(spec: &DownloadSpec) -> Self {
+        Self {
+            sha1: spec.sha1.as_ref().map(|_| Sha1::new()),
+            sha256: spec.sha256.as_ref().map(|_| Sha256::new()),
+            bytes: 0,
+        }
+    }
+
+    fn update(&mut self, chunk: &[u8]) {
+        self.bytes = self.bytes.saturating_add(chunk.len() as u64);
+        if let Some(hasher) = &mut self.sha1 {
+            hasher.update(chunk);
+        }
+        if let Some(hasher) = &mut self.sha256 {
+            hasher.update(chunk);
+        }
+    }
+
+    fn verify(self, spec: &DownloadSpec, path: &Path) -> Result<u64> {
+        if let Some(expected) = spec.size {
+            if self.bytes != expected {
+                return Err(Error::SizeMismatch {
+                    path: path.display().to_string(),
+                    expected,
+                    actual: self.bytes,
+                });
+            }
+        }
+        if let (Some(hasher), Some(expected)) = (self.sha1, spec.sha1.as_ref()) {
+            let actual = hasher.digest().to_string();
+            if !actual.eq_ignore_ascii_case(expected) {
+                return Err(Error::Checksum {
+                    path: path.display().to_string(),
+                    expected: expected.clone(),
+                    actual,
+                });
+            }
+        }
+        if let (Some(hasher), Some(expected)) = (self.sha256, spec.sha256.as_ref()) {
+            let actual = hex::encode(hasher.finalize());
+            if !actual.eq_ignore_ascii_case(expected) {
+                return Err(Error::Checksum {
+                    path: path.display().to_string(),
+                    expected: expected.clone(),
+                    actual,
+                });
+            }
+        }
+        Ok(self.bytes)
+    }
+}
+
 async fn verify_partial(files: &FileManager, path: &Path, spec: &DownloadSpec) -> Result<u64> {
     let files = files.clone();
     let path = path.to_path_buf();
@@ -881,8 +1010,10 @@ async fn download_small(
             } else {
                 response.error_for_status()?
             };
+            let use_live_hash = offset == 0;
             let mut writer = files.open_download_part(&partial, offset > 0).await?;
             let mut downloaded = offset;
+            let mut live = LiveHash::new(spec);
             let mut last_progress = std::time::Instant::now();
             let mut slow = SlowGuard::new();
             let mut stream = response.bytes_stream();
@@ -892,6 +1023,9 @@ async fn download_small(
                     Ok(Some(Ok(chunk))) => {
                         downloaded += chunk.len() as u64;
                         writer.write_all(&chunk).await?;
+                        if use_live_hash {
+                            live.update(&chunk);
+                        }
                         last_progress = std::time::Instant::now();
                         slow.on_chunk(chunk.len() as u64)?;
                     }
@@ -906,7 +1040,12 @@ async fn download_small(
             writer.flush().await?;
             writer.sync_all().await?;
             drop(writer);
-            if let Err(error) = verify_partial(files, &partial, spec).await {
+            let verified = if use_live_hash {
+                live.verify(spec, &partial)
+            } else {
+                verify_partial(files, &partial, spec).await
+            };
+            if let Err(error) = verified {
                 if matches!(error, Error::Checksum { .. } | Error::SizeMismatch { .. }) {
                     let _ = files.remove_file_if_exists(&partial);
                 }
@@ -1241,9 +1380,11 @@ async fn download_once(
             });
         }
     }
+    let use_live_hash = offset == 0;
     let mut stream = response.bytes_stream();
     let mut writer = files.open_download_part(&partial, offset > 0).await?;
     let mut downloaded = offset;
+    let mut live = LiveHash::new(spec);
     let mut slow = SlowGuard::new();
     let mut last_progress = std::time::Instant::now();
 
@@ -1263,6 +1404,9 @@ async fn download_once(
                     }
                 }
                 writer.write_all(&chunk).await?;
+                if use_live_hash {
+                    live.update(&chunk);
+                }
                 slow.on_chunk(chunk.len() as u64)?;
                 if let Some(hook) = on_bytes {
                     hook(downloaded);
@@ -1289,7 +1433,11 @@ async fn download_once(
     writer.sync_all().await?;
     drop(writer);
 
-    verify_partial(files, &partial, spec).await?;
+    if use_live_hash {
+        live.verify(spec, &partial)?;
+    } else {
+        verify_partial(files, &partial, spec).await?;
+    }
     files.remove_file_if_exists(&spec.dest)?;
     files.commit_download_part(&partial, &spec.dest).await?;
     tracing::trace!(url = %spec.url, dest = %spec.dest.display(), "downloaded");

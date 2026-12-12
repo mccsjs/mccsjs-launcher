@@ -102,21 +102,12 @@ async fn fetch_json<T: serde::de::DeserializeOwned>(
     client: &NetworkManager,
     url: &str,
 ) -> Result<T> {
-    client
-        .send(client.get(url))
-        .await?
-        .error_for_status()?
-        .json()
-        .await
+    let bytes = crate::download::fetch_metadata(client, url).await?;
+    Ok(serde_json::from_slice(&bytes)?)
 }
 
 async fn fetch_maven_versions(client: &NetworkManager, url: &str) -> Result<Vec<String>> {
-    let bytes = client
-        .send(client.get(url))
-        .await?
-        .error_for_status()?
-        .bytes()
-        .await?;
+    let bytes = crate::download::fetch_metadata(client, url).await?;
     let metadata: MavenMetadata = quick_xml::de::from_reader(bytes.as_ref())
         .map_err(|error| Error::other(format!("解析 Maven 元数据失败：{error}")))?;
     Ok(metadata.versioning.versions.values)
