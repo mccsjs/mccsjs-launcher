@@ -82,7 +82,7 @@ fn write_durably(path: &Path, contents: &[u8]) -> io::Result<()> {
 
 struct RotateState {
     dir: PathBuf,
-    stamp: String,
+    session: String,
     segment: u32,
     file: File,
     bytes: u64,
@@ -91,13 +91,13 @@ struct RotateState {
 impl RotateState {
     fn new(dir: PathBuf) -> io::Result<Self> {
         std::fs::create_dir_all(&dir)?;
-        let stamp = today_stamp();
-        let path = segment_path(&dir, &stamp, 0);
+        let session = format!("session_{}", chrono::Local::now().format("%Y%m%d_%H%M%S"));
+        let path = segment_path(&dir, &session, 0);
         let file = open_log(&path)?;
         let bytes = file.metadata()?.len();
         Ok(Self {
             dir,
-            stamp,
+            session,
             segment: 0,
             file,
             bytes,
@@ -105,22 +105,17 @@ impl RotateState {
     }
 
     fn write_event(&mut self, buffer: &[u8], max: u64) -> io::Result<()> {
-        let today = today_stamp();
-        if self.stamp != today {
-            self.rotate_to(today, 0)?;
-        }
         if self.bytes + buffer.len() as u64 > max.max(1) {
-            self.rotate_to(self.stamp.clone(), self.segment + 1)?;
+            self.rotate_to(self.segment + 1)?;
         }
         self.file.write_all(buffer)?;
         self.bytes += buffer.len() as u64;
         Ok(())
     }
 
-    fn rotate_to(&mut self, stamp: String, segment: u32) -> io::Result<()> {
+    fn rotate_to(&mut self, segment: u32) -> io::Result<()> {
         self.file.sync_all()?;
-        self.file = open_log(&segment_path(&self.dir, &stamp, segment))?;
-        self.stamp = stamp;
+        self.file = open_log(&segment_path(&self.dir, &self.session, segment))?;
         self.segment = segment;
         self.bytes = self.file.metadata()?.len();
         Ok(())
@@ -128,28 +123,26 @@ impl RotateState {
 
     fn prune(&mut self) -> io::Result<()> {
         let paths = self.log_paths();
-        let active = segment_path(&self.dir, &self.stamp, self.segment);
+        let active = segment_path(&self.dir, &self.session, self.segment);
         let now = SystemTime::now();
-        for path in &paths {
-            if path.as_path() == active.as_path() {
-                self.prune_active(path)?;
-            } else {
-                prune_inactive(path)?;
-                if let Ok(meta) = std::fs::metadata(path) {
-                    if meta.modified().ok().is_some_and(|m| m + MAX_AGE < now) {
-                        let _ = std::fs::remove_file(path);
-                    }
-                }
+        let mut keep: Vec<(Option<SystemTime>, PathBuf)> = Vec::new();
+        for path in paths {
+            if path == active {
+                self.prune_active(&path)?;
+                continue;
             }
+            let meta = std::fs::metadata(&path).ok();
+            let created = meta.and_then(|m| m.created().or_else(|_| m.modified()).ok());
+            if created.is_some_and(|c| now.duration_since(c).is_ok_and(|age| age > MAX_AGE)) {
+                let _ = std::fs::remove_file(&path);
+                continue;
+            }
+            prune_inactive(&path)?;
+            keep.push((created, path));
         }
-        let mut keep = paths
-            .iter()
-            .filter(|path| path.as_path() != active.as_path())
-            .filter(|path| std::fs::metadata(path).map(|m| m.modified().ok().is_some_and(|m| m + MAX_AGE >= now)).unwrap_or(false))
-            .collect::<Vec<_>>();
-        keep.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
+        keep.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
         while keep.len() + 1 > MAX_FILES {
-            let victim = keep.remove(0);
+            let (_, victim) = keep.remove(0);
             let _ = std::fs::remove_file(victim);
         }
         Ok(())
@@ -175,7 +168,11 @@ impl RotateState {
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if !name.starts_with("mccsjs.") || !name.ends_with(".log") {
+            if name.starts_with("session_") && name.ends_with(".log.pruning") {
+                let _ = std::fs::remove_file(entry.path());
+                continue;
+            }
+            if !name.starts_with("session_") || !name.ends_with(".log") {
                 continue;
             }
             if entry.metadata().map(|m| m.is_file()).unwrap_or(false) {
@@ -206,16 +203,12 @@ fn open_log(path: &Path) -> io::Result<File> {
     OpenOptions::new().create(true).append(true).open(path)
 }
 
-fn segment_path(dir: &Path, stamp: &str, segment: u32) -> PathBuf {
+fn segment_path(dir: &Path, session: &str, segment: u32) -> PathBuf {
     if segment == 0 {
-        dir.join(format!("mccsjs.{stamp}.log"))
+        dir.join(format!("{session}.log"))
     } else {
-        dir.join(format!("mccsjs.{stamp}.{segment:03}.log"))
+        dir.join(format!("{session}_{segment:03}.log"))
     }
-}
-
-fn today_stamp() -> String {
-    chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
 pub struct RotateWriter {

@@ -34,8 +34,6 @@ mod rotate;
 
 const RING_CAPACITY: usize = 5000;
 const EVENT_CHANNEL_CAPACITY: usize = 1024;
-const FILE_PREFIX: &str = "mccsjs";
-const FILE_SUFFIX: &str = "log";
 const ENV_VAR: &str = "MCL_LOG";
 const PRUNE_INTERVAL: Duration = Duration::from_secs(5 * 60);
 pub const DEFAULT_LEVEL: &str = "info";
@@ -256,11 +254,8 @@ pub fn env_override() -> Option<String> {
 }
 
 pub fn log_file(files: &FileManager) -> PathBuf {
-    let stamp = chrono::Local::now().format("%Y-%m-%d");
-    files
-        .paths()
-        .logs()
-        .join(format!("{FILE_PREFIX}.{stamp}.{FILE_SUFFIX}"))
+    let session = chrono::Local::now().format("%Y%m%d_%H%M%S");
+    files.paths().logs().join(format!("session_{session}.log"))
 }
 
 pub fn config(files: &FileManager) -> LogConfig {
@@ -355,6 +350,7 @@ pub fn init(app: &AppHandle, files: &FileManager, level: &str, console: bool) ->
     let file_layer = tracing_subscriber::fmt::layer()
         .with_ansi(false)
         .with_target(true)
+        .with_timer(tracing_subscriber::fmt::time::ChronoLocal::rfc_3339())
         .with_writer(writer.clone());
     let console_layer = console.then(|| {
         tracing_subscriber::fmt::layer()

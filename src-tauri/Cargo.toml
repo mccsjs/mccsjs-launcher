@@ -62,7 +62,7 @@ semver = "1.0.28"
 
 thiserror = "2.0.21"
 tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3.23", features = ["chrono", "env-filter"] }
 tracing-appender = "0.2.5"
 keyring = "4.2.0"
 
