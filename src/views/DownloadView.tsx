@@ -22,7 +22,7 @@ import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { localizeError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
-import { formatDateTime } from "../lib/time";
+import { formatDateTime, formatDateTimeSeconds } from "../lib/time";
 import type { Task, TaskState } from "../lib/types";
 import { stageLabel, taskFraction, useTasks } from "../lib/useTasks";
 import { toast } from "sonner";
@@ -270,9 +270,9 @@ function DownloadCard({
     { label: "任务 ID", value: task.id },
     ...(task.instance_id ? [{ label: "实例 ID", value: task.instance_id }] : []),
     { label: "阶段", value: stageLabel(task.stage) },
-    { label: "开始", value: formatDateTime(task.started_at * 1000) },
+    { label: "开始", value: formatDateTimeSeconds(task.started_at * 1000) },
     ...(task.finished_at
-      ? [{ label: "结束", value: formatDateTime(task.finished_at * 1000) }]
+      ? [{ label: "结束", value: formatDateTimeSeconds(task.finished_at * 1000) }]
       : []),
     ...(task.retries > 0 ? [{ label: "重试", value: `${task.retries} 次` }] : []),
   ];

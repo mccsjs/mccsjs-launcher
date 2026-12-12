@@ -31,6 +31,13 @@ export function formatDateTime(when: number | string | Date): string {
   });
 }
 
+export function formatDateTimeSeconds(when: number | string | Date): string {
+  return new Date(when).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  });
+}
+
 export function formatPlaytime(secs: number): string | null {
   if (secs < 60) return null;
   const hours = secs / 3600;
