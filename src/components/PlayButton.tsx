@@ -10,12 +10,10 @@ export function PlayButton({
   instance,
   compact,
   hero,
-  onError,
 }: {
   instance: Instance;
   compact?: boolean;
   hero?: boolean;
-  onError: (message: string | null) => void;
 }) {
   const installedIds = useStore((s) => s.installedIds);
   const running = useStore((s) => s.running);
@@ -85,14 +83,7 @@ export function PlayButton({
   }
   return (
     <button
-      onClick={async () => {
-        onError(null);
-        try {
-          await launchInstance(instance.id);
-        } catch (e) {
-          onError(String(e));
-        }
-      }}
+      onClick={() => void launchInstance(instance.id)}
       className={cn(
         base,
         "text-black shadow-md shadow-(color:--accent-glow) [background:linear-gradient(to_bottom,var(--accent),var(--accent-deep))] hover:[background:linear-gradient(to_bottom,var(--accent-bright),var(--accent))]",

@@ -262,9 +262,7 @@ export function Sidebar() {
             icon: Play,
             disabled: isRunning,
             onSelect: () => {
-              launchInstance(instance.id).catch((e) =>
-                toast.error(`无法启动 ${instance.name}`, { description: String(e) }),
-              );
+              void launchInstance(instance.id);
             },
           }
         : {

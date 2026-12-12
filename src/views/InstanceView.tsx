@@ -215,7 +215,6 @@ export function InstanceView() {
   const [addingError, setAddingError] = useState<string | null>(null);
   const [itemsByTab, setItemsByTab] = useState<Record<string, ContentItem[]>>({});
   const [loadingTab, setLoadingTab] = useState<string | null>(null);
-  const [launchError, setLaunchError] = useState<string | null>(null);
   const [hasSchematicMod, setHasSchematicMod] = useState(false);
   const [filter, setFilter] = useState("");
   const [listView, setListView] = useState<ContentView>("all");
@@ -948,17 +947,11 @@ export function InstanceView() {
               </button>
             )}
             <div className="ml-1">
-              <PlayButton instance={instance} hero onError={setLaunchError} />
+              <PlayButton instance={instance} hero />
             </div>
           </div>
         </div>
       </div>
-
-      {launchError && (
-        <div className="mx-6 mt-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-sm text-danger">
-          {launchError}
-        </div>
-      )}
 
       <div className="flex items-center justify-between gap-4 border-b border-border-soft px-6 pt-4">
         <div className="flex gap-1">

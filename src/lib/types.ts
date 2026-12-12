@@ -1101,6 +1101,7 @@ export interface SystemUsage {
 export type DiagnosisFix =
   | "none"
   | "open_mods_folder"
+  | "reset_jvm_args"
   | { install_java: { major: number } }
   | { find_content: { query: string } }
   | { raise_memory: { megabytes: number } };

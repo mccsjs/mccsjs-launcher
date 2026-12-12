@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { api } from "../lib/api";
+import { toast } from "sonner";
 import { loaderLabel } from "../lib/loader";
 import { formatPlaytime, relativeTime } from "../lib/time";
 import { useUptime } from "../lib/useUptime";
@@ -75,7 +76,6 @@ export function HomeView() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [java, setJava] = useState<JavaStatus | null>(null);
   const [installingJava, setInstallingJava] = useState(false);
-  const [launchError, setLaunchError] = useState<string | null>(null);
   const javaRequest = useRef(0);
 
   const selected = instances.find((i) => i.id === selectedId) ?? instances[0];
@@ -117,7 +117,6 @@ export function HomeView() {
   const downloadJava = async () => {
     if (!java || !selected || installingJava) return;
     setInstallingJava(true);
-    setLaunchError(null);
     try {
       const installed = await api.installJavaRuntime(java.required_major, selected.id);
       useStore.setState((state) => ({
@@ -127,7 +126,7 @@ export function HomeView() {
       }));
       setJava({ required_major: java.required_major, required_range: java.required_range, found: installed, ok: true });
     } catch (error) {
-      setLaunchError(String(error));
+      toast.error("Java 安装失败", { description: String(error) });
     } finally {
       setInstallingJava(false);
     }
@@ -145,17 +144,12 @@ export function HomeView() {
   const uptime = useUptime(activeRun?.started_at ?? 0, !!activeRun);
 
   const onAction = async () => {
-    setLaunchError(null);
     if (!hasInstance) return setModalOpen(true);
     if (installing || installingJava || starting) return;
     if (activeRun) return openConsole(activeRun.running_id);
     if (!installed) return installInstance(selected.id);
     if (!account) return setView("accounts");
-    try {
-      await launchInstance(selected.id);
-    } catch (e) {
-      setLaunchError(String(e));
-    }
+    await launchInstance(selected.id);
   };
 
   let actionLabel = "安装";
@@ -339,13 +333,6 @@ export function HomeView() {
           </div>
         </div>
       </div>
-
-      {launchError && (
-        <div className="flex shrink-0 items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-sm text-danger">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span className="wrap-break-word">{launchError}</span>
-        </div>
-      )}
 
       <InstanceSheet
         open={sheetOpen}

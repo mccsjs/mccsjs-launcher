@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Download, FolderOpen, MemoryStick, Search, Stethoscope } from "lucide-react";
+import { ChevronDown, Download, FolderOpen, MemoryStick, Search, Stethoscope, Wrench } from "lucide-react";
 import { toast } from "sonner";
 
 import { api } from "../../lib/api";
@@ -11,6 +11,7 @@ import { useStore } from "../../store";
 
 function fixLabel(fix: DiagnosisFix) {
   if (fix === "open_mods_folder") return { label: "打开模组文件夹", icon: FolderOpen };
+  if (fix === "reset_jvm_args") return { label: "清空自定义 JVM 参数", icon: Wrench };
   if (typeof fix === "object" && "install_java" in fix)
     return { label: `安装 Java ${fix.install_java.major}`, icon: Download };
   if (typeof fix === "object" && "find_content" in fix)
@@ -24,10 +25,12 @@ export function DiagnosisPanel({
   instance,
   logName = null,
   crash = false,
+  text = null,
 }: {
   instance: Instance;
   logName?: string | null;
   crash?: boolean;
+  text?: string | null;
 }) {
   const openDiscover = useStore((s) => s.openDiscover);
   const resetDiscoverBrowse = useStore((s) => s.resetDiscoverBrowse);
@@ -40,17 +43,48 @@ export function DiagnosisPanel({
   useEffect(() => {
     let live = true;
     api
-      .diagnoseInstance(instance.id, logName, crash)
+      .diagnoseInstance(instance.id, logName, crash, text)
       .then((list) => live && setFound(list))
       .catch(() => live && setFound([]));
     return () => {
       live = false;
     };
-  }, [instance.id, logName, crash]);
+  }, [instance.id, logName, crash, text]);
 
   const apply = async (fix: DiagnosisFix) => {
     if (fix === "open_mods_folder") {
       openFolder(`${instance.dir}/mods`);
+      return;
+    }
+    if (fix === "reset_jvm_args") {
+      setBusy(true);
+      try {
+        await api.updateInstance(
+          instance.id,
+          instance.name,
+          instance.min_memory_mb,
+          instance.max_memory_mb,
+          instance.java_path,
+          instance.loader,
+          instance.loader_version,
+          instance.version_id,
+          "",
+          null,
+          "",
+          null,
+          instance.env_vars,
+          instance.env_vars_mode,
+        );
+        toast.success("已清空自定义 JVM 参数", {
+          description: "下次启动将使用默认参数。",
+        });
+        await refreshInstances();
+      } catch (cause) {
+        log.warn("diagnose", `could not apply the fix: ${String(cause)}`);
+        toast.error("操作失败", { description: String(cause) });
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     if (typeof fix !== "object") return;
@@ -106,7 +140,7 @@ export function DiagnosisPanel({
       >
         <Stethoscope className="size-3.5 shrink-0 text-warn" />
         <span className="text-[11px] font-semibold uppercase tracking-wide text-warn">
-          {found.length === 1 ? "可能原因" : `${found.length} likely causes`}
+          {found.length === 1 ? "可能原因" : `${found.length} 个可能原因`}
         </span>
         <span className="min-w-0 flex-1 truncate text-[11px] text-content-faint">
           {open ? "" : found.map((entry) => entry.title).join(" · ")}

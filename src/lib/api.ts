@@ -525,8 +525,12 @@ export const api = {
       minLevel,
       limit: 1500,
     }),
-  diagnoseInstance: (instanceId: string, name: string | null = null, crash = false) =>
-    call<Diagnosis[]>("diagnose_instance", { instanceId, name, crash }),
+  diagnoseInstance: (
+    instanceId: string,
+    name: string | null = null,
+    crash = false,
+    text: string | null = null,
+  ) => call<Diagnosis[]>("diagnose_instance", { instanceId, name, crash, text }),
   redactInstanceLog: (instanceId: string, name: string, crash: boolean) =>
     call<string>("redact_instance_log", { instanceId, name, crash }),
   redactText: (text: string) => call<string>("redact_text", { text }),

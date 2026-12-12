@@ -21,7 +21,6 @@ import {
   Plus,
   Search,
   SearchX,
-  TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -239,7 +238,6 @@ export function InstancesView() {
   const [active, setActive] = useState<string>(
     () => localStorage.getItem("instances-group") ?? "all",
   );
-  const [launchError, setLaunchError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -691,13 +689,6 @@ export function InstancesView() {
         </div>
       )}
 
-      {launchError && (
-        <div className="mx-8 mt-4 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-sm text-danger">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span className="wrap-break-word">{launchError}</span>
-        </div>
-      )}
-
       {instances.length === 0 ? (
         <EmptyState
           icon={<Boxes className="size-6" />}
@@ -891,7 +882,7 @@ export function InstancesView() {
                         </div>
                       </button>
                       <div className="flex shrink-0 items-center gap-1">
-                        <PlayButton instance={it} onError={setLaunchError} />
+                        <PlayButton instance={it} />
                         <RowActions
                           onEdit={() => setEditing(it)}
                           onMenu={(event) => openMenu(event, instanceMenu(it), it.name)}
@@ -962,7 +953,7 @@ export function InstancesView() {
                       {task && <ProgressStrip task={task} />}
                       <div className="flex items-center justify-between gap-2 px-3 py-2.5">
                         <span className="min-w-0 truncate text-[11px] text-content-faint"><StatusLine instance={it} task={task} /></span>
-                        <PlayButton instance={it} compact onError={setLaunchError} />
+                        <PlayButton instance={it} compact />
                       </div>
                     </div>
                   );

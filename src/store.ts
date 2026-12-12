@@ -162,6 +162,7 @@ interface AppStore {
   skinHeads: Record<string, string>;
   activeRunningId: string | null;
   launching: string[];
+  launchError: { instanceId: string; message: string } | null;
   logsTab: LogsTab;
   media: Record<string, VersionMedia | null>;
   detailInstanceId: string | null;
@@ -238,6 +239,7 @@ interface AppStore {
   removeAccount: (id: string) => Promise<void>;
   resetAuth: () => void;
   launchInstance: (id: string) => Promise<void>;
+  dismissLaunchError: () => void;
   killInstance: (runningId: string) => Promise<void>;
   closeRunning: (runningId: string) => Promise<void>;
   openConsole: (runningId: string) => void;
@@ -340,6 +342,7 @@ function restoreAfterPlay() {
     .catch(() => {});
 }
 const pendingProcessLogs = new Map<string, LogLine[]>();
+const userKilled = new Set<string>();
 
 function flushProcessLogs() {
   processLogTimer = null;
@@ -438,6 +441,7 @@ export const useStore = create<AppStore>((set) => ({
   skinHeads: {},
   activeRunningId: null,
   launching: [],
+  launchError: null,
   logsTab: "launcher",
   media: {},
   selectedInstanceId: null,
@@ -823,6 +827,16 @@ export const useStore = create<AppStore>((set) => ({
         if (info.state !== "running") {
           void useStore.getState().refreshInstances();
           restoreAfterPlay();
+          const killed = userKilled.delete(info.running_id);
+          const uptime = Math.max(0, Math.floor(Date.now() / 1000) - info.started_at);
+          if (!killed && info.exit_code != null && info.exit_code !== 0 && uptime <= 120) {
+            set({
+              launchError: {
+                instanceId: info.instance_id,
+                message: `游戏启动后异常退出（退出码 ${info.exit_code}，运行 ${uptime} 秒）。`,
+              },
+            });
+          }
         }
       }));
     }
@@ -1060,9 +1074,13 @@ export const useStore = create<AppStore>((set) => ({
   launchInstance: async (id) => {
     if (useStore.getState().launching.includes(id)) return;
     set((s) => ({ launching: [...s.launching, id] }));
+    set({ launchError: null });
     let runningId: string;
     try {
       runningId = await api.launchInstance(id);
+    } catch (error) {
+      set({ launchError: { instanceId: id, message: String(error) } });
+      return;
     } finally {
       set((s) => ({ launching: s.launching.filter((v) => v !== id) }));
     }
@@ -1084,7 +1102,10 @@ export const useStore = create<AppStore>((set) => ({
     });
   },
 
+  dismissLaunchError: () => set({ launchError: null }),
+
   killInstance: async (runningId) => {
+    userKilled.add(runningId);
     await api.killInstance(runningId);
   },
 

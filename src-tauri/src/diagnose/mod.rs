@@ -10,6 +10,7 @@ pub enum Fix {
     InstallJava { major: u32 },
     FindContent { query: String },
     RaiseMemory { megabytes: u32 },
+    ResetJvmArgs,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -24,6 +25,7 @@ pub struct Diagnosis {
 pub struct Context {
     pub memory: crate::config::MemoryLimits,
     pub total_memory_mb: u64,
+    pub recent_mods: Vec<String>,
 }
 
 fn after<'a>(line: &'a str, marker: &str) -> Option<&'a str> {
@@ -202,18 +204,140 @@ fn out_of_memory(lines: &[&str], context: &Context) -> Option<Diagnosis> {
     })
 }
 
+fn jvm_options(lines: &[&str]) -> Option<Diagnosis> {
+    let mut subjects = Vec::new();
+    let mut hit = false;
+    for line in lines {
+        if let Some(rest) = after(line, "Unrecognized option:") {
+            hit = true;
+            let option = until(rest, &[' ', ',', '\r']).to_string();
+            if !option.is_empty() {
+                subjects.push(option);
+            }
+        } else if line.contains("Could not create the Java Virtual Machine") {
+            hit = true;
+        }
+    }
+    if !hit {
+        return None;
+    }
+    Some(Diagnosis {
+        id: "jvm-arguments",
+        title: "自定义 JVM 参数有误".to_string(),
+        detail: "Java 无法识别实例附加的 JVM 参数（拼写错误或当前 Java 不支持）。清空自定义 JVM 参数后重试通常就能启动。".to_string(),
+        subjects: dedupe(subjects),
+        fix: Fix::ResetJvmArgs,
+    })
+}
+
+const JAVA_TOO_NEW_MARKERS: &[&str] = &[
+    "because module java.base does not export",
+    "NoSuchFieldException: ucp",
+    "NashornScriptEngineFactory",
+    "ClassNotFoundException: java.lang.invoke.LambdaMetafactory",
+    "Unable to make protected final java.lang.Class java.lang.ClassLoader.defineClass",
+];
+
+fn java_too_new(lines: &[&str]) -> Option<Diagnosis> {
+    let hit = lines.iter().any(|line| {
+        JAVA_TOO_NEW_MARKERS
+            .iter()
+            .any(|marker| line.contains(marker))
+    });
+    if !hit {
+        return None;
+    }
+    Some(Diagnosis {
+        id: "java-too-new",
+        title: "Java 版本过高".to_string(),
+        detail: "这个游戏版本或加载器是在旧版 Java 上构建的，当前 Java 太新。请改用对应版本的 Java（1.16 及以下通常用 Java 8，1.17–1.20 用 Java 17）。".to_string(),
+        subjects: Vec::new(),
+        fix: Fix::None,
+    })
+}
+
+const GRAPHICS_MARKERS: &[&str] = &[
+    "The driver does not appear to support OpenGL",
+    "Couldn't set pixel format",
+    "Failed to set pixel format",
+    "Pixel format not accelerated",
+];
+
+fn graphics(lines: &[&str]) -> Option<Diagnosis> {
+    let hit = lines
+        .iter()
+        .any(|line| GRAPHICS_MARKERS.iter().any(|marker| line.contains(marker)));
+    if !hit {
+        return None;
+    }
+    Some(Diagnosis {
+        id: "graphics",
+        title: "显卡驱动不支持 OpenGL".to_string(),
+        detail: "更新显卡驱动后重试。如果在远程桌面或虚拟机里运行，请改在本机运行，或切换到独立显卡。".to_string(),
+        subjects: Vec::new(),
+        fix: Fix::None,
+    })
+}
+
+const NATIVE_MARKERS: &[(&str, &str)] = &[
+    ("AlLibAlcCleanup", "OpenAL 音频组件"),
+    ("libopenal.so", "OpenAL 音频组件"),
+    ("glfw.dll", "GLFW 窗口组件"),
+    ("libglfw.so", "GLFW 窗口组件"),
+    ("ig7icd64.dll", "Intel 显卡驱动"),
+];
+
+fn native_crash(lines: &[&str]) -> Option<Diagnosis> {
+    let mut subjects: Vec<String> = Vec::new();
+    for line in lines {
+        for (marker, subject) in NATIVE_MARKERS {
+            if line.contains(marker) && !subjects.iter().any(|item| item == subject) {
+                subjects.push((*subject).to_string());
+            }
+        }
+    }
+    if subjects.is_empty() {
+        return None;
+    }
+    Some(Diagnosis {
+        id: "native-crash",
+        title: "原生组件崩溃".to_string(),
+        detail: "崩溃发生在 Java 之外的本地组件里（常见于显卡驱动、音频或窗口库）。更新显卡与声卡驱动，或关闭 Discord / Steam 的游戏内覆盖后再试。".to_string(),
+        subjects,
+        fix: Fix::None,
+    })
+}
+
+fn recent_mods(context: &Context) -> Diagnosis {
+    Diagnosis {
+        id: "recent-mods",
+        title: format!("最近改动过 {} 个模组", context.recent_mods.len()),
+        detail: "崩溃前 24 小时内安装或更新过以下模组，可以先禁用它们再逐个排查。".to_string(),
+        subjects: context.recent_mods.clone(),
+        fix: Fix::None,
+    }
+}
+
 pub fn analyze(text: &str, context: &Context) -> Vec<Diagnosis> {
     let lines: Vec<&str> = text.lines().collect();
-    [
+    let mut found: Vec<Diagnosis> = [
         duplicate_mods(&lines),
         java_mismatch(&lines),
         missing_dependency(&lines),
         out_of_memory(&lines, context),
         mixin_failure(&lines),
+        jvm_options(&lines),
+        java_too_new(&lines),
+        graphics(&lines),
+        native_crash(&lines),
     ]
     .into_iter()
     .flatten()
-    .collect()
+    .collect();
+    if !found.is_empty() && !context.recent_mods.is_empty() {
+        found.push(recent_mods(context));
+    }
+    found
 }
 
 #[cfg(test)]
@@ -224,6 +348,7 @@ mod tests {
         Context {
             memory: crate::config::MemoryLimits::new(512, 4096).unwrap(),
             total_memory_mb: 16_384,
+            recent_mods: Vec::new(),
         }
     }
 
@@ -273,9 +398,60 @@ mod tests {
         let context = Context {
             memory: crate::config::MemoryLimits::new(512, 4096).unwrap(),
             total_memory_mb: 6144,
+            recent_mods: Vec::new(),
         };
         let found = analyze("java.lang.OutOfMemoryError: Java heap space", &context);
         assert_eq!(found[0].fix, Fix::RaiseMemory { megabytes: 6144 });
+    }
+
+    #[test]
+    fn points_at_a_bad_custom_jvm_option() {
+        let found = analyze(
+            "Unrecognized option: -XX:+UseZGC\nCould not create the Java Virtual Machine.",
+            &context(),
+        );
+        assert_eq!(found[0].id, "jvm-arguments");
+        assert_eq!(found[0].subjects, vec!["-XX:+UseZGC".to_string()]);
+        assert_eq!(found[0].fix, Fix::ResetJvmArgs);
+    }
+
+    #[test]
+    fn recognizes_java_that_is_too_new() {
+        let found = analyze(
+            "java.lang.NoSuchFieldException: ucp",
+            &context(),
+        );
+        assert_eq!(found[0].id, "java-too-new");
+        assert_eq!(found[0].fix, Fix::None);
+    }
+
+    #[test]
+    fn recognizes_an_opengl_rejection() {
+        let found = analyze("Pixel format not accelerated", &context());
+        assert_eq!(found[0].id, "graphics");
+    }
+
+    #[test]
+    fn names_the_native_component_from_an_hs_err_file() {
+        let found = analyze(
+            "# Problematic frame:\nC  [ig7icd64.dll+0x1234]",
+            &context(),
+        );
+        assert_eq!(found[0].id, "native-crash");
+        assert_eq!(found[0].subjects, vec!["Intel 显卡驱动".to_string()]);
+    }
+
+    #[test]
+    fn lists_recent_mods_only_next_to_another_cause() {
+        let context = Context {
+            memory: crate::config::MemoryLimits::new(512, 4096).unwrap(),
+            total_memory_mb: 16_384,
+            recent_mods: vec!["create-1.20.1.jar".to_string()],
+        };
+        let found = analyze("java.lang.OutOfMemoryError: Java heap space", &context);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[1].id, "recent-mods");
+        assert!(analyze("[main/INFO]: Loading 12 mods", &context).is_empty());
     }
 
     #[test]

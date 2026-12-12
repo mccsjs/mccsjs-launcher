@@ -15,6 +15,7 @@ import { WindowFrame } from "./components/WindowFrame";
 import { ContentInstallerProvider } from "./components/ContentInstaller";
 import { DropHost } from "./components/DropHost";
 import { UpdateModal, loadIgnoredUpdateVersion } from "./components/UpdateModal";
+import { LaunchFailureModal } from "./components/LaunchFailureModal";
 import { Toaster } from "sonner";
 import { HomeView } from "./views/HomeView";
 import { useStore } from "./store";
@@ -181,6 +182,7 @@ function App() {
         <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-9">
         <RecoveryBanner />
         <UpdateModal />
+        <LaunchFailureModal />
         {error ? (
           <div className="grid flex-1 place-items-center px-8 text-center">
             <div>

@@ -179,6 +179,7 @@ pub fn diagnose_instance(
     instance_id: String,
     name: Option<String>,
     crash: Option<bool>,
+    text: Option<String>,
 ) -> Result<Vec<crate::diagnose::Diagnosis>> {
     let instance = super::find_instance(&state, &instance_id)?;
     let settings = state.db.load_settings()?;
@@ -186,51 +187,103 @@ pub fn diagnose_instance(
     let context = crate::diagnose::Context {
         memory,
         total_memory_mb: crate::sysinfo_probe::usage(&state.paths).total_memory_mb,
+        recent_mods: recent_mods(&state, &instance_id),
     };
 
+    let mut combined = String::new();
     if let Some(name) = name {
-        let text = read_instance_log(state, instance_id, name, crash.unwrap_or(false))?;
-        return Ok(crate::diagnose::analyze(&text, &context));
+        combined.push_str(&read_instance_log(
+            &state,
+            instance_id,
+            name,
+            crash.unwrap_or(false),
+        )?);
+    } else {
+        let root = PathBuf::from(&instance.dir);
+        for (directory, wanted) in [
+            (root.join("crash-reports"), "txt"),
+            (root.join("logs"), "log"),
+        ] {
+            let Ok(entries) = std::fs::read_dir(&directory) else {
+                continue;
+            };
+            let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                if !name.ends_with(wanted) {
+                    continue;
+                }
+                let Ok(metadata) = entry.metadata() else {
+                    continue;
+                };
+                if !metadata.is_file() {
+                    continue;
+                }
+                let Ok(modified) = metadata.modified() else {
+                    continue;
+                };
+                if newest.as_ref().is_none_or(|(best, _)| modified > *best) {
+                    newest = Some((modified, path));
+                }
+            }
+            if let Some((_, path)) = newest {
+                if let Ok(bytes) = std::fs::read(&path) {
+                    combined.push_str(&tail_text(&bytes));
+                    combined.push('\n');
+                }
+            }
+        }
+        if let Some(path) = newest_hs_err(&root) {
+            if let Ok(bytes) = std::fs::read(&path) {
+                combined.push_str(&tail_text(&bytes));
+                combined.push('\n');
+            }
+        }
+    }
+    if let Some(extra) = text {
+        combined.push_str(&extra);
     }
 
-    let root = PathBuf::from(&instance.dir);
-    let mut text = String::new();
-    for (directory, wanted) in [
-        (root.join("crash-reports"), "txt"),
-        (root.join("logs"), "log"),
-    ] {
-        let Ok(entries) = std::fs::read_dir(&directory) else {
+    Ok(crate::diagnose::analyze(&combined, &context))
+}
+
+fn recent_mods(state: &AppState, instance_id: &str) -> Vec<String> {
+    let cutoff = chrono::Utc::now().timestamp() - 24 * 60 * 60;
+    state
+        .db
+        .content_files(instance_id, "mods")
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|file| file.installed_at > cutoff)
+        .map(|file| {
+            file.title
+                .unwrap_or_else(|| file.file_name.trim_end_matches(".jar").to_string())
+        })
+        .collect()
+}
+
+fn newest_hs_err(root: &std::path::Path) -> Option<PathBuf> {
+    let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
+    for entry in std::fs::read_dir(root).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if !name.starts_with("hs_err_pid") || !name.ends_with(".log") {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else {
             continue;
         };
-        let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            if !name.ends_with(wanted) {
-                continue;
-            }
-            let Ok(metadata) = entry.metadata() else {
-                continue;
-            };
-            if !metadata.is_file() {
-                continue;
-            }
-            let Ok(modified) = metadata.modified() else {
-                continue;
-            };
-            if newest.as_ref().is_none_or(|(best, _)| modified > *best) {
-                newest = Some((modified, path));
-            }
+        if !metadata.is_file() {
+            continue;
         }
-        if let Some((_, path)) = newest {
-            if let Ok(bytes) = std::fs::read(&path) {
-                text.push_str(&tail_text(&bytes));
-                text.push('\n');
-            }
+        let Ok(modified) = metadata.modified() else {
+            continue;
+        };
+        if newest.as_ref().is_none_or(|(best, _)| modified > *best) {
+            newest = Some((modified, entry.path()));
         }
     }
-
-    Ok(crate::diagnose::analyze(&text, &context))
+    newest.map(|(_, path)| path)
 }
 
 #[tauri::command]
@@ -244,7 +297,7 @@ pub fn search_instance_log(
     min_level: Option<String>,
     limit: Option<usize>,
 ) -> Result<LogSearch> {
-    let text = read_instance_log(state, instance_id, name, crash)?;
+    let text = read_instance_log(&state, instance_id, name, crash)?;
     Ok(search_text(
         &text,
         &query,
@@ -397,7 +450,7 @@ pub fn redact_instance_log(
     crash: bool,
 ) -> Result<String> {
     let secrets = known_secrets(&state);
-    let text = read_instance_log(state, instance_id, name, crash)?;
+    let text = read_instance_log(&state, instance_id, name, crash)?;
     Ok(crate::diagnose::redact::redact(&text, &secrets))
 }
 
@@ -456,7 +509,7 @@ fn log_path(state: &AppState, instance_id: &str, name: &str, crash: bool) -> Res
 }
 
 fn read_instance_log(
-    state: State<AppState>,
+    state: &State<AppState>,
     instance_id: String,
     name: String,
     crash: bool,
