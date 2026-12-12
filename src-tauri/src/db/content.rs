@@ -13,7 +13,7 @@ impl Db {
         let mut statement = conn.prepare(
             "SELECT kind, file_name, sha1, sha512, murmur2, provider, project_id, version_id,
                     title, icon_url, mod_id, mod_version, dependencies, origin,
-                    pack_version_id, installed_at
+                    pack_version_id, installed_at, slug
              FROM content_files WHERE instance_id = ?1 ORDER BY kind, file_name",
         )?;
         let rows = statement.query_map([instance_id], |row| {
@@ -35,6 +35,7 @@ impl Db {
                     origin: row.get(13)?,
                     pack_version_id: row.get(14)?,
                     installed_at: row.get(15)?,
+                    slug: row.get(16)?,
                 },
             ))
         })?;
@@ -90,9 +91,9 @@ impl Db {
                 "INSERT INTO content_files
                     (instance_id, kind, file_name, sha1, sha512, murmur2, provider, project_id,
                      version_id, title, icon_url, mod_id, mod_version, dependencies, origin,
-                     pack_version_id, installed_at)
+                     pack_version_id, installed_at, slug)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
-                         ?15, ?16, ?17)",
+                         ?15, ?16, ?17, ?18)",
             )?;
             for (kind, file) in content {
                 insert.execute(params![
@@ -113,6 +114,7 @@ impl Db {
                     file.origin,
                     file.pack_version_id,
                     file.installed_at,
+                    file.slug,
                 ])?;
             }
         }
@@ -131,8 +133,8 @@ impl Db {
             "INSERT OR REPLACE INTO content_files
                 (instance_id, kind, file_name, sha1, sha512, murmur2, provider, project_id,
                  version_id, title, icon_url, mod_id, mod_version, dependencies, origin,
-                 pack_version_id, installed_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+                 pack_version_id, installed_at, slug)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
             params![
                 instance_id,
                 kind,
@@ -151,6 +153,7 @@ impl Db {
                 file.origin,
                 file.pack_version_id,
                 file.installed_at,
+                file.slug,
             ],
         )?;
         Ok(())
@@ -205,6 +208,7 @@ impl Db {
         version_id: Option<&str>,
         title: Option<&str>,
         icon_url: Option<&str>,
+        slug: Option<&str>,
     ) -> Result<()> {
         let conn = self.0.lock().unwrap();
         conn.execute(
@@ -213,7 +217,8 @@ impl Db {
                 project_id = ?5,
                 version_id = coalesce(?6, version_id),
                 title = coalesce(?7, title),
-                icon_url = coalesce(?8, icon_url)
+                icon_url = coalesce(?8, icon_url),
+                slug = coalesce(?9, slug)
              WHERE instance_id = ?1 AND kind = ?2 AND file_name = ?3",
             params![
                 instance_id,
@@ -223,7 +228,8 @@ impl Db {
                 project_id,
                 version_id,
                 title,
-                icon_url
+                icon_url,
+                slug
             ],
         )?;
         Ok(())
@@ -262,6 +268,7 @@ impl Db {
             origin: row.get(12)?,
             pack_version_id: row.get(13)?,
             installed_at: row.get(14)?,
+            slug: row.get(15)?,
         })
     }
 
@@ -270,7 +277,7 @@ impl Db {
         let mut stmt = conn.prepare(
             "SELECT file_name, sha1, sha512, murmur2, provider, project_id, version_id,
                     title, icon_url, mod_id, mod_version, dependencies, origin,
-                    pack_version_id, installed_at
+                    pack_version_id, installed_at, slug
              FROM content_files WHERE instance_id = ?1 AND kind = ?2",
         )?;
         let rows = stmt.query_map(params![instance_id, kind], Self::read_content_file)?;
@@ -288,7 +295,7 @@ impl Db {
             .query_row(
                 "SELECT file_name, sha1, sha512, murmur2, provider, project_id, version_id,
                         title, icon_url, mod_id, mod_version, dependencies, origin,
-                        pack_version_id, installed_at
+                        pack_version_id, installed_at, slug
                  FROM content_files WHERE instance_id = ?1 AND kind = ?2 AND file_name = ?3",
                 params![instance_id, kind, file_name],
                 Self::read_content_file,
@@ -367,10 +374,10 @@ impl Db {
             "INSERT INTO content_files
                 (instance_id, kind, file_name, sha1, sha512, murmur2, provider, project_id,
                  version_id, title, icon_url, mod_id, mod_version, dependencies, origin,
-                 pack_version_id, installed_at)
+                 pack_version_id, installed_at, slug)
              SELECT ?2, kind, file_name, sha1, sha512, murmur2, provider, project_id,
                     version_id, title, icon_url, mod_id, mod_version, dependencies, origin,
-                    pack_version_id, installed_at
+                    pack_version_id, installed_at, slug
              FROM content_files WHERE instance_id = ?1",
             params![source_id, destination_id],
         )?;

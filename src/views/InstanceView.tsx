@@ -406,6 +406,7 @@ export function InstanceView() {
         const localized = localizedNameByKeys(
           [
             source?.provider === "modrinth" ? source.project_id : null,
+            source?.slug,
             source?.mod_id,
             i.file_name.replace(/\.[^.]+$/, ""),
           ],

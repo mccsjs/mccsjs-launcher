@@ -78,6 +78,7 @@ export function ContentItemCard({
   const displayName = localizedNameByKeys(
     [
       source?.provider === "modrinth" ? source.project_id : null,
+      source?.slug,
       source?.mod_id,
       item.file_name.replace(/\.[^.]+$/, ""),
     ],

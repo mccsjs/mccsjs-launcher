@@ -180,6 +180,7 @@ export interface ContentFile {
   murmur2: number | null;
   provider: SearchProvider | null;
   project_id: string | null;
+  slug: string | null;
   version_id: string | null;
   title: string | null;
   icon_url: string | null;

@@ -2,7 +2,7 @@ use rusqlite::{params, Connection};
 
 use crate::error::Result;
 
-pub(super) const SCHEMA_VERSION: i64 = 21;
+pub(super) const SCHEMA_VERSION: i64 = 22;
 
 fn column_exists(conn: &Connection, table: &str, column: &str) -> Result<bool> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
@@ -73,6 +73,7 @@ pub(super) fn migrate(conn: &Connection) -> Result<()> {
             murmur2 INTEGER,
             provider TEXT,
             project_id TEXT,
+            slug TEXT,
             version_id TEXT,
             title TEXT,
             icon_url TEXT,
@@ -369,6 +370,7 @@ pub(super) fn migrate(conn: &Connection) -> Result<()> {
     )?;
     add_column_if_missing(conn, "skins", "hash", "TEXT")?;
     add_column_if_missing(conn, "skins", "remote_hash", "TEXT")?;
+    add_column_if_missing(conn, "content_files", "slug", "TEXT")?;
     add_column_if_missing(
         conn,
         "active_runs",

@@ -107,6 +107,7 @@ impl<'a> Target<'a> {
         version_id: Option<&str>,
         title: Option<&str>,
         icon_url: Option<&str>,
+        slug: Option<&str>,
     ) -> Result<()> {
         state.db.merge_provider_identity(
             self.0,
@@ -117,6 +118,7 @@ impl<'a> Target<'a> {
             version_id,
             title,
             icon_url,
+            slug,
         )
     }
 
@@ -627,6 +629,7 @@ pub async fn apply(
             },
             pack_version_id: pack_version_id.map(str::to_owned),
             installed_at: now,
+            slug: None,
         };
         target.record(state, kind, &record)?;
         written.push(InstalledItem {

@@ -392,7 +392,7 @@ pub async fn reconcile(
             .iter()
             .filter_map(|(file_name, file)| {
                 if file.provider.as_deref() != Some(provider.as_str())
-                    || (file.title.is_some() && file.icon_url.is_some())
+                    || (file.title.is_some() && file.icon_url.is_some() && file.slug.is_some())
                 {
                     return None;
                 }
@@ -431,6 +431,7 @@ pub async fn reconcile(
                 None,
                 Some(&project.title),
                 project.icon_url.as_deref(),
+                project.slug.as_deref(),
             )?;
         }
     }
@@ -496,6 +497,7 @@ pub async fn reconcile(
                     Some(&version.id),
                     project.map(|p| p.title.as_str()),
                     project.and_then(|p| p.icon_url.as_deref()),
+                    project.and_then(|p| p.slug.as_deref()),
                 )?;
             }
             None => still_unknown.push((file_name.clone(), sha1.clone(), *fingerprint)),
@@ -557,6 +559,7 @@ async fn link_curseforge_matches(
             Some(&entry.file.id.to_string()),
             project.map(|p| p.title.as_str()),
             project.and_then(|p| p.icon_url.as_deref()),
+            project.and_then(|p| p.slug.as_deref()),
         )?;
         linked.insert(file_name.clone());
     }

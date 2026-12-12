@@ -63,6 +63,7 @@ pub struct ContentFile {
     pub murmur2: Option<i64>,
     pub provider: Option<String>,
     pub project_id: Option<String>,
+    pub slug: Option<String>,
     pub version_id: Option<String>,
     pub title: Option<String>,
     pub icon_url: Option<String>,
