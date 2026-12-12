@@ -153,7 +153,6 @@ const SLOW_FLOOR_BASE: u64 = 256 * 1024;
 const SLOW_FLOOR_PERCENT: u64 = 85;
 const SLOW_REQUIRED_WINDOWS: u8 = 2;
 const TRICKLE_GAP: Duration = Duration::from_secs(5);
-const SEGMENT_PARALLEL: usize = 8;
 const DEST_LOCK_TIMEOUT: Duration = Duration::from_secs(20);
 const ADMISSION_LOG: Duration = Duration::from_millis(25);
 const FAIL_LOG_INTERVAL: Duration = Duration::from_secs(30);
@@ -980,25 +979,23 @@ async fn download_segmented(
         hook(reported.load(Ordering::Relaxed).min(total));
     }
 
-    // 多个段并行下载，尾段的大文件不再只占一条连接
-    for chunk in segments.chunks(SEGMENT_PARALLEL) {
-        let mut tasks = Vec::with_capacity(chunk.len());
-        for seg in chunk {
-            tasks.push(download_segment(
-                client,
-                files,
-                spec,
-                partial.as_path(),
-                seg,
-                total,
-                &reported,
-                on_bytes,
-                route_offset,
-            ));
-        }
-        for result in futures::future::join_all(tasks).await {
-            result?;
-        }
+    // 全部段同时起跑，由 host 预算控制实际连接数
+    let mut tasks = Vec::with_capacity(segments.len());
+    for seg in segments {
+        tasks.push(download_segment(
+            client,
+            files,
+            spec,
+            partial.as_path(),
+            seg,
+            total,
+            &reported,
+            on_bytes,
+            route_offset,
+        ));
+    }
+    for result in futures::future::join_all(tasks).await {
+        result?;
     }
 
     let merged = segment::merge(files, &partial, segments).await?;

@@ -118,6 +118,7 @@ async fn repair_content(
     let tracked_total = tracked.len() as u64;
     task.set_total(tracked_total, 0);
 
+    let mut pending: Vec<PendingRepair> = Vec::new();
     for (kind, file) in tracked {
         if task.token().is_cancelled() {
             return Err(Error::Cancelled);
@@ -144,78 +145,121 @@ async fn repair_content(
             continue;
         }
 
-        let repaired = async {
-            let provider = Provider::parse(
-                file.provider
-                    .as_deref()
-                    .ok_or_else(|| Error::other("文件未关联到内容提供方。"))?,
-            )?;
-            let project_id = file
-                .project_id
-                .as_deref()
-                .ok_or_else(|| Error::other("文件缺少项目标识。"))?;
-            let version_id = file
-                .version_id
-                .as_deref()
-                .ok_or_else(|| Error::other("文件缺少已记录的版本。"))?;
-            let content_kind = ContentKind::parse(&kind)?;
-            let version = search::fetch_version(
-                state,
-                provider,
-                project_id,
-                content_kind,
-                &instance.version_id,
-                instance.loader.as_deref(),
-                Some(version_id),
-            )
-            .await?;
-            let (url, remote) = search::download_url(&version)?;
-            state.files.ensure_dir(&directory)?;
-            let retry = |attempt, max, reason: &str| task.note_retry(attempt, max, reason);
-            let spec = DownloadSpec {
-                url,
-                dest: path.clone(),
-                sha1: remote.sha1.clone().or_else(|| file.sha1.clone()),
-                sha256: None,
-                size: remote.size,
-            };
-            let download = download::download_one_reporting(
-                &state.network,
-                &state.files,
-                &spec,
-                Some(&retry),
-                None,
-            );
-            tokio::pin!(download);
-            let cancellation = task.token();
-            tokio::select! {
-                result = &mut download => { result?; }
-                () = cancellation.cancelled() => return Err(Error::Cancelled),
-            }
-            if !content_valid(
-                &state.files,
-                &path,
-                remote.sha1.as_deref().or(file.sha1.as_deref()),
-                remote.sha512.as_deref().or(file.sha512.as_deref()),
-            )
-            .await?
-            {
-                let _ = state.files.remove_file_if_exists(&path);
-                return Err(Error::other("下载的文件未通过校验。"));
-            }
-            Result::<()>::Ok(())
-        }
-        .await;
-
-        match repaired {
-            Ok(()) => report.repaired_content += 1,
-            Err(Error::Cancelled) => return Err(Error::Cancelled),
+        match resolve_repair_spec(state, instance, &kind, &file, &directory, &path).await {
+            Ok((spec, sha1, sha512)) => pending.push(PendingRepair {
+                file_name: file.file_name.clone(),
+                path,
+                sha1,
+                sha512,
+                spec,
+            }),
             Err(error) => report
                 .unresolved
                 .push(format!("{}: {error}", file.file_name)),
         }
     }
+
+    if pending.is_empty() {
+        return Ok(report);
+    }
+
+    // 待修复文件一次性并发下载
+    let concurrency = state.db.load_settings()?.concurrent_downloads;
+    let specs = pending.iter().map(|item| item.spec.clone()).collect();
+    let batch = download::download_many_reporting(
+        &state.network,
+        &state.files,
+        specs,
+        concurrency,
+        |_| {},
+        Some(task.token()),
+        None,
+        Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
+    )
+    .await?;
+    let failed: std::collections::HashMap<PathBuf, String> = batch.failed.into_iter().collect();
+
+    for item in pending {
+        if task.token().is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        if let Some(error) = failed.get(&item.path) {
+            report
+                .unresolved
+                .push(format!("{}: {error}", item.file_name));
+            continue;
+        }
+        if content_valid(
+            &state.files,
+            &item.path,
+            item.sha1.as_deref(),
+            item.sha512.as_deref(),
+        )
+        .await?
+        {
+            report.repaired_content += 1;
+        } else {
+            let _ = state.files.remove_file_if_exists(&item.path);
+            report
+                .unresolved
+                .push(format!("{}: 下载的文件未通过校验。", item.file_name));
+        }
+    }
     Ok(report)
+}
+
+struct PendingRepair {
+    file_name: String,
+    path: PathBuf,
+    sha1: Option<String>,
+    sha512: Option<String>,
+    spec: DownloadSpec,
+}
+
+async fn resolve_repair_spec(
+    state: &AppState,
+    instance: &Instance,
+    kind: &str,
+    file: &crate::db::ContentFile,
+    directory: &Path,
+    path: &Path,
+) -> Result<(DownloadSpec, Option<String>, Option<String>)> {
+    let provider = Provider::parse(
+        file.provider
+            .as_deref()
+            .ok_or_else(|| Error::other("文件未关联到内容提供方。"))?,
+    )?;
+    let project_id = file
+        .project_id
+        .as_deref()
+        .ok_or_else(|| Error::other("文件缺少项目标识。"))?;
+    let version_id = file
+        .version_id
+        .as_deref()
+        .ok_or_else(|| Error::other("文件缺少已记录的版本。"))?;
+    let content_kind = ContentKind::parse(kind)?;
+    let version = search::fetch_version(
+        state,
+        provider,
+        project_id,
+        content_kind,
+        &instance.version_id,
+        instance.loader.as_deref(),
+        Some(version_id),
+    )
+    .await?;
+    let (url, remote) = search::download_url(&version)?;
+    state.files.ensure_dir(directory)?;
+    let sha1 = remote.sha1.clone().or_else(|| file.sha1.clone());
+    let sha512 = remote.sha512.clone().or_else(|| file.sha512.clone());
+    let spec = DownloadSpec {
+        url,
+        dest: path.to_path_buf(),
+        sha1: sha1.clone(),
+        sha256: None,
+        size: remote.size,
+    };
+    Ok((spec, sha1, sha512))
 }
 
 pub async fn repair(app: &AppHandle, state: &AppState, instance: Instance) -> Result<RepairReport> {
