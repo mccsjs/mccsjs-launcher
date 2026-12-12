@@ -84,13 +84,28 @@ for (const line of lines) {
   }
 }
 
+// 括号英文可按首字母大写规则从 key 重建时省略，用零宽空格标记
+const DERIVED_MARK = "\u200b";
+
+function trimDerivableEnglish(key, name) {
+  const match = name.match(/\([^()]*\)\s*$/);
+  if (!match) return name;
+  const english = match[0].slice(1, -1);
+  const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalizedEnglish = english.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!normalizedKey || normalizedKey !== normalizedEnglish) return name;
+  const fromKey = capitalize(key.replace(/[-_]/g, " ").trim());
+  if (english !== fromKey) return name;
+  return name.slice(0, match.index).trim() + DERIVED_MARK;
+}
+
 function render(map) {
   const body = [...map.entries()]
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-    .map(
-      ([key, [name, popularity]]) =>
-        `  ${JSON.stringify(key)}: [${JSON.stringify(name)}, ${popularity}],`,
-    )
+    .map(([key, [name, popularity]]) => {
+      const compact = trimDerivableEnglish(key, name);
+      return `  ${JSON.stringify(key)}: [${JSON.stringify(compact)}, ${popularity}],`;
+    })
     .join("\n");
   return `{\n${body}\n}`;
 }

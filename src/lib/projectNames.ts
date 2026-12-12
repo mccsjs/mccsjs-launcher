@@ -103,12 +103,22 @@ function buildNormalized(source: Record<string, string>): Map<string, string> {
 
 type WikiTable = Record<string, [string, number]>;
 
+/// 词表省略了可从 key 推导的英文原名，这里补回
+const DERIVED_MARK = "\u200b";
+
+function displayName(key: string, name: string): string {
+  if (!name.endsWith(DERIVED_MARK)) return name;
+  const base = name.slice(0, -DERIVED_MARK.length);
+  const english = key.replace(/[-_]/g, " ").trim();
+  return english ? `${base} (${english})` : base;
+}
+
 function buildWikiNormalized(source: WikiTable): Map<string, string> {
   const map = new Map<string, string>();
   for (const [key, [name]] of Object.entries(source)) {
     const normalized = normalizeKey(key);
     if (!map.has(normalized)) {
-      map.set(normalized, name);
+      map.set(normalized, displayName(key, name));
     }
   }
   return map;
@@ -119,11 +129,12 @@ const WIKI_CURSEFORGE = buildWikiNormalized(WIKI_CURSEFORGE_NAMES);
 const WIKI_MODRINTH = buildWikiNormalized(WIKI_MODRINTH_NAMES);
 const WIKI_ENGLISH = new Map<string, string>();
 for (const source of [WIKI_CURSEFORGE_NAMES, WIKI_MODRINTH_NAMES]) {
-  for (const [name] of Object.values(source)) {
+  for (const [key, [rawName]] of Object.entries(source)) {
+    const name = displayName(key, rawName);
     for (const match of name.matchAll(/\(([^)]+)\)/g)) {
-      const key = normalizeEnglish(match[1]);
-      if (key && !WIKI_ENGLISH.has(key)) {
-        WIKI_ENGLISH.set(key, name);
+      const englishKey = normalizeEnglish(match[1]);
+      if (englishKey && !WIKI_ENGLISH.has(englishKey)) {
+        WIKI_ENGLISH.set(englishKey, name);
       }
     }
   }
@@ -253,7 +264,8 @@ function bestWikiHit(
     ["modrinth", WIKI_MODRINTH_NAMES],
   ] as const) {
     for (const slug in table) {
-      const [name, popularity] = table[slug];
+      const [rawName, popularity] = table[slug];
+      const name = displayName(slug, rawName);
       const rank = matchRank(name, query, false);
       if (rank < 0) continue;
       if (
