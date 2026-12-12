@@ -33,6 +33,7 @@ import type {
   AppInfo,
   LogRecord,
   ManualDownloadSource,
+  BrowseSource,
   RunningInfo,
   RepairReport,
   SearchPage,
@@ -56,7 +57,7 @@ const UNANNOUNCED = new Set<TaskKind>([
 ]);
 
 export interface DiscoverBrowse {
-  provider: SearchProvider;
+  provider: BrowseSource;
   query: string;
   sort: SortOrder;
   filters: FilterState;
@@ -70,7 +71,7 @@ export interface DiscoverBrowse {
 }
 
 const emptyBrowse: DiscoverBrowse = {
-  provider: "modrinth",
+  provider: "all",
   query: "",
   sort: "relevance",
   filters: emptyFilters,

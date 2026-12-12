@@ -209,6 +209,7 @@ export interface ContentItem {
 }
 
 export type SearchProvider = "modrinth" | "curseforge";
+export type BrowseSource = SearchProvider | "all";
 
 export type SortOrder = "relevance" | "downloads" | "follows" | "newest" | "updated";
 

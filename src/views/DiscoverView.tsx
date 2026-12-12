@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronsLeft,
   ChevronsRight,
@@ -20,6 +21,7 @@ import { LOADERS, isLoaderCompatible } from "../lib/loader";
 import { loaderIconSrc } from "../lib/instanceIcons";
 import { VANILLA_CATEGORIES, groupVersions, type VanillaCategory } from "../lib/versions";
 import type {
+  BrowseSource,
   Instance,
   ContentKind,
   FilterTaxonomy,
@@ -72,10 +74,76 @@ const PROVIDERS_FOR: Partial<Record<ContentKind, SearchProvider>> = {
   servers: "modrinth",
 };
 
-const PROVIDERS: Array<{ id: SearchProvider; label: string }> = [
+const SOURCES: Array<{ id: BrowseSource; label: string }> = [
+  { id: "all", label: "全部来源" },
   { id: "modrinth", label: "Modrinth" },
   { id: "curseforge", label: "CurseForge" },
 ];
+
+function SourceDrawer({
+  value,
+  disabledCf,
+  onChange,
+}: {
+  value: BrowseSource;
+  disabledCf: boolean;
+  onChange: (value: BrowseSource) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  const label = SOURCES.find((item) => item.id === value)?.label ?? value;
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-3"
+      >
+        {label}
+        <ChevronDown className={cn("size-3.5 text-content-faint transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-1 flex w-36 flex-col gap-0.5 rounded-lg border border-border bg-surface-2 p-1 shadow-2xl shadow-black/50">
+          {SOURCES.map((item) => {
+            const disabled = item.id === "curseforge" && disabledCf;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={disabled}
+                title={disabled ? "请在设置中添加 CurseForge API 密钥" : undefined}
+                onClick={() => {
+                  onChange(item.id);
+                  setOpen(false);
+                }}
+                className={cn(
+                  "flex items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+                  value === item.id
+                    ? "bg-(--accent-glow) text-content"
+                    : "text-content-muted hover:bg-surface-3 hover:text-content",
+                  disabled && "cursor-not-allowed opacity-40",
+                )}
+              >
+                {item.label}
+                {value === item.id && <Check className="size-3.5 shrink-0 text-(--accent)" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const SORTS: Array<{ id: SortOrder; label: string }> = [
   { id: "relevance", label: "相关度" },
@@ -120,7 +188,8 @@ export function DiscoverView() {
   const resetBrowse = useStore((s) => s.resetDiscoverBrowse);
 
   const { provider, query, sort, filters, offset, showFilters, page } = browse;
-  const setProvider = (next: SearchProvider) => setBrowse({ provider: next });
+  const setProvider = (next: BrowseSource) => setBrowse({ provider: next });
+  const effectiveProvider: SearchProvider = provider === "all" ? "modrinth" : provider;
   const setQuery = (next: string) => setBrowse({ query: next });
   const setSort = (next: SortOrder) => setBrowse({ sort: next });
   const setFilters = (next: FilterState | ((current: FilterState) => FilterState)) =>
@@ -189,13 +258,13 @@ export function DiscoverView() {
     let live = true;
     setTaxonomy(null);
     api
-      .getFilterTaxonomy(provider, kind)
+      .getFilterTaxonomy(effectiveProvider, kind)
       .then((t) => live && setTaxonomy(t))
       .catch(() => live && setTaxonomy(null));
     return () => {
       live = false;
     };
-  }, [provider, kind]);
+  }, [effectiveProvider, kind]);
 
   const scope = `${provider}:${kind}`;
 
@@ -359,8 +428,8 @@ export function DiscoverView() {
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       try {
-        const result = await api.searchContent(provider, kind, {
-          query: resolveSearchQuery(query, provider),
+        const result = await api.searchContent(effectiveProvider, kind, {
+          query: resolveSearchQuery(query, effectiveProvider),
           game_versions: filters.gameVersions,
           loaders: filters.loaders,
           categories: filters.categories,
@@ -419,7 +488,7 @@ export function DiscoverView() {
       setNotice(null);
       try {
         const created = await contentInstaller.installLatestPack(
-          provider,
+          effectiveProvider,
           project.id,
           project.title,
           project.icon_url,
@@ -450,7 +519,7 @@ export function DiscoverView() {
       if (pinnedWorld) {
         setError(null);
         try {
-          await api.installDatapack(provider, project.id, destination.id, pinnedWorld);
+          await api.installDatapack(effectiveProvider, project.id, destination.id, pinnedWorld);
           setNotice(`Installed ${project.title} into ${pinnedWorld}`);
         } catch (e) {
           setError(String(e));
@@ -478,7 +547,7 @@ export function DiscoverView() {
     setNotice(null);
     try {
       const files = await contentInstaller.installContent({
-        provider,
+        provider: effectiveProvider,
         projectId: project.id,
         instanceId: destination.id,
         kind,
@@ -530,7 +599,7 @@ export function DiscoverView() {
     setPickingWorld(null);
     setError(null);
     try {
-      await api.installDatapack(provider, request.project.id, request.destination.id, world);
+      await api.installDatapack(effectiveProvider, request.project.id, request.destination.id, world);
       setNotice(`已将 ${request.project.title} 安装到 ${world}`);
     } catch (e) {
       setError(String(e));
@@ -654,30 +723,13 @@ export function DiscoverView() {
           )}
         </button>
 
-        <div className="flex shrink-0 rounded-lg border border-border bg-surface-2 p-0.5">
-          {PROVIDERS.filter((p) => !PROVIDERS_FOR[kind] || PROVIDERS_FOR[kind] === p.id).map(
-            (p) => {
-              const disabled = p.id === "curseforge" && !hasCfKey;
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => !disabled && setProvider(p.id)}
-                  disabled={disabled}
-                  title={disabled ? "请在设置中添加 CurseForge API 密钥" : undefined}
-                  className={cn(
-                    "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                    provider === p.id
-                      ? "bg-surface-3 text-content"
-                      : "text-content-faint hover:text-content-muted",
-                    disabled && "cursor-not-allowed opacity-40",
-                  )}
-                >
-                  {p.label}
-                </button>
-              );
-            },
-          )}
-        </div>
+        {!PROVIDERS_FOR[kind] && (
+          <SourceDrawer
+            value={provider}
+            disabledCf={!hasCfKey}
+            onChange={(next) => setProvider(next)}
+          />
+        )}
           </>
         )}
 
@@ -728,7 +780,7 @@ export function DiscoverView() {
             filters={filters}
             onChange={setFilters}
             showLoaders={usesLoaders}
-            showEnvironment={provider === "modrinth" && kind === "mods"}
+            showEnvironment={effectiveProvider === "modrinth" && kind === "mods"}
           />
         )}
 
@@ -1007,7 +1059,7 @@ export function DiscoverView() {
                           : alsoIn.length > 0
                             ? `已安装到 ${alsoIn.map((i) => i.name).join("、")}`
                             : undefined,
-                    onOpen: () => openProject(provider, project.id, kind, project.title),
+                    onOpen: () => openProject(effectiveProvider, project.id, kind, project.title),
                     action: done ? (
                       <button
                         onClick={(e) => {
