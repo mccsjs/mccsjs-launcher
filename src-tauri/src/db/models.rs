@@ -76,6 +76,20 @@ pub struct ContentFile {
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
+pub struct LaunchRecord {
+    pub id: String,
+    pub instance_id: String,
+    pub started_at: i64,
+    pub ended_at: Option<i64>,
+    pub state: String,
+    pub exit_code: Option<i32>,
+    pub reached_menu: bool,
+    pub reached_world: bool,
+    pub log_excerpt: Option<String>,
+    pub crash_report: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct PendingOperation {
     pub id: String,
     pub kind: TaskKind,

@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::{Arc, Mutex},
 };
@@ -247,6 +248,20 @@ pub fn spawn_process(
         let _ = child.start_kill();
         return Err(error);
     }
+    if let Err(error) = db.save_launch_record(&crate::db::LaunchRecord {
+        id: running_id.to_string(),
+        instance_id: instance_id.to_string(),
+        started_at,
+        ended_at: None,
+        state: "running".to_string(),
+        exit_code: None,
+        reached_menu: false,
+        reached_world: false,
+        log_excerpt: None,
+        crash_report: None,
+    }) {
+        tracing::warn!(error = %error, "could not record the launch");
+    }
     tracing::info!(
         instance_id,
         running_id,
@@ -307,6 +322,29 @@ pub fn spawn_process(
         }
         let ended_at = chrono::Utc::now().timestamp();
         let played_secs = ended_at - started_at;
+        let (reached_menu, reached_world, excerpt) = {
+            let buffer = sup_logs.lock().unwrap();
+            let (menu, world) = reached_markers(&buffer);
+            (menu, world, launch_excerpt(&buffer))
+        };
+        let crash_report = newest_crash_report(&sup_cwd, started_at);
+        if let Err(error) = db.save_launch_record(&crate::db::LaunchRecord {
+            id: sup_running_id.clone(),
+            instance_id: sup_instance_id.clone(),
+            started_at,
+            ended_at: Some(ended_at),
+            state: state.to_string(),
+            exit_code: code,
+            reached_menu,
+            reached_world,
+            log_excerpt: (!excerpt.is_empty()).then_some(excerpt),
+            crash_report,
+        }) {
+            tracing::warn!(error = %error, "could not finalize the launch record");
+        }
+        if let Err(error) = db.prune_launch_records(&sup_instance_id) {
+            tracing::warn!(error = %error, "could not prune launch records");
+        }
         if state == "crashed" {
             let tail = {
                 let buffer = sup_logs.lock().unwrap();
@@ -514,6 +552,88 @@ pub fn recover_processes(
         tracing::info!(recovered, "recovered running game processes");
     }
     Ok(recovered)
+}
+
+const EXCERPT_BYTES: usize = 512 * 1024;
+const CRASH_REPORT_BYTES: usize = 1024 * 1024;
+
+fn reached_markers(lines: &[LogLine]) -> (bool, bool) {
+    let mut menu = false;
+    let mut world = false;
+    for line in lines {
+        let text = line.line.as_str();
+        if !menu && (text.contains("Sound engine started") || text.contains("Game took ")) {
+            menu = true;
+        }
+        if !world && text.contains("logged in with entity id") {
+            world = true;
+        }
+        if menu && world {
+            break;
+        }
+    }
+    (menu, world)
+}
+
+fn launch_excerpt(lines: &[LogLine]) -> String {
+    let mut size = 0usize;
+    let mut start = lines.len();
+    for (index, line) in lines.iter().enumerate().rev() {
+        size += line.line.len() + 1;
+        start = index;
+        if size >= EXCERPT_BYTES {
+            break;
+        }
+    }
+    lines[start..]
+        .iter()
+        .map(|line| line.line.as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn clip_bytes(text: &str, limit: usize) -> &str {
+    if text.len() <= limit {
+        return text;
+    }
+    let mut end = limit;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
+fn newest_crash_report(root: &Path, since: i64) -> Option<String> {
+    let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
+    for entry in std::fs::read_dir(root.join("crash-reports")).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if !name.ends_with(".txt") {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        if !metadata.is_file() {
+            continue;
+        }
+        let Ok(modified) = metadata.modified() else {
+            continue;
+        };
+        let modified_secs = modified
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_secs() as i64)
+            .unwrap_or(0);
+        if modified_secs + 5 < since {
+            continue;
+        }
+        if newest.as_ref().is_none_or(|(best, _)| modified > *best) {
+            newest = Some((modified, entry.path()));
+        }
+    }
+    let (_, path) = newest?;
+    let bytes = std::fs::read(path).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    Some(clip_bytes(&text, CRASH_REPORT_BYTES).to_string())
 }
 
 #[cfg(test)]

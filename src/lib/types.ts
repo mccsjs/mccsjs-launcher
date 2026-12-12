@@ -1106,11 +1106,23 @@ export type DiagnosisFix =
   | { find_content: { query: string } }
   | { raise_memory: { megabytes: number } };
 
+export type DiagnosisKind =
+  | "java"
+  | "memory"
+  | "dependency"
+  | "conflict"
+  | "files"
+  | "graphics"
+  | "native"
+  | "hint";
+
 export interface Diagnosis {
   id: string;
+  kind: DiagnosisKind;
   title: string;
   detail: string;
   subjects: string[];
+  evidence: string | null;
   fix: DiagnosisFix;
 }
 

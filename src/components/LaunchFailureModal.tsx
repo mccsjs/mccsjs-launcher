@@ -25,7 +25,13 @@ export function LaunchFailureModal() {
         <pre className="max-h-40 shrink-0 overflow-y-auto rounded-xl border border-border-soft bg-surface-2/60 px-3.5 py-2.5 font-mono text-xs whitespace-pre-wrap break-all text-content-muted">
           {launchError?.message}
         </pre>
-        {instance && <DiagnosisPanel instance={instance} text={launchError?.message} />}
+        {instance && (
+          <DiagnosisPanel
+            instance={instance}
+            text={launchError?.message}
+            record={launchError?.recordId ?? null}
+          />
+        )}
       </ModalBody>
       <ModalFooter>
         <button

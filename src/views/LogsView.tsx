@@ -434,7 +434,7 @@ export function LogsView() {
         </div>
 
         {selection.kind === "run" && runInstance && run?.state === "crashed" && (
-          <DiagnosisPanel instance={runInstance} />
+          <DiagnosisPanel instance={runInstance} record={selection.runningId} />
         )}
 
         {selection.kind === "file" && fileInstance && (

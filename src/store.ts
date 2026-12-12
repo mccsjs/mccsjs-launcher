@@ -162,7 +162,11 @@ interface AppStore {
   skinHeads: Record<string, string>;
   activeRunningId: string | null;
   launching: string[];
-  launchError: { instanceId: string; message: string } | null;
+  launchError: {
+    instanceId: string;
+    message: string;
+    recordId?: string | null;
+  } | null;
   logsTab: LogsTab;
   media: Record<string, VersionMedia | null>;
   detailInstanceId: string | null;
@@ -833,6 +837,7 @@ export const useStore = create<AppStore>((set) => ({
             set({
               launchError: {
                 instanceId: info.instance_id,
+                recordId: info.running_id,
                 message: `游戏启动后异常退出（退出码 ${info.exit_code}，运行 ${uptime} 秒）。`,
               },
             });

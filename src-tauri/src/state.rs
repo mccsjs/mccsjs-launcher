@@ -39,6 +39,9 @@ impl AppState {
         }
         crate::download::health::load(&db);
         crate::download::health::init(&db);
+        if let Err(error) = db.mark_running_launch_records_interrupted() {
+            tracing::warn!(%error, "could not mark interrupted launch records");
+        }
         let tasks = std::sync::Arc::new(Tasks::new(db.clone()));
         let network = NetworkManager::new();
         if let Ok(settings) = db.load_runtime_settings(&credentials) {

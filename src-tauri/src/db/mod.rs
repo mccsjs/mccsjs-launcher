@@ -13,6 +13,7 @@ mod core;
 mod datapacks;
 mod groups;
 mod instances;
+mod launch_records;
 mod links;
 mod migrations;
 mod models;
@@ -27,8 +28,8 @@ pub use datapacks::DatapackRecord;
 pub use links::InstanceLink;
 pub use models::{
     ActiveRun, BannerRecord, CachedResponse, ContentFile, ContentUpdate, DayBucket, InstanceGroup,
-    InstanceOrganization, InstancePlacement, InstancePlayStat, LoaderPlayStat, PendingOperation,
-    PlaySession, PlayStats, SkinRecord,
+    InstanceOrganization, InstancePlacement, InstancePlayStat, LaunchRecord, LoaderPlayStat,
+    PendingOperation, PlaySession, PlayStats, SkinRecord,
 };
 
 use migrations::{migrate, SCHEMA_VERSION};

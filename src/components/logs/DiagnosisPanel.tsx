@@ -26,11 +26,13 @@ export function DiagnosisPanel({
   logName = null,
   crash = false,
   text = null,
+  record = null,
 }: {
   instance: Instance;
   logName?: string | null;
   crash?: boolean;
   text?: string | null;
+  record?: string | null;
 }) {
   const openDiscover = useStore((s) => s.openDiscover);
   const resetDiscoverBrowse = useStore((s) => s.resetDiscoverBrowse);
@@ -43,13 +45,13 @@ export function DiagnosisPanel({
   useEffect(() => {
     let live = true;
     api
-      .diagnoseInstance(instance.id, logName, crash, text)
+      .diagnoseInstance(instance.id, logName, crash, text, record)
       .then((list) => live && setFound(list))
       .catch(() => live && setFound([]));
     return () => {
       live = false;
     };
-  }, [instance.id, logName, crash, text]);
+  }, [instance.id, logName, crash, text, record]);
 
   const apply = async (fix: DiagnosisFix) => {
     if (fix === "open_mods_folder") {
@@ -179,6 +181,11 @@ export function DiagnosisPanel({
                           </span>
                         ))}
                       </div>
+                    )}
+                    {entry.evidence && (
+                      <p className="mt-2 rounded-lg border border-border-soft bg-surface/70 px-2.5 py-1.5 font-mono text-[10px] whitespace-pre-wrap break-all text-content-faint">
+                        {entry.evidence}
+                      </p>
                     )}
                   </div>
                   {action && (

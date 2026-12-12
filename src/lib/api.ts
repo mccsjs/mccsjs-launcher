@@ -530,7 +530,8 @@ export const api = {
     name: string | null = null,
     crash = false,
     text: string | null = null,
-  ) => call<Diagnosis[]>("diagnose_instance", { instanceId, name, crash, text }),
+    record: string | null = null,
+  ) => call<Diagnosis[]>("diagnose_instance", { instanceId, name, crash, text, record }),
   redactInstanceLog: (instanceId: string, name: string, crash: boolean) =>
     call<string>("redact_instance_log", { instanceId, name, crash }),
   redactText: (text: string) => call<string>("redact_text", { text }),
