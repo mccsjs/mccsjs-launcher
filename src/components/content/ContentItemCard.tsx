@@ -2,7 +2,7 @@ import { ArrowUpCircle, FileBox, Loader2, Trash2 } from "lucide-react";
 
 import { cn } from "../../lib/cn";
 import { formatBytes } from "../../lib/format";
-import { localizedNameByKeys } from "../../lib/projectNames";
+import { localizedNameBySource } from "../../lib/projectNames";
 import type { ContentItem, SearchProvider } from "../../lib/types";
 import { DeferredImage } from "../DeferredImage";
 
@@ -75,15 +75,7 @@ export function ContentItemCard({
 }) {
   const source = item.source;
   const originalName = source?.title ?? item.file_name;
-  const displayName = localizedNameByKeys(
-    [
-      source?.provider === "modrinth" ? source.project_id : null,
-      source?.slug,
-      source?.mod_id,
-      item.file_name.replace(/\.[^.]+$/, ""),
-    ],
-    originalName,
-  );
+  const displayName = localizedNameBySource(source, item.file_name, originalName);
   const translated = displayName !== originalName;
   const linked = !!source?.provider && !!source.project_id && !!onOpenProject;
 

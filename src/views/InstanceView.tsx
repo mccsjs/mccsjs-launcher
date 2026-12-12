@@ -50,7 +50,7 @@ import { log } from "../lib/log";
 import { notifyRemoved } from "../lib/notify";
 import { openFolder } from "../lib/reveal";
 import { loaderLabel } from "../lib/loader";
-import { localizedNameByKeys } from "../lib/projectNames";
+import { localizedNameBySource } from "../lib/projectNames";
 import { logoSrc } from "../lib/media";
 import { loaderIconSrc } from "../lib/instanceIcons";
 import { formatPlaytime, relativeTime } from "../lib/time";
@@ -403,15 +403,7 @@ export function InstanceView() {
   const matching = query
     ? items.filter((i) => {
         const source = i.source;
-        const localized = localizedNameByKeys(
-          [
-            source?.provider === "modrinth" ? source.project_id : null,
-            source?.slug,
-            source?.mod_id,
-            i.file_name.replace(/\.[^.]+$/, ""),
-          ],
-          "",
-        );
+        const localized = localizedNameBySource(source, i.file_name, "");
         return (
           i.file_name.toLowerCase().includes(query) ||
           (source?.title ?? "").toLowerCase().includes(query) ||

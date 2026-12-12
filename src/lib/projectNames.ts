@@ -1,4 +1,5 @@
 // 常用资源中文名
+import { WIKI_CURSEFORGE_NAMES, WIKI_MODRINTH_NAMES } from "./wikiNames";
 
 export const PROJECT_NAMES: Record<string, string> = {
   "sodium": "钠 (Sodium)",
@@ -85,11 +86,33 @@ function normalizeKey(key: string): string {
   return key.toLowerCase().replace(/[-_]/g, "");
 }
 
-const NORMALIZED_NAMES = new Map<string, string>();
-for (const [slug, name] of Object.entries(PROJECT_NAMES)) {
-  const key = normalizeKey(slug);
-  if (!NORMALIZED_NAMES.has(key)) {
-    NORMALIZED_NAMES.set(key, name);
+function normalizeEnglish(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function buildNormalized(source: Record<string, string>): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const [key, name] of Object.entries(source)) {
+    const normalized = normalizeKey(key);
+    if (!map.has(normalized)) {
+      map.set(normalized, name);
+    }
+  }
+  return map;
+}
+
+const NORMALIZED_NAMES = buildNormalized(PROJECT_NAMES);
+const WIKI_CURSEFORGE = buildNormalized(WIKI_CURSEFORGE_NAMES);
+const WIKI_MODRINTH = buildNormalized(WIKI_MODRINTH_NAMES);
+const WIKI_ENGLISH = new Map<string, string>();
+for (const source of [WIKI_CURSEFORGE_NAMES, WIKI_MODRINTH_NAMES]) {
+  for (const name of Object.values(source)) {
+    for (const match of name.matchAll(/\(([^)]+)\)/g)) {
+      const key = normalizeEnglish(match[1]);
+      if (key && !WIKI_ENGLISH.has(key)) {
+        WIKI_ENGLISH.set(key, name);
+      }
+    }
   }
 }
 
@@ -98,19 +121,65 @@ function lookup(key: string | null | undefined): string | undefined {
   return PROJECT_NAMES[key.toLowerCase()] ?? NORMALIZED_NAMES.get(normalizeKey(key));
 }
 
-export function localizedName(slug: string | null | undefined, fallback: string): string {
-  return lookup(slug) ?? fallback;
+function lookupWiki(
+  map: Map<string, string>,
+  key: string | null | undefined,
+): string | undefined {
+  if (!key) return undefined;
+  return map.get(normalizeKey(key));
 }
 
-export function localizedNameByKeys(
-  keys: (string | null | undefined)[],
+export function localizedName(slug: string | null | undefined, fallback: string): string {
+  return (
+    lookup(slug) ??
+    lookupWiki(WIKI_MODRINTH, slug) ??
+    lookupWiki(WIKI_CURSEFORGE, slug) ??
+    fallback
+  );
+}
+
+export interface NameSource {
+  provider?: string | null;
+  slug?: string | null;
+  title?: string | null;
+  mod_id?: string | null;
+}
+
+export function localizedNameBySource(
+  source: NameSource | null | undefined,
+  fileName: string,
   fallback: string,
 ): string {
-  for (const key of keys) {
-    const hit = lookup(key);
-    if (hit) return hit;
-  }
-  return fallback;
+  const slug = source?.slug ?? null;
+  const modId = source?.mod_id ?? null;
+  const base = fileName.replace(/\.[^.]+$/, "");
+
+  const manual = lookup(slug) ?? lookup(modId) ?? lookup(base);
+  if (manual) return manual;
+
+  const platform =
+    source?.provider === "curseforge"
+      ? WIKI_CURSEFORGE
+      : source?.provider === "modrinth"
+        ? WIKI_MODRINTH
+        : null;
+  const bySlug = platform
+    ? lookupWiki(platform, slug)
+    : (lookupWiki(WIKI_MODRINTH, slug) ?? lookupWiki(WIKI_CURSEFORGE, slug));
+  if (bySlug) return bySlug;
+
+  const byTitle = source?.title
+    ? WIKI_ENGLISH.get(normalizeEnglish(source.title))
+    : undefined;
+  if (byTitle) return byTitle;
+
+  return (
+    lookupWiki(WIKI_CURSEFORGE, modId) ??
+    lookupWiki(WIKI_MODRINTH, modId) ??
+    lookupWiki(WIKI_CURSEFORGE, base) ??
+    lookupWiki(WIKI_MODRINTH, base) ??
+    fallback
+  );
 }
 
 export function resolveSearchQuery(query: string): string {
