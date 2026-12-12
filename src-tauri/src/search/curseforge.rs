@@ -342,6 +342,7 @@ fn summary(item: Mod) -> ProjectSummary {
     loaders.dedup();
 
     ProjectSummary {
+        source: "curseforge".into(),
         id: item.id.to_string(),
         slug: item.slug,
         title: item.name,

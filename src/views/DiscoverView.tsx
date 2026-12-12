@@ -80,6 +80,9 @@ const SOURCES: Array<{ id: BrowseSource; label: string }> = [
   { id: "curseforge", label: "CurseForge" },
 ];
 
+const projectProvider = (project: ProjectSummary): SearchProvider =>
+  project.source === "curseforge" ? "curseforge" : "modrinth";
+
 function SourceDrawer({
   value,
   disabledCf,
@@ -189,7 +192,6 @@ export function DiscoverView() {
 
   const { provider, query, sort, filters, offset, showFilters, page } = browse;
   const setProvider = (next: BrowseSource) => setBrowse({ provider: next });
-  const effectiveProvider: SearchProvider = provider === "all" ? "modrinth" : provider;
   const setQuery = (next: string) => setBrowse({ query: next });
   const setSort = (next: SortOrder) => setBrowse({ sort: next });
   const setFilters = (next: FilterState | ((current: FilterState) => FilterState)) =>
@@ -258,13 +260,13 @@ export function DiscoverView() {
     let live = true;
     setTaxonomy(null);
     api
-      .getFilterTaxonomy(effectiveProvider, kind)
+      .getFilterTaxonomy(provider, kind)
       .then((t) => live && setTaxonomy(t))
       .catch(() => live && setTaxonomy(null));
     return () => {
       live = false;
     };
-  }, [effectiveProvider, kind]);
+  }, [provider, kind]);
 
   const scope = `${provider}:${kind}`;
 
@@ -428,8 +430,8 @@ export function DiscoverView() {
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       try {
-        const result = await api.searchContent(effectiveProvider, kind, {
-          query: resolveSearchQuery(query, effectiveProvider),
+        const result = await api.searchContent(provider, kind, {
+          query: resolveSearchQuery(query, provider),
           game_versions: filters.gameVersions,
           loaders: filters.loaders,
           categories: filters.categories,
@@ -488,7 +490,7 @@ export function DiscoverView() {
       setNotice(null);
       try {
         const created = await contentInstaller.installLatestPack(
-          effectiveProvider,
+          projectProvider(project),
           project.id,
           project.title,
           project.icon_url,
@@ -519,7 +521,7 @@ export function DiscoverView() {
       if (pinnedWorld) {
         setError(null);
         try {
-          await api.installDatapack(effectiveProvider, project.id, destination.id, pinnedWorld);
+          await api.installDatapack(projectProvider(project), project.id, destination.id, pinnedWorld);
           setNotice(`Installed ${project.title} into ${pinnedWorld}`);
         } catch (e) {
           setError(String(e));
@@ -547,7 +549,7 @@ export function DiscoverView() {
     setNotice(null);
     try {
       const files = await contentInstaller.installContent({
-        provider: effectiveProvider,
+        provider: projectProvider(project),
         projectId: project.id,
         instanceId: destination.id,
         kind,
@@ -599,7 +601,7 @@ export function DiscoverView() {
     setPickingWorld(null);
     setError(null);
     try {
-      await api.installDatapack(effectiveProvider, request.project.id, request.destination.id, world);
+      await api.installDatapack(projectProvider(request.project), request.project.id, request.destination.id, world);
       setNotice(`已将 ${request.project.title} 安装到 ${world}`);
     } catch (e) {
       setError(String(e));
@@ -780,7 +782,7 @@ export function DiscoverView() {
             filters={filters}
             onChange={setFilters}
             showLoaders={usesLoaders}
-            showEnvironment={effectiveProvider === "modrinth" && kind === "mods"}
+            showEnvironment={provider === "modrinth" && kind === "mods"}
           />
         )}
 
@@ -1059,7 +1061,7 @@ export function DiscoverView() {
                           : alsoIn.length > 0
                             ? `已安装到 ${alsoIn.map((i) => i.name).join("、")}`
                             : undefined,
-                    onOpen: () => openProject(effectiveProvider, project.id, kind, project.title),
+                    onOpen: () => openProject(projectProvider(project), project.id, kind, project.title),
                     action: done ? (
                       <button
                         onClick={(e) => {

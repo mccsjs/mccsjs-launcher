@@ -128,6 +128,7 @@ fn summary(hit: Hit) -> ProjectSummary {
     let (_, loaders) = split_categories(hit.categories);
 
     ProjectSummary {
+        source: "modrinth".into(),
         id: hit.project_id,
         slug: hit.slug,
         title: hit.title,
@@ -598,6 +599,7 @@ pub async fn resolve_projects(state: &AppState, ids: &[String]) -> Result<Vec<Pr
         .map(|p| {
             let (categories, loaders) = split_categories(p.categories);
             ProjectSummary {
+                source: "modrinth".into(),
                 id: p.id,
                 slug: p.slug,
                 title: p.title,

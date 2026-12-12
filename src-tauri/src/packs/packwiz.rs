@@ -982,6 +982,7 @@ mod tests {
             },
         )];
         let projects = vec![ProjectSummary {
+            source: "modrinth".to_string(),
             id: "AANobbMI".to_string(),
             slug: Some("sodium".to_string()),
             title: "Sodium".to_string(),

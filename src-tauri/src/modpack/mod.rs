@@ -704,6 +704,9 @@ pub(super) async fn prepare_pack(
             (index, Vec::new(), Vec::new(), Vec::new())
         }
         Provider::Curseforge => packs::plan_curseforge_archive(state, &archive_read_path).await?,
+        Provider::All => {
+            return Err(Error::other("此操作需要指定具体来源"));
+        }
     };
     if !skipped.is_empty() {
         return Err(unavailable_curseforge_files(&skipped));

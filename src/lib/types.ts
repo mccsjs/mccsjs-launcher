@@ -228,6 +228,7 @@ export interface SearchQuery {
 }
 
 export interface ProjectSummary {
+  source: string;
   id: string;
   slug: string | null;
   title: string;

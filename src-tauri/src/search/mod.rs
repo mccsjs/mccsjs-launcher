@@ -1,6 +1,7 @@
 pub mod cache;
 pub mod curseforge;
 pub mod identify;
+pub mod merge;
 pub mod model;
 pub mod modrinth;
 pub mod resolve;
@@ -13,6 +14,10 @@ use crate::{
     state::AppState,
 };
 
+fn all_not_supported() -> Error {
+    Error::other("此操作需要指定具体来源")
+}
+
 pub async fn search(
     state: &AppState,
     provider: Provider,
@@ -22,6 +27,40 @@ pub async fn search(
     match provider {
         Provider::Modrinth => modrinth::search(state, kind, query).await,
         Provider::Curseforge => curseforge::search(state, kind, query).await,
+        Provider::All => {
+            // 每页都从头归并再切片，避免两源分别翻页造成的结果错位。
+            let depth = query.offset.saturating_add(query.limit).clamp(1, 100);
+            let sub = SearchQuery {
+                offset: 0,
+                limit: depth,
+                ..query.clone()
+            };
+            let (mr, cf) = tokio::join!(
+                modrinth::search(state, kind, &sub),
+                curseforge::search(state, kind, &sub),
+            );
+            let mr = mr.unwrap_or_else(|error| {
+                tracing::warn!(%error, "cross-source search: modrinth failed");
+                SearchPage { hits: Vec::new(), total: 0, offset: 0, limit: depth }
+            });
+            let cf = cf.unwrap_or_else(|error| {
+                tracing::warn!(%error, "cross-source search: curseforge failed");
+                SearchPage { hits: Vec::new(), total: 0, offset: 0, limit: depth }
+            });
+            if mr.hits.is_empty() && cf.hits.is_empty() {
+                return Err(Error::other("两个来源都搜索失败"));
+            }
+            let merged = merge::merge(mr.hits, cf.hits, query.sort);
+            let total = merged.len() as u32;
+            let offset = query.offset.min(total);
+            let limit = query.limit;
+            let hits = merged
+                .into_iter()
+                .skip(offset as usize)
+                .take(limit as usize)
+                .collect();
+            Ok(SearchPage { hits, total, offset, limit })
+        }
     }
 }
 
@@ -33,6 +72,7 @@ pub async fn project_details(
     match provider {
         Provider::Modrinth => modrinth::project_details(state, project_id).await,
         Provider::Curseforge => curseforge::project_details(state, project_id).await,
+        Provider::All => Err(all_not_supported()),
     }
 }
 
@@ -51,6 +91,7 @@ pub async fn project_versions(
         Provider::Curseforge => {
             curseforge::project_versions(state, project_id, kind, game_version, loader).await?
         }
+        Provider::All => return Err(all_not_supported()),
     };
     versions.sort_by(|a, b| b.date.cmp(&a.date));
     Ok(versions)
@@ -64,6 +105,7 @@ pub async fn resolve_projects(
     match provider {
         Provider::Modrinth => modrinth::resolve_projects(state, ids).await,
         Provider::Curseforge => curseforge::resolve_projects(state, ids).await,
+        Provider::All => Err(all_not_supported()),
     }
 }
 
@@ -76,6 +118,7 @@ pub async fn version_changelog(
     match provider {
         Provider::Modrinth => modrinth::changelog(state, version_id).await,
         Provider::Curseforge => curseforge::changelog(state, project_id, version_id).await,
+        Provider::All => Err(all_not_supported()),
     }
 }
 
@@ -86,7 +129,9 @@ pub async fn taxonomy(
     include_snapshots: bool,
 ) -> Result<FilterTaxonomy> {
     match provider {
-        Provider::Modrinth => modrinth::taxonomy(state, kind, include_snapshots).await,
+        Provider::Modrinth | Provider::All => {
+            modrinth::taxonomy(state, kind, include_snapshots).await
+        }
         Provider::Curseforge => curseforge::taxonomy(state, kind).await,
     }
 }
@@ -134,6 +179,7 @@ pub async fn fetch_version(
                 kind,
             ))
         }
+        (Provider::All, Some(_)) => return Err(all_not_supported()),
         (provider, None) => {
             let versions =
                 project_versions(state, provider, project_id, kind, game_version, loader).await?;

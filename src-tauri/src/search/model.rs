@@ -4,6 +4,7 @@ use crate::error::{Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
+    All,
     Modrinth,
     Curseforge,
 }
@@ -11,6 +12,7 @@ pub enum Provider {
 impl Provider {
     pub fn as_str(&self) -> &'static str {
         match self {
+            Provider::All => "all",
             Provider::Modrinth => "modrinth",
             Provider::Curseforge => "curseforge",
         }
@@ -18,6 +20,7 @@ impl Provider {
 
     pub fn parse(value: &str) -> Result<Self> {
         match value {
+            "all" => Ok(Provider::All),
             "modrinth" => Ok(Provider::Modrinth),
             "curseforge" => Ok(Provider::Curseforge),
             other => Err(Error::other(format!("未知的来源 {other}"))),
@@ -132,6 +135,7 @@ impl Default for SearchQuery {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ProjectSummary {
+    pub source: String,
     pub id: String,
     pub slug: Option<String>,
     pub title: String,
