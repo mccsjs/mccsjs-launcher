@@ -142,6 +142,7 @@ fn summary(hit: Hit) -> ProjectSummary {
         loaders,
         updated: hit.date_modified,
         color: hit.color,
+        twin_slug: None,
         server_address: hit.minecraft_java_server.as_ref().and_then(|s| s.address.clone()),
         server_content_kind: hit
             .minecraft_java_server
@@ -185,11 +186,15 @@ pub async fn search(
     )
     .await?;
 
+    let hits: Vec<_> = response.hits.into_iter().map(summary).collect();
+    let has_more = response.offset + (hits.len() as u32) < response.total_hits;
     Ok(SearchPage {
-        hits: response.hits.into_iter().map(summary).collect(),
+        hits,
         total: response.total_hits,
         offset: response.offset,
         limit,
+        has_more,
+        failed_sources: Vec::new(),
     })
 }
 
@@ -613,6 +618,7 @@ pub async fn resolve_projects(state: &AppState, ids: &[String]) -> Result<Vec<Pr
                 loaders,
                 updated: p.updated,
                 color: p.color,
+                twin_slug: None,
                 server_address: None,
                 server_content_kind: None,
                 server_content_version: None,

@@ -996,6 +996,7 @@ mod tests {
             loaders: Vec::new(),
             updated: None,
             color: None,
+            twin_slug: None,
             server_address: None,
             server_content_kind: None,
             server_content_version: None,

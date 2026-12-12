@@ -1,6 +1,7 @@
 pub mod cache;
 pub mod curseforge;
 pub mod identify;
+pub mod identity;
 pub mod merge;
 pub mod model;
 pub mod modrinth;
@@ -18,6 +19,88 @@ fn all_not_supported() -> Error {
     Error::other("此操作需要指定具体来源")
 }
 
+const ALL_CHUNK: u32 = 50;
+
+#[derive(Default)]
+struct Prefix {
+    hits: Vec<ProjectSummary>,
+    done: bool,
+    failed: bool,
+}
+
+async fn fetch_more(
+    state: &AppState,
+    provider: Provider,
+    kind: ContentKind,
+    query: &SearchQuery,
+    offset: u32,
+) -> Result<(Vec<ProjectSummary>, bool)> {
+    let page_query = SearchQuery {
+        offset,
+        limit: ALL_CHUNK,
+        ..query.clone()
+    };
+    let page = match provider {
+        Provider::Modrinth => modrinth::search(state, kind, &page_query).await?,
+        Provider::Curseforge => curseforge::search(state, kind, &page_query).await?,
+        Provider::All => unreachable!(),
+    };
+    let received = page.hits.len() as u32;
+    let done = received < ALL_CHUNK || offset.saturating_add(received) >= page.total;
+    Ok((page.hits, done))
+}
+
+fn category_key(name: &str) -> String {
+    name.chars()
+        .filter(|ch| ch.is_alphanumeric())
+        .flat_map(|ch| ch.to_lowercase())
+        .collect()
+}
+
+async fn curseforge_categories(
+    state: &AppState,
+    kind: ContentKind,
+    categories: &[String],
+) -> Vec<String> {
+    if categories.is_empty() {
+        return Vec::new();
+    }
+    let (modrinth, curseforge) = tokio::join!(
+        modrinth::taxonomy(state, kind, false),
+        curseforge::taxonomy(state, kind),
+    );
+    let (Ok(modrinth), Ok(curseforge)) = (modrinth, curseforge) else {
+        return Vec::new();
+    };
+    categories
+        .iter()
+        .filter_map(|id| {
+            if id.parse::<u32>().is_ok() {
+                return Some(id.clone());
+            }
+            let name = modrinth
+                .categories
+                .iter()
+                .find(|category| category.id == *id)?
+                .name
+                .as_str();
+            let key = category_key(name);
+            curseforge
+                .categories
+                .iter()
+                .filter(|category| {
+                    let other = category_key(&category.name);
+                    other == key
+                        || other.starts_with(&key)
+                        || key.starts_with(&other)
+                        || (key.len() >= 4 && other.contains(&key))
+                })
+                .min_by_key(|category| category.name.len())
+                .map(|category| category.id.clone())
+        })
+        .collect()
+}
+
 pub async fn search(
     state: &AppState,
     provider: Provider,
@@ -25,41 +108,132 @@ pub async fn search(
     query: &SearchQuery,
 ) -> Result<SearchPage> {
     match provider {
-        Provider::Modrinth => modrinth::search(state, kind, query).await,
-        Provider::Curseforge => curseforge::search(state, kind, query).await,
+        Provider::Modrinth => {
+            let mut page = modrinth::search(state, kind, query).await?;
+            identity::annotate(&mut page.hits);
+            Ok(page)
+        }
+        Provider::Curseforge => {
+            let mut page = curseforge::search(state, kind, query).await?;
+            identity::annotate(&mut page.hits);
+            Ok(page)
+        }
         Provider::All => {
-            // 每页都从头归并再切片，避免两源分别翻页造成的结果错位。
-            let depth = query.offset.saturating_add(query.limit).clamp(1, 100);
-            let sub = SearchQuery {
-                offset: 0,
-                limit: depth,
-                ..query.clone()
-            };
-            let (mr, cf) = tokio::join!(
-                modrinth::search(state, kind, &sub),
-                curseforge::search(state, kind, &sub),
-            );
-            let mr = mr.unwrap_or_else(|error| {
-                tracing::warn!(%error, "cross-source search: modrinth failed");
-                SearchPage { hits: Vec::new(), total: 0, offset: 0, limit: depth }
-            });
-            let cf = cf.unwrap_or_else(|error| {
-                tracing::warn!(%error, "cross-source search: curseforge failed");
-                SearchPage { hits: Vec::new(), total: 0, offset: 0, limit: depth }
-            });
-            if mr.hits.is_empty() && cf.hits.is_empty() {
+            let depth = query.offset.saturating_add(query.limit).max(1);
+            let mut curseforge_query = query.clone();
+            curseforge_query.categories =
+                curseforge_categories(state, kind, &query.categories).await;
+            let mut modrinth = Prefix::default();
+            let mut curseforge = Prefix::default();
+            let mut merged: Vec<ProjectSummary>;
+            let mut target = depth;
+            loop {
+                let need_modrinth =
+                    !modrinth.done && (modrinth.hits.len() as u32) < target;
+                let need_curseforge =
+                    !curseforge.done && (curseforge.hits.len() as u32) < target;
+                if need_modrinth || need_curseforge {
+                    let modrinth_offset = modrinth.hits.len() as u32;
+                    let curseforge_offset = curseforge.hits.len() as u32;
+                    let (modrinth_page, curseforge_page) = tokio::join!(
+                        async {
+                            if need_modrinth {
+                                fetch_more(
+                                    state,
+                                    Provider::Modrinth,
+                                    kind,
+                                    query,
+                                    modrinth_offset,
+                                )
+                                .await
+                                .map(Some)
+                            } else {
+                                Ok(None)
+                            }
+                        },
+                        async {
+                            if need_curseforge {
+                                fetch_more(
+                                    state,
+                                    Provider::Curseforge,
+                                    kind,
+                                    &curseforge_query,
+                                    curseforge_offset,
+                                )
+                                .await
+                                .map(Some)
+                            } else {
+                                Ok(None)
+                            }
+                        },
+                    );
+                    match modrinth_page {
+                        Ok(Some((hits, done))) => {
+                            modrinth.done = done;
+                            modrinth.hits.extend(hits);
+                        }
+                        Ok(None) => {}
+                        Err(error) => {
+                            tracing::warn!(%error, "cross-source search: modrinth failed");
+                            modrinth.done = true;
+                            modrinth.failed = true;
+                        }
+                    }
+                    match curseforge_page {
+                        Ok(Some((hits, done))) => {
+                            curseforge.done = done;
+                            curseforge.hits.extend(hits);
+                        }
+                        Ok(None) => {}
+                        Err(error) => {
+                            tracing::warn!(%error, "cross-source search: curseforge failed");
+                            curseforge.done = true;
+                            curseforge.failed = true;
+                        }
+                    }
+                    continue;
+                }
+                merged = merge::merge(
+                    modrinth.hits.clone(),
+                    curseforge.hits.clone(),
+                    query.sort,
+                );
+                if merged.len() as u32 >= depth || (modrinth.done && curseforge.done) {
+                    break;
+                }
+                target = target.saturating_add(ALL_CHUNK);
+            }
+            if merged.is_empty() && modrinth.failed && curseforge.failed {
                 return Err(Error::other("两个来源都搜索失败"));
             }
-            let merged = merge::merge(mr.hits, cf.hits, query.sort);
+            identity::annotate(&mut merged);
+            let all_done = modrinth.done && curseforge.done;
             let total = merged.len() as u32;
             let offset = query.offset.min(total);
             let limit = query.limit;
-            let hits = merged
+            let hits: Vec<ProjectSummary> = merged
                 .into_iter()
                 .skip(offset as usize)
                 .take(limit as usize)
                 .collect();
-            Ok(SearchPage { hits, total, offset, limit })
+            let shown = offset.saturating_add(hits.len() as u32);
+            let total = if all_done { total } else { shown };
+            let has_more = shown < total || !all_done;
+            let failed_sources = [
+                modrinth.failed.then_some("modrinth".to_string()),
+                curseforge.failed.then_some("curseforge".to_string()),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            Ok(SearchPage {
+                hits,
+                total,
+                offset,
+                limit,
+                has_more,
+                failed_sources,
+            })
         }
     }
 }

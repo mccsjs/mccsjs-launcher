@@ -313,11 +313,15 @@ pub async fn search(
         .map(|p| p.total_count.min(SEARCH_INDEX_MAX))
         .unwrap_or(response.data.len() as u32);
 
+    let hits: Vec<_> = response.data.into_iter().map(summary).collect();
+    let has_more = index + (hits.len() as u32) < total;
     Ok(SearchPage {
-        hits: response.data.into_iter().map(summary).collect(),
+        hits,
         total,
         offset: index,
         limit,
+        has_more,
+        failed_sources: Vec::new(),
     })
 }
 
@@ -365,6 +369,7 @@ fn summary(item: Mod) -> ProjectSummary {
         loaders,
         updated: item.date_modified,
         color: None,
+        twin_slug: None,
         server_address: None,
         server_content_kind: None,
         server_content_version: None,

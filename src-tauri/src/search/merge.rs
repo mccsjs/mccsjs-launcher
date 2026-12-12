@@ -1,24 +1,94 @@
-//! 跨来源搜索归并：交错排序、按名字与作者去重、下载量相加。
+//! 跨源归并
 
-use super::ProjectSummary;
+use std::collections::HashMap;
 
-/// 显示用的名字规范化：忽略大小写、标点与加载器括号。
-fn name_key(title: &str) -> String {
-    let mut out = String::new();
-    let mut depth = 0u8;
-    for ch in title.chars() {
-        match ch {
-            '(' | '[' | '（' | '【' => depth += 1,
-            ')' | ']' | '）' | '】' => depth = depth.saturating_sub(1),
-            _ if depth == 0 && (ch.is_alphanumeric() || ch.is_whitespace()) => {
-                for lower in ch.to_lowercase() {
-                    out.push(lower);
-                }
-            }
-            _ => {}
+use super::{identity, ProjectSummary};
+
+/// 判断加载器括号
+fn is_note_word(word: &str) -> bool {
+    let word = word.to_lowercase();
+    matches!(
+        word.as_str(),
+        "fabric" | "forge" | "neoforge" | "neo" | "quilt" | "and"
+    ) || is_version_word(&word)
+}
+
+/// 判断版本号
+fn is_version_word(word: &str) -> bool {
+    !word.is_empty()
+        && word.split('.').all(|part| {
+            !part.is_empty() && (part == "x" || part.chars().all(|c| c.is_ascii_digit()))
+        })
+}
+
+fn is_loader_note(note: &str) -> bool {
+    let words = note
+        .split(|c: char| c.is_whitespace() || "&+/,|-".contains(c))
+        .filter(|word| !word.is_empty());
+    let mut count = 0;
+    for word in words {
+        if !is_note_word(word) {
+            return false;
         }
+        count += 1;
     }
-    out.split_whitespace().collect()
+    count > 0
+}
+
+fn matching_close(open: char) -> Option<char> {
+    match open {
+        '(' => Some(')'),
+        '[' => Some(']'),
+        '（' => Some('）'),
+        '【' => Some('】'),
+        _ => None,
+    }
+}
+
+/// 规范化名字
+fn name_key(title: &str) -> String {
+    let chars: Vec<char> = title.chars().collect();
+    let mut kept = String::new();
+    let mut index = 0;
+    while index < chars.len() {
+        let open = chars[index];
+        let Some(close) = matching_close(open) else {
+            kept.push(open);
+            index += 1;
+            continue;
+        };
+        let mut depth = 1usize;
+        let mut inner = String::new();
+        let mut end = index + 1;
+        while end < chars.len() {
+            let ch = chars[end];
+            if ch == open {
+                depth += 1;
+                inner.push(ch);
+            } else if ch == close {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+                inner.push(ch);
+            } else {
+                inner.push(ch);
+            }
+            end += 1;
+        }
+        if end < chars.len() && is_loader_note(&inner) {
+            index = end + 1;
+            continue;
+        }
+        kept.push_str(&inner);
+        index = if end < chars.len() { end + 1 } else { end };
+    }
+    kept.chars()
+        .filter(|ch| ch.is_alphanumeric() || ch.is_whitespace())
+        .flat_map(|ch| ch.to_lowercase())
+        .collect::<String>()
+        .split_whitespace()
+        .collect()
 }
 
 /// 作者名规范化：只留字母数字。
@@ -43,7 +113,7 @@ fn interleave(pages: &[Vec<ProjectSummary>]) -> Vec<ProjectSummary> {
     out
 }
 
-/// 归并两源：同名同作者视为同一项目，下载量与关注数相加，显示首选来源那份。
+/// 归并两源
 pub fn merge(
     modrinth: Vec<ProjectSummary>,
     curseforge: Vec<ProjectSummary>,
@@ -52,18 +122,41 @@ pub fn merge(
     let pages = vec![modrinth, curseforge];
     let hits = interleave(&pages);
     let mut out: Vec<ProjectSummary> = Vec::new();
+    let mut by_identity: HashMap<&'static str, usize> = HashMap::new();
     let mut by_name: Vec<(String, String, usize)> = Vec::new();
 
     for hit in hits {
+        if let Some(key) = identity::key(&hit.source, hit.slug.as_deref()) {
+            if let Some(index) = by_identity.get(key).copied() {
+                if out[index].source == hit.source {
+                    continue;
+                }
+                let entry = &mut out[index];
+                entry.downloads = entry.downloads.saturating_add(hit.downloads);
+                entry.follows = entry.follows.saturating_add(hit.follows);
+                continue;
+            }
+            by_identity.insert(key, out.len());
+            out.push(hit);
+            continue;
+        }
+
         let nk = name_key(&hit.title);
         let ak = author_key(&hit.author);
-        let twin = by_name
-            .iter()
-            .find(|(name, author, _)| *name == nk && *author == ak)
-            .map(|(_, _, index)| *index);
+        let matches: Vec<usize> = if ak.is_empty() || nk.is_empty() {
+            Vec::new()
+        } else {
+            by_name
+                .iter()
+                .filter(|(name, author, _)| *name == nk && *author == ak)
+                .map(|(_, _, index)| *index)
+                .collect()
+        };
+        let twin = (matches.len() == 1)
+            .then(|| matches[0])
+            .filter(|index| out.get(*index).is_some_and(|entry| entry.source != hit.source));
         if let Some(index) = twin {
             let entry = &mut out[index];
-            // 同一项目已存在时累加计数，不重复插入。
             entry.downloads = entry.downloads.saturating_add(hit.downloads);
             entry.follows = entry.follows.saturating_add(hit.follows);
             continue;
@@ -107,6 +200,7 @@ mod tests {
             loaders: Vec::new(),
             updated: None,
             color: None,
+            twin_slug: None,
             server_address: None,
             server_content_kind: None,
             server_content_version: None,
@@ -130,6 +224,89 @@ mod tests {
         let merged = merge(
             vec![hit("modrinth", "m1", "Sodium", "JellySquid", 100)],
             vec![hit("curseforge", "c1", "Sodium", "SomeoneElse", 200)],
+            super::super::SortOrder::Relevance,
+        );
+        assert_eq!(merged.len(), 2);
+    }
+
+    #[test]
+    fn keeps_same_source_titles_separate() {
+        let merged = merge(
+            vec![
+                hit("modrinth", "m1", "Sodium", "JellySquid", 100),
+                hit("modrinth", "m2", "Sodium", "JellySquid", 200),
+            ],
+            Vec::new(),
+            super::super::SortOrder::Relevance,
+        );
+        assert_eq!(merged.len(), 2);
+    }
+
+    #[test]
+    fn ignores_loader_notes_but_keeps_other_notes() {
+        assert_eq!(name_key("Sodium (Fabric/Forge/NeoForge)"), "sodium");
+        assert_eq!(name_key("JourneyMap [1.21.x]"), "journeymap");
+        assert_eq!(name_key("Sodium (Unofficial)"), "sodium unofficial");
+
+        let merged = merge(
+            vec![hit("modrinth", "m1", "Sodium", "JellySquid", 100)],
+            vec![hit("curseforge", "c1", "Sodium (Unofficial)", "JellySquid", 200)],
+            super::super::SortOrder::Relevance,
+        );
+        assert_eq!(merged.len(), 2);
+    }
+
+    #[test]
+    fn keeps_empty_authors_separate() {
+        let merged = merge(
+            vec![hit("modrinth", "m1", "Sodium", "", 100)],
+            vec![hit("curseforge", "c1", "Sodium", "", 200)],
+            super::super::SortOrder::Relevance,
+        );
+        assert_eq!(merged.len(), 2);
+    }
+
+    #[test]
+    fn sorts_newest_first() {
+        let mut older = hit("modrinth", "m1", "Older", "A", 100);
+        older.updated = Some("2026-01-01T00:00:00Z".into());
+        let mut newer = hit("curseforge", "c1", "Newer", "B", 200);
+        newer.updated = Some("2026-06-01T00:00:00Z".into());
+        let merged = merge(
+            vec![older],
+            vec![newer],
+            super::super::SortOrder::Newest,
+        );
+        assert_eq!(merged[0].title, "Newer");
+    }
+
+    fn with_slug(mut project: ProjectSummary, slug: &str) -> ProjectSummary {
+        project.slug = Some(slug.into());
+        project
+    }
+
+    #[test]
+    fn merges_by_identity_across_names() {
+        let merged = merge(
+            vec![with_slug(
+                hit("modrinth", "m1", "Iron Chests", "Cyberanner", 100),
+                "cyberanner-ironchest",
+            )],
+            vec![with_slug(
+                hit("curseforge", "c1", "更多箱子", "someone", 200),
+                "iron-chests-for-fabric",
+            )],
+            super::super::SortOrder::Relevance,
+        );
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].downloads, 300);
+    }
+
+    #[test]
+    fn keeps_different_identities_separate() {
+        let merged = merge(
+            vec![with_slug(hit("modrinth", "m1", "Same", "A", 100), "jei")],
+            vec![with_slug(hit("curseforge", "c1", "Same", "A", 200), "sodium")],
             super::super::SortOrder::Relevance,
         );
         assert_eq!(merged.len(), 2);

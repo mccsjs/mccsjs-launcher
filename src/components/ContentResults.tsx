@@ -131,6 +131,15 @@ function Stats({ project }: { project: ProjectSummary }) {
   );
 }
 
+function SourceTag({ source }: { source: string }) {
+  const label = source === "curseforge" ? "CurseForge" : "Modrinth";
+  return (
+    <span className="shrink-0 rounded border border-border px-1.5 py-px text-[10px] font-medium text-content-faint">
+      {label}
+    </span>
+  );
+}
+
 export interface ResultRow {
   project: ProjectSummary;
   subline?: string;
@@ -138,7 +147,15 @@ export interface ResultRow {
   action: React.ReactNode;
 }
 
-export function ContentResults({ view, rows }: { view: ResultView; rows: ResultRow[] }) {
+export function ContentResults({
+  view,
+  rows,
+  showSource = false,
+}: {
+  view: ResultView;
+  rows: ResultRow[];
+  showSource?: boolean;
+}) {
   if (view === "grid") {
     return (
       <div className="grid auto-rows-min grid-cols-[repeat(auto-fill,minmax(250px,1fr))] content-start gap-3">
@@ -162,8 +179,11 @@ export function ContentResults({ view, rows }: { view: ResultView; rows: ResultR
                   <div className="truncate text-sm font-semibold text-content">
                     {localizedName(project.slug, project.title)}
                   </div>
-                  <div className="truncate text-[11px] text-content-faint">
-                    by {project.author}
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-[11px] text-content-faint">
+                      by {project.author}
+                    </span>
+                    {showSource && <SourceTag source={project.source} />}
                   </div>
                   <div className="mt-1">
                     <Stats project={project} />
@@ -212,6 +232,7 @@ export function ContentResults({ view, rows }: { view: ResultView; rows: ResultR
               <span className="shrink-0 text-[11px] text-content-faint">
                 by {project.author}
               </span>
+              {showSource && <SourceTag source={project.source} />}
             </div>
             <div className="truncate text-xs text-content-muted">{project.description}</div>
             <div className="mt-1 flex items-center gap-2.5">

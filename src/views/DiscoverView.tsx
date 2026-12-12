@@ -94,35 +94,54 @@ function SourceDrawer({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
+    const keys = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
     window.addEventListener("pointerdown", close);
-    return () => window.removeEventListener("pointerdown", close);
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", keys);
+    };
   }, [open]);
 
   const label = SOURCES.find((item) => item.id === value)?.label ?? value;
   return (
     <div ref={ref} className="relative shrink-0">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
         className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-3"
       >
         {label}
         <ChevronDown className={cn("size-3.5 text-content-faint transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 flex w-36 flex-col gap-0.5 rounded-lg border border-border bg-surface-2 p-1 shadow-2xl shadow-black/50">
+        <div
+          role="listbox"
+          aria-label="选择来源"
+          className="absolute right-0 top-full z-50 mt-1 flex w-36 flex-col gap-0.5 rounded-lg border border-border bg-surface-2 p-1 shadow-2xl shadow-black/50"
+        >
           {SOURCES.map((item) => {
             const disabled = item.id === "curseforge" && disabledCf;
             return (
               <button
                 key={item.id}
                 type="button"
+                role="option"
+                aria-selected={value === item.id}
                 disabled={disabled}
                 title={disabled ? "请在设置中添加 CurseForge API 密钥" : undefined}
                 onClick={() => {
@@ -246,6 +265,7 @@ export function DiscoverView() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const requestRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastKind = useRef(kind);
 
   const isPack = kind === "modpacks";
   const usesLoaders = kind === "mods" || kind === "modpacks";
@@ -271,8 +291,24 @@ export function DiscoverView() {
   const scope = `${provider}:${kind}`;
 
   useEffect(() => {
-    if (browse.scope !== scope) resetBrowse({ provider, scope });
-  }, [scope, browse.scope, provider, resetBrowse]);
+    if (browse.scope === scope) return;
+    const kindChanged = lastKind.current !== kind;
+    lastKind.current = kind;
+    if (browse.scope === null || kindChanged) {
+      resetBrowse({ provider, scope });
+      return;
+    }
+    // 换来源保留搜索
+    setBrowse({
+      provider,
+      scope,
+      offset: 0,
+      page: null,
+      scrollTop: 0,
+      filters: { ...browse.filters, categories: [] },
+      seededFor: `${scope}:${targetId ?? ""}`,
+    });
+  }, [scope, browse.scope, provider, kind, targetId, resetBrowse, setBrowse]);
 
   const seedKey = `${scope}:${targetId ?? ""}`;
 
@@ -613,6 +649,11 @@ export function DiscoverView() {
   const activeFilters = countActive(filters);
   const pageIndex = Math.floor(offset / PAGE_SIZE);
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
+  const hasMore = page?.has_more ?? false;
+  const failedSources = page?.failed_sources ?? [];
+  const pageCountUnknown = provider === "all" && hasMore;
+  const canGoNext = provider === "all" ? hasMore : pageIndex < lastPage;
+  const paginate = total > PAGE_SIZE || offset > 0 || hasMore;
 
   const createVanillaInstance = async () => {
     if (!vanillaGameVersion || !vanillaFinalName) return;
@@ -772,6 +813,17 @@ export function DiscoverView() {
       {notice && (
         <div className="mx-6 mb-2 rounded-lg border border-ok/30 bg-ok/10 px-3 py-2 text-xs text-ok">
           {notice}
+        </div>
+      )}
+      {failedSources.length > 0 && (
+        <div className="mx-6 mb-2 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            {failedSources
+              .map((source) => (source === "curseforge" ? "CurseForge" : "Modrinth"))
+              .join("、")}{" "}
+            搜索失败，当前只显示其余来源的结果。
+          </span>
         </div>
       )}
 
@@ -970,22 +1022,30 @@ export function DiscoverView() {
               >
                 <span className="flex items-center gap-2">
                   <span>
-                    <span className="font-medium text-content">{total.toLocaleString()}</span>{" "}
-                    个结果
+                    <span className="font-medium text-content">
+                      {total.toLocaleString()}
+                    </span>{" "}
+                    {pageCountUnknown ? "个已加载结果" : "个结果"}
                   </span>
                   {total > PAGE_SIZE && (
                     <span>
                       · 第
                       <span className="font-medium tabular-nums text-content">
                         {pageIndex + 1}
-                      </span>{" "}
-                      / <span className="tabular-nums">{lastPage + 1}</span> 页
+                      </span>
+                      {!pageCountUnknown && (
+                        <>
+                          {" "}
+                          / <span className="tabular-nums">{lastPage + 1}</span> 页
+                        </>
+                      )}{" "}
+                      {pageCountUnknown && "页"}
                     </span>
                   )}
                   {searching && <Loader2 className="size-3 animate-spin" />}
                 </span>
 
-                {total > PAGE_SIZE && (
+                {paginate && (
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => goToOffset(0)}
@@ -1007,28 +1067,31 @@ export function DiscoverView() {
                     </button>
                     <button
                       onClick={() => goToOffset(offset + PAGE_SIZE)}
-                      disabled={pageIndex >= lastPage}
+                      disabled={!canGoNext}
                       title="下一页"
                       aria-label="下一页"
                       className="grid size-7 place-items-center rounded-md text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                       <ChevronRight className="size-4" />
                     </button>
-                    <button
-                      onClick={() => goToOffset(lastPage * PAGE_SIZE)}
-                      disabled={pageIndex >= lastPage}
-                      title="末页"
-                      aria-label="末页"
-                      className="grid size-7 place-items-center rounded-md text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30 disabled:hover:bg-transparent"
-                    >
-                      <ChevronsRight className="size-4" />
-                    </button>
+                    {provider !== "all" && (
+                      <button
+                        onClick={() => goToOffset(lastPage * PAGE_SIZE)}
+                        disabled={pageIndex >= lastPage}
+                        title="末页"
+                        aria-label="末页"
+                        className="grid size-7 place-items-center rounded-md text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30 disabled:hover:bg-transparent"
+                      >
+                        <ChevronsRight className="size-4" />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
 
               <ContentResults
                 view={resultView}
+                showSource={provider === "all"}
                 rows={hits.map((project) => {
                   const packInstance = instances.find(
                     (i) => i.pack_project_id === project.id,
@@ -1102,7 +1165,7 @@ export function DiscoverView() {
                 })}
               />
 
-              {total > PAGE_SIZE && (
+              {paginate && (
                 <div className="mt-4 flex items-center justify-center gap-2">
                   <button
                     onClick={() => goToOffset(Math.max(0, offset - PAGE_SIZE))}
@@ -1113,11 +1176,12 @@ export function DiscoverView() {
                     上一步
                   </button>
                   <span className="px-2 text-xs tabular-nums text-content-faint">
-                    {pageIndex + 1} / {lastPage + 1}
+                    {pageIndex + 1}
+                    {!pageCountUnknown && ` / ${lastPage + 1}`}
                   </span>
                   <button
                     onClick={() => goToOffset(offset + PAGE_SIZE)}
-                    disabled={pageIndex >= lastPage}
+                    disabled={!canGoNext}
                     className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-30"
                   >
                     下一页

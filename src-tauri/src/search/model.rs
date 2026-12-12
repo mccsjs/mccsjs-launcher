@@ -149,6 +149,7 @@ pub struct ProjectSummary {
     pub loaders: Vec<String>,
     pub updated: Option<String>,
     pub color: Option<u32>,
+    pub twin_slug: Option<String>,
     pub server_address: Option<String>,
     pub server_content_kind: Option<String>,
     pub server_content_version: Option<String>,
@@ -161,6 +162,8 @@ pub struct SearchPage {
     pub total: u32,
     pub offset: u32,
     pub limit: u32,
+    pub has_more: bool,
+    pub failed_sources: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -242,6 +242,7 @@ export interface ProjectSummary {
   loaders: string[];
   updated: string | null;
   color: number | null;
+  twin_slug: string | null;
   server_address: string | null;
   server_content_kind: string | null;
   server_content_version: string | null;
@@ -253,6 +254,8 @@ export interface SearchPage {
   total: number;
   offset: number;
   limit: number;
+  has_more: boolean;
+  failed_sources: string[];
 }
 
 export interface FilterOption {
