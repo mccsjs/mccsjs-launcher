@@ -18,6 +18,9 @@ fn main() {
     println!("cargo:rerun-if-env-changed=MCL_DEV_BUILD");
     println!("cargo:rerun-if-env-changed=MCL_CURSEFORGE_API_KEY");
     println!("cargo:rerun-if-env-changed=AI_KEY");
+    println!("cargo:rerun-if-env-changed=AI_NAME");
+    println!("cargo:rerun-if-env-changed=AI_MODEL");
+    println!("cargo:rerun-if-env-changed=AI_ENDPOINT");
     println!("cargo:rerun-if-env-changed=GITHUB_RUN_NUMBER");
     println!("cargo:rerun-if-env-changed=GITHUB_RUN_ATTEMPT");
     let channel = std::env::var("MCL_BUILD_CHANNEL").unwrap_or_else(|_| "dev".to_string());
@@ -42,11 +45,24 @@ fn main() {
         .filter(|value| !value.is_empty())
         .or_else(|| read_env_file("AI_KEY"))
         .unwrap_or_default();
-    let ai_model = read_env_file("AI_MODEL").unwrap_or_else(|| "sensenova-6.8-flash-lite".into());
-    let ai_endpoint = read_env_file("AI_ENDPOINT")
+    let ai_model = std::env::var("AI_MODEL")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .or_else(|| read_env_file("AI_MODEL"))
+        .unwrap_or_else(|| "sensenova-6.8-flash-lite".into());
+    let ai_endpoint = std::env::var("AI_ENDPOINT")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .or_else(|| read_env_file("AI_ENDPOINT"))
         .unwrap_or_else(|| "https://token.sensenova.cn/v1".into());
+    let ai_name = std::env::var("AI_NAME")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .or_else(|| read_env_file("AI_NAME"))
+        .unwrap_or_else(|| "商汤 SenseNova".into());
     println!("cargo:rustc-env=AI_KEY={ai_key}");
     println!("cargo:rustc-env=AI_MODEL={ai_model}");
     println!("cargo:rustc-env=AI_ENDPOINT={ai_endpoint}");
+    println!("cargo:rustc-env=AI_NAME={ai_name}");
     tauri_build::build()
 }

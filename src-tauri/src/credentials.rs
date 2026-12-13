@@ -10,6 +10,7 @@ pub const MASKED_SECRET: &str = "••••••••••••";
 
 pub const CURSEFORGE_API_KEY: &str = "settings/curseforge-api-key";
 pub const PROXY_PASSWORD: &str = "settings/proxy-password";
+pub const AI_API_KEY: &str = "settings/ai-api-key";
 
 pub fn microsoft_access_token(account_id: &str) -> String {
     format!("account/{account_id}/minecraft-access-token")

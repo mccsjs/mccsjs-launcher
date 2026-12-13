@@ -38,6 +38,10 @@ export interface LauncherSettings {
   post_exit_command: string;
   instance_java_modes: Record<string, JavaMode>;
   instance_java_ranges: Record<string, string>;
+  ai_name: string;
+  ai_endpoint: string;
+  ai_model: string;
+  ai_key: string | null;
 }
 
 export type JavaMode = "auto" | "range" | "version_folder" | "forced";

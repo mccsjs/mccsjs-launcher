@@ -2,7 +2,7 @@ use rusqlite::{params, OptionalExtension};
 
 use crate::{
     config::LauncherSettings,
-    credentials::{CredentialStore, CURSEFORGE_API_KEY, MASKED_SECRET, PROXY_PASSWORD},
+    credentials::{AI_API_KEY, CredentialStore, CURSEFORGE_API_KEY, MASKED_SECRET, PROXY_PASSWORD},
     error::Result,
 };
 
@@ -47,6 +47,7 @@ impl Db {
         settings.curseforge_api_key = read_optional_secret(credentials, CURSEFORGE_API_KEY);
         settings.proxy_password =
             read_optional_secret(credentials, PROXY_PASSWORD).unwrap_or_default();
+        settings.ai_key = read_optional_secret(credentials, AI_API_KEY);
         Ok(settings)
     }
 
@@ -57,6 +58,9 @@ impl Db {
         }
         if !settings.proxy_password.is_empty() {
             settings.proxy_password = MASKED_SECRET.to_string();
+        }
+        if settings.ai_key.is_some() {
+            settings.ai_key = Some(MASKED_SECRET.to_string());
         }
         Ok(settings)
     }
@@ -77,15 +81,18 @@ impl Db {
         }
         let proxy_password =
             update_secret(credentials, PROXY_PASSWORD, Some(&submitted.proxy_password))?;
+        let ai_key = update_secret(credentials, AI_API_KEY, submitted.ai_key.as_deref())?;
 
         let mut persisted = submitted.clone();
         persisted.curseforge_api_key = None;
         persisted.proxy_password.clear();
+        persisted.ai_key = None;
         self.save_settings(&persisted)?;
 
         let mut runtime = persisted;
         runtime.curseforge_api_key = curseforge_api_key;
         runtime.proxy_password = proxy_password.unwrap_or_default();
+        runtime.ai_key = ai_key;
         Ok(runtime)
     }
 
@@ -95,10 +102,12 @@ impl Db {
             .curseforge_api_key
             .as_deref()
             .is_some_and(|secret| !secret.is_empty())
-            || !settings.proxy_password.is_empty();
+            || !settings.proxy_password.is_empty()
+            || settings.ai_key.is_some();
         if had_settings_secrets {
             settings.curseforge_api_key = None;
             settings.proxy_password.clear();
+            settings.ai_key = None;
             self.save_settings(&settings)?;
         }
 

@@ -582,7 +582,28 @@ pub async fn diagnose_with_ai(
         record.as_deref(),
     )?;
     let redacted = crate::diagnose::redact::redact(&raw, &secrets);
-    crate::diagnose::ai::analyze(&redacted).await
+    let settings = state.runtime_settings()?;
+    let config = crate::diagnose::ai::AiConfig {
+        name: settings.ai_name,
+        endpoint: settings.ai_endpoint,
+        model: settings.ai_model,
+        key: settings.ai_key.unwrap_or_default(),
+    };
+    crate::diagnose::ai::analyze(&redacted, &config).await
+}
+
+/// 用当前 AI 设置测试接口连通性
+#[tauri::command]
+#[tracing::instrument(skip(state), err)]
+pub async fn test_ai_connection(state: State<'_, AppState>) -> Result<()> {
+    let settings = state.runtime_settings()?;
+    let config = crate::diagnose::ai::AiConfig {
+        name: settings.ai_name,
+        endpoint: settings.ai_endpoint,
+        model: settings.ai_model,
+        key: settings.ai_key.unwrap_or_default(),
+    };
+    crate::diagnose::ai::test_connection(&config).await
 }
 
 #[tauri::command]

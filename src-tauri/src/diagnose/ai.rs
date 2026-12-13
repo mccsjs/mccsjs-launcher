@@ -4,21 +4,47 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 
-const ENDPOINT: &str = match option_env!("AI_ENDPOINT") {
-    Some(value) => value,
-    None => "https://token.sensenova.cn/v1",
-};
-const MODEL: &str = match option_env!("AI_MODEL") {
-    Some(value) => value,
-    None => "sensenova-6.8-flash-lite",
-};
-const KEY: &str = match option_env!("AI_KEY") {
-    Some(value) => value,
-    None => "",
-};
 const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const TOTAL_BUDGET: std::time::Duration = std::time::Duration::from_secs(50);
 const MAX_LOG_CHARS: usize = 24_000;
+
+#[derive(Debug, Clone)]
+pub struct AiConfig {
+    pub name: String,
+    pub endpoint: String,
+    pub model: String,
+    pub key: String,
+}
+
+impl AiConfig {
+    /// 解析出实际可用的配置：空字段回退到构建期默认值
+    fn resolved(&self) -> (String, String, String, String) {
+        let pick = |value: &str, fallback: Option<&str>, hard: &str| {
+            if value.trim().is_empty() {
+                fallback
+                    .filter(|item| !item.is_empty())
+                    .unwrap_or(hard)
+                    .to_string()
+            } else {
+                value.trim().to_string()
+            }
+        };
+        (
+            pick(&self.name, option_env!("AI_NAME"), "商汤 SenseNova"),
+            pick(
+                &self.endpoint,
+                option_env!("AI_ENDPOINT"),
+                "https://token.sensenova.cn/v1",
+            ),
+            pick(
+                &self.model,
+                option_env!("AI_MODEL"),
+                "sensenova-6.8-flash-lite",
+            ),
+            pick(&self.key, option_env!("AI_KEY"), ""),
+        )
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AiInsight {
@@ -128,8 +154,9 @@ fn parse_insight(text: &str) -> (String, Option<AiInsight>) {
     (markdown, Some(insight))
 }
 
-pub async fn analyze(log: &str) -> Result<AiInsight> {
-    if KEY.is_empty() {
+pub async fn analyze(log: &str, config: &AiConfig) -> Result<AiInsight> {
+    let (name, endpoint, model, key) = config.resolved();
+    if key.is_empty() {
         return Err(Error::other("未配置 AI 密钥"));
     }
     let window = focused_window(log);
@@ -137,7 +164,7 @@ pub async fn analyze(log: &str) -> Result<AiInsight> {
         return Err(Error::other("没有可用于分析的日志"));
     }
     let request = ChatRequest {
-        model: MODEL,
+        model: &model,
         temperature: 0.2,
         messages: vec![
             Message {
@@ -150,7 +177,7 @@ pub async fn analyze(log: &str) -> Result<AiInsight> {
             },
         ],
     };
-    let url = format!("{}/chat/completions", ENDPOINT.trim_end_matches('/'));
+    let url = format!("{}/chat/completions", endpoint.trim_end_matches('/'));
     let client = reqwest::Client::builder().build()?;
     let deadline = std::time::Instant::now() + TOTAL_BUDGET;
     let mut response = None;
@@ -163,7 +190,7 @@ pub async fn analyze(log: &str) -> Result<AiInsight> {
         let attempt_timeout = TIMEOUT.min(remaining);
         let future = client
             .post(&url)
-            .bearer_auth(KEY)
+            .bearer_auth(&key)
             .json(&request)
             .send();
         let result = tokio::time::timeout(attempt_timeout, future)
@@ -194,7 +221,11 @@ pub async fn analyze(log: &str) -> Result<AiInsight> {
             continue;
         }
         if !candidate.status().is_success() {
-            return Err(Error::other(format!("AI 服务返回 {}", candidate.status())));
+            return Err(Error::other(format!(
+                "{} 服务返回 {}",
+                name,
+                candidate.status()
+            )));
         }
         response = Some(candidate);
         break;
@@ -213,9 +244,79 @@ pub async fn analyze(log: &str) -> Result<AiInsight> {
     insight.ok_or_else(|| Error::other("AI 未返回有效的诊断结论"))
 }
 
+/// 用最小请求验证接口、模型与密钥是否可用
+pub async fn test_connection(config: &AiConfig) -> Result<()> {
+    let (name, endpoint, model, key) = config.resolved();
+    if key.is_empty() {
+        return Err(Error::other("未配置 AI 密钥"));
+    }
+    let request = ChatRequest {
+        model: &model,
+        temperature: 0.0,
+        messages: vec![Message {
+            role: "user",
+            content: "仅回复 OK".to_string(),
+        }],
+    };
+    let url = format!("{}/chat/completions", endpoint.trim_end_matches('/'));
+    let client = reqwest::Client::builder().build()?;
+    let response = tokio::time::timeout(
+        TIMEOUT,
+        client.post(&url).bearer_auth(&key).json(&request).send(),
+    )
+    .await
+    .map_err(|_| Error::other("连接超时"))?
+    .map_err(|error| Error::other(format!("连接失败：{error}")))?;
+    if !response.status().is_success() {
+        return Err(Error::other(format!(
+            "{} 服务返回 {}",
+            name,
+            response.status()
+        )));
+    }
+    let body: ChatResponse = response
+        .json()
+        .await
+        .map_err(|error| Error::other(format!("响应解析失败：{error}")))?;
+    if body.choices.is_empty() {
+        return Err(Error::other("响应中没有有效结果"));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blank_fields_fall_back_to_builtin_defaults() {
+        let config = AiConfig {
+            name: "  ".into(),
+            endpoint: String::new(),
+            model: "  ".into(),
+            key: String::new(),
+        };
+        let (name, endpoint, model, key) = config.resolved();
+        assert!(!name.is_empty());
+        assert!(endpoint.contains("://"));
+        assert!(!model.is_empty());
+        assert_eq!(key, option_env!("AI_KEY").unwrap_or(""));
+    }
+
+    #[test]
+    fn filled_fields_are_trimmed_and_kept() {
+        let config = AiConfig {
+            name: " MyAI ".into(),
+            endpoint: " https://api.test/v1 ".into(),
+            model: " test-model ".into(),
+            key: " secret ".into(),
+        };
+        let (name, endpoint, model, key) = config.resolved();
+        assert_eq!(name, "MyAI");
+        assert_eq!(endpoint, "https://api.test/v1");
+        assert_eq!(model, "test-model");
+        assert_eq!(key, "secret");
+    }
 
     #[test]
     fn parses_insight_and_keeps_markdown() {

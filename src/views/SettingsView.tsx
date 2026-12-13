@@ -66,6 +66,7 @@ const TABS = [
   { id: "java", label: "Java" },
   { id: "game", label: "游戏" },
   { id: "integrations", label: "集成" },
+  { id: "ai", label: "AI" },
   { id: "network", label: "网络" },
   { id: "appearance", label: "外观" },
   { id: "resources", label: "资源" },
@@ -185,6 +186,8 @@ export function SettingsView() {
   const [probe, setProbe] = useState<NetworkProbe | null>(null);
   const [resetting, setResetting] = useState(false);
   const [deepReset, setDeepReset] = useState(false);
+  const [aiTesting, setAiTesting] = useState(false);
+  const [aiTest, setAiTest] = useState<{ ok: boolean; message: string } | null>(null);
   const [probing, setProbing] = useState(false);
   const settings = useStore((s) => s.settings);
   const logConfig = useStore((s) => s.logConfig);
@@ -1060,6 +1063,108 @@ export function SettingsView() {
             </Row>
           </Section>
           </div>
+        )}
+
+        {tab === "ai" && (
+          <Section
+            title="AI 日志分析"
+            description="启动失败时用 AI 分析日志。支持任何 OpenAI 兼容的接口；留空密钥则使用内置密钥。"
+          >
+            <Row label="名称" hint="显示在错误信息中">
+              <input
+                type="text"
+                value={draft.ai_name}
+                onChange={(e) => set({ ai_name: e.target.value })}
+                placeholder="商汤 SenseNova"
+                className={cn(inputCls, "min-w-0 flex-1")}
+              />
+            </Row>
+            <Row
+              label="接口地址"
+              hint="OpenAI 兼容接口的基础地址，程序会自动补上 /chat/completions"
+            >
+              <input
+                type="text"
+                value={draft.ai_endpoint}
+                onChange={(e) => set({ ai_endpoint: e.target.value })}
+                placeholder="https://token.sensenova.cn/v1"
+                className={cn(inputCls, "min-w-0 flex-1")}
+              />
+            </Row>
+            <Row label="模型 ID" hint="接口支持的模型名称">
+              <input
+                type="text"
+                value={draft.ai_model}
+                onChange={(e) => set({ ai_model: e.target.value })}
+                placeholder="sensenova-6.8-flash-lite"
+                className={cn(inputCls, "min-w-0 flex-1")}
+              />
+            </Row>
+            <Row
+              label="API 密钥"
+              hint={draft.ai_key ? "已设置，留空则使用内置密钥" : "留空则使用内置密钥"}
+            >
+              <input
+                type="password"
+                value={draft.ai_key ?? ""}
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={(e) => set({ ai_key: e.target.value || null })}
+                placeholder="粘贴你的密钥"
+                className={cn(inputCls, "min-w-0 flex-1")}
+              />
+            </Row>
+            <Row
+              label="测试连接"
+              hint={
+                aiTest
+                  ? aiTest.message
+                  : "先保存，再用当前配置发一条最小请求验证可用性"
+              }
+              stacked
+              action={
+                aiTest && (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 text-xs font-medium",
+                      aiTest.ok ? "text-ok" : "text-danger",
+                    )}
+                  >
+                    {aiTest.ok ? (
+                      <CircleCheck className="size-3.5" />
+                    ) : (
+                      <TriangleAlert className="size-3.5" />
+                    )}
+                    {aiTest.ok ? "可用" : "失败"}
+                  </span>
+                )
+              }
+            >
+              <button
+                onClick={async () => {
+                  setAiTesting(true);
+                  setAiTest(null);
+                  try {
+                    await api.updateSettings(draft);
+                    await api.testAiConnection();
+                    setAiTest({ ok: true, message: "连接成功，配置可用" });
+                  } catch (error) {
+                    setAiTest({ ok: false, message: String(error) });
+                  } finally {
+                    setAiTesting(false);
+                  }
+                }}
+                disabled={aiTesting}
+                className={cn(actionCls, "disabled:opacity-50")}
+              >
+                {aiTesting ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Radio className="size-3.5" />
+                )}
+                测试连接
+              </button>
+            </Row>
+          </Section>
         )}
 
         {tab === "network" && (

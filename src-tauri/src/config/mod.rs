@@ -90,10 +90,39 @@ pub struct LauncherSettings {
     pub instance_java_modes: HashMap<String, JavaMode>,
     #[serde(default)]
     pub instance_java_ranges: HashMap<String, String>,
+    #[serde(default = "default_ai_name")]
+    pub ai_name: String,
+    #[serde(default = "default_ai_endpoint")]
+    pub ai_endpoint: String,
+    #[serde(default = "default_ai_model")]
+    pub ai_model: String,
+    #[serde(default)]
+    pub ai_key: Option<String>,
 }
 
 pub fn default_proxy_mode() -> String {
     "system".to_string()
+}
+
+pub fn default_ai_name() -> String {
+    match option_env!("AI_NAME") {
+        Some(value) if !value.is_empty() => value.to_string(),
+        _ => "商汤 SenseNova".to_string(),
+    }
+}
+
+pub fn default_ai_endpoint() -> String {
+    match option_env!("AI_ENDPOINT") {
+        Some(value) if !value.is_empty() => value.to_string(),
+        _ => "https://token.sensenova.cn/v1".to_string(),
+    }
+}
+
+pub fn default_ai_model() -> String {
+    match option_env!("AI_MODEL") {
+        Some(value) if !value.is_empty() => value.to_string(),
+        _ => "sensenova-6.8-flash-lite".to_string(),
+    }
 }
 
 pub fn default_accent_mode() -> String {
@@ -169,6 +198,10 @@ impl Default for LauncherSettings {
             post_exit_command: String::new(),
             instance_java_modes: HashMap::new(),
             instance_java_ranges: HashMap::new(),
+            ai_name: default_ai_name(),
+            ai_endpoint: default_ai_endpoint(),
+            ai_model: default_ai_model(),
+            ai_key: None,
         }
     }
 }

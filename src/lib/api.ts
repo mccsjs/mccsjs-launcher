@@ -539,6 +539,7 @@ export const api = {
     instanceId: string,
     opts: { name?: string | null; crash?: boolean; text?: string | null; record?: string | null } = {},
   ) => call<AiInsight>("diagnose_with_ai", { instanceId, ...opts }),
+  testAiConnection: () => call<void>("test_ai_connection"),
   redactInstanceLog: (instanceId: string, name: string, crash: boolean) =>
     call<string>("redact_instance_log", { instanceId, name, crash }),
   redactText: (text: string) => call<string>("redact_text", { text }),
