@@ -864,12 +864,14 @@ async fn send_download_range(
     let mut routes = mirror::resolve_routes(url, mode);
     health::sort_routes(&mut routes, class, mode);
 
+    // 只有真正需要发 Range 时才要求源支持续传
+    let ranged = end.is_some() || offset > 0;
     let mut last_error = None;
     let order = attempt_order(&routes, class, route_offset).await;
     for index in order {
         let route = &routes[index];
         tracing::info!(i = index, url = %route.url, "download route start");
-        if !range_allowed(route) {
+        if ranged && !range_allowed(route) {
             tracing::debug!(url = %route.url, "route cannot resume ranges");
             last_error = Some(Error::other("download source cannot resume"));
             continue;
@@ -894,8 +896,8 @@ async fn send_download_range(
             None if offset > 0 => format!("bytes={offset}-"),
             None => String::new(),
         };
-        let ranged = !range.is_empty();
-        if ranged {
+        let with_range = !range.is_empty();
+        if with_range {
             request = request.header(reqwest::header::RANGE, range);
         }
         let result = match tokio::time::timeout(
@@ -981,7 +983,16 @@ async fn send_download_range(
             }
         }
     }
+    if ranged && end.is_none() && offset > 0 {
+        // 续传失败：回退单流，从头重新下载
+        tracing::warn!(url = %url, "resume failed, restarting download from zero");
+        return Box::pin(send_download_range(client, url, 0, None, route_offset)).await;
+    }
     Err(last_error.unwrap_or_else(|| Error::other("no download source available")))
+}
+
+fn cannot_resume(error: &Error) -> bool {
+    matches!(error, Error::Other(message) if message == "download source cannot resume")
 }
 
 async fn send_download_request(
@@ -1520,14 +1531,42 @@ async fn download_once(
         };
         let range_possible = {
             let mode = client.source_mode();
+            let class = mirror::resource_class(&spec.url);
             let routes = mirror::resolve_routes(&spec.url, mode);
-            routes.iter().any(range_allowed)
+            routes
+                .iter()
+                .any(|route| range_allowed(route) && !health::breaker_open(route, class))
         };
         if !domestic && range_possible {
             let segments = segment::plan(size, client.download_concurrency());
             if !segments.is_empty() {
-                return download_segmented(client, files, spec, &segments, on_bytes, route_offset)
-                    .await;
+                match download_segmented(
+                    client,
+                    files,
+                    spec,
+                    &segments,
+                    on_bytes,
+                    route_offset,
+                )
+                .await
+                {
+                    Ok(done) => return Ok(done),
+                    Err(error) if cannot_resume(&error) => {
+                        tracing::warn!(
+                            dest = %spec.dest.display(),
+                            "分段下载无法续传，回退单流重下"
+                        );
+                        let partial = partial_path(&spec.dest);
+                        files.remove_file_if_exists(&partial)?;
+                        for seg in &segments {
+                            let _ = files.remove_file_if_exists(&segment::path(&partial, seg.index));
+                        }
+                        if let Some(hook) = on_bytes {
+                            hook(0);
+                        }
+                    }
+                    Err(error) => return Err(error),
+                }
             }
         }
     }
