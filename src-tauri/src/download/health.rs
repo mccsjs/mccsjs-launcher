@@ -274,12 +274,23 @@ pub fn record_failure(route: &Route, class: ResourceClass, retry_after: Option<D
     maybe_save();
 }
 
+/// 4xx 表示这个资源有问题，不代表整条路由不可用
+pub fn is_client_fault(status: reqwest::StatusCode) -> bool {
+    status.is_client_error()
+        && status != reqwest::StatusCode::REQUEST_TIMEOUT
+        && status != reqwest::StatusCode::TOO_MANY_REQUESTS
+        && status != reqwest::StatusCode::TOO_EARLY
+}
+
 pub fn record_status_failure(
     route: &Route,
     class: ResourceClass,
     status: reqwest::StatusCode,
     retry_after: Option<Duration>,
 ) {
+    if is_client_fault(status) {
+        return;
+    }
     let throttled = status == reqwest::StatusCode::TOO_MANY_REQUESTS
         || status == reqwest::StatusCode::SERVICE_UNAVAILABLE;
     if throttled && route.source == super::mirror::RouteSource::Bmclapi {
@@ -317,6 +328,39 @@ pub fn breaker_open(route: &Route, class: ResourceClass) -> bool {
     map.iter().any(|((entry, _), breaker)| {
         *entry == key && breaker.cooldown_until.is_some_and(|until| until > now)
     })
+}
+
+/// 熔断冷却剩余时间；没有冷却返回 None
+pub fn open_remaining(route: &Route, class: ResourceClass) -> Option<Duration> {
+    let now = Instant::now();
+    let key = key(route, class);
+    let mut remaining: Option<Duration> = None;
+    {
+        let map = BREAKERS.lock().unwrap();
+        for ((entry, _), breaker) in map.iter() {
+            if *entry != key {
+                continue;
+            }
+            if let Some(until) = breaker.cooldown_until {
+                if until > now {
+                    let left = until.saturating_duration_since(now);
+                    remaining = Some(remaining.map_or(left, |current| current.min(left)));
+                }
+            }
+        }
+    }
+    {
+        let map = HEALTH.lock().unwrap();
+        if let Some(entry) = map.get(&key) {
+            if let Some(until) = entry.cooldown_until {
+                if until > now {
+                    let left = until.saturating_duration_since(now);
+                    remaining = Some(remaining.map_or(left, |current| current.min(left)));
+                }
+            }
+        }
+    }
+    remaining
 }
 
 pub fn record_breaker_failure(

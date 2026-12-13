@@ -1174,6 +1174,23 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
     if let Some(staged) = &staged_archive {
         let _ = state.files.remove_file_if_exists(staged);
     }
+    if !artifacts.failed_paths.is_empty() {
+        let mut missing = artifacts.failed_paths.iter().cloned().collect::<Vec<_>>();
+        missing.sort();
+        let sample = missing.iter().take(3).cloned().collect::<Vec<_>>().join("、");
+        let error = Error::other(format!(
+            "整合包有 {} 个文件下载失败，实例已保留，可稍后重试安装：{sample}",
+            missing.len()
+        ));
+        tracing::warn!(
+            instance = %instance.id,
+            files = missing.len(),
+            %error,
+            "pack files incomplete"
+        );
+        task.fail(&error);
+        return;
+    }
 
     let persist = (|| {
         state

@@ -42,6 +42,8 @@ impl RouteSource {
 pub struct Route {
     pub url: String,
     pub source: RouteSource,
+    /// 是否可用 Range 请求（edge 对 Range 返回 404）
+    pub range: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -103,7 +105,11 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
     let host = parsed.host_str().unwrap_or("");
     let mut out = Vec::new();
     let push = |out: &mut Vec<Route>, url: String, source: RouteSource| {
-        out.push(Route { url, source });
+        out.push(Route {
+            url,
+            source,
+            range: true,
+        });
     };
 
     match host {
@@ -222,6 +228,10 @@ pub fn is_domestic(url: &str) -> bool {
 
 pub fn resolve_routes(url: &str, mode: DownloadSourceMode) -> Vec<Route> {
     let official = Route {
+        range: Url::parse(url)
+            .ok()
+            .and_then(|parsed| parsed.host_str().map(|host| host.to_string()))
+            .is_none_or(|host| host != "edge.forgecdn.net"),
         url: url.to_string(),
         source: RouteSource::Official,
     };

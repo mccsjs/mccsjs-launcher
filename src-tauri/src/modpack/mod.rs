@@ -975,6 +975,24 @@ pub async fn install_modpack(
             return Err(e);
         }
     };
+    if !artifacts.failed_paths.is_empty() {
+        let mut missing = artifacts.failed_paths.iter().cloned().collect::<Vec<_>>();
+        missing.sort();
+        let sample = missing.iter().take(3).cloned().collect::<Vec<_>>().join("、");
+        let error = Error::other(format!(
+            "整合包有 {} 个文件下载失败，实例已保留，可稍后重试安装：{sample}",
+            missing.len()
+        ));
+        tracing::warn!(
+            instance = %instance.id,
+            files = missing.len(),
+            %error,
+            "pack files incomplete"
+        );
+        let _ = state.db.delete_instance_content_files(&instance.id);
+        task.fail(&error);
+        return Err(error);
+    }
 
     let persist = (|| {
         state
@@ -1154,25 +1172,54 @@ pub(crate) async fn install_pack_files(
     let on_success = |spec: &crate::download::DownloadSpec| {
         crate::download::content_cache::store(&cache_files, &cache_paths, spec);
     };
-    let report = download::download_many_reporting_with_success(
-        &state.network,
-        &state.files,
-        specs,
-        concurrency,
-        |progress| {
-            task.progress(
-                progress.completed as u64 + seeded.len() as u64,
-                total_files as u64,
-                progress.downloaded_bytes + seeded_bytes,
-                total_bytes,
-            );
-        },
-        Some(task.token()),
-        Some(task.written()),
-        Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
-        Some(&on_success),
-    )
-    .await?;
+    // 失败文件自动补两轮，避免网络抖动造成缺文件
+    const PACK_RETRY_PASSES: usize = 2;
+    let all_specs = specs;
+    let mut pending = all_specs.clone();
+    let mut report = download::DownloadBatchReport::default();
+    for pass in 0..=PACK_RETRY_PASSES {
+        if pending.is_empty() {
+            break;
+        }
+        let first_pass = pass == 0;
+        let batch = pending.clone();
+        report = download::download_many_reporting_with_success(
+            &state.network,
+            &state.files,
+            batch,
+            concurrency,
+            |progress| {
+                if first_pass {
+                    task.progress(
+                        progress.completed as u64 + seeded.len() as u64,
+                        total_files as u64,
+                        progress.downloaded_bytes + seeded_bytes,
+                        total_bytes,
+                    );
+                }
+            },
+            Some(task.token()),
+            Some(task.written()),
+            Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
+            Some(&on_success),
+        )
+        .await?;
+        if report.failed.is_empty() || pass == PACK_RETRY_PASSES {
+            break;
+        }
+        let failed: HashSet<&PathBuf> = report.failed.iter().map(|(path, _)| path).collect();
+        pending = all_specs
+            .iter()
+            .filter(|spec| failed.contains(&spec.dest))
+            .cloned()
+            .collect();
+        tracing::warn!(
+            files = pending.len(),
+            pass = pass + 1,
+            "modpack download retry pass"
+        );
+        tokio::time::sleep(std::time::Duration::from_secs(pass as u64 + 1)).await;
+    }
 
     let mut failed_paths = HashSet::new();
     for (dest, error) in &report.failed {
