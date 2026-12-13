@@ -1220,6 +1220,8 @@ export function SettingsView() {
             <Row label="重试次数" hint="放弃下载前的重试次数">
               <input
                 type="number"
+                min={1}
+                max={10}
                 value={draft.max_retries}
                 onChange={(e) => set({ max_retries: parseNum(e.target.value, 10) })}
                 className={cn(inputCls, numberCls)}
@@ -1408,6 +1410,8 @@ export function SettingsView() {
             <Row label="并发下载数" hint="安装时并行下载的文件数">
               <input
                 type="number"
+                min={1}
+                max={256}
                 value={draft.concurrent_downloads}
                 onChange={(e) =>
                   set({ concurrent_downloads: parseNum(e.target.value, 64) })
