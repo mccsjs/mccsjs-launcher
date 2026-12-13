@@ -408,28 +408,29 @@ pub async fn launch_instance(
     } else {
         install::load_merged_version(state, &launch_version_id).await?
     };
+    // 加载器用它匹配 ignoreList
     let launch_jar = if link.is_some() {
-        let client = roots.version_jar(version.client_jar_id());
-        if client.is_file() {
-            client
+        let alias = roots.version_jar(version.launch_jar_id());
+        if alias.is_file() {
+            alias
         } else {
-            let shared = shared_roots.version_jar(version.client_jar_id());
-            if shared.is_file() {
-                shared
+            let client = roots.version_jar(version.client_jar_id());
+            if client.is_file() {
+                client
             } else {
-                return Err(Error::other(format!(
-                    "缺少客户端 jar：{}",
-                    client.display()
-                )));
+                let shared = shared_roots.version_jar(version.client_jar_id());
+                if shared.is_file() {
+                    shared
+                } else {
+                    return Err(Error::other(format!(
+                        "缺少客户端 jar：{}",
+                        client.display()
+                    )));
+                }
             }
         }
     } else {
-        let client = state.paths.version_jar(version.client_jar_id());
-        if state.files.is_file(&client).unwrap_or(false) {
-            client
-        } else {
-            install::ensure_launch_jar(state, &version).await?
-        }
+        install::ensure_launch_jar(state, &version).await?
     };
     let launch_account = ensure_launch_account(state).await?;
     let account = &launch_account.account;
