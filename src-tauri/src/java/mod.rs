@@ -1,8 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime};
 
+use futures::StreamExt;
 use serde::Serialize;
 
 use crate::{
@@ -21,7 +23,64 @@ static PROBE_CACHE: LazyLock<Mutex<HashMap<String, CachedProbe>>> =
 
 const JAVA_CACHE_FILE: &str = "java-cache.json";
 const JAVA_CACHE_TTL_SECS: u64 = 24 * 60 * 60;
-const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+const PROBE_CONCURRENCY: usize = 8;
+const BFS_MAX_DEPTH: usize = 5;
+const BFS_MAX_DIRS_PER_ROOT: usize = 10_000;
+const BFS_CONCURRENCY: usize = 4;
+
+const DIR_KEYWORDS: &[&str] = &[
+    "java",
+    "jdk",
+    "jre",
+    "dragonwell",
+    "azul",
+    "zulu",
+    "oracle",
+    "openjdk",
+    "corretto",
+    "eclipse",
+    "temurin",
+    "hotspot",
+    "semeru",
+    "kona",
+    "bellsoft",
+    "liberica",
+    "graal",
+    "sdkman",
+    "environment",
+    "runtime",
+    "x86_64",
+    "amd64",
+    "arm64",
+    "minecraft",
+    "launcher",
+    "hmcl",
+];
+
+const EXCLUDED_DIRS: &[&str] = &[
+    "javapath",
+    "java8path",
+    "common files",
+    "node_modules",
+    "assets",
+    "libraries",
+    "resourcepacks",
+    "shaderpacks",
+    "screenshots",
+    "saves",
+    "logs",
+    "crash-reports",
+    "cache",
+    "mods",
+    "versions",
+    ".git",
+];
+
+static FULL_SCAN_STARTED: AtomicBool = AtomicBool::new(false);
+static FULL_SCAN_DONE: AtomicBool = AtomicBool::new(false);
+static FULL_SCAN_LOCK: LazyLock<tokio::sync::Mutex<()>> =
+    LazyLock::new(|| tokio::sync::Mutex::new(()));
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct JavaCache {
@@ -221,12 +280,23 @@ impl JavaRange {
     }
 }
 
-#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize)]
 pub struct JavaInfo {
     pub path: String,
     pub major: u32,
     #[serde(default)]
     pub version: JavaVersion,
+    #[serde(default)]
+    pub arch: Option<String>,
+    /// 找到但不可用的原因
+    #[serde(default)]
+    pub issue: Option<String>,
+}
+
+impl JavaInfo {
+    pub fn usable(&self) -> bool {
+        self.issue.is_none()
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -261,6 +331,75 @@ fn parse_major(text: &str) -> Option<u32> {
     JavaVersion::parse(&version_text(text)?).map(|version| version.major)
 }
 
+fn property_value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    text.lines().find_map(|line| {
+        let (name, value) = line.trim().split_once('=')?;
+        (name.trim() == key)
+            .then(|| value.trim())
+            .filter(|value| !value.is_empty())
+    })
+}
+
+fn normalize_arch(value: &str) -> String {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "x86_64" | "amd64" => "amd64",
+        "x86" | "i386" | "i486" | "i586" | "i686" => "x86",
+        "aarch64" | "arm64" => "aarch64",
+        "arm" => "arm",
+        other => other,
+    }
+    .to_string()
+}
+
+fn issue_for(arch: Option<&str>) -> Option<String> {
+    match arch {
+        Some("x86") => Some("仅 32 位，需要 64 位 Java".to_string()),
+        _ => None,
+    }
+}
+
+struct ReleaseInfo {
+    version: JavaVersion,
+    arch: Option<String>,
+}
+
+/// 读 release 文件，不启动 JVM
+fn release_info(java: &Path) -> Option<ReleaseInfo> {
+    let home = java.parent()?.parent()?;
+    let text = std::fs::read_to_string(home.join("release")).ok()?;
+    let mut version = None;
+    let mut arch = None;
+    for line in text.lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let value = value.trim().trim_matches('"');
+        match key.trim() {
+            "JAVA_VERSION" => version = JavaVersion::parse(value),
+            "OS_ARCH" => arch = Some(normalize_arch(value)),
+            _ => {}
+        }
+    }
+    Some(ReleaseInfo {
+        version: version?,
+        arch,
+    })
+}
+
+async fn run_java(path: &str, args: &[&str]) -> Option<String> {
+    let mut command = tokio::process::Command::new(path);
+    crate::process::hide_window(&mut command);
+    command.kill_on_drop(true);
+    command.args(args);
+    let output = tokio::time::timeout(PROBE_TIMEOUT, command.output())
+        .await
+        .ok()?
+        .ok()?;
+    let mut text = String::from_utf8_lossy(&output.stderr).into_owned();
+    text.push_str(&String::from_utf8_lossy(&output.stdout));
+    (!text.trim().is_empty()).then_some(text)
+}
+
 pub async fn probe(path: &str) -> Option<JavaInfo> {
     let signature = std::fs::metadata(path)
         .ok()
@@ -274,29 +413,40 @@ pub async fn probe(path: &str) -> Option<JavaInfo> {
         }
     }
 
-    let mut command = tokio::process::Command::new(path);
-    crate::process::hide_window(&mut command);
-    command.kill_on_drop(true);
-    let output = match tokio::time::timeout(
-        PROBE_TIMEOUT,
-        command.arg("-XshowSettings:properties").arg("-version").output(),
-    )
-    .await
-    {
-        Ok(Ok(output)) => output,
-        _ => return None,
+    let (version, arch) = match release_info(Path::new(path)) {
+        Some(release) => (release.version, release.arch),
+        None => {
+            let mut text = run_java(path, &["-XshowSettings:properties", "-version"])
+                .await
+                .unwrap_or_default();
+            let mut version = property_value(&text, "java.version")
+                .and_then(JavaVersion::parse)
+                .or_else(|| version_text(&text).and_then(|value| JavaVersion::parse(&value)));
+            let mut arch = property_value(&text, "os.arch").map(normalize_arch);
+            if version.is_none() {
+                // 老版本只打横幅，换 -version 再试一次
+                if let Some(banner) = run_java(path, &["-version"]).await {
+                    version = version_text(&banner)
+                        .and_then(|value| JavaVersion::parse(&value));
+                    if arch.is_none() && banner.to_ascii_lowercase().contains("64-bit") {
+                        arch = Some("amd64".to_string());
+                    }
+                    text.push_str(&banner);
+                }
+            }
+            if arch.is_none() && text.to_ascii_lowercase().contains("64-bit") {
+                arch = Some("amd64".to_string());
+            }
+            (version?, arch)
+        }
     };
-    let mut text = String::from_utf8_lossy(&output.stderr).into_owned();
-    text.push_str(&String::from_utf8_lossy(&output.stdout));
-    if !text.to_ascii_lowercase().contains("64-bit") {
-        return None;
-    }
-    let version = JavaVersion::parse(&version_text(&text)?)?;
 
     let info = JavaInfo {
         path: path.to_string(),
         major: version.major,
         version,
+        issue: issue_for(arch.as_deref()),
+        arch,
     };
     if let Some(signature) = signature {
         PROBE_CACHE.lock().unwrap().insert(
@@ -324,7 +474,7 @@ pub fn runtime_binaries_in(files: &FileManager, root: &Path) -> Vec<PathBuf> {
     };
     let mut found = Vec::new();
     for base in entries {
-        for relative in ["bin", "jre/bin"] {
+        for relative in ["bin", "jre/bin", "jbr/bin"] {
             let bin = base.join(relative).join(java_binary());
             if files.is_external_file(&bin) {
                 found.push(bin);
@@ -340,6 +490,12 @@ fn install_roots() -> Vec<PathBuf> {
         "C:\\Program Files\\Eclipse Adoptium",
         "C:\\Program Files\\Amazon Corretto",
         "C:\\Program Files\\Zulu",
+        "C:\\Program Files\\BellSoft",
+        "C:\\Program Files\\Dragonwell",
+        "C:\\Program Files\\Tencent",
+        "C:\\Program Files\\Huawei",
+        "C:\\Program Files\\Android",
+        "C:\\Program Files\\JetBrains",
         "C:\\Program Files (x86)\\Java",
         "C:\\Program Files (x86)\\Minecraft Launcher\\runtime",
         "C:\\Program Files (x86)\\Minecraft\\runtime",
@@ -379,31 +535,271 @@ fn install_roots() -> Vec<PathBuf> {
         roots.push(local.join("ATLauncher/runtimes/minecraft"));
         roots.push(local.join("ModrinthApp/meta/java_versions"));
         roots.push(local.join("PrismLauncher/java"));
+        roots.push(local.join("Programs"));
     }
     roots
 }
 
-async fn candidates(files: &FileManager, explicit: Option<&str>) -> Vec<JavaInfo> {
-    let root = files.paths().root.clone();
-    if explicit.is_none() {
-        if let Some(cached) = load_java_cache(&root) {
-            return cached;
+/// 官方启动器 runtime/<组件>/<平台>/<安装>/bin
+fn official_runtime_binaries() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(data) = std::env::var_os("APPDATA") {
+        roots.push(PathBuf::from(data).join(".minecraft").join("runtime"));
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        roots.push(
+            PathBuf::from(local)
+                .join("Packages")
+                .join("Microsoft.4297127D64EC6_8wekyb3d8bbwe")
+                .join("LocalCache")
+                .join("Local")
+                .join("runtime"),
+        );
+    }
+    let mut found = Vec::new();
+    for root in roots {
+        let Ok(components) = std::fs::read_dir(&root) else {
+            continue;
+        };
+        for component in components.flatten() {
+            let Ok(platforms) = std::fs::read_dir(component.path()) else {
+                continue;
+            };
+            for platform in platforms.flatten() {
+                let Ok(installs) = std::fs::read_dir(platform.path()) else {
+                    continue;
+                };
+                for install in installs.flatten() {
+                    for relative in ["bin", "jre.bundle/Contents/Home/bin"] {
+                        let bin = install.path().join(relative).join(java_binary());
+                        if bin.is_file() {
+                            found.push(bin);
+                        }
+                    }
+                }
+            }
         }
     }
+    found
+}
+
+fn decode_console(bytes: &[u8]) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => text.to_string(),
+        Err(_) => {
+            let (text, _, _) = encoding_rs::GBK.decode(bytes);
+            text.into_owned()
+        }
+    }
+}
+
+#[cfg(windows)]
+fn registry_binaries() -> Vec<PathBuf> {
+    use std::os::windows::process::CommandExt;
+
+    const KEYS: &[&str] = &[
+        r"HKLM\SOFTWARE\JavaSoft\Java Runtime Environment",
+        r"HKLM\SOFTWARE\JavaSoft\Java Development Kit",
+        r"HKLM\SOFTWARE\JavaSoft\JRE",
+        r"HKLM\SOFTWARE\JavaSoft\JDK",
+        r"HKLM\SOFTWARE\Eclipse Foundation\JDK",
+        r"HKLM\SOFTWARE\Eclipse Adoptium\JRE",
+        r"HKLM\SOFTWARE\Eclipse Adoptium\JDK",
+        r"HKLM\SOFTWARE\Microsoft\JDK",
+        r"HKLM\SOFTWARE\Azul Systems\Zulu",
+        r"HKLM\SOFTWARE\BellSoft\Liberica",
+        r"HKCU\SOFTWARE\JavaSoft\JRE",
+        r"HKCU\SOFTWARE\JavaSoft\JDK",
+        r"HKCU\SOFTWARE\Eclipse Adoptium\JDK",
+        r"HKCU\SOFTWARE\Microsoft\JDK",
+        r"HKCU\SOFTWARE\Azul Systems\Zulu",
+        r"HKCU\SOFTWARE\BellSoft\Liberica",
+    ];
+    const VALUES: &[&str] = &["JavaHome", "InstallationPath", "Path"];
+
+    let mut found = Vec::new();
+    for key in KEYS {
+        for view in ["/reg:64", "/reg:32"] {
+            let Ok(output) = std::process::Command::new("reg")
+                .args(["query", key, "/s", view])
+                .creation_flags(0x0800_0000)
+                .output()
+            else {
+                continue;
+            };
+            if !output.status.success() {
+                continue;
+            }
+            let text = decode_console(&output.stdout);
+            for line in text.lines() {
+                let mut parts = line.split_whitespace();
+                let Some(name) = parts.next() else {
+                    continue;
+                };
+                let Some(kind) = parts.next() else {
+                    continue;
+                };
+                if !kind.starts_with("REG_") || !VALUES.contains(&name) {
+                    continue;
+                }
+                let value = line
+                    .split_whitespace()
+                    .skip(2)
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let value = value.trim().trim_matches('"');
+                if value.is_empty() {
+                    continue;
+                }
+                let home = PathBuf::from(value);
+                for relative in ["bin", "jre/bin"] {
+                    found.push(home.join(relative).join(java_binary()));
+                }
+            }
+        }
+    }
+    found.retain(|path| path.is_file());
+    found.sort();
+    found.dedup();
+    found
+}
+
+#[cfg(not(windows))]
+fn registry_binaries() -> Vec<PathBuf> {
+    Vec::new()
+}
+
+fn dir_java_binaries(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for relative in ["", "bin", "jre/bin", "jbr/bin"] {
+        let base = if relative.is_empty() {
+            dir.to_path_buf()
+        } else {
+            dir.join(relative)
+        };
+        let bin = base.join(java_binary());
+        if bin.is_file() {
+            found.push(bin);
+        }
+    }
+    found
+}
+
+fn bfs_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(home) = home_dir() {
+        roots.push(home);
+    }
+    if let Some(data) = std::env::var_os("APPDATA") {
+        roots.push(PathBuf::from(data));
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        roots.push(PathBuf::from(local));
+    }
+    #[cfg(windows)]
+    {
+        if let Ok(disks) = sysinfo::Disks::new_with_refreshed_list() {
+            for disk in disks.iter() {
+                if disk.is_removable() {
+                    continue;
+                }
+                let mount = disk.mount_point().to_path_buf();
+                roots.push(mount.join("Program Files"));
+                roots.push(mount.join("Program Files (x86)"));
+                roots.push(mount);
+            }
+        }
+    }
+    roots.retain(|root| root.is_dir());
+    roots.sort();
+    roots.dedup();
+    roots
+}
+
+fn bfs_scan(root: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut scanned = 0usize;
+    let mut queue = VecDeque::from([(root.to_path_buf(), 0usize)]);
+    while let Some((dir, depth)) = queue.pop_front() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            if EXCLUDED_DIRS.iter().any(|excluded| name.contains(excluded)) {
+                continue;
+            }
+            if depth == 0 && !DIR_KEYWORDS.iter().any(|keyword| name.contains(keyword)) {
+                continue;
+            }
+            scanned += 1;
+            if scanned > BFS_MAX_DIRS_PER_ROOT {
+                return found;
+            }
+            found.extend(dir_java_binaries(&path));
+            if depth + 1 < BFS_MAX_DEPTH {
+                queue.push_back((path, depth + 1));
+            }
+        }
+    }
+    found.sort();
+    found.dedup();
+    found
+}
+
+async fn bfs_binaries() -> Vec<PathBuf> {
+    let roots = tokio::task::spawn_blocking(bfs_roots)
+        .await
+        .unwrap_or_default();
+    let found = futures::stream::iter(roots)
+        .map(|root| tokio::task::spawn_blocking(move || bfs_scan(&root)))
+        .buffer_unordered(BFS_CONCURRENCY)
+        .filter_map(|result| async move { result.ok() })
+        .collect::<Vec<_>>()
+        .await;
+    found.into_iter().flatten().collect()
+}
+
+async fn quick_paths(files: &FileManager, explicit: Option<&str>) -> Vec<String> {
+    let files = files.clone();
+    let explicit = explicit.map(str::to_string);
+    tokio::task::spawn_blocking(move || quick_paths_blocking(&files, explicit.as_deref()))
+        .await
+        .unwrap_or_default()
+}
+
+fn quick_paths_blocking(files: &FileManager, explicit: Option<&str>) -> Vec<String> {
     let mut paths: Vec<String> = Vec::new();
-    let managed_root = files.paths().runtimes();
     if let Some(path) = explicit {
         paths.push(path.to_string());
     }
     for variable in ["JAVA_HOME", "JDK_HOME"] {
         if let Ok(home) = std::env::var(variable) {
-            paths.push(
-                PathBuf::from(home)
-                    .join("bin")
-                    .join(java_binary())
-                    .display()
-                    .to_string(),
-            );
+            let home = home.trim().trim_matches('"').trim();
+            if home.is_empty() {
+                continue;
+            }
+            for relative in ["bin", "jre/bin"] {
+                paths.push(
+                    PathBuf::from(home)
+                        .join(relative)
+                        .join(java_binary())
+                        .display()
+                        .to_string(),
+                );
+            }
+        }
+    }
+    if let Ok(path) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path) {
+            let bin = dir.join(java_binary());
+            if bin.is_file() {
+                paths.push(bin.display().to_string());
+            }
         }
     }
     paths.push(java_binary().to_string());
@@ -416,7 +812,7 @@ async fn candidates(files: &FileManager, explicit: Option<&str>) -> Vec<JavaInfo
         );
     }
     paths.extend(
-        runtime_binaries_in(files, &managed_root)
+        runtime_binaries_in(files, &files.paths().runtimes())
             .into_iter()
             .map(|path| path.display().to_string()),
     );
@@ -424,29 +820,75 @@ async fn candidates(files: &FileManager, explicit: Option<&str>) -> Vec<JavaInfo
         paths.extend(
             runtime_binaries_in(files, &root)
                 .into_iter()
-                .map(|p| p.display().to_string()),
+                .map(|path| path.display().to_string()),
         );
     }
+    paths.extend(
+        official_runtime_binaries()
+            .into_iter()
+            .map(|path| path.display().to_string()),
+    );
+    paths.extend(
+        registry_binaries()
+            .into_iter()
+            .map(|path| path.display().to_string()),
+    );
+    paths
+}
 
-    let mut seen = std::collections::HashSet::new();
-    paths.retain(|path| {
-        let key = files
-            .canonicalize_external(path)
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|_| path.clone());
-        seen.insert(key)
-    });
+async fn probe_paths(files: &FileManager, paths: Vec<String>) -> Vec<JavaInfo> {
+    let mut seen = HashSet::new();
+    let unique: Vec<String> = paths
+        .into_iter()
+        .filter(|path| {
+            let key = files
+                .canonicalize_external(path)
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|_| path.clone());
+            seen.insert(key)
+        })
+        .collect();
+    futures::stream::iter(unique)
+        .map(|path| async move { probe(&path).await })
+        .buffer_unordered(PROBE_CONCURRENCY)
+        .filter_map(|info| async move { info })
+        .collect()
+        .await
+}
 
-    let mut found: Vec<JavaInfo> = Vec::new();
-    for path in paths {
-        match probe(&path).await {
-            Some(info) => found.push(info),
-            None => tracing::trace!(path, "not a usable java runtime"),
+async fn candidates(files: &FileManager, explicit: Option<&str>, full: bool) -> Vec<JavaInfo> {
+    let root = files.paths().root.clone();
+    if explicit.is_none() && !full {
+        if let Some(cached) = load_java_cache(&root) {
+            return cached;
         }
     }
-    tracing::debug!(count = found.len(), "probed java runtimes");
+    let mut paths = quick_paths(files, explicit).await;
+    if full {
+        paths.extend(
+            bfs_binaries()
+                .await
+                .into_iter()
+                .map(|path| path.display().to_string()),
+        );
+    }
+    let mut found = probe_paths(files, paths).await;
+    tracing::debug!(count = found.len(), full, "probed java runtimes");
     sort_javas(&mut found);
     if explicit.is_none() {
+        if !full {
+            // 合并旧缓存，避免后台全量扫描的结果被快速扫描覆盖
+            if let Some(cached) = load_java_cache(&root) {
+                let mut seen: HashSet<String> =
+                    found.iter().map(|java| java.path.clone()).collect();
+                for info in cached {
+                    if seen.insert(info.path.clone()) {
+                        found.push(info);
+                    }
+                }
+                sort_javas(&mut found);
+            }
+        }
         save_java_cache(&root, &found);
     }
     found
@@ -458,42 +900,92 @@ pub fn sort_javas(found: &mut [JavaInfo]) {
         let path = Path::new(&java.path);
         let preferred = roots.iter().position(|root| path.starts_with(root));
         (
+            !java.usable(),
             preferred.unwrap_or(usize::MAX),
             (java.major as i64 - 21).abs(),
         )
     });
 }
 
-pub async fn list_all(files: &FileManager) -> Vec<JavaInfo> {
-    let mut seen = std::collections::HashSet::new();
+fn dedupe(files: &FileManager, list: Vec<JavaInfo>) -> Vec<JavaInfo> {
+    let mut seen = HashSet::new();
     let mut result = Vec::new();
-    for info in candidates(files, None).await {
+    for mut info in list {
         let canonical = files
             .canonicalize_external(&info.path)
             .map(|p| p.display().to_string())
             .unwrap_or_else(|_| info.path.clone());
         if seen.insert(canonical.clone()) {
-            result.push(JavaInfo {
-                path: canonical,
-                major: info.major,
-                version: info.version,
-            });
+            info.path = canonical;
+            result.push(info);
         }
     }
     sort_javas(&mut result);
     result
 }
 
+/// 启动后后台补一次全盘扫描，不阻塞首屏
+fn schedule_full_scan(files: FileManager) {
+    if FULL_SCAN_STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    tokio::spawn(async move {
+        let _guard = FULL_SCAN_LOCK.lock().await;
+        if FULL_SCAN_DONE.load(Ordering::SeqCst) {
+            return;
+        }
+        let found = candidates(&files, None, true).await;
+        FULL_SCAN_DONE.store(true, Ordering::SeqCst);
+        tracing::debug!(count = found.len(), "java full scan finished");
+    });
+}
+
+/// 快速扫描没找到时，等待一次全量扫描
+async fn ensure_full_scan(files: &FileManager) -> Option<Vec<JavaInfo>> {
+    if FULL_SCAN_DONE.load(Ordering::SeqCst) {
+        return load_java_cache(&files.paths().root);
+    }
+    FULL_SCAN_STARTED.store(true, Ordering::SeqCst);
+    let _guard = FULL_SCAN_LOCK.lock().await;
+    if FULL_SCAN_DONE.load(Ordering::SeqCst) {
+        return load_java_cache(&files.paths().root);
+    }
+    let found = candidates(files, None, true).await;
+    FULL_SCAN_DONE.store(true, Ordering::SeqCst);
+    Some(found)
+}
+
+pub async fn list_all(files: &FileManager) -> Vec<JavaInfo> {
+    let found = candidates(files, None, false).await;
+    schedule_full_scan(files.clone());
+    dedupe(files, found)
+}
+
+/// 手动重新检测：清缓存并做一次全量扫描
+pub async fn rescan(files: &FileManager) -> Vec<JavaInfo> {
+    invalidate_cache(&files.paths().root);
+    FULL_SCAN_STARTED.store(true, Ordering::SeqCst);
+    let _guard = FULL_SCAN_LOCK.lock().await;
+    let found = candidates(files, None, true).await;
+    FULL_SCAN_DONE.store(true, Ordering::SeqCst);
+    dedupe(files, found)
+}
+
 pub fn pick_range(found: &[JavaInfo], range: &JavaRange) -> Option<JavaInfo> {
     found
         .iter()
-        .find(|java| range.contains(&java.version))
+        .find(|java| java.usable() && range.contains(&java.version))
         .cloned()
 }
 
 pub fn pick(found: &[JavaInfo], required: u32) -> Option<JavaInfo> {
-    pick_range(found, &JavaRange::at_least(JavaVersion::from_major(required)))
-        .or_else(|| found.iter().max_by_key(|java| java.major).cloned())
+    pick_range(found, &JavaRange::at_least(JavaVersion::from_major(required))).or_else(|| {
+        found
+            .iter()
+            .filter(|java| java.usable())
+            .max_by_key(|java| java.major)
+            .cloned()
+    })
 }
 
 pub async fn find_for_major(
@@ -503,7 +995,7 @@ pub async fn find_for_major(
 ) -> Option<JavaInfo> {
     if let Some(path) = explicit.map(str::trim).filter(|p| !p.is_empty()) {
         match probe(path).await {
-            Some(info) => {
+            Some(info) if info.usable() => {
                 tracing::info!(
                     path,
                     major = info.major,
@@ -512,6 +1004,11 @@ pub async fn find_for_major(
                 );
                 return Some(info);
             }
+            Some(info) => tracing::warn!(
+                path,
+                issue = info.issue.as_deref().unwrap_or_default(),
+                "the pinned java runtime cannot be used, falling back to detection"
+            ),
             None => tracing::warn!(
                 path,
                 "the pinned java runtime could not be run, falling back to detection"
@@ -519,7 +1016,7 @@ pub async fn find_for_major(
         }
     }
 
-    let found = candidates(files, None).await;
+    let found = candidates(files, None, false).await;
     let picked = pick(&found, required);
     match &picked {
         Some(java) => {
@@ -532,6 +1029,14 @@ pub async fn find_for_major(
 
 pub async fn find_forced(path: &str) -> Option<JavaInfo> {
     let java = probe(path.trim()).await?;
+    if !java.usable() {
+        tracing::warn!(
+            path = %java.path,
+            issue = java.issue.as_deref().unwrap_or_default(),
+            "the pinned java runtime is not usable"
+        );
+        return None;
+    }
     tracing::info!(path = %java.path, major = java.major, "using the pinned java runtime");
     Some(java)
 }
@@ -539,25 +1044,33 @@ pub async fn find_forced(path: &str) -> Option<JavaInfo> {
 pub async fn find_in_folder(files: &FileManager, folder: &Path) -> Option<JavaInfo> {
     for path in runtime_binaries_in(files, folder) {
         if let Some(java) = probe(&path.display().to_string()).await {
-            return Some(java);
+            if java.usable() {
+                return Some(java);
+            }
         }
     }
     None
 }
 
 pub async fn find_for_range(files: &FileManager, range: &JavaRange) -> Option<JavaInfo> {
-    let found = candidates(files, None).await;
+    let found = candidates(files, None, false).await;
     if let Some(java) = pick_range(&found, range) {
         return Some(java);
     }
     invalidate_cache(&files.paths().root);
-    let refreshed = candidates(files, None).await;
-    let picked = pick_range(&refreshed, range);
-    match &picked {
-        Some(java) => tracing::info!(range = %range.label(), major = java.major, path = %java.path, "java selected"),
-        None => tracing::warn!(range = %range.label(), "no java runtime in the required range"),
+    let refreshed = candidates(files, None, false).await;
+    if let Some(java) = pick_range(&refreshed, range) {
+        tracing::info!(range = %range.label(), major = java.major, path = %java.path, "java selected");
+        return Some(java);
     }
-    picked
+    if let Some(deep) = ensure_full_scan(files).await {
+        if let Some(java) = pick_range(&deep, range) {
+            tracing::info!(range = %range.label(), major = java.major, path = %java.path, "java selected after full scan");
+            return Some(java);
+        }
+    }
+    tracing::warn!(range = %range.label(), "no java runtime in the required range");
+    None
 }
 
 pub struct JavaChoice {
@@ -638,7 +1151,11 @@ pub fn install_major_for(range: &JavaRange) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{install_roots, java_binary, parse_major, pick, runtime_binaries_in, JavaInfo, JavaVersion};
+    use super::{
+        bfs_scan, install_roots, issue_for, java_binary, normalize_arch, parse_major, pick,
+        pick_range, probe_paths, property_value, release_info, runtime_binaries_in, JavaInfo,
+        JavaRange, JavaVersion,
+    };
     use crate::{files::FileManager, paths::Paths};
 
     fn java(major: u32) -> JavaInfo {
@@ -646,6 +1163,7 @@ mod tests {
             path: format!(r"C:\Program Files\Java\java-{major}\bin\java.exe"),
             major,
             version: JavaVersion::from_major(major),
+            ..Default::default()
         }
     }
 
@@ -717,5 +1235,67 @@ mod tests {
         assert_eq!(parse_major("openjdk version \"17.0.1\" 2021"), Some(17));
         assert_eq!(parse_major("java version \"21\""), Some(21));
         assert_eq!(parse_major("openjdk version \"11.0.2\""), Some(11));
+    }
+
+    #[test]
+    fn reads_jvm_properties_and_flags_32_bit_runtimes() {
+        let text = "    java.version = 21.0.1\n    os.arch = amd64\n";
+        assert_eq!(property_value(text, "java.version"), Some("21.0.1"));
+        assert_eq!(normalize_arch("x86_64"), "amd64");
+        assert_eq!(normalize_arch("i386"), "x86");
+        assert!(issue_for(Some("x86")).is_some());
+        assert!(issue_for(Some("amd64")).is_none());
+    }
+
+    #[test]
+    fn release_file_identifies_a_runtime_without_running_it() {
+        let root = std::env::temp_dir().join(format!("mccsjs-jvm-release-{}", uuid::Uuid::new_v4()));
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join(java_binary()), b"").unwrap();
+        std::fs::write(
+            root.join("release"),
+            "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21.0.1\"\nOS_ARCH=\"x86_64\"\n",
+        )
+        .unwrap();
+
+        let info = release_info(&bin.join(java_binary())).unwrap();
+        assert_eq!(info.version.major, 21);
+        assert_eq!(info.arch.as_deref(), Some("amd64"));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn bfs_reaches_runtimes_below_a_keyword_directory() {
+        let root = std::env::temp_dir().join(format!("mccsjs-jvm-bfs-{}", uuid::Uuid::new_v4()));
+        for relative in ["jdk-21/bin", "jdk-21/runtime/bin", "tools/bin"] {
+            let dir = root.join(relative);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(java_binary()), b"").unwrap();
+        }
+
+        let found = bfs_scan(&root);
+        assert_eq!(found.len(), 2, "found: {found:?}");
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn unusable_runtimes_are_never_selected() {
+        let mut broken = java(21);
+        broken.issue = Some("仅 32 位".to_string());
+        let found = vec![broken, java(17)];
+        assert_eq!(pick(&found, 21).unwrap().major, 17);
+        assert!(pick_range(&found[..1], &JavaRange::all()).is_none());
+    }
+
+    #[tokio::test]
+    async fn probing_a_missing_path_returns_no_runtime() {
+        let dir = std::env::temp_dir().join(format!("mccsjs-jvm-paths-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let files = FileManager::new(Paths::plain(dir.clone())).unwrap();
+        let missing = dir.join("missing").join(java_binary());
+        let probed = probe_paths(&files, vec![missing.display().to_string()]).await;
+        assert!(probed.is_empty());
+        std::fs::remove_dir_all(dir).ok();
     }
 }

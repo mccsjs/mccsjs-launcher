@@ -55,6 +55,12 @@ pub async fn list_javas(state: State<'_, AppState>) -> Result<Vec<java::JavaInfo
 }
 
 #[tauri::command]
+#[tracing::instrument(skip_all, err)]
+pub async fn rescan_java(state: State<'_, AppState>) -> Result<Vec<java::JavaInfo>> {
+    Ok(java::rescan(&state.files).await)
+}
+
+#[tauri::command]
 #[tracing::instrument(skip(app, state), err)]
 pub async fn install_java_runtime(
     app: AppHandle,

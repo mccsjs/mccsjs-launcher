@@ -198,6 +198,7 @@ export function SettingsView() {
   );
   const [draft, setDraft] = useState<LauncherSettings | null>(settings);
   const [javas, setJavas] = useState<JavaInfo[]>([]);
+  const [rescanningJava, setRescanningJava] = useState(false);
   const [javaMajor, setJavaMajor] = useState(21);
   const [installingJava, setInstallingJava] = useState(false);
   const [javaInstallError, setJavaInstallError] = useState<string | null>(null);
@@ -312,13 +313,27 @@ export function SettingsView() {
   };
 
   const javaLabel = (j: JavaInfo) => `Java ${j.major} · ${j.path}`;
-  const detectedMatch = javas.find((j) => j.path === draft.java_path);
+  const usableJavas = javas.filter((j) => !j.issue);
+  const rejectedJavas = javas.filter((j) => j.issue);
+  const detectedMatch = usableJavas.find((j) => j.path === draft.java_path);
   const javaMode = !draft.java_path
     ? AUTO_DETECT
     : detectedMatch
       ? javaLabel(detectedMatch)
       : CUSTOM_PATH;
-  const javaOptions = [AUTO_DETECT, ...javas.map(javaLabel), CUSTOM_PATH];
+  const javaOptions = [AUTO_DETECT, ...usableJavas.map(javaLabel), CUSTOM_PATH];
+
+  const rescanJava = async () => {
+    if (rescanningJava) return;
+    setRescanningJava(true);
+    try {
+      setJavas(await api.rescanJava());
+    } catch (error) {
+      toast.error("无法重新检测 Java", { description: String(error) });
+    } finally {
+      setRescanningJava(false);
+    }
+  };
 
   const installJava = async () => {
     if (installingJava) return;
@@ -585,24 +600,52 @@ export function SettingsView() {
             <Row
               label="运行时"
               hint={
-                javas.length > 0
-                  ? `已在此系统检测到 ${javas.length} 个运行时`
-                  : "未检测到运行时"
+                usableJavas.length > 0
+                  ? `已在此系统检测到 ${usableJavas.length} 个可用运行时${
+                      rejectedJavas.length > 0
+                        ? `，另有 ${rejectedJavas.length} 个不可用`
+                        : ""
+                    }`
+                  : "未检测到可用运行时"
               }
               stacked
             >
-              <div className="w-full">
-                <Select
-                  value={javaMode}
-                  options={javaOptions}
-                  onChange={(choice) => {
-                    if (choice === AUTO_DETECT) return set({ java_path: null });
-                    if (choice === CUSTOM_PATH) return set({ java_path: draft.java_path ?? "" });
-                    const picked = javas.find((j) => javaLabel(j) === choice);
-                    if (picked) set({ java_path: picked.path });
-                  }}
-                />
+              <div className="flex w-full items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <Select
+                    value={javaMode}
+                    options={javaOptions}
+                    onChange={(choice) => {
+                      if (choice === AUTO_DETECT) return set({ java_path: null });
+                      if (choice === CUSTOM_PATH) return set({ java_path: draft.java_path ?? "" });
+                      const picked = usableJavas.find((j) => javaLabel(j) === choice);
+                      if (picked) set({ java_path: picked.path });
+                    }}
+                  />
+                </div>
+                <button
+                  onClick={() => void rescanJava()}
+                  disabled={rescanningJava}
+                  className={cn(actionCls, "shrink-0")}
+                  title="重新扫描本机 Java"
+                >
+                  {rescanningJava ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="size-3.5" />
+                  )}
+                  {rescanningJava ? "正在检测" : "重新检测"}
+                </button>
               </div>
+              {rejectedJavas.length > 0 && (
+                <div className="mt-1 space-y-1">
+                  {rejectedJavas.map((java) => (
+                    <p key={java.path} className="text-[11px] text-warn">
+                      Java {java.major}（{java.issue}）· {java.path}
+                    </p>
+                  ))}
+                </div>
+              )}
             </Row>
             {javaMode === CUSTOM_PATH && (
               <Row label="自定义路径" hint="Java 可执行文件的路径" stacked>

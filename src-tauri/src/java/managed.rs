@@ -103,7 +103,7 @@ async fn installed_runtime(
 ) -> Option<JavaInfo> {
     let binary = java_binary_in(files, &runtime_dir(files, major, platform))?;
     let info = probe(&binary.display().to_string()).await?;
-    (info.major == major).then_some(info)
+    (info.major == major && info.usable()).then_some(info)
 }
 
 fn metadata_url(major: u32, platform: Platform, image_type: &str) -> String {

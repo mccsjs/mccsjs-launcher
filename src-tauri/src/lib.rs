@@ -201,6 +201,13 @@ pub fn run() {
             ) {
                 tracing::warn!(error = %e, "could not recover running game processes");
             }
+            {
+                let files = state.files.clone();
+                tauri::async_runtime::spawn(async move {
+                    let found = crate::java::list_all(&files).await;
+                    tracing::debug!(count = found.len(), "java warm-up finished");
+                });
+            }
             app.manage(state);
             tracing::info!("startup complete");
             match launch_request {
@@ -222,6 +229,7 @@ pub fn run() {
             commands::gc_commands::get_gc_preview,
             commands::gc_commands::get_last_gc_report,
             commands::app::list_javas,
+            commands::app::rescan_java,
             commands::app::install_java_runtime,
             commands::instances::list_instances,
             commands::instances::get_instance_launch_command,

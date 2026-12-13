@@ -118,6 +118,7 @@ export const api = {
     call<GcPreview>("get_gc_preview", { instanceId }),
   getLastGcReport: () => call<GcLaunchReport | null>("get_last_gc_report"),
   listJavas: () => call<JavaInfo[]>("list_javas"),
+  rescanJava: () => call<JavaInfo[]>("rescan_java"),
   installJavaRuntime: (major: number, instanceId: string | null = null) =>
     call<JavaInfo>("install_java_runtime", { major, instanceId }),
   updateSettings: (settings: LauncherSettings) =>

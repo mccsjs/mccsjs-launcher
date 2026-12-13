@@ -645,6 +645,8 @@ export interface VersionEntry {
 export interface JavaInfo {
   path: string;
   major: number;
+  arch: string | null;
+  issue: string | null;
 }
 
 export interface AppInfo {
