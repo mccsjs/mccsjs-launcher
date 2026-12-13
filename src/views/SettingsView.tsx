@@ -1221,7 +1221,7 @@ export function SettingsView() {
               <input
                 type="number"
                 value={draft.max_retries}
-                onChange={(e) => set({ max_retries: parseNum(e.target.value, 4) })}
+                onChange={(e) => set({ max_retries: parseNum(e.target.value, 10) })}
                 className={cn(inputCls, numberCls)}
               />
             </Row>
@@ -1410,7 +1410,7 @@ export function SettingsView() {
                 type="number"
                 value={draft.concurrent_downloads}
                 onChange={(e) =>
-                  set({ concurrent_downloads: parseNum(e.target.value, 16) })
+                  set({ concurrent_downloads: parseNum(e.target.value, 64) })
                 }
                 className={cn(inputCls, numberCls)}
               />
