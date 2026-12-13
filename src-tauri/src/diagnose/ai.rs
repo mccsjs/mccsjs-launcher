@@ -4,8 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 
-const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
-const TOTAL_BUDGET: std::time::Duration = std::time::Duration::from_secs(50);
+const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
+const BODY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
+const TOTAL_BUDGET: std::time::Duration = std::time::Duration::from_secs(200);
+const TEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const MAX_LOG_CHARS: usize = 24_000;
 
 #[derive(Debug, Clone)]
@@ -154,7 +156,7 @@ fn parse_insight(text: &str) -> (String, Option<AiInsight>) {
     (markdown, Some(insight))
 }
 
-pub async fn analyze(log: &str, config: &AiConfig) -> Result<AiInsight> {
+pub async fn analyze(log: &str, config: &AiConfig, client: &reqwest::Client) -> Result<AiInsight> {
     let (name, endpoint, model, key) = config.resolved();
     if key.is_empty() {
         return Err(Error::other("未配置 AI 密钥"));
@@ -178,7 +180,6 @@ pub async fn analyze(log: &str, config: &AiConfig) -> Result<AiInsight> {
         ],
     };
     let url = format!("{}/chat/completions", endpoint.trim_end_matches('/'));
-    let client = reqwest::Client::builder().build()?;
     let deadline = std::time::Instant::now() + TOTAL_BUDGET;
     let mut response = None;
     let mut last_error = String::new();
@@ -187,7 +188,7 @@ pub async fn analyze(log: &str, config: &AiConfig) -> Result<AiInsight> {
         if remaining.is_zero() {
             break;
         }
-        let attempt_timeout = TIMEOUT.min(remaining);
+        let attempt_timeout = SEND_TIMEOUT.min(remaining);
         let future = client
             .post(&url)
             .bearer_auth(&key)
@@ -195,7 +196,12 @@ pub async fn analyze(log: &str, config: &AiConfig) -> Result<AiInsight> {
             .send();
         let result = tokio::time::timeout(attempt_timeout, future)
             .await
-            .map_err(|_| Error::other("AI 请求超时"))?
+            .map_err(|_| {
+                Error::other(format!(
+                    "{name} 响应超时（{} 秒），请检查网络或接口地址",
+                    SEND_TIMEOUT.as_secs()
+                ))
+            })?
             .map_err(|e| Error::other(format!("AI 请求失败：{e}")));
         let candidate = match result {
             Ok(value) => value,
@@ -231,7 +237,7 @@ pub async fn analyze(log: &str, config: &AiConfig) -> Result<AiInsight> {
         break;
     }
     let response = response.ok_or_else(|| Error::other(last_error))?;
-    let body: ChatResponse = tokio::time::timeout(TIMEOUT, response.json())
+    let body: ChatResponse = tokio::time::timeout(BODY_TIMEOUT, response.json())
         .await
         .map_err(|_| Error::other("AI 响应读取超时"))?
         .map_err(|e| Error::other(format!("AI 响应解析失败：{e}")))?;
@@ -245,7 +251,7 @@ pub async fn analyze(log: &str, config: &AiConfig) -> Result<AiInsight> {
 }
 
 /// 用最小请求验证接口、模型与密钥是否可用
-pub async fn test_connection(config: &AiConfig) -> Result<()> {
+pub async fn test_connection(config: &AiConfig, client: &reqwest::Client) -> Result<()> {
     let (name, endpoint, model, key) = config.resolved();
     if key.is_empty() {
         return Err(Error::other("未配置 AI 密钥"));
@@ -259,13 +265,17 @@ pub async fn test_connection(config: &AiConfig) -> Result<()> {
         }],
     };
     let url = format!("{}/chat/completions", endpoint.trim_end_matches('/'));
-    let client = reqwest::Client::builder().build()?;
     let response = tokio::time::timeout(
-        TIMEOUT,
+        TEST_TIMEOUT,
         client.post(&url).bearer_auth(&key).json(&request).send(),
     )
     .await
-    .map_err(|_| Error::other("连接超时"))?
+    .map_err(|_| {
+        Error::other(format!(
+            "{name} 连接超时（{} 秒），请检查网络或接口地址",
+            TEST_TIMEOUT.as_secs()
+        ))
+    })?
     .map_err(|error| Error::other(format!("连接失败：{error}")))?;
     if !response.status().is_success() {
         return Err(Error::other(format!(
@@ -274,9 +284,9 @@ pub async fn test_connection(config: &AiConfig) -> Result<()> {
             response.status()
         )));
     }
-    let body: ChatResponse = response
-        .json()
+    let body: ChatResponse = tokio::time::timeout(TEST_TIMEOUT, response.json())
         .await
+        .map_err(|_| Error::other("响应读取超时"))?
         .map_err(|error| Error::other(format!("响应解析失败：{error}")))?;
     if body.choices.is_empty() {
         return Err(Error::other("响应中没有有效结果"));

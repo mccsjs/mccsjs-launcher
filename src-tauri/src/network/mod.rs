@@ -48,17 +48,33 @@ fn build_client_with(
     settings: &crate::config::LauncherSettings,
     http1_only: bool,
 ) -> Result<reqwest::Client> {
+    let total = Duration::from_secs(settings.request_timeout_secs.clamp(5, 600));
+    build_client_base(settings, http1_only, Some(total))
+}
+
+/// 长耗时请求自行用 tokio 超时兜底
+pub(crate) fn build_client_without_timeout(
+    settings: &crate::config::LauncherSettings,
+) -> Result<reqwest::Client> {
+    build_client_base(settings, false, None)
+}
+
+fn build_client_base(
+    settings: &crate::config::LauncherSettings,
+    http1_only: bool,
+    total: Option<Duration>,
+) -> Result<reqwest::Client> {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let mut builder = reqwest::Client::builder()
         .user_agent(USER_AGENT)
-        .timeout(Duration::from_secs(
-            settings.request_timeout_secs.clamp(5, 600),
-        ))
         .pool_max_idle_per_host(if http1_only { 128 } else { 64 })
         .pool_idle_timeout(Duration::from_secs(300))
         .connect_timeout(Duration::from_secs(15))
         .tcp_nodelay(true);
+    if let Some(total) = total {
+        builder = builder.timeout(total);
+    }
     if http1_only {
         // h2 会把同主机并发复用进一条连接，批量小文件吞吐受限
         builder = builder.http1_only();

@@ -583,13 +583,14 @@ pub async fn diagnose_with_ai(
     )?;
     let redacted = crate::diagnose::redact::redact(&raw, &secrets);
     let settings = state.runtime_settings()?;
+    let client = crate::network::build_client_without_timeout(&settings)?;
     let config = crate::diagnose::ai::AiConfig {
         name: settings.ai_name,
         endpoint: settings.ai_endpoint,
         model: settings.ai_model,
         key: settings.ai_key.unwrap_or_default(),
     };
-    crate::diagnose::ai::analyze(&redacted, &config).await
+    crate::diagnose::ai::analyze(&redacted, &config, &client).await
 }
 
 /// 用当前 AI 设置测试接口连通性
@@ -597,13 +598,14 @@ pub async fn diagnose_with_ai(
 #[tracing::instrument(skip(state), err)]
 pub async fn test_ai_connection(state: State<'_, AppState>) -> Result<()> {
     let settings = state.runtime_settings()?;
+    let client = crate::network::build_client_without_timeout(&settings)?;
     let config = crate::diagnose::ai::AiConfig {
         name: settings.ai_name,
         endpoint: settings.ai_endpoint,
         model: settings.ai_model,
         key: settings.ai_key.unwrap_or_default(),
     };
-    crate::diagnose::ai::test_connection(&config).await
+    crate::diagnose::ai::test_connection(&config, &client).await
 }
 
 #[tauri::command]
