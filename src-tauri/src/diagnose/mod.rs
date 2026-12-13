@@ -340,21 +340,40 @@ const JAVA_TOO_NEW_MARKERS: &[&str] = &[
 fn java_too_old(lines: &[&str]) -> Option<Diagnosis> {
     let hit = lines.iter().find(|line| {
         let lower = line.to_ascii_lowercase();
-        lower.contains("compatibility level java_") && lower.contains("could not be set")
+        (lower.contains("compatibility level java_") && lower.contains("could not be set"))
             || lower.contains("not supported by the active jre")
     })?;
-    let major = hit
+    let needed = hit
         .split("JAVA_")
         .nth(1)
         .and_then(|rest| rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u32>().ok());
+    // 报错行常带 `(Java 21.0, ASM ...)`，提取实际运行版本以便给出精准摘要
+    let actual = hit
+        .split("(Java ")
+        .nth(1)
+        .and_then(|rest| rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u32>().ok());
+    let detail = match (needed, actual) {
+        (Some(need), Some(have)) => format!(
+            "当前使用的 Java {have} 过旧，加载器或模组需要 Java {need} 才能运行。请在实例设置中切换到 Java {need} 或更高版本。"
+        ),
+        (Some(need), None) => format!(
+            "加载器或模组需要 Java {need}，当前 Java 版本过低。请在实例设置中切换到 Java {need} 或更高版本。"
+        ),
+        _ => "加载器或模组需要更高版本的 Java，当前 Java 不满足。请安装对应版本后，在实例设置中选择它。".to_string(),
+    };
+    let subjects = match (needed, actual) {
+        (Some(need), Some(have)) => vec![format!("当前 Java {have}"), format!("需要 Java {need}")],
+        (Some(need), None) => vec![format!("需要 Java {need}")],
+        _ => Vec::new(),
+    };
     Some(Diagnosis {
         id: "java-too-old",
         kind: Kind::Java,
         title: "Java 版本过低".to_string(),
-        detail: "加载器需要更高版本的 Java，当前 Java 不满足。请安装对应版本后，在实例设置中选择它。".to_string(),
-        subjects: major.map(|major| vec![format!("需要 Java {major}")]).unwrap_or_default(),
+        detail,
+        subjects,
         evidence: Some(clip(hit)),
-        fix: major.map_or(Fix::None, |major| Fix::InstallJava { major }),
+        fix: needed.map_or(Fix::None, |major| Fix::InstallJava { major }),
     })
 }
 
@@ -614,10 +633,13 @@ mod tests {
 
     #[test]
     fn recognizes_compatibility_level_too_high() {
-        let text = "Caused by: java.lang.IllegalArgumentException: The requested compatibility level JAVA_25 could not be set. Level is not supported by the active JRE or ASM version (Java 21.0)";
+        let text = "Caused by: java.lang.IllegalArgumentException: The requested compatibility level JAVA_25 could not be set. Level is not supported by the active JRE or ASM version (Java 21.0, ASM 9.9 (ASM10_EXPERIMENTAL))";
         let found = analyze(text, &context());
         assert_eq!(found[0].id, "java-too-old");
         assert_eq!(found[0].fix, Fix::InstallJava { major: 25 });
+        assert!(found[0].detail.contains("Java 21"));
+        assert!(found[0].detail.contains("Java 25"));
+        assert_eq!(found[0].subjects, vec!["当前 Java 21", "需要 Java 25"]);
     }
 
     #[test]
