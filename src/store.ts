@@ -1213,11 +1213,18 @@ export const useStore = create<AppStore>((set) => ({
 
 
   refreshInstances: async () => {
-    const [instances, instanceOrganization] = await Promise.all([
+    const [instances, instanceOrganization, installedVersions] = await Promise.all([
       api.listInstances(),
       api.getInstanceOrganization(),
+      api.listInstalledVersions(),
     ]);
-    set({ instances, instanceOrganization });
+    set({
+      instances,
+      instanceOrganization,
+      installedIds: instances
+        .filter((i) => isInstanceInstalled(i, installedVersions))
+        .map((i) => i.id),
+    });
   },
 
   refreshInstanceOrganization: async () => {
