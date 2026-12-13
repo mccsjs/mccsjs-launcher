@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { api } from "../lib/api";
 import type { AiInsight, Diagnosis } from "../lib/types";
+import { useElapsed } from "../lib/useElapsed";
 import { useStore } from "../store";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "./Modal";
 
@@ -19,6 +20,7 @@ export function LaunchFailureModal() {
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
   const [ai, setAi] = useState<AiInsight | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
+  const elapsed = useElapsed(aiBusy);
 
   const record = launchError?.recordId ?? null;
   const message = launchError?.message ?? null;
@@ -99,6 +101,19 @@ export function LaunchFailureModal() {
               {aiBusy ? "分析中…" : ai ? "重新分析" : "开始分析"}
             </button>
           </div>
+          {aiBusy && (
+            <div className="mt-2.5 flex items-center gap-2 text-[11px] text-content-muted" role="status" aria-live="polite">
+              <Loader2 className="size-3 animate-spin" />
+              <span>
+                {elapsed < 3
+                  ? "正在准备日志…"
+                  : elapsed < 10
+                    ? "正在等待 AI 分析…"
+                    : "网络较慢，仍在等待（约 50 秒后自动停止）…"}
+              </span>
+              <span className="ml-auto font-mono text-content-faint">{elapsed}s</span>
+            </div>
+          )}
 
           {ai && (
             <div className="mt-3 flex flex-col gap-3">

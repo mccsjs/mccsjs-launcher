@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Download, FolderOpen, MemoryStick, Search, Sparkles, Stethoscope, Wrench } from "lucide-react";
+import { ChevronDown, Download, FolderOpen, Loader2, MemoryStick, Search, Sparkles, Stethoscope, Wrench } from "lucide-react";
 import { toast } from "sonner";
 
 import { api } from "../../lib/api";
@@ -7,6 +7,7 @@ import { cn } from "../../lib/cn";
 import { log } from "../../lib/log";
 import { openFolder } from "../../lib/reveal";
 import type { AiInsight, Diagnosis, DiagnosisFix, Instance } from "../../lib/types";
+import { useElapsed } from "../../lib/useElapsed";
 import { useStore } from "../../store";
 
 function fixLabel(fix: DiagnosisFix) {
@@ -45,6 +46,7 @@ export function DiagnosisPanel({
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState<AiInsight | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
+  const elapsed = useElapsed(aiBusy);
 
   const runAi = async () => {
     if (!logName || aiBusy) return;
@@ -275,6 +277,19 @@ export function DiagnosisPanel({
                 {aiBusy ? "分析中…" : "开始分析"}
               </button>
             </div>
+            {aiBusy && (
+              <div className="mt-2.5 flex items-center gap-2 text-[11px] text-content-muted" role="status" aria-live="polite">
+                <Loader2 className="size-3 animate-spin" />
+                <span>
+                  {elapsed < 3
+                    ? "正在准备日志…"
+                    : elapsed < 10
+                      ? "正在等待 AI 分析…"
+                      : "网络较慢，仍在等待（约 50 秒后自动停止）…"}
+                </span>
+                <span className="ml-auto font-mono text-content-faint">{elapsed}s</span>
+              </div>
+            )}
             {!logName && (
               <p className="mt-2 text-[11px] text-content-faint">当前没有可分析的日志文件。</p>
             )}

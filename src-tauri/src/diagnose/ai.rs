@@ -16,7 +16,8 @@ const KEY: &str = match option_env!("AI_KEY") {
     Some(value) => value,
     None => "",
 };
-const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+const TOTAL_BUDGET: std::time::Duration = std::time::Duration::from_secs(50);
 const MAX_LOG_CHARS: usize = 24_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -151,15 +152,21 @@ pub async fn analyze(log: &str) -> Result<AiInsight> {
     };
     let url = format!("{}/chat/completions", ENDPOINT.trim_end_matches('/'));
     let client = reqwest::Client::builder().build()?;
+    let deadline = std::time::Instant::now() + TOTAL_BUDGET;
     let mut response = None;
     let mut last_error = String::new();
     for attempt in 0..=3 {
+        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        let attempt_timeout = TIMEOUT.min(remaining);
         let future = client
             .post(&url)
             .bearer_auth(KEY)
             .json(&request)
             .send();
-        let result = tokio::time::timeout(TIMEOUT, future)
+        let result = tokio::time::timeout(attempt_timeout, future)
             .await
             .map_err(|_| Error::other("AI 请求超时"))?
             .map_err(|e| Error::other(format!("AI 请求失败：{e}")));
@@ -193,9 +200,9 @@ pub async fn analyze(log: &str) -> Result<AiInsight> {
         break;
     }
     let response = response.ok_or_else(|| Error::other(last_error))?;
-    let body: ChatResponse = response
-        .json()
+    let body: ChatResponse = tokio::time::timeout(TIMEOUT, response.json())
         .await
+        .map_err(|_| Error::other("AI 响应读取超时"))?
         .map_err(|e| Error::other(format!("AI 响应解析失败：{e}")))?;
     let content = body
         .choices
