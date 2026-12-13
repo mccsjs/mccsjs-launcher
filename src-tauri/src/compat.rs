@@ -60,7 +60,9 @@ pub fn scan(state: &AppState) -> Result<ScanReport> {
         })
         .flatten()
         .collect();
-    for entry in entries.flatten() {
+    let entries: Vec<_> = entries.flatten().collect();
+    remove_stale_empty_dirs(&entries, &known);
+    for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with('.') || !entry.path().is_dir() {
             continue;
@@ -89,6 +91,50 @@ fn canonical(path: &Path) -> Option<PathBuf> {
         return None;
     }
     Some(std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()))
+}
+
+/// 清理安装失败或中断后留下的空实例目录
+fn remove_stale_empty_dirs(entries: &[std::fs::DirEntry], known: &HashSet<PathBuf>) {
+    for entry in entries {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') || !entry.path().is_dir() {
+            continue;
+        }
+        let dir = canonical(&entry.path()).unwrap_or_else(|| entry.path());
+        if known.contains(&dir) || contains_any_file(&dir) {
+            continue;
+        }
+        match std::fs::remove_dir_all(&dir) {
+            Ok(()) => tracing::info!(dir = %dir.display(), "removed stale empty instance folder"),
+            Err(error) => {
+                tracing::warn!(dir = %dir.display(), %error, "could not remove stale empty instance folder")
+            }
+        }
+    }
+}
+
+fn contains_any_file(dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return true;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(metadata) = std::fs::symlink_metadata(&path) else {
+            return true;
+        };
+        if metadata.file_type().is_symlink() || is_reparse_point(&metadata) {
+            return true;
+        }
+        if metadata.is_file() || (metadata.is_dir() && contains_any_file(&path)) {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_reparse_point(metadata: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    metadata.file_attributes() & 0x400 != 0
 }
 
 const GAME_DIR_MARKERS: [&str; 4] = ["mods", "saves", "config", "options.txt"];
@@ -275,5 +321,27 @@ fn collect_identity(identity: &mut Identity, json: &Value) {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::contains_any_file;
+
+    #[test]
+    fn detects_files_nested_in_instance_dirs() {
+        let root = std::env::temp_dir().join(format!("mccsjs-compat-{}", uuid::Uuid::new_v4()));
+        let nested = root.join("a").join("b");
+        std::fs::create_dir_all(&nested).unwrap();
+        assert!(!contains_any_file(&root));
+        std::fs::write(nested.join("x.txt"), b"x").unwrap();
+        assert!(contains_any_file(&root));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn unreadable_dir_counts_as_content() {
+        let missing = std::env::temp_dir().join(format!("mccsjs-missing-{}", uuid::Uuid::new_v4()));
+        assert!(contains_any_file(&missing));
     }
 }
