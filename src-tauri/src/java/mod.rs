@@ -81,6 +81,8 @@ static FULL_SCAN_STARTED: AtomicBool = AtomicBool::new(false);
 static FULL_SCAN_DONE: AtomicBool = AtomicBool::new(false);
 static FULL_SCAN_LOCK: LazyLock<tokio::sync::Mutex<()>> =
     LazyLock::new(|| tokio::sync::Mutex::new(()));
+static FULL_SCAN_RESULT: LazyLock<Mutex<Vec<JavaInfo>>> =
+    LazyLock::new(|| Mutex::new(Vec::new()));
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct JavaCache {
@@ -935,6 +937,7 @@ fn schedule_full_scan(files: FileManager) {
             return;
         }
         let found = candidates(&files, None, true).await;
+        *FULL_SCAN_RESULT.lock().unwrap() = found.clone();
         FULL_SCAN_DONE.store(true, Ordering::SeqCst);
         tracing::debug!(count = found.len(), "java full scan finished");
     });
@@ -943,20 +946,33 @@ fn schedule_full_scan(files: FileManager) {
 /// 快速扫描没找到时，等待一次全量扫描
 async fn ensure_full_scan(files: &FileManager) -> Option<Vec<JavaInfo>> {
     if FULL_SCAN_DONE.load(Ordering::SeqCst) {
-        return load_java_cache(&files.paths().root);
+        let cached = FULL_SCAN_RESULT.lock().unwrap().clone();
+        return (!cached.is_empty()).then_some(cached);
     }
     FULL_SCAN_STARTED.store(true, Ordering::SeqCst);
     let _guard = FULL_SCAN_LOCK.lock().await;
     if FULL_SCAN_DONE.load(Ordering::SeqCst) {
-        return load_java_cache(&files.paths().root);
+        let cached = FULL_SCAN_RESULT.lock().unwrap().clone();
+        return (!cached.is_empty()).then_some(cached);
     }
     let found = candidates(files, None, true).await;
+    *FULL_SCAN_RESULT.lock().unwrap() = found.clone();
     FULL_SCAN_DONE.store(true, Ordering::SeqCst);
     Some(found)
 }
 
 pub async fn list_all(files: &FileManager) -> Vec<JavaInfo> {
-    let found = candidates(files, None, false).await;
+    let mut found = candidates(files, None, false).await;
+    if FULL_SCAN_DONE.load(Ordering::SeqCst) {
+        let full = FULL_SCAN_RESULT.lock().unwrap().clone();
+        let mut seen: HashSet<String> = found.iter().map(|java| java.path.clone()).collect();
+        for info in full {
+            if seen.insert(info.path.clone()) {
+                found.push(info);
+            }
+        }
+        sort_javas(&mut found);
+    }
     schedule_full_scan(files.clone());
     dedupe(files, found)
 }
@@ -967,6 +983,7 @@ pub async fn rescan(files: &FileManager) -> Vec<JavaInfo> {
     FULL_SCAN_STARTED.store(true, Ordering::SeqCst);
     let _guard = FULL_SCAN_LOCK.lock().await;
     let found = candidates(files, None, true).await;
+    *FULL_SCAN_RESULT.lock().unwrap() = found.clone();
     FULL_SCAN_DONE.store(true, Ordering::SeqCst);
     dedupe(files, found)
 }
