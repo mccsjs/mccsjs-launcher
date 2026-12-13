@@ -1121,6 +1121,13 @@ export type DiagnosisKind =
   | "native"
   | "hint";
 
+export interface AiInsight {
+  root_cause: string;
+  confidence: number | null;
+  evidence: string[];
+  steps: string[];
+}
+
 export interface Diagnosis {
   id: string;
   kind: DiagnosisKind;

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Download, FolderOpen, MemoryStick, Search, Stethoscope, Wrench } from "lucide-react";
+import { ChevronDown, Download, FolderOpen, MemoryStick, Search, Sparkles, Stethoscope, Wrench } from "lucide-react";
 import { toast } from "sonner";
 
 import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { log } from "../../lib/log";
 import { openFolder } from "../../lib/reveal";
-import type { Diagnosis, DiagnosisFix, Instance } from "../../lib/types";
+import type { AiInsight, Diagnosis, DiagnosisFix, Instance } from "../../lib/types";
 import { useStore } from "../../store";
 
 function fixLabel(fix: DiagnosisFix) {
@@ -43,6 +43,21 @@ export function DiagnosisPanel({
   const [found, setFound] = useState<Diagnosis[]>([]);
   const [open, setOpen] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [ai, setAi] = useState<AiInsight | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const runAi = async () => {
+    if (!logName || aiBusy) return;
+    setAiBusy(true);
+    setAi(null);
+    try {
+      setAi(await api.diagnoseWithAi(instance.id, logName, crash));
+    } catch (cause) {
+      toast.error("AI 分析失败", { description: String(cause) });
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -247,6 +262,58 @@ export function DiagnosisPanel({
               </div>
             );
           })}
+
+          <div className="rounded-xl border border-border-soft bg-surface-2/50 px-3.5 py-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="size-3.5 shrink-0 text-accent" aria-hidden />
+              <span className="text-[12px] font-semibold text-content">AI 深度分析</span>
+              <button
+                onClick={() => void runAi()}
+                disabled={aiBusy || !logName}
+                className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
+              >
+                {aiBusy ? "分析中…" : "开始分析"}
+              </button>
+            </div>
+            {!logName && (
+              <p className="mt-2 text-[11px] text-content-faint">当前没有可分析的日志文件。</p>
+            )}
+            {ai && (
+              <div className="mt-2.5 flex flex-col gap-2.5">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-content-faint">可能的问题</p>
+                  <p className="mt-0.5 text-[12px] leading-relaxed text-content">{ai.root_cause}</p>
+                  {ai.confidence !== null && (
+                    <p className="mt-0.5 text-[10px] text-content-faint">
+                      置信度 {Math.round(ai.confidence * 100)}%
+                    </p>
+                  )}
+                </div>
+                {ai.evidence.length > 0 && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-content-faint">参考证据</p>
+                    <ul className="mt-1 flex flex-col gap-1">
+                      {ai.evidence.map((item, index) => (
+                        <li key={index} className="break-all font-mono text-[10px] leading-relaxed text-content-muted">
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {ai.steps.length > 0 && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-content-faint">建议步骤</p>
+                    <ol className="mt-1 flex list-decimal flex-col gap-1 pl-4">
+                      {ai.steps.map((step, index) => (
+                        <li key={index} className="text-[11px] leading-relaxed text-content-muted">{step}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
