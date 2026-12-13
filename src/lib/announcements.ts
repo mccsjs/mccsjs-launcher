@@ -6,6 +6,37 @@ export interface BundledAnnouncement {
 
 export const BUNDLED_ANNOUNCEMENTS: BundledAnnouncement[] = [
   {
+    version: "1.0.9",
+    notes: `## 1.0.9 更新内容
+
+### 下载可靠性
+- 慢速判定改为「16KB/s 或本次峰值 40%」，至少观察 10 秒；不再因为源慢就直接判失败
+- 判定慢后先并发探测其他源，只有快 25% 以上才切换，否则继续当前下载
+- 熔断的源不再直接导致「无下载源可用」：没有健康替代时等待冷却后强制再试
+- 换源失败后会从头遍历全部路由并回绕，不再只尝试失败位置之后的源
+- edge.forgecdn.net 对 Range 请求返回 404 时自动降级为单流下载，4xx 不再拉黑整条路由
+- 整合包失败文件自动补下两轮；仍然缺失时明确报错并列出缺失路径，不再静默安装成功
+
+### Java 检测
+- 新增 Windows 注册表扫描：JavaSoft、Adoptium、Microsoft、Zulu、Liberica 等，覆盖 32/64 位视图
+- 新增受限全盘扫描：所有非移动磁盘 + Program Files，按关键字与排除目录控制，深度 5、每根最多 1 万个目录
+- 启动后后台自动补一次全盘扫描，不阻塞首屏；启动游戏时若快速扫描没找到会等待扫描完成
+- 优先读取 Java 的 release 文件识别版本与架构，探测超时 3 秒改为 10 秒
+- 32 位 Java 不再静默消失，设置页会显示「找到但不可用」及原因
+- 设置页 Java 标签新增「重新检测」按钮，可立即清缓存并全盘重扫
+
+### 实例布局
+- 共享版本库统一到 meta/versions，实例游戏目录使用 .minecraft/versions
+- natives 按基础 Minecraft 版本共享到 meta/natives，Forge 实例与原版不再重复解压
+
+### 外观
+- 设置 → 外观新增「首页背景」，可选择图片或恢复默认背景
+
+### 版本
+- 版本号 1.0.8 → 1.0.9`,
+    published_at: "2026-12-13T09:00:00Z",
+  },
+  {
     version: "1.0.8",
     notes: `## 1.0.8 更新内容
 
