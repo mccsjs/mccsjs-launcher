@@ -380,6 +380,32 @@ export function InstanceView() {
     };
   }, [instance?.id, modItems]);
 
+  useEffect(() => {
+    if (!instance || !instance.pack_project_id) {
+      setPackUpgrade(null);
+      return;
+    }
+    const instanceId = instance.id;
+    let live = true;
+    api
+      .checkModpackUpgrade(instanceId)
+      .then((update) => {
+        if (!live) return;
+        setPackUpgrade(update);
+        if (!update) return;
+        const key = `pack-update-seen:${instanceId}`;
+        if (localStorage.getItem(key) === update.target_version_id) return;
+        localStorage.setItem(key, update.target_version_id);
+        toast.info(`整合包更新 ${update.version_number} 已发布`, {
+          description: "从实例中打开以查看更改后再应用。",
+        });
+      })
+      .catch(() => live && setPackUpgrade(null));
+    return () => {
+      live = false;
+    };
+  }, [instance?.id, instance?.pack_project_id, instance?.pack_version_id]);
+
   if (!instance) {
     return (
       <div className="grid flex-1 place-items-center text-sm text-content-muted">
@@ -646,31 +672,6 @@ export function InstanceView() {
       await refresh();
     }
   };
-
-  useEffect(() => {
-    if (!instance.pack_project_id) {
-      setPackUpgrade(null);
-      return;
-    }
-    let live = true;
-    api
-      .checkModpackUpgrade(instance.id)
-      .then((update) => {
-        if (!live) return;
-        setPackUpgrade(update);
-        if (!update) return;
-        const key = `pack-update-seen:${instance.id}`;
-        if (localStorage.getItem(key) === update.target_version_id) return;
-        localStorage.setItem(key, update.target_version_id);
-        toast.info(`整合包更新 ${update.version_number} 已发布`, {
-          description: "从实例中打开以查看更改后再应用。",
-        });
-      })
-      .catch(() => live && setPackUpgrade(null));
-    return () => {
-      live = false;
-    };
-  }, [instance.id, instance.pack_project_id, instance.pack_version_id]);
 
   const heroMenu = (): MenuItem[] => [
     ...(instance.pack_project_id
