@@ -10,7 +10,7 @@ const ENDPOINT: &str = match option_env!("AI_ENDPOINT") {
 };
 const MODEL: &str = match option_env!("AI_MODEL") {
     Some(value) => value,
-    None => "sensenova-6.8-flash-lite",
+    None => "sensenova-6.8-flash",
 };
 const KEY: &str = match option_env!("AI_KEY") {
     Some(value) => value,
