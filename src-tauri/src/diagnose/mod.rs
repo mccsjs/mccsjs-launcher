@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod redact;
 
 use serde::Serialize;

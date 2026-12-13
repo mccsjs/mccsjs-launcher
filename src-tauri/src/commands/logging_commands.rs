@@ -531,6 +531,20 @@ pub fn redact_text(state: State<AppState>, text: String) -> Result<String> {
 }
 
 #[tauri::command]
+#[tracing::instrument(skip(state), err)]
+pub async fn diagnose_with_ai(
+    state: State<'_, AppState>,
+    instance_id: String,
+    name: String,
+    crash: bool,
+) -> Result<crate::diagnose::ai::AiInsight> {
+    let secrets = known_secrets(&state);
+    let text = read_instance_log(&state, instance_id, name, crash)?;
+    let redacted = crate::diagnose::redact::redact(&text, &secrets);
+    crate::diagnose::ai::analyze(&redacted).await
+}
+
+#[tauri::command]
 #[tracing::instrument(skip(state, text), err)]
 pub async fn share_log(state: State<'_, AppState>, text: String) -> Result<String> {
     if text.trim().is_empty() {

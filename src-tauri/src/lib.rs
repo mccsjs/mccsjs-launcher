@@ -351,6 +351,7 @@ pub fn run() {
             commands::captures::ensure_thumbnails,
             commands::logging_commands::diagnose_instance,
             commands::logging_commands::diagnose_primary,
+            commands::logging_commands::diagnose_with_ai,
             commands::logging_commands::redact_instance_log,
             commands::logging_commands::redact_text,
             commands::logging_commands::share_log,

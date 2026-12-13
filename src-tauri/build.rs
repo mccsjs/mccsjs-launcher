@@ -17,6 +17,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=MCL_BUILD_CHANNEL");
     println!("cargo:rerun-if-env-changed=MCL_DEV_BUILD");
     println!("cargo:rerun-if-env-changed=MCL_CURSEFORGE_API_KEY");
+    println!("cargo:rerun-if-env-changed=AI_KEY");
     println!("cargo:rerun-if-env-changed=GITHUB_RUN_NUMBER");
     println!("cargo:rerun-if-env-changed=GITHUB_RUN_ATTEMPT");
     let channel = std::env::var("MCL_BUILD_CHANNEL").unwrap_or_else(|_| "dev".to_string());
@@ -36,5 +37,16 @@ fn main() {
         .or_else(|| read_env_file("MCL_CURSEFORGE_API_KEY"))
         .unwrap_or_default();
     println!("cargo:rustc-env=MCL_CURSEFORGE_API_KEY={curseforge_api_key}");
+    let ai_key = std::env::var("AI_KEY")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .or_else(|| read_env_file("AI_KEY"))
+        .unwrap_or_default();
+    let ai_model = read_env_file("AI_MODEL").unwrap_or_else(|| "sensenova-6.8-flash-lite".into());
+    let ai_endpoint = read_env_file("AI_ENDPOINT")
+        .unwrap_or_else(|| "https://token.sensenova.cn/v1".into());
+    println!("cargo:rustc-env=AI_KEY={ai_key}");
+    println!("cargo:rustc-env=AI_MODEL={ai_model}");
+    println!("cargo:rustc-env=AI_ENDPOINT={ai_endpoint}");
     tauri_build::build()
 }
