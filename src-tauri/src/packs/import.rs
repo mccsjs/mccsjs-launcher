@@ -669,12 +669,12 @@ pub async fn prepare_retry_import(
 ) -> Result<PreparedImport> {
     let payload: ImportRetryPayload = serde_json::from_str(payload)
         .map_err(|error| Error::other(format!("重试信息无效：{error}")))?;
+    // 实例已不存在时重建，已下载文件从内容缓存复用
     let instance = state
         .db
         .list_instances(&state.files)?
         .into_iter()
-        .find(|instance| instance.id == payload.instance_id)
-        .ok_or_else(|| Error::other("实例已不存在，无法重试。"))?;
+        .find(|instance| instance.id == payload.instance_id);
     match payload.origin.as_str() {
         "archive" => {
             let path = payload
@@ -690,7 +690,7 @@ pub async fn prepare_retry_import(
                 state,
                 &path,
                 payload.name,
-                Some(instance),
+                instance,
                 Some(path.clone()),
             )
             .await
@@ -700,8 +700,7 @@ pub async fn prepare_retry_import(
                 .source
                 .as_deref()
                 .ok_or_else(|| Error::other("缺少 packwiz 地址，请重新导入。"))?;
-            prepare_packwiz_import_with_existing(app, state, source, payload.name, Some(instance))
-                .await
+            prepare_packwiz_import_with_existing(app, state, source, payload.name, instance).await
         }
         other => Err(Error::other(format!("未知导入来源：{other}"))),
     }
