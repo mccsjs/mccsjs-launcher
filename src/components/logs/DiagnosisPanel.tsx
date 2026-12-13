@@ -51,7 +51,7 @@ export function DiagnosisPanel({
     setAiBusy(true);
     setAi(null);
     try {
-      setAi(await api.diagnoseWithAi(instance.id, logName, crash));
+      setAi(await api.diagnoseWithAi(instance.id, { name: logName, crash }));
     } catch (cause) {
       toast.error("AI 分析失败", { description: String(cause) });
     } finally {

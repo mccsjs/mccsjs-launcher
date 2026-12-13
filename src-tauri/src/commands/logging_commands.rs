@@ -530,17 +530,58 @@ pub fn redact_text(state: State<AppState>, text: String) -> Result<String> {
     ))
 }
 
+fn collect_ai_text(
+    state: &State<AppState>,
+    instance_id: &str,
+    name: Option<&str>,
+    crash: bool,
+    text: Option<String>,
+    record: Option<&str>,
+) -> Result<String> {
+    let mut combined = String::new();
+    if let Some(id) = record {
+        if let Some(log) = state.db.launch_record(id)? {
+            if let Some(report) = log.crash_report {
+                combined.push_str(&report);
+                combined.push('\n');
+            }
+            if let Some(excerpt) = log.log_excerpt {
+                combined.push_str(&excerpt);
+                combined.push('\n');
+            }
+        }
+    }
+    if let Some(name) = name {
+        combined.push_str(&read_instance_log(state, instance_id.to_string(), name.to_string(), crash)?);
+        combined.push('\n');
+    }
+    if let Some(extra) = text {
+        combined.push_str(&extra);
+        combined.push('\n');
+    }
+    Ok(combined)
+}
+
 #[tauri::command]
-#[tracing::instrument(skip(state), err)]
+#[tracing::instrument(skip(state, text), err)]
 pub async fn diagnose_with_ai(
     state: State<'_, AppState>,
     instance_id: String,
-    name: String,
-    crash: bool,
+    name: Option<String>,
+    crash: Option<bool>,
+    text: Option<String>,
+    record: Option<String>,
 ) -> Result<crate::diagnose::ai::AiInsight> {
     let secrets = known_secrets(&state);
-    let text = read_instance_log(&state, instance_id, name, crash)?;
-    let redacted = crate::diagnose::redact::redact(&text, &secrets);
+    let raw = collect_ai_text(
+        &state,
+        &instance_id,
+        name.as_deref(),
+        crash.unwrap_or(false),
+        text,
+        record.as_deref(),
+    )?;
+    let redacted = crate::diagnose::redact::redact(&raw, &secrets);
     crate::diagnose::ai::analyze(&redacted).await
 }
 

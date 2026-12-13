@@ -535,8 +535,10 @@ export const api = {
   ) => call<Diagnosis[]>("diagnose_instance", { instanceId, name, crash, text, record }),
   diagnosePrimary: (instanceId: string, text: string | null, record: string | null) =>
     call<Diagnosis | null>("diagnose_primary", { instanceId, text, record }),
-  diagnoseWithAi: (instanceId: string, name: string, crash: boolean) =>
-    call<AiInsight>("diagnose_with_ai", { instanceId, name, crash }),
+  diagnoseWithAi: (
+    instanceId: string,
+    opts: { name?: string | null; crash?: boolean; text?: string | null; record?: string | null } = {},
+  ) => call<AiInsight>("diagnose_with_ai", { instanceId, ...opts }),
   redactInstanceLog: (instanceId: string, name: string, crash: boolean) =>
     call<string>("redact_instance_log", { instanceId, name, crash }),
   redactText: (text: string) => call<string>("redact_text", { text }),

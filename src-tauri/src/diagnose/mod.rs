@@ -108,7 +108,7 @@ fn fatal_anchor(lines: &[&str]) -> Option<usize> {
         "a fatal exception has occurred",
         "unrecoverable",
     ];
-    lines.iter().rposition(|line| {
+    lines.iter().position(|line| {
         let lower = line.to_ascii_lowercase();
         ANCHORS.iter().any(|anchor| lower.contains(anchor))
     })
@@ -337,6 +337,27 @@ const JAVA_TOO_NEW_MARKERS: &[&str] = &[
     "Unable to make protected final java.lang.Class java.lang.ClassLoader.defineClass",
 ];
 
+fn java_too_old(lines: &[&str]) -> Option<Diagnosis> {
+    let hit = lines.iter().find(|line| {
+        let lower = line.to_ascii_lowercase();
+        lower.contains("compatibility level java_") && lower.contains("could not be set")
+            || lower.contains("not supported by the active jre")
+    })?;
+    let major = hit
+        .split("JAVA_")
+        .nth(1)
+        .and_then(|rest| rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u32>().ok());
+    Some(Diagnosis {
+        id: "java-too-old",
+        kind: Kind::Java,
+        title: "Java 版本过低".to_string(),
+        detail: "加载器需要更高版本的 Java，当前 Java 不满足。请安装对应版本后，在实例设置中选择它。".to_string(),
+        subjects: major.map(|major| vec![format!("需要 Java {major}")]).unwrap_or_default(),
+        evidence: Some(clip(hit)),
+        fix: major.map_or(Fix::None, |major| Fix::InstallJava { major }),
+    })
+}
+
 fn java_too_new(lines: &[&str]) -> Option<Diagnosis> {
     let hit = lines.iter().find(|line| {
         JAVA_TOO_NEW_MARKERS
@@ -465,6 +486,7 @@ fn analyze_lines(lines: &[&str], context: &Context) -> Vec<Diagnosis> {
     [
         duplicate_mods(lines),
         java_mismatch(lines),
+        java_too_old(lines),
         missing_dependency(lines),
         out_of_memory(lines, context),
         mixin_failure(lines),
@@ -588,6 +610,14 @@ mod tests {
         let found = analyze("java.lang.NoSuchFieldException: ucp", &context());
         assert_eq!(found[0].id, "java-too-new");
         assert_eq!(found[0].fix, Fix::None);
+    }
+
+    #[test]
+    fn recognizes_compatibility_level_too_high() {
+        let text = "Caused by: java.lang.IllegalArgumentException: The requested compatibility level JAVA_25 could not be set. Level is not supported by the active JRE or ASM version (Java 21.0)";
+        let found = analyze(text, &context());
+        assert_eq!(found[0].id, "java-too-old");
+        assert_eq!(found[0].fix, Fix::InstallJava { major: 25 });
     }
 
     #[test]
