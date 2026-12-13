@@ -1526,9 +1526,10 @@ mod tests {
         assert_eq!(vars.render("{SIDE}"), "client");
         assert_eq!(vars.render("{ROOT}/run.sh"), "C:/game/run.sh");
         assert_eq!(vars.render("'de86b035'"), "de86b035");
-        assert!(vars
+        let rendered = vars
             .render("[net.minecraftforge:forge:1.20.1-47.4.18:client]")
-            .ends_with("net/minecraftforge/forge/1.20.1-47.4.18/forge-1.20.1-47.4.18-client.jar"));
+            .replace('\\', "/");
+        assert!(rendered.ends_with("net/minecraftforge/forge/1.20.1-47.4.18/forge-1.20.1-47.4.18-client.jar"));
         assert_eq!(vars.render("--output"), "--output");
     }
 }
