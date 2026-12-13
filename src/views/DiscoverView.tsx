@@ -421,10 +421,12 @@ export function DiscoverView() {
         setVanillaVersions(v);
         const latest = v.find((entry) => entry.type === "release")?.id;
         if (latest) {
-          LOADERS.forEach((l) => {
+          LOADERS.filter((l) => isLoaderCompatible(l.id, latest)).forEach((l) => {
             api.listLoaderVersions(l.id, latest).then((versions) => {
               setLoaderVersionsCache((prev) => ({ ...prev, [`${l.id}:${latest}`]: versions }));
-            }).catch(() => {});
+            }).catch(() => {
+              setLoaderVersionsCache((prev) => ({ ...prev, [`${l.id}:${latest}`]: [] }));
+            });
           });
         }
       }).finally(() => setVanillaLoading(false));

@@ -4,6 +4,8 @@ pub mod optifine;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    sync::{LazyLock, Mutex},
+    time::{Duration, Instant},
 };
 
 use serde::Deserialize;
@@ -121,21 +123,62 @@ fn neoforge_prefix(game_version: &str) -> String {
     }
 }
 
+/// 版本查询结果缓存：成功 30 分钟，失败抑制 5 秒
+struct VersionCacheEntry {
+    at: Instant,
+    outcome: std::result::Result<Vec<String>, String>,
+}
+
+static LOADER_VERSION_CACHE: LazyLock<Mutex<HashMap<String, VersionCacheEntry>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+const VERSION_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
+const VERSION_CACHE_RETRY_DELAY: Duration = Duration::from_secs(5);
+
 #[tracing::instrument(skip(client), fields(loader = ?loader), err)]
 pub async fn list_loader_versions(
     client: &NetworkManager,
     loader: Loader,
     game_version: &str,
 ) -> Result<Vec<String>> {
+    let key = format!("{loader:?}:{game_version}");
+    let now = Instant::now();
+    let cached = LOADER_VERSION_CACHE
+        .lock()
+        .unwrap()
+        .get(&key)
+        .and_then(|entry| {
+            let fresh = match &entry.outcome {
+                Ok(_) => now.duration_since(entry.at) < VERSION_CACHE_TTL,
+                Err(_) => now.duration_since(entry.at) < VERSION_CACHE_RETRY_DELAY,
+            };
+            fresh.then(|| entry.outcome.clone())
+        });
+    if let Some(outcome) = cached {
+        return outcome.map_err(Error::other);
+    }
+
     let inner = list_loader_versions_inner(client, loader, game_version).await;
-    match inner {
+    let normalized = match inner {
         Ok(versions) => Ok(versions),
         Err(Error::HttpStatus(status)) if status == reqwest::StatusCode::NOT_FOUND => Ok(Vec::new()),
         Err(Error::HttpResponse { status, .. }) if status == reqwest::StatusCode::NOT_FOUND => {
             Ok(Vec::new())
         }
+        Err(Error::Http(error)) if error.status() == Some(reqwest::StatusCode::NOT_FOUND) => {
+            Ok(Vec::new())
+        }
         Err(error) => Err(error),
-    }
+    };
+    let outcome = match &normalized {
+        Ok(versions) => Ok(versions.clone()),
+        Err(error) => Err(error.to_string()),
+    };
+    LOADER_VERSION_CACHE
+        .lock()
+        .unwrap()
+        .insert(key, VersionCacheEntry { at: Instant::now(), outcome });
+    normalized
 }
 
 async fn list_loader_versions_inner(
