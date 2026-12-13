@@ -300,7 +300,7 @@ export function DiagnosisPanel({
                   <p className="mt-0.5 text-[12px] leading-relaxed text-content">{ai.root_cause}</p>
                   {ai.confidence !== null && (
                     <p className="mt-0.5 text-[10px] text-content-faint">
-                      置信度 {Math.round(ai.confidence * 100)}%
+                      可信度 {Math.round(ai.confidence * 100)}%
                     </p>
                   )}
                 </div>

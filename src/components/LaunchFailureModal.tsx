@@ -124,7 +124,7 @@ export function LaunchFailureModal() {
                   </span>
                   {ai.confidence !== null && (
                     <span className="font-mono text-[10px] text-content-faint">
-                      置信度 {Math.round(ai.confidence * 100)}%
+                      可信度 {Math.round(ai.confidence * 100)}%
                     </span>
                   )}
                 </div>
