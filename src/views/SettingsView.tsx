@@ -391,28 +391,12 @@ export function SettingsView() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between gap-4 border-b border-border-soft px-8 py-3.5">
-        <h1 className="font-display text-[1rem] font-semibold tracking-tight text-content">
+    <div className="flex min-h-0 flex-1">
+      <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-border-soft">
+        <div className="px-4 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-wider text-content-faint/70">
           设置
-        </h1>
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 text-xs font-medium text-ok transition-opacity duration-300",
-            saved ? "opacity-100" : "opacity-0",
-          )}
-        >
-          <Check className="size-3.5" />
-          已保存
-        </span>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
-        <div
-          role="tablist"
-          aria-label="设置分区"
-          className="mb-6 flex flex-wrap items-center gap-6 border-b border-border-soft"
-        >
+        </div>
+        <div role="tablist" aria-label="设置分区" className="flex flex-col gap-0.5 px-2 pb-3">
           {TABS.map((entry) => (
             <button
               key={entry.id}
@@ -420,24 +404,39 @@ export function SettingsView() {
               aria-selected={tab === entry.id}
               onClick={() => setTab(entry.id)}
               className={cn(
-                "relative -mb-px pb-3 pt-1 text-sm font-medium transition-colors",
+                "relative rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors",
                 tab === entry.id
-                  ? "text-content"
-                  : "text-content-faint hover:text-content-muted",
+                  ? "bg-surface-2 text-content"
+                  : "text-content-muted hover:bg-surface-2/50 hover:text-content",
               )}
             >
-              {entry.label}
               {tab === entry.id && (
                 <motion.span
-                  layoutId="settings-tab-underline"
+                  layoutId="settings-tab-indicator"
                   transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                  className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-(--accent)"
+                  className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-(--accent)"
                 />
               )}
+              {entry.label}
             </button>
           ))}
         </div>
+      </aside>
 
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex items-center justify-end gap-4 border-b border-border-soft px-8 py-3">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 text-xs font-medium text-ok transition-opacity duration-300",
+              saved ? "opacity-100" : "opacity-0",
+            )}
+          >
+            <Check className="size-3.5" />
+            已保存
+          </span>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
         {tab === "general" && (
           <div>
         <section className="relative mb-6 overflow-hidden rounded-2xl border border-border-soft bg-surface-2/60 p-7">
@@ -1644,8 +1643,8 @@ export function SettingsView() {
           </span>
         </button>
       </ConfirmDialog>
+        </div>
       </div>
-
     </div>
   );
 }
