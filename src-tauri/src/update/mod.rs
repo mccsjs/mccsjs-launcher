@@ -239,6 +239,26 @@ fn parse_public_key(value: &str) -> Result<minisign_verify::PublicKey> {
         .map_err(|error| Error::other(format!("更新公钥无效：{error}")))
 }
 
+fn decode_signature(value: &str) -> Result<minisign_verify::Signature> {
+    let value = value.trim();
+    if value.contains("trusted comment:") {
+        return minisign_verify::Signature::decode(value)
+            .map_err(|error| Error::other(format!("更新签名无效：{error}")));
+    }
+    // 兼容整份签名被 base64 包裹的单行格式
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(value)
+        .map_err(|_| Error::other("更新签名格式不正确：请粘贴 .sig 文件全部内容"))?;
+    let text = String::from_utf8_lossy(&decoded);
+    if !text.contains("trusted comment:") {
+        return Err(Error::other(
+            "更新签名格式不正确：请粘贴 .sig 文件全部内容",
+        ));
+    }
+    minisign_verify::Signature::decode(&text)
+        .map_err(|error| Error::other(format!("更新签名无效：{error}")))
+}
+
 fn verify_signature(bytes: &[u8], signature: Option<&str>) -> Result<()> {
     let key = update_pubkey();
     if key.is_empty() {
@@ -248,14 +268,8 @@ fn verify_signature(bytes: &[u8], signature: Option<&str>) -> Result<()> {
     let Some(signature) = signature.map(str::trim).filter(|value| !value.is_empty()) else {
         return Err(Error::other("更新清单缺少签名，已拒绝安装"));
     };
-    if !signature.contains("trusted comment:") {
-        return Err(Error::other(
-            "更新签名格式不正确：请粘贴 .sig 文件全部内容",
-        ));
-    }
     let public_key = parse_public_key(key)?;
-    let signature = minisign_verify::Signature::decode(signature)
-        .map_err(|error| Error::other(format!("更新签名无效：{error}")))?;
+    let signature = decode_signature(signature)?;
     public_key
         .verify(bytes, &signature, true)
         .map_err(|error| Error::other(format!("更新签名校验失败：{error}")))
@@ -304,4 +318,48 @@ pub fn install_source() -> InstallSource {
         UpdatePolicy::SelfManaged,
         "启动器会自动检查更新，也可以手动下载安装。",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 真实产物的单行 base64 包裹签名（1.0.8）
+    const WRAPPED_SIG: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRSVhyQThLang4R05OL3cvQkNOdVpCMG8vMy9PanpyeU9nTmNlbWpISDZtdEtMRkdKTVZQUS9weGNIcFI5S1dPMkJXM3BTK25ESFFEWkJpVk9NdDhaenlTR2xrTWJjY0EwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTM5MzAyCWZpbGU6bWNjc2pzIExhdW5jaGVyXzEuMC44X3g2NC1zZXR1cC5leGUKeHpsVVcxZkM5eEZZem5Rd01OUHhhMFFXcFNxR01uT2Z2ZGEwUytFR3loN0lwK3d5ZlBXUWlKWElaQ0pueEowMU1aOVdMTk15MjdVcE5yN0JnbVV4QUE9PQo=";
+
+    #[test]
+    fn decodes_a_wrapped_single_line_signature() {
+        decode_signature(WRAPPED_SIG).unwrap();
+    }
+
+    #[test]
+    fn rejects_a_signature_without_trusted_comment() {
+        assert!(decode_signature("not-a-signature").is_err());
+    }
+
+    #[test]
+    fn parses_the_embedded_public_key() {
+        assert!(parse_public_key(update_pubkey()).is_ok());
+    }
+
+    // 需要本地已构建并签名的安装包
+    #[test]
+    #[ignore]
+    fn verifies_the_real_signed_installer() {
+        let dir = "E:/LAUNCHER/src-tauri/target/release/bundle/nsis";
+        let entry = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| {
+                path.extension().is_some_and(|ext| ext == "sig")
+                    && path.with_extension("").is_file()
+            })
+            .expect("no signed installer found");
+        let exe_path = entry.with_extension("");
+        let exe = std::fs::read(&exe_path).unwrap();
+        let sig = std::fs::read_to_string(&entry).unwrap();
+        verify_signature(&exe, Some(sig.trim())).unwrap();
+        println!("verified {}", exe_path.display());
+    }
 }
