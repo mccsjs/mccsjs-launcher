@@ -54,7 +54,7 @@ export async function pickBannerFile(mode: "banner" | "logo"): Promise<string | 
   const chosen = await openFileDialog({
     multiple: false,
     directory: false,
-    title: mode === "logo" ? "选择图标" : "选择横幅",
+    title: mode === "logo" ? "选择图标" : "选择背景",
     filters: [{ name: mode === "logo" ? "图片" : "图片和视频", extensions }],
   });
   return typeof chosen === "string" ? chosen : null;

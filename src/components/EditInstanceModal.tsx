@@ -536,7 +536,7 @@ export function EditInstanceModal({
 
         {tab === "appearance" && (
           <>
-            <SettingGroup title="横幅" description="用于游戏页和实例页的主视觉图。">
+            <SettingGroup title="背景" description="用于游戏页和实例页的主视觉图。">
               <div className="p-4">
                 <div className="h-32 overflow-hidden rounded-xl border border-border-soft">
                   {media ? (
@@ -555,7 +555,7 @@ export function EditInstanceModal({
                   {media?.local && (
                     <button onClick={() => clearBanner(instance.id)} className={chipCls}>
                       <ImageOff className="size-3.5" />
-                      移除横幅
+                      移除背景
                     </button>
                   )}
                 </div>

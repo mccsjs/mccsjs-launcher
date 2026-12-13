@@ -405,7 +405,7 @@ pub async fn set_instance_banner(
         .db
         .set_instance_banner_id(&instance_id, Some(&entry.id))?;
     let media = banners::media_for_instance(&state.files, &state.db, &instance_id)
-        .ok_or_else(|| crate::error::Error::other("导入后横幅消失了。"))?;
+        .ok_or_else(|| crate::error::Error::other("导入后背景消失了。"))?;
     state
         .media_cache
         .lock()
@@ -452,7 +452,7 @@ pub async fn apply_banner(
         .db
         .set_instance_banner_id(&instance_id, Some(&banner_id))?;
     let media = banners::media_for_instance(&state.files, &state.db, &instance_id)
-        .ok_or_else(|| crate::error::Error::other("该横幅已不在素材库中。"))?;
+        .ok_or_else(|| crate::error::Error::other("该背景已不在素材库中。"))?;
     state
         .media_cache
         .lock()

@@ -76,7 +76,7 @@ const TABS = [
 const ACCENT_MODES: Array<{ id: AccentMode; label: string; hint: string }> = [
   {
     id: "banner",
-    label: "取自横幅",
+    label: "取自背景",
     hint: "取自你所选中实例的主色调",
   },
   { id: "custom", label: "自定义", hint: "统一使用你选择的颜色" },

@@ -688,7 +688,7 @@ pub fn scan(store: &Store, task: Option<&TaskHandle>) -> Result<StorageReport> {
 
     buckets.push(Entry::leaf(
         "media",
-        "横幅和皮肤",
+        "背景和皮肤",
         size_of(files, &paths.media(), &mut counted),
         Some(&paths.media()),
     ));

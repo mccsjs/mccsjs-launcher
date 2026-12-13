@@ -97,7 +97,7 @@ export function BannerLibrary({
       >
         <ModalHeader
           id="banner-library-title"
-          title={mode === "logo" ? "选择图标" : "选择横幅"}
+          title={mode === "logo" ? "选择图标" : "选择背景"}
           subtitle="你上传的所有内容都保存在这里，无需重复查找文件。"
           icon={
             <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
