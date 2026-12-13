@@ -42,7 +42,7 @@ fn main() {
         .filter(|value| !value.is_empty())
         .or_else(|| read_env_file("AI_KEY"))
         .unwrap_or_default();
-    let ai_model = read_env_file("AI_MODEL").unwrap_or_else(|| "sensenova-6.8-flash".into());
+    let ai_model = read_env_file("AI_MODEL").unwrap_or_else(|| "sensenova-6.8-flash-lite".into());
     let ai_endpoint = read_env_file("AI_ENDPOINT")
         .unwrap_or_else(|| "https://token.sensenova.cn/v1".into());
     println!("cargo:rustc-env=AI_KEY={ai_key}");
