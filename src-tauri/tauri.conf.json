@@ -55,7 +55,7 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "compression": "zlib",
+        "compression": "lzma",
         "languages": ["SimpChinese"],
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico"
