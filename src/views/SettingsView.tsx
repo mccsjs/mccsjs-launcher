@@ -392,7 +392,7 @@ export function SettingsView() {
 
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-border-soft">
+      <aside className="flex w-28 shrink-0 flex-col overflow-y-auto border-r border-border-soft">
         <div className="px-4 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-wider text-content-faint/70">
           设置
         </div>
