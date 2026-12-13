@@ -1207,52 +1207,79 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
     }
 
     if crate::meta::media::instance_logo(&state.files, &instance.id).is_none() {
-        let mut icon_url: Option<String> = None;
-        if let Ok(entries) = state.db.all_content_files(&instance.id) {
-            if let Some(project) = entries
-                .iter()
-                .filter_map(|(_, file)| file.project_id.clone())
-                .next()
-            {
-                for name in ["modrinth", "curseforge"] {
-                    if let Ok(provider) = crate::search::Provider::parse(name) {
-                        if let Ok(list) =
-                            crate::search::resolve_projects(state, provider, &[project.clone()]).await
-                        {
-                            if let Some(summary) = list.first() {
-                                if let Some(url) = summary.icon_url.clone() {
-                                    icon_url = Some(url);
-                                    break;
-                                }
+        assign_pack_icon(state, &instance, &instance_dir).await;
+    }
+
+    task.succeed();
+}
+
+/// 整合包自带图标优先，找不到再查远程
+async fn assign_pack_icon(
+    state: &AppState,
+    instance: &crate::config::Instance,
+    instance_dir: &std::path::Path,
+) {
+    let local = ["icon.png", "PCL/Logo.png"]
+        .iter()
+        .map(|name| instance_dir.join(name))
+        .find(|path| state.files.is_file(path).unwrap_or(false));
+    if let Some(icon) = local {
+        match crate::meta::media::set_instance_logo(
+            &state.files,
+            &instance.id,
+            &icon.to_string_lossy(),
+        )
+        .await
+        {
+            Ok(logo) => {
+                tracing::info!(instance_id = %instance.id, logo = %logo, "local pack icon assigned");
+                return;
+            }
+            Err(error) => tracing::warn!(%error, "could not use local pack icon"),
+        }
+    }
+    assign_remote_logo(state, instance).await;
+}
+
+async fn assign_remote_logo(state: &AppState, instance: &crate::config::Instance) {
+    let mut icon_url: Option<String> = None;
+    if let Ok(entries) = state.db.all_content_files(&instance.id) {
+        if let Some(project) = entries
+            .iter()
+            .filter_map(|(_, file)| file.project_id.clone())
+            .next()
+        {
+            for name in ["modrinth", "curseforge"] {
+                if let Ok(provider) = crate::search::Provider::parse(name) {
+                    if let Ok(list) =
+                        crate::search::resolve_projects(state, provider, &[project.clone()]).await
+                    {
+                        if let Some(summary) = list.first() {
+                            if let Some(url) = summary.icon_url.clone() {
+                                icon_url = Some(url);
+                                break;
                             }
                         }
                     }
                 }
             }
         }
-        let logo = if let Some(url) = icon_url {
-            crate::meta::media::fetch_instance_logo(
-                &state.network,
-                &state.files,
-                &instance.id,
-                &url,
-            )
-            .await
-        } else {
-            crate::meta::media::auto_logo(
-                &state.network,
-                &state.files,
-                &instance.id,
-                &instance.version_id,
-            )
-            .await
-        };
-        if let Some(logo) = logo {
-            tracing::info!(instance_id = %instance.id, logo = %logo, "pack icon assigned");
-        }
     }
-
-    task.succeed();
+    let logo = if let Some(url) = icon_url {
+        crate::meta::media::fetch_instance_logo(&state.network, &state.files, &instance.id, &url)
+            .await
+    } else {
+        crate::meta::media::auto_logo(
+            &state.network,
+            &state.files,
+            &instance.id,
+            &instance.version_id,
+        )
+        .await
+    };
+    if let Some(logo) = logo {
+        tracing::info!(instance_id = %instance.id, logo = %logo, "pack icon assigned");
+    }
 }
 
 #[cfg(test)]
