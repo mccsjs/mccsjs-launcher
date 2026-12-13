@@ -17,6 +17,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=MCL_BUILD_CHANNEL");
     println!("cargo:rerun-if-env-changed=MCL_DEV_BUILD");
     println!("cargo:rerun-if-env-changed=MCL_CURSEFORGE_API_KEY");
+    println!("cargo:rerun-if-env-changed=MCL_UPDATER_PUBKEY");
     println!("cargo:rerun-if-env-changed=AI_KEY");
     println!("cargo:rerun-if-env-changed=AI_NAME");
     println!("cargo:rerun-if-env-changed=AI_MODEL");
@@ -40,6 +41,12 @@ fn main() {
         .or_else(|| read_env_file("MCL_CURSEFORGE_API_KEY"))
         .unwrap_or_default();
     println!("cargo:rustc-env=MCL_CURSEFORGE_API_KEY={curseforge_api_key}");
+    let updater_pubkey = std::env::var("MCL_UPDATER_PUBKEY")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .or_else(|| read_env_file("MCL_UPDATER_PUBKEY"))
+        .unwrap_or_default();
+    println!("cargo:rustc-env=MCL_UPDATER_PUBKEY={updater_pubkey}");
     let ai_key = std::env::var("AI_KEY")
         .ok()
         .filter(|value| !value.is_empty())

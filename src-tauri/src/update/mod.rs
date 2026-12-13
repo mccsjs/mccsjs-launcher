@@ -1,17 +1,33 @@
 use std::path::{Path, PathBuf};
 
+use base64::Engine as _;
+use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter};
 use tokio::io::AsyncWriteExt;
-use futures::StreamExt;
 
-use crate::{error::{Error, Result}, network::NetworkManager};
+use crate::{
+    error::{Error, Result},
+    state::AppState,
+};
 
 pub const REPO_URL: &str = "https://github.com/mccsjs/mccsjs-launcher";
 
 pub const UPDATE_SERVER_BASE: &str = "https://up.mccsjs.cn/";
 const UPDATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+/// 更新签名公钥（mcl-updater.key.pub 的密钥行）
+const DEFAULT_UPDATE_PUBKEY: &str =
+    "RWQIXrA8Kjx8GPmvGmabNk2EbljR2hYW+QYAPmYf6m1SgrPEzSn6CpiQ";
+
+fn update_pubkey() -> &'static str {
+    let value = option_env!("MCL_UPDATER_PUBKEY").unwrap_or("").trim();
+    if value.is_empty() {
+        DEFAULT_UPDATE_PUBKEY
+    } else {
+        value
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct UpdateManifest {
@@ -43,6 +59,8 @@ pub struct PlatformEntry {
     #[serde(default)]
     pub url: Option<String>,
     #[serde(default)]
+    pub signature: Option<String>,
+    #[serde(default)]
     pub sha256: Option<String>,
     #[serde(default)]
     pub size: Option<u64>,
@@ -54,19 +72,41 @@ pub struct UpdateInfo {
     pub notes: Option<String>,
     pub published_at: Option<String>,
     pub download_url: String,
+    #[serde(default)]
+    pub signature: Option<String>,
     pub sha256: Option<String>,
     pub size: Option<u64>,
 }
 
+fn manifest_file(channel: &str) -> Result<&'static str> {
+    match channel {
+        "release" => Ok("latest.json"),
+        "beta" | "dev" => Ok("latest-beta.json"),
+        other => Err(Error::other(format!("未知更新渠道：{other}"))),
+    }
+}
+
 pub fn channel_manifest_url(channel: &str) -> Result<String> {
-    let file = match channel {
-        "release" => "latest.json",
-        "beta" | "dev" => "beta.json",
-        other => {
-            return Err(Error::other(format!("未知更新渠道：{other}")));
+    Ok(format!("{UPDATE_SERVER_BASE}{}", manifest_file(channel)?))
+}
+
+/// 本地更新源：MCL_UPDATE_DIR 或数据目录的 update-source.json
+fn local_source(paths: &crate::paths::Paths) -> Option<PathBuf> {
+    if let Ok(value) = std::env::var("MCL_UPDATE_DIR") {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            return Some(PathBuf::from(trimmed));
         }
-    };
-    Ok(format!("{UPDATE_SERVER_BASE}{file}"))
+    }
+    let file = paths.root.join("update-source.json");
+    let text = std::fs::read_to_string(&file).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let dir = value.get("dir")?.as_str()?.trim();
+    (!dir.is_empty()).then(|| PathBuf::from(dir))
+}
+
+fn is_remote_url(url: &str) -> bool {
+    url.starts_with("http://") || url.starts_with("https://")
 }
 
 pub fn parse_version(value: &str) -> Vec<u64> {
@@ -93,24 +133,36 @@ pub fn is_newer(current: &str, latest: &str) -> bool {
 }
 
 pub async fn check_update(
-    client: &NetworkManager,
+    state: &AppState,
     channel: &str,
     current: &str,
 ) -> Result<Option<UpdateInfo>> {
-    let url = channel_manifest_url(channel)?;
-    let response = tokio::time::timeout(UPDATE_TIMEOUT, client.get(url).send())
-        .await
-        .map_err(|_| Error::other("更新服务器响应超时"))??;
-    if !response.status().is_success() {
-        if response.status() == reqwest::StatusCode::NOT_FOUND {
-            return Ok(None);
+    let manifest: UpdateManifest = if let Some(dir) = local_source(&state.paths) {
+        let file = dir.join(manifest_file(channel)?);
+        let bytes = tokio::fs::read(&file).await.map_err(|error| {
+            Error::other(format!(
+                "读取本地更新清单失败（{}）：{error}",
+                file.display()
+            ))
+        })?;
+        tracing::info!(file = %file.display(), "reading local update manifest");
+        serde_json::from_slice(&bytes)?
+    } else {
+        let url = channel_manifest_url(channel)?;
+        let response = tokio::time::timeout(UPDATE_TIMEOUT, state.network.get(url).send())
+            .await
+            .map_err(|_| Error::other("更新服务器响应超时"))??;
+        if !response.status().is_success() {
+            if response.status() == reqwest::StatusCode::NOT_FOUND {
+                return Ok(None);
+            }
+            return Err(Error::other(format!(
+                "更新清单获取失败：HTTP {}",
+                response.status()
+            )));
         }
-        return Err(Error::other(format!(
-            "更新清单获取失败：HTTP {}",
-            response.status()
-        )));
-    }
-    let manifest: UpdateManifest = response.json().await?;
+        response.json().await?
+    };
     if !is_newer(current, &manifest.version) {
         return Ok(None);
     }
@@ -128,6 +180,7 @@ pub async fn check_update(
         notes: manifest.notes,
         published_at: manifest.published_at.or(manifest.pub_date),
         download_url,
+        signature: entry.and_then(|e| e.signature.clone()),
         sha256: entry
             .and_then(|e| e.sha256.clone())
             .or(manifest.sha256),
@@ -136,19 +189,41 @@ pub async fn check_update(
 }
 
 pub async fn download_update(
-    client: &NetworkManager,
+    state: &AppState,
     app: &AppHandle,
-    download_url: &str,
-    sha256: Option<&str>,
-    size: Option<u64>,
+    update: &UpdateInfo,
 ) -> Result<PathBuf> {
     let temp = std::env::temp_dir().join(format!("mccsjs-update-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&temp);
     let dest = temp.join("update.exe");
 
-    let response = tokio::time::timeout(UPDATE_TIMEOUT, client.download_get(download_url).send())
-        .await
-        .map_err(|_| Error::other("更新下载超时"))??;
+    if let Some(dir) = local_source(&state.paths) {
+        if !is_remote_url(&update.download_url) {
+            let source = dir.join(update.download_url.trim_start_matches('/'));
+            tracing::info!(source = %source.display(), "copying local update package");
+            tokio::fs::copy(&source, &dest).await.map_err(|error| {
+                Error::other(format!(
+                    "读取本地更新包失败（{}）：{error}",
+                    source.display()
+                ))
+            })?;
+            let bytes = tokio::fs::read(&dest)
+                .await
+                .map_err(|error| Error::other(format!("读取更新文件失败：{error}")))?;
+            verify_checksum(&bytes, update.sha256.as_deref(), update.size)?;
+            verify_signature(&bytes, update.signature.as_deref())?;
+            let _ = app.emit(
+                "update:progress",
+                serde_json::json!({ "downloaded": bytes.len(), "total": bytes.len() }),
+            );
+            return Ok(dest);
+        }
+    }
+
+    let response =
+        tokio::time::timeout(UPDATE_TIMEOUT, state.network.download_get(&update.download_url).send())
+            .await
+            .map_err(|_| Error::other("更新下载超时"))??;
     if !response.status().is_success() {
         return Err(Error::other(format!(
             "更新下载失败：HTTP {}",
@@ -169,20 +244,20 @@ pub async fn download_update(
         written += chunk.len() as u64;
         let _ = app.emit(
             "update:progress",
-            serde_json::json!({ "downloaded": written, "total": size.unwrap_or(0) }),
+            serde_json::json!({ "downloaded": written, "total": update.size.unwrap_or(0) }),
         );
     }
     file.sync_all().await?;
     drop(file);
 
     let actual = hex::encode(hasher.finalize());
-    if let Some(expected) = sha256 {
+    if let Some(expected) = update.sha256.as_deref() {
         if !actual.eq_ignore_ascii_case(expected) {
             let _ = std::fs::remove_file(&dest);
             return Err(Error::other("更新文件校验失败（SHA-256 不匹配）"));
         }
     }
-    if let Some(expected) = size {
+    if let Some(expected) = update.size {
         if written != expected {
             let _ = std::fs::remove_file(&dest);
             return Err(Error::other(format!(
@@ -190,7 +265,72 @@ pub async fn download_update(
             )));
         }
     }
+    let bytes = tokio::fs::read(&dest)
+        .await
+        .map_err(|error| Error::other(format!("读取更新文件失败：{error}")))?;
+    if let Err(error) = verify_signature(&bytes, update.signature.as_deref()) {
+        let _ = std::fs::remove_file(&dest);
+        return Err(error);
+    }
     Ok(dest)
+}
+
+fn verify_checksum(bytes: &[u8], sha256: Option<&str>, size: Option<u64>) -> Result<()> {
+    if let Some(expected) = sha256 {
+        let actual = hex::encode(Sha256::digest(bytes));
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(Error::other("更新文件校验失败（SHA-256 不匹配）"));
+        }
+    }
+    if let Some(expected) = size {
+        if bytes.len() as u64 != expected {
+            return Err(Error::other(format!(
+                "更新文件大小不符：期望 {expected}，实际 {}",
+                bytes.len()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn parse_public_key(value: &str) -> Result<minisign_verify::PublicKey> {
+    let value = value.trim();
+    if let Ok(key) = minisign_verify::PublicKey::from_base64(value) {
+        return Ok(key);
+    }
+    // 兼容整份公钥文件被 base64 包裹的情况
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(value)
+        .map_err(|error| Error::other(format!("更新公钥无效：{error}")))?;
+    let text = String::from_utf8_lossy(&decoded);
+    let key_line = text
+        .lines()
+        .nth(1)
+        .ok_or_else(|| Error::other("更新公钥格式无效"))?;
+    minisign_verify::PublicKey::from_base64(key_line.trim())
+        .map_err(|error| Error::other(format!("更新公钥无效：{error}")))
+}
+
+fn verify_signature(bytes: &[u8], signature: Option<&str>) -> Result<()> {
+    let key = update_pubkey();
+    if key.is_empty() {
+        tracing::warn!("未配置更新公钥，跳过签名校验");
+        return Ok(());
+    }
+    let Some(signature) = signature.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Err(Error::other("更新清单缺少签名，已拒绝安装"));
+    };
+    if !signature.contains("trusted comment:") {
+        return Err(Error::other(
+            "更新签名格式不正确：请粘贴 .sig 文件全部内容",
+        ));
+    }
+    let public_key = parse_public_key(key)?;
+    let signature = minisign_verify::Signature::decode(signature)
+        .map_err(|error| Error::other(format!("更新签名无效：{error}")))?;
+    public_key
+        .verify(bytes, &signature, true)
+        .map_err(|error| Error::other(format!("更新签名校验失败：{error}")))
 }
 
 pub fn install_update(path: &Path) -> Result<()> {

@@ -663,6 +663,7 @@ export interface UpdateInfo {
   notes: string | null;
   published_at: string | null;
   download_url: string;
+  signature: string | null;
   sha256: string | null;
   size: number | null;
 }

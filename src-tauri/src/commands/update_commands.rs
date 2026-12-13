@@ -15,7 +15,7 @@ pub async fn check_app_update(
     channel: String,
 ) -> Result<Option<UpdateInfo>> {
     let current = crate::build_info::display_version();
-    update::check_update(&state.network, &channel, &current).await
+    update::check_update(&state, &channel, &current).await
 }
 
 #[tauri::command]
@@ -25,14 +25,7 @@ pub async fn download_app_update(
     state: State<'_, AppState>,
     info: UpdateInfo,
 ) -> Result<PathBuf> {
-    update::download_update(
-        &state.network,
-        &app,
-        &info.download_url,
-        info.sha256.as_deref(),
-        info.size,
-    )
-    .await
+    update::download_update(&state, &app, &info).await
 }
 
 #[tauri::command]
