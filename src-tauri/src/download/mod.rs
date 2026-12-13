@@ -165,6 +165,8 @@ const MAX_HEDGES: u32 = 2;
 const HEDGE_MIN_BYTES: u64 = 16 * 1024 * 1024;
 const HEDGE_FRACTION: u64 = 10;
 const MAX_DOWNLOAD_ATTEMPTS: u32 = 5;
+const SEGMENT_ALWAYS_THRESHOLD: u64 = 16 * 1024 * 1024;
+const FILE_TOTAL_BUDGET: Duration = Duration::from_secs(300);
 const SLOW_WINDOW: Duration = Duration::from_secs(3);
 const SLOW_MIN_FLOW: Duration = Duration::from_secs(6);
 const SLOW_FLOOR_BASE: u64 = 256 * 1024;
@@ -495,6 +497,35 @@ pub async fn download_one_reporting(
     on_retry: RetryHook<'_>,
     on_bytes: ByteHook<'_>,
 ) -> Result<bool> {
+    let result = tokio::time::timeout(
+        FILE_TOTAL_BUDGET,
+        download_one_inner(client, files, spec, on_retry, on_bytes),
+    )
+    .await;
+    match result {
+        Ok(result) => result,
+        Err(_) => {
+            let _ = files.remove_file_if_exists(partial_path(&spec.dest));
+            if let Some(size) = spec.size {
+                for seg in segment::plan(size, client.download_concurrency()) {
+                    let _ = files.remove_file_if_exists(&segment::path(
+                        &partial_path(&spec.dest),
+                        seg.index,
+                    ));
+                }
+            }
+            Err(Error::other("下载总时限已到"))
+        }
+    }
+}
+
+async fn download_one_inner(
+    client: &NetworkManager,
+    files: &FileManager,
+    spec: &DownloadSpec,
+    on_retry: RetryHook<'_>,
+    on_bytes: ByteHook<'_>,
+) -> Result<bool> {
     let _guard = destination_lock(&spec.dest).await?;
     let class = mirror::resource_class(&spec.url);
     let attempts = if class == mirror::ResourceClass::Metadata {
@@ -505,7 +536,9 @@ pub async fn download_one_reporting(
     let mut attempt = 0;
     let mut hedges = 0;
     let mut route_offset = 0usize;
+    let mut route_switches = 0usize;
     let route_total = mirror::resolve_routes(&spec.url, client.source_mode()).len();
+    let max_route_switches = route_total.saturating_mul(2);
     loop {
         match download_once(client, files, spec, on_bytes, route_offset).await {
             Ok(created) => return Ok(created),
@@ -523,9 +556,13 @@ pub async fn download_one_reporting(
                 if action == FailureAction::Fatal {
                     return Err(e);
                 }
-                // 换源不消耗重试次数
-                if action == FailureAction::SwitchRoute && route_offset + 1 < route_total {
+                // 换源不消耗重试次数，但总次数有界
+                if action == FailureAction::SwitchRoute
+                    && route_offset + 1 < route_total
+                    && route_switches < max_route_switches
+                {
                     route_offset += 1;
+                    route_switches += 1;
                     tracing::warn!(
                         url = %spec.url,
                         route = route_offset,
@@ -1281,13 +1318,16 @@ async fn download_once(
     }
 
     if let Some(size) = spec.size {
-        // 国内镜像不并行分段
-        let mode = client.source_mode();
-        let mut routes = mirror::resolve_routes(&spec.url, mode);
-        health::sort_routes(&mut routes, mirror::resource_class(&spec.url), mode);
-        let domestic = routes
-            .first()
-            .is_some_and(|route| mirror::is_domestic(&route.url));
+        // 大文件无条件分段，避免镜像变慢时锁死单流
+        let force_segment = size >= SEGMENT_ALWAYS_THRESHOLD;
+        let domestic = !force_segment && {
+            let mode = client.source_mode();
+            let mut routes = mirror::resolve_routes(&spec.url, mode);
+            health::sort_routes(&mut routes, mirror::resource_class(&spec.url), mode);
+            routes
+                .first()
+                .is_some_and(|route| mirror::is_domestic(&route.url))
+        };
         if !domestic {
             let segments = segment::plan(size, client.download_concurrency());
             if !segments.is_empty() {
