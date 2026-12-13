@@ -331,6 +331,35 @@ impl Tasks {
         apply(task);
         Some(task.clone())
     }
+
+    /// 任务句柄提前释放时兜底，避免 panic 后停在 running。
+    fn settle_abandoned(&self, id: &str) {
+        let snapshot = {
+            let Ok(mut list) = self.inner.try_lock() else {
+                return;
+            };
+            let Some(task) = list.iter_mut().find(|t| t.id == id) else {
+                return;
+            };
+            if task.state.is_finished() {
+                return;
+            }
+            task.state = TaskState::Failed;
+            task.error = Some("任务异常中断".to_string());
+            task.finished_at = Some(chrono::Utc::now().timestamp());
+            task.stage = "failed".to_string();
+            task.clone()
+        };
+        if let Ok(mut tokens) = self.tokens.try_lock() {
+            tokens.remove(id);
+        }
+        if let Err(error) = self.db.end_operation(id) {
+            tracing::warn!(task_id = %id, %error, "could not clear the recovery journal");
+        }
+        if let Err(error) = self.db.update_task_record(&snapshot) {
+            tracing::warn!(task_id = %id, %error, "could not persist abandoned task");
+        }
+    }
 }
 
 fn emit(app: &AppHandle, task: &Task) {
@@ -509,7 +538,26 @@ impl TaskHandle {
 
 impl Drop for TaskHandle {
     fn drop(&mut self) {
-        self.tasks.tokens.lock().unwrap().remove(&self.id);
+        let abandoned = {
+            let Ok(list) = self.tasks.inner.try_lock() else {
+                self.tasks.tokens.lock().unwrap().remove(&self.id);
+                return;
+            };
+            list.iter()
+                .find(|t| t.id == self.id)
+                .is_some_and(|t| !t.state.is_finished())
+        };
+        if abandoned {
+            tracing::warn!(task_id = %self.id, "task dropped before completion");
+            self.tasks.settle_abandoned(&self.id);
+            if let Ok(list) = self.tasks.inner.try_lock() {
+                if let Some(task) = list.iter().find(|t| t.id == self.id) {
+                    let _ = self.app.emit("task:update", task);
+                }
+            }
+        } else {
+            self.tasks.tokens.lock().unwrap().remove(&self.id);
+        }
     }
 }
 
@@ -621,5 +669,28 @@ mod tests {
         let result = tasks.mutate("done", |t| t.stage = "changed".into());
         assert!(result.is_none());
         assert_eq!(tasks.list()[0].stage, "x");
+    }
+
+    #[test]
+    fn abandoned_task_becomes_failed_and_finished_ones_are_untouched() {
+        let tasks = Tasks::new(test_db());
+        {
+            let mut list = tasks.inner.lock().unwrap();
+            list.push(task("running", TaskState::Running));
+            list.push(task("done", TaskState::Succeeded));
+        }
+        tasks.settle_abandoned("running");
+        tasks.settle_abandoned("done");
+
+        let list = tasks.list();
+        let running = list.iter().find(|t| t.id == "running").unwrap();
+        assert_eq!(running.state, TaskState::Failed);
+        assert_eq!(running.error.as_deref(), Some("任务异常中断"));
+        assert_eq!(running.stage, "failed");
+        assert!(running.finished_at.is_some());
+
+        let done = list.iter().find(|t| t.id == "done").unwrap();
+        assert_eq!(done.state, TaskState::Succeeded);
+        assert!(done.error.is_none());
     }
 }
