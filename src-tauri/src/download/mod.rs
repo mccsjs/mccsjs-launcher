@@ -679,7 +679,7 @@ async fn download_one_inner(
     let attempts = if class == mirror::ResourceClass::Metadata {
         1
     } else {
-        client.attempts().min(MAX_DOWNLOAD_ATTEMPTS)
+        client.attempts().max(3).min(MAX_DOWNLOAD_ATTEMPTS)
     };
     let mut attempt = 0;
     let mut hedges = 0;
@@ -688,7 +688,7 @@ async fn download_one_inner(
     let route_total = mirror::resolve_routes(&spec.url, client.source_mode()).len();
     let max_route_switches = route_total.saturating_mul(2);
     loop {
-        match download_once(client, files, spec, on_bytes, route_offset).await {
+        match download_once(client, files, spec, on_bytes, route_offset, attempt >= 1).await {
             Ok(created) => return Ok(created),
             Err(e) => {
                 if is_tail_stall(&e) && hedges < MAX_HEDGES {
@@ -711,6 +711,11 @@ async fn download_one_inner(
                 {
                     route_offset = (route_offset + 1) % route_total;
                     route_switches += 1;
+                    // 换源不续用残片
+                    clear_partial(files, spec, client.download_concurrency())?;
+                    if let Some(hook) = on_bytes {
+                        hook(0);
+                    }
                     tracing::warn!(
                         url = %spec.url,
                         route = route_offset,
@@ -731,30 +736,14 @@ async fn download_one_inner(
                 if matches!(e, Error::Checksum { .. })
                     || matches!(e, Error::SizeMismatch { expected, actual, .. } if actual > expected)
                 {
-                    let _ = files.remove_file_if_exists(partial_path(&spec.dest));
                     health::reset_class(mirror::resource_class(&spec.url));
-                    if let Some(size) = spec.size {
-                        for seg in segment::plan(size, client.download_concurrency()) {
-                            let _ = files.remove_file_if_exists(&segment::path(
-                                &partial_path(&spec.dest),
-                                seg.index,
-                            ));
-                        }
-                    }
-                    if let Some(hook) = on_bytes {
-                        hook(0);
-                    }
+                }
+                // 新一轮从零开始
+                clear_partial(files, spec, client.download_concurrency())?;
+                if let Some(hook) = on_bytes {
+                    hook(0);
                 }
                 if attempt >= attempts || !is_retryable(&e) {
-                    let _ = files.remove_file_if_exists(partial_path(&spec.dest));
-                    if let Some(size) = spec.size {
-                        for seg in segment::plan(size, client.download_concurrency()) {
-                            let _ = files.remove_file_if_exists(&segment::path(
-                                &partial_path(&spec.dest),
-                                seg.index,
-                            ));
-                        }
-                    }
                     return Err(match attempt {
                         1 => e,
                         n => Error::other(format!("{e} (after {n} attempts)")),
@@ -866,12 +855,19 @@ async fn send_download_range(
 
     // 只有真正需要发 Range 时才要求源支持续传
     let ranged = end.is_some() || offset > 0;
+    let mut first_route = true;
     let mut last_error = None;
     let order = attempt_order(&routes, class, route_offset).await;
     for index in order {
         let route = &routes[index];
         tracing::info!(i = index, url = %route.url, "download route start");
-        if ranged && !range_allowed(route) {
+        if !first_route && end.is_some() {
+            // 分段不能跨源续传
+            return Err(Error::other("download source cannot resume"));
+        }
+        let resume = ranged && first_route;
+        first_route = false;
+        if resume && !range_allowed(route) {
             tracing::debug!(url = %route.url, "route cannot resume ranges");
             last_error = Some(Error::other("download source cannot resume"));
             continue;
@@ -891,10 +887,13 @@ async fn send_download_range(
             .download_get(&route.url)
             .header(reqwest::header::ACCEPT_ENCODING, "identity")
             .timeout(Duration::from_secs(30));
-        let range = match end {
-            Some(last) => format!("bytes={offset}-{last}"),
-            None if offset > 0 => format!("bytes={offset}-"),
-            None => String::new(),
+        let range = if resume {
+            match end {
+                Some(last) => format!("bytes={offset}-{last}"),
+                None => format!("bytes={offset}-"),
+            }
+        } else {
+            String::new()
         };
         let with_range = !range.is_empty();
         if with_range {
@@ -915,7 +914,7 @@ async fn send_download_range(
             Ok(response) => {
                 let status = response.status();
                 if status == reqwest::StatusCode::PARTIAL_CONTENT
-                    || (status.is_success() && !ranged)
+                    || (status.is_success() && !with_range)
                 {
                     let bytes = response
                         .headers()
@@ -993,6 +992,18 @@ async fn send_download_range(
 
 fn cannot_resume(error: &Error) -> bool {
     matches!(error, Error::Other(message) if message == "download source cannot resume")
+}
+
+/// 清理残片
+fn clear_partial(files: &FileManager, spec: &DownloadSpec, concurrency: usize) -> Result<()> {
+    let partial = partial_path(&spec.dest);
+    files.remove_file_if_exists(&partial)?;
+    if let Some(size) = spec.size {
+        for seg in segment::plan(size, concurrency) {
+            let _ = files.remove_file_if_exists(&segment::path(&partial, seg.index));
+        }
+    }
+    Ok(())
 }
 
 async fn send_download_request(
@@ -1146,9 +1157,18 @@ async fn download_small(
     let started_all = std::time::Instant::now();
     tracing::debug!(url = %spec.url, dest = %spec.dest.display(), "small download start");
     let partial = partial_path(&spec.dest);
+    let mut first_route = true;
     let order = attempt_order(&routes, class, route_offset).await;
     for index in order {
         let route = &routes[index];
+        if !first_route {
+            // 换源不续用残片
+            files.remove_file_if_exists(&partial)?;
+            if let Some(hook) = on_bytes {
+                hook(0);
+            }
+        }
+        first_route = false;
         budget::throttle_domestic(&route.url).await;
         let (first_timeout, base_total) = health::source_timeouts(route, class);
         let total_timeout = match spec.size {
@@ -1495,6 +1515,7 @@ async fn download_once(
     spec: &DownloadSpec,
     on_bytes: ByteHook<'_>,
     route_offset: usize,
+    single_stream: bool,
 ) -> Result<bool> {
     if already_valid(files, spec).await {
         if let Some(hook) = on_bytes {
@@ -1537,7 +1558,7 @@ async fn download_once(
                 .iter()
                 .any(|route| range_allowed(route) && !health::breaker_open(route, class))
         };
-        if !domestic && range_possible {
+        if !single_stream && !domestic && range_possible {
             let segments = segment::plan(size, client.download_concurrency());
             if !segments.is_empty() {
                 match download_segmented(
