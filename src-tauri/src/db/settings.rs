@@ -9,6 +9,7 @@ use crate::{
 use super::{cache::CURSEFORGE_CACHE_PREFIX, Db};
 
 const LEGACY_DEFAULT_JVM_ARGS: &str = "-Xms{{min_ram}}M -Xmx{{max_ram}}M";
+const LEGACY_AI_MODEL: &str = "sensenova-6.8-flash";
 
 impl Db {
     pub fn load_settings(&self) -> Result<LauncherSettings> {
@@ -48,6 +49,10 @@ impl Db {
         settings.proxy_password =
             read_optional_secret(credentials, PROXY_PASSWORD).unwrap_or_default();
         settings.ai_key = read_optional_secret(credentials, AI_API_KEY);
+        // 旧思考模型迁回 lite
+        if settings.ai_model == LEGACY_AI_MODEL && uses_builtin_key(settings.ai_key.as_deref()) {
+            settings.ai_model = crate::config::default_ai_model();
+        }
         Ok(settings)
     }
 
@@ -147,6 +152,14 @@ impl Db {
     }
 }
 
+/// 未设置或内置密钥
+fn uses_builtin_key(key: Option<&str>) -> bool {
+    match key.filter(|value| !value.is_empty()) {
+        None => true,
+        Some(key) => option_env!("AI_KEY") == Some(key),
+    }
+}
+
 fn read_optional_secret(credentials: &CredentialStore, key: &str) -> Option<String> {
     match credentials.get(key) {
         Ok(secret) => secret,
@@ -187,10 +200,10 @@ fn update_secret(
 
 #[cfg(test)]
 mod tests {
-    use super::Db;
+    use super::{Db, LEGACY_AI_MODEL};
     use crate::{
         config::LauncherSettings,
-        credentials::{tests::memory_store, CURSEFORGE_API_KEY},
+        credentials::{tests::memory_store, AI_API_KEY, CURSEFORGE_API_KEY},
     };
 
     #[test]
@@ -316,5 +329,54 @@ mod tests {
         assert_eq!(stored.curseforge_api_key, None);
         assert!(stored.proxy_password.is_empty());
         assert_eq!(credentials.get(CURSEFORGE_API_KEY).unwrap(), None);
+    }
+
+    #[test]
+    fn legacy_thinking_model_switches_to_lite_without_own_key() {
+        let db = Db::open_in_memory().unwrap();
+        let credentials = memory_store();
+        db.save_settings(&LauncherSettings {
+            ai_model: LEGACY_AI_MODEL.to_string(),
+            ..LauncherSettings::default()
+        })
+        .unwrap();
+
+        let runtime = db.load_runtime_settings(&credentials).unwrap();
+        assert_eq!(runtime.ai_model, crate::config::default_ai_model());
+        assert_eq!(db.load_settings().unwrap().ai_model, LEGACY_AI_MODEL);
+    }
+
+    #[test]
+    fn saved_builtin_key_still_switches_to_lite() {
+        let Some(builtin) = option_env!("AI_KEY").filter(|value| !value.is_empty()) else {
+            return;
+        };
+        let db = Db::open_in_memory().unwrap();
+        let credentials = memory_store();
+        credentials.set(AI_API_KEY, builtin).unwrap();
+        db.save_settings(&LauncherSettings {
+            ai_model: LEGACY_AI_MODEL.to_string(),
+            ..LauncherSettings::default()
+        })
+        .unwrap();
+
+        let runtime = db.load_runtime_settings(&credentials).unwrap();
+        assert_eq!(runtime.ai_model, crate::config::default_ai_model());
+    }
+
+    #[test]
+    fn own_key_keeps_the_chosen_model() {
+        let db = Db::open_in_memory().unwrap();
+        let credentials = memory_store();
+        credentials.set(AI_API_KEY, "user-own-key").unwrap();
+        db.save_settings(&LauncherSettings {
+            ai_model: LEGACY_AI_MODEL.to_string(),
+            ..LauncherSettings::default()
+        })
+        .unwrap();
+
+        let runtime = db.load_runtime_settings(&credentials).unwrap();
+        assert_eq!(runtime.ai_model, LEGACY_AI_MODEL);
+        assert_eq!(runtime.ai_key.as_deref(), Some("user-own-key"));
     }
 }

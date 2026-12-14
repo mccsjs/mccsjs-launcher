@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
 const BODY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
 const TOTAL_BUDGET: std::time::Duration = std::time::Duration::from_secs(200);
-const TEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+const TEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 const MAX_LOG_CHARS: usize = 24_000;
 
 #[derive(Debug, Clone)]
@@ -63,7 +63,21 @@ struct ChatChoice {
 
 #[derive(Deserialize)]
 struct ChatMessage {
-    content: String,
+    #[serde(default)]
+    content: Option<String>,
+    #[serde(default)]
+    reasoning_content: Option<String>,
+}
+
+impl ChatMessage {
+    /// 思考模型可能把结果放在 reasoning_content
+    fn text(&self) -> String {
+        self.content
+            .clone()
+            .filter(|text| !text.trim().is_empty())
+            .or_else(|| self.reasoning_content.clone())
+            .unwrap_or_default()
+    }
 }
 
 #[derive(Deserialize)]
@@ -88,6 +102,37 @@ const SYSTEM: &str = "你是 Minecraft 启动器日志诊断助手。日志与�
 
 fn retry_delay(attempt: u32) -> std::time::Duration {
     std::time::Duration::from_secs(2u64 << attempt.min(2))
+}
+
+fn api_error(body: &str) -> Option<String> {
+    let trimmed = body.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) {
+        if let Some(message) = value.pointer("/error/message").and_then(|v| v.as_str()) {
+            return Some(message.to_string());
+        }
+        if let Some(message) = value.get("message").and_then(|v| v.as_str()) {
+            return Some(message.to_string());
+        }
+    }
+    Some(trimmed.chars().take(200).collect())
+}
+
+async fn read_error_body(response: reqwest::Response) -> String {
+    tokio::time::timeout(std::time::Duration::from_secs(10), response.text())
+        .await
+        .ok()
+        .and_then(|result| result.ok())
+        .unwrap_or_default()
+}
+
+fn status_error(name: &str, status: reqwest::StatusCode, body: &str) -> Error {
+    match api_error(body) {
+        Some(detail) => Error::other(format!("{name} 服务返回 {status}：{detail}")),
+        None => Error::other(format!("{name} 服务返回 {status}")),
+    }
 }
 
 fn focused_window(log: &str) -> String {
@@ -227,11 +272,9 @@ pub async fn analyze(log: &str, config: &AiConfig, client: &reqwest::Client) -> 
             continue;
         }
         if !candidate.status().is_success() {
-            return Err(Error::other(format!(
-                "{} 服务返回 {}",
-                name,
-                candidate.status()
-            )));
+            let status = candidate.status();
+            let body = read_error_body(candidate).await;
+            return Err(status_error(&name, status, &body));
         }
         response = Some(candidate);
         break;
@@ -244,7 +287,7 @@ pub async fn analyze(log: &str, config: &AiConfig, client: &reqwest::Client) -> 
     let content = body
         .choices
         .first()
-        .map(|choice| choice.message.content.clone())
+        .map(|choice| choice.message.text())
         .unwrap_or_default();
     let (_, insight) = parse_insight(&content);
     insight.ok_or_else(|| Error::other("AI 未返回有效的诊断结论"))
@@ -278,11 +321,9 @@ pub async fn test_connection(config: &AiConfig, client: &reqwest::Client) -> Res
     })?
     .map_err(|error| Error::other(format!("连接失败：{error}")))?;
     if !response.status().is_success() {
-        return Err(Error::other(format!(
-            "{} 服务返回 {}",
-            name,
-            response.status()
-        )));
+        let status = response.status();
+        let body = read_error_body(response).await;
+        return Err(status_error(&name, status, &body));
     }
     let body: ChatResponse = tokio::time::timeout(TEST_TIMEOUT, response.json())
         .await
@@ -358,5 +399,27 @@ mod tests {
         let log = format!("{log}\njava.lang.RuntimeException: boom\n{}", "tail".repeat(3));
         let window = focused_window(&log);
         assert!(window.contains("RuntimeException"));
+    }
+
+    #[test]
+    fn api_error_prefers_json_message() {
+        let body = r#"{"error":{"message":"额度不足"}}"#;
+        assert_eq!(api_error(body).as_deref(), Some("额度不足"));
+        assert_eq!(
+            api_error(r#"{"message":"bad model"}"#).as_deref(),
+            Some("bad model")
+        );
+        assert_eq!(api_error("   "), None);
+        let long = "x".repeat(400);
+        assert_eq!(api_error(&long).map(|text| text.chars().count()), Some(200));
+    }
+
+    #[test]
+    fn reasoning_content_covers_null_content() {
+        let message: ChatMessage =
+            serde_json::from_str(r#"{"content":null,"reasoning_content":"思考结果"}"#).unwrap();
+        assert_eq!(message.text(), "思考结果");
+        let blank: ChatMessage = serde_json::from_str(r#"{"content":"  "}"#).unwrap();
+        assert_eq!(blank.text(), "");
     }
 }
