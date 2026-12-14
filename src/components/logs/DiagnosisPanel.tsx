@@ -48,12 +48,16 @@ export function DiagnosisPanel({
   const [aiBusy, setAiBusy] = useState(false);
   const elapsed = useElapsed(aiBusy);
 
+  const hasSource = Boolean(logName || record || text);
+
   const runAi = async () => {
-    if (!logName || aiBusy) return;
+    if (aiBusy || !hasSource) return;
     setAiBusy(true);
     setAi(null);
     try {
-      setAi(await api.diagnoseWithAi(instance.id, { name: logName, crash }));
+      setAi(
+        await api.diagnoseWithAi(instance.id, { name: logName, crash, text, record }),
+      );
     } catch (cause) {
       toast.error("AI 分析失败", { description: String(cause) });
     } finally {
@@ -271,7 +275,7 @@ export function DiagnosisPanel({
               <span className="text-[12px] font-semibold text-content">AI 深度分析</span>
               <button
                 onClick={() => void runAi()}
-                disabled={aiBusy || !logName}
+                disabled={aiBusy || !hasSource}
                 className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-3 hover:text-content disabled:opacity-50"
               >
                 {aiBusy ? "分析中…" : "开始分析"}
@@ -290,8 +294,8 @@ export function DiagnosisPanel({
                 <span className="ml-auto font-mono text-content-faint">{elapsed}s</span>
               </div>
             )}
-            {!logName && (
-              <p className="mt-2 text-[11px] text-content-faint">当前没有可分析的日志文件。</p>
+            {!hasSource && (
+              <p className="mt-2 text-[11px] text-content-faint">没有可分析的日志内容。</p>
             )}
             {ai && (
               <div className="mt-2.5 flex flex-col gap-2.5">
