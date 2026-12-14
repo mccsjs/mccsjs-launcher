@@ -307,6 +307,64 @@ fn range_allowed(route: &mirror::Route) -> bool {
     }
 }
 
+static BODY_ERRORS: LazyLock<Mutex<HashMap<String, (u32, std::time::Instant)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+const BODY_ERROR_LIMIT: u32 = 2;
+const BODY_ERROR_COOLDOWN: Duration = Duration::from_secs(60);
+
+fn is_body_error(error: &Error) -> bool {
+    matches!(error, Error::Http(e) if e.is_body() || e.is_decode())
+}
+
+fn note_body_error(url: &str, error: &Error) {
+    if !is_body_error(error) {
+        return;
+    }
+    let host = range_host(url);
+    if host.is_empty() {
+        return;
+    }
+    let mut map = BODY_ERRORS.lock().unwrap();
+    let entry = map
+        .entry(host.clone())
+        .or_insert((0, std::time::Instant::now()));
+    if entry.1.elapsed() > BODY_ERROR_COOLDOWN {
+        *entry = (0, std::time::Instant::now());
+    }
+    entry.0 += 1;
+    entry.1 = std::time::Instant::now();
+    if entry.0 == BODY_ERROR_LIMIT {
+        tracing::warn!(host = %host, "host body errors, disabling keep-alive");
+    }
+}
+
+fn keepalive_disabled(url: &str) -> bool {
+    let host = range_host(url);
+    if host.is_empty() {
+        return false;
+    }
+    let mut map = BODY_ERRORS.lock().unwrap();
+    match map.get(&host) {
+        Some((count, since)) if *count >= BODY_ERROR_LIMIT => {
+            if since.elapsed() <= BODY_ERROR_COOLDOWN {
+                return true;
+            }
+            map.remove(&host);
+            false
+        }
+        _ => false,
+    }
+}
+
+fn with_connection_mode(request: reqwest::RequestBuilder, url: &str) -> reqwest::RequestBuilder {
+    if keepalive_disabled(url) {
+        request.header(reqwest::header::CONNECTION, "close")
+    } else {
+        request
+    }
+}
+
 /// 路由尝试顺序：健康路由优先，全部熔断时也强制试一条
 async fn attempt_order(
     routes: &[mirror::Route],
@@ -883,8 +941,7 @@ async fn send_download_range(
             }
         };
         let started = std::time::Instant::now();
-        let mut request = client
-            .download_get(&route.url)
+        let mut request = with_connection_mode(client.download_get(&route.url), &route.url)
             .header(reqwest::header::ACCEPT_ENCODING, "identity")
             .timeout(Duration::from_secs(30));
         let range = if resume {
@@ -966,6 +1023,7 @@ async fn send_download_range(
                 )));
             }
             Err(error) => {
+                note_body_error(&route.url, &error);
                 health::record_failure(route, class, None);
                 let text = error.to_string();
                 let cause = if is_tail_stall(&error)
@@ -1205,7 +1263,7 @@ async fn download_small(
                     hook(0);
                 }
             }
-            let mut request = client.download_get(&route.url);
+            let mut request = with_connection_mode(client.download_get(&route.url), &route.url);
             if offset > 0 {
                 request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
             }
@@ -1317,6 +1375,7 @@ async fn download_small(
                 return Ok(true);
             }
             Ok(Err(error)) => {
+                note_body_error(&route.url, &error);
                 tracing::debug!(url = %route.url, error = %error, "small download source failed");
                 let text = error.to_string();
                 if error_status(&error).is_some_and(|status| {
