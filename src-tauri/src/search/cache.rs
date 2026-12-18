@@ -199,20 +199,22 @@ pub async fn fetch<T: DeserializeOwned>(
     }
 
     let mirror = crate::download::mirror::api_mirror_url(url);
+    let mode = state.network.source_mode();
+    // CurseForge 官方 API 国内常超时，走镜像优先
+    let mirror_first = mode == DownloadSourceMode::MirrorPreferred
+        || (mode == DownloadSourceMode::Auto && url.contains("api.curseforge.com"));
     let mut routes: Vec<(&str, bool)> = Vec::with_capacity(2);
-    match state.network.source_mode() {
-        DownloadSourceMode::OfficialOnly => routes.push((url, false)),
-        DownloadSourceMode::MirrorPreferred => {
-            if let Some(mirror_url) = mirror.as_deref() {
-                routes.push((mirror_url, true));
-            }
-            routes.push((url, false));
+    if mode == DownloadSourceMode::OfficialOnly {
+        routes.push((url, false));
+    } else if mirror_first {
+        if let Some(mirror_url) = mirror.as_deref() {
+            routes.push((mirror_url, true));
         }
-        _ => {
-            routes.push((url, false));
-            if let Some(mirror_url) = mirror.as_deref() {
-                routes.push((mirror_url, true));
-            }
+        routes.push((url, false));
+    } else {
+        routes.push((url, false));
+        if let Some(mirror_url) = mirror.as_deref() {
+            routes.push((mirror_url, true));
         }
     }
 
@@ -228,6 +230,9 @@ pub async fn fetch<T: DeserializeOwned>(
             if let Ok(value) = serde_json::from_str(&entry.body) {
                 return Ok(value);
             }
+        }
+        if routes.len() > 1 {
+            return Err(crate::error::Error::other("API 来源暂不可用"));
         }
         ordered = routes;
     }

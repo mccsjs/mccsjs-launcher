@@ -1,6 +1,7 @@
 pub mod autocover;
 pub mod capture;
 pub mod identity;
+mod language;
 pub mod process;
 pub mod tools;
 
@@ -522,6 +523,9 @@ pub async fn launch_instance(
     }
     let game_dir = PathBuf::from(&instance.dir);
     state.files.ensure_dir(&game_dir)?;
+    if let Err(error) = language::apply_default_language(&version, &game_dir) {
+        tracing::warn!(%error, "apply default game language failed");
+    }
 
     if account.account_type == crate::auth::account::AccountType::Offline {
         crate::skin::offline_pack::apply_offline_skin(state, &game_dir, &account.id)?;

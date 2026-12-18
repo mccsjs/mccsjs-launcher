@@ -745,34 +745,34 @@ pub async fn taxonomy(
     let wanted = project_type(kind);
 
     let categories_url = format!("{API}/tag/category");
-    let categories: Vec<CategoryTag> = cache::fetch(
-        state,
-        "mr:tag:category",
-        cache::TTL_TAGS,
-        &categories_url,
-        |target, _| state.network.get(target),
-    )
-    .await?;
-
     let loaders_url = format!("{API}/tag/loader");
-    let loaders: Vec<LoaderTag> = cache::fetch(
-        state,
-        "mr:tag:loader",
-        cache::TTL_TAGS,
-        &loaders_url,
-        |target, _| state.network.get(target),
-    )
-    .await?;
-
     let versions_url = format!("{API}/tag/game_version");
-    let game_versions: Vec<GameVersionTag> = cache::fetch(
-        state,
-        "mr:tag:game_version",
-        cache::TTL_TAGS,
-        &versions_url,
-        |target, _| state.network.get(target),
-    )
-    .await?;
+    let (categories, loaders, game_versions) = tokio::join!(
+        cache::fetch::<Vec<CategoryTag>>(
+            state,
+            "mr:tag:category",
+            cache::TTL_TAGS,
+            &categories_url,
+            |target, _| state.network.get(target),
+        ),
+        cache::fetch::<Vec<LoaderTag>>(
+            state,
+            "mr:tag:loader",
+            cache::TTL_TAGS,
+            &loaders_url,
+            |target, _| state.network.get(target),
+        ),
+        cache::fetch::<Vec<GameVersionTag>>(
+            state,
+            "mr:tag:game_version",
+            cache::TTL_TAGS,
+            &versions_url,
+            |target, _| state.network.get(target),
+        ),
+    );
+    let categories = categories?;
+    let loaders = loaders?;
+    let game_versions = game_versions?;
 
     Ok(FilterTaxonomy {
         categories: if kind == ContentKind::DataPack {
