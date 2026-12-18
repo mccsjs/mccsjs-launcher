@@ -121,7 +121,7 @@ pub fn default_ai_endpoint() -> String {
 pub fn default_ai_model() -> String {
     match option_env!("AI_MODEL") {
         Some(value) if !value.is_empty() => value.to_string(),
-        _ => "sensenova-6.8-flash-lite".to_string(),
+        _ => "sensenova-6.9-flash".to_string(),
     }
 }
 

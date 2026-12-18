@@ -56,7 +56,7 @@ fn main() {
         .ok()
         .filter(|value| !value.is_empty())
         .or_else(|| read_env_file("AI_MODEL"))
-        .unwrap_or_else(|| "sensenova-6.8-flash-lite".into());
+        .unwrap_or_else(|| "sensenova-6.9-flash".into());
     let ai_endpoint = std::env::var("AI_ENDPOINT")
         .ok()
         .filter(|value| !value.is_empty())

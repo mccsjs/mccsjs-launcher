@@ -1139,7 +1139,7 @@ export function SettingsView() {
                 type="text"
                 value={draft.ai_model}
                 onChange={(e) => set({ ai_model: e.target.value })}
-                placeholder="sensenova-6.8-flash-lite"
+                placeholder="sensenova-6.9-flash"
                 className={cn(inputCls, "min-w-0 flex-1")}
               />
             </Row>

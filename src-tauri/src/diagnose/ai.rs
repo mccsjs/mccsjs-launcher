@@ -41,7 +41,7 @@ impl AiConfig {
             pick(
                 &self.model,
                 option_env!("AI_MODEL"),
-                "sensenova-6.8-flash-lite",
+                "sensenova-6.9-flash",
             ),
             pick(&self.key, option_env!("AI_KEY"), ""),
         )
