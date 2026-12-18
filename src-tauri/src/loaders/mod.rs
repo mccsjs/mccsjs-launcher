@@ -572,14 +572,35 @@ async fn installer_size(state: &AppState, url: &str, path: &Path) -> Option<u64>
     response.content_length()
 }
 
-async fn prefetch_installer_libraries(
+/// 按 artifact 路径合并多个库的来源，保留首次出现
+fn merge_library_sources<'a>(sources: &[&'a serde_json::Value]) -> Vec<&'a serde_json::Value> {
+    let mut seen = std::collections::HashSet::new();
+    let mut merged = Vec::new();
+    for source in sources {
+        let Some(libraries) = source.get("libraries").and_then(|value| value.as_array()) else {
+            continue;
+        };
+        for library in libraries {
+            let Some(path) = library
+                .get("downloads")
+                .and_then(|value| value.get("artifact"))
+                .and_then(|value| value.get("path"))
+                .and_then(|value| value.as_str())
+            else {
+                continue;
+            };
+            if seen.insert(path.to_string()) {
+                merged.push(library);
+            }
+        }
+    }
+    merged
+}
+
+fn library_specs_from(
     state: &AppState,
-    profile: &serde_json::Value,
-    task: &crate::tasks::TaskHandle,
-) -> Result<()> {
-    let Some(libraries) = profile.get("libraries").and_then(|value| value.as_array()) else {
-        return Ok(());
-    };
+    libraries: &[&serde_json::Value],
+) -> Result<Vec<DownloadSpec>> {
     let mut specs = Vec::new();
     for library in libraries {
         let Some(downloads) = library.get("downloads") else {
@@ -612,6 +633,17 @@ async fn prefetch_installer_libraries(
             size: artifact.get("size").and_then(|value| value.as_u64()),
         });
     }
+    Ok(specs)
+}
+
+/// 预取安装器 profile 与内置版本 json 的全部库，避免末轮孤立补库失败
+async fn prefetch_installer_libraries(
+    state: &AppState,
+    sources: &[&serde_json::Value],
+    task: &crate::tasks::TaskHandle,
+) -> Result<()> {
+    let libraries = merge_library_sources(sources);
+    let specs = library_specs_from(state, &libraries)?;
     if specs.is_empty() {
         return Ok(());
     }
@@ -881,8 +913,26 @@ async fn run_installer_processors(
     }
 
     let libraries = state.paths.libraries();
+    let version_entry = profile
+        .get("json")
+        .and_then(|value| value.as_str())
+        .unwrap_or("version.json")
+        .trim_start_matches('/')
+        .to_string();
+    let version_text = read_zip_text(installer_path, &version_entry);
+    let version_doc = version_text
+        .as_deref()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok());
+    if version_doc.is_none() {
+        tracing::warn!(entry = %version_entry, "安装器版本 json 不可用，仅预取 profile 库");
+    }
+
     task.stage("预取库");
-    prefetch_installer_libraries(state, profile, task).await?;
+    let mut sources: Vec<&serde_json::Value> = vec![profile];
+    if let Some(doc) = &version_doc {
+        sources.push(doc);
+    }
+    prefetch_installer_libraries(state, &sources, task).await?;
 
     let installer_stem = installer_path
         .file_stem()
@@ -1045,12 +1095,7 @@ async fn run_installer_processors(
         task.progress(steps, total, 0, 0);
     }
 
-    let version_entry = profile
-        .get("json")
-        .and_then(|value| value.as_str())
-        .unwrap_or("version.json")
-        .trim_start_matches('/');
-    let Some(version_text) = read_zip_text(installer_path, version_entry) else {
+    let Some(version_text) = version_text else {
         return Err(Error::other("安装器压缩包缺少版本 json"));
     };
     let version_target = state.paths.version_dir(expected_id);
@@ -1382,8 +1427,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::{
-        adopt_installer_output, artifact_path, installer_target, neoforge_prefix,
-        stage_installer_target, ProcessorVars,
+        adopt_installer_output, artifact_path, installer_target, merge_library_sources,
+        neoforge_prefix, stage_installer_target, ProcessorVars,
     };
     use crate::files::FileManager;
     use crate::paths::{DataRoot, Paths};
@@ -1531,5 +1576,27 @@ mod tests {
             .replace('\\', "/");
         assert!(rendered.ends_with("net/minecraftforge/forge/1.20.1-47.4.18/forge-1.20.1-47.4.18-client.jar"));
         assert_eq!(vars.render("--output"), "--output");
+    }
+
+    #[test]
+    fn merge_installer_library_sources_dedupes_by_path() {
+        let profile = serde_json::json!({
+            "libraries": [
+                { "origin": "p1", "downloads": { "artifact": { "path": "a/one.jar" } } },
+                { "origin": "p2", "downloads": { "artifact": { "path": "shared/x.jar" } } },
+                { "origin": "p3", "name": "no-artifact" }
+            ]
+        });
+        let version = serde_json::json!({
+            "libraries": [
+                { "origin": "v1", "downloads": { "artifact": { "path": "shared/x.jar" } } },
+                { "origin": "v2", "downloads": { "artifact": { "path": "b/two.jar" } } }
+            ]
+        });
+        let merged = merge_library_sources(&[&profile, &version]);
+        assert_eq!(merged.len(), 3);
+        assert_eq!(merged[0]["origin"], "p1");
+        assert_eq!(merged[1]["origin"], "p2", "重复路径应保留首次出现");
+        assert_eq!(merged[2]["origin"], "v2");
     }
 }
