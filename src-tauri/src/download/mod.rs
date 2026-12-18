@@ -461,6 +461,16 @@ static PROBE_SLOTS: LazyLock<tokio::sync::Semaphore> =
 static TAIL_HEDGE_SLOTS: LazyLock<tokio::sync::Semaphore> =
     LazyLock::new(|| tokio::sync::Semaphore::new(8));
 
+static SEGMENT_STREAMS: LazyLock<tokio::sync::Semaphore> =
+    LazyLock::new(|| tokio::sync::Semaphore::new(128));
+
+fn is_range_failure(error: &Error) -> bool {
+    let text = error.to_string();
+    ["ignored range", "invalid range", "invalid content range", "cannot resume"]
+        .iter()
+        .any(|needle| text.contains(needle))
+}
+
 fn switch_worthwhile(current_speed: u64, candidate_speed: u64, remaining: u64) -> bool {
     if current_speed == 0 || candidate_speed == 0 {
         return false;
@@ -1770,6 +1780,9 @@ async fn fetch_segment_once(
     avoid: &mut Vec<String>,
     hedges: &mut u32,
 ) -> Result<()> {
+    let Ok(_stream_slot) = SEGMENT_STREAMS.acquire().await else {
+        return Err(Error::other("download streams busy"));
+    };
     let class = mirror::resource_class(&spec.url);
     let start = seg.start + have;
     let (response, route) = send_download_range(
@@ -1987,7 +2000,7 @@ async fn download_once(
         return Ok(true);
     }
 
-    if spec.size.is_none_or(|size| size < 4 * 1024 * 1024) {
+    if spec.size.is_none_or(|size| size < segment::THRESHOLD) {
         return download_small(client, files, spec, on_bytes, route_offset).await;
     }
 
@@ -2010,7 +2023,7 @@ async fn download_once(
         if !domestic && range_possible {
             let segments = segment::plan(size, client.download_concurrency());
             if !segments.is_empty() {
-                return download_segmented(
+                match download_segmented(
                     client,
                     files,
                     spec,
@@ -2018,7 +2031,22 @@ async fn download_once(
                     on_bytes,
                     route_offset,
                 )
-                .await;
+                .await
+                {
+                    Ok(done) => return Ok(done),
+                    Err(error) if is_range_failure(&error) => {
+                        let partial = partial_path(&spec.dest);
+                        for seg in &segments {
+                            let _ = files.remove_file_if_exists(&segment::path(&partial, seg.index));
+                        }
+                        tracing::debug!(
+                            url = %spec.url,
+                            error = %error,
+                            "segmented download unsupported, falling back to single stream"
+                        );
+                    }
+                    Err(error) => return Err(error),
+                }
             }
         }
     }

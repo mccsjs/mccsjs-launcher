@@ -1,4 +1,8 @@
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
 use reqwest::{header::IF_NONE_MATCH, RequestBuilder, StatusCode};
 use serde::de::DeserializeOwned;
@@ -14,8 +18,38 @@ pub const TTL_FILES: i64 = 60 * 60;
 pub const MAX_STALE_FALLBACK: i64 = 60 * 60 * 24;
 
 const POST_DEADLINE: Duration = Duration::from_secs(30);
-const API_ROUTE_TIMEOUT: Duration = Duration::from_secs(12);
+const API_ROUTE_TIMEOUT: Duration = Duration::from_secs(5);
+const ROUTE_COOLDOWN: Duration = Duration::from_secs(120);
 const MCIM_STALE_SECS: i64 = 2 * 24 * 60 * 60;
+
+static ROUTE_FAILED_AT: std::sync::LazyLock<Mutex<HashMap<String, Instant>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn route_key(target: &str) -> String {
+    reqwest::Url::parse(target)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .unwrap_or_else(|| target.to_string())
+}
+
+fn route_cooling(target: &str) -> bool {
+    ROUTE_FAILED_AT
+        .lock()
+        .unwrap()
+        .get(&route_key(target))
+        .is_some_and(|at| at.elapsed() < ROUTE_COOLDOWN)
+}
+
+fn mark_route_failure(target: &str) {
+    ROUTE_FAILED_AT
+        .lock()
+        .unwrap()
+        .insert(route_key(target), Instant::now());
+}
+
+fn mark_route_success(target: &str) {
+    ROUTE_FAILED_AT.lock().unwrap().remove(&route_key(target));
+}
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
@@ -113,7 +147,20 @@ pub async fn fetch<T: DeserializeOwned>(
 
     let mut last_error = None;
     let mut key_rejected = false;
-    for (target, is_mirror) in routes {
+    let mut ordered: Vec<(&str, bool)> = routes
+        .iter()
+        .copied()
+        .filter(|(target, _)| !route_cooling(target))
+        .collect();
+    if ordered.is_empty() {
+        if let Some(entry) = servable_stale(&cached) {
+            if let Ok(value) = serde_json::from_str(&entry.body) {
+                return Ok(value);
+            }
+        }
+        ordered = routes;
+    }
+    for (target, is_mirror) in ordered {
         let mut request = build(target, is_mirror);
         if !is_mirror {
             if let Some(etag) = cached.as_ref().and_then(|entry| entry.etag.as_deref()) {
@@ -127,11 +174,13 @@ pub async fn fetch<T: DeserializeOwned>(
         {
             Ok(fetched) => fetched,
             Err(error) => {
+                mark_route_failure(target);
                 last_error = Some(error);
                 continue;
             }
         };
         if fetched.status == StatusCode::NOT_MODIFIED {
+            mark_route_success(target);
             if let Some(entry) = &cached {
                 let _ = state.db.cache_touch(key, now());
                 return Ok(serde_json::from_str(&entry.body)?);
@@ -146,6 +195,7 @@ pub async fn fetch<T: DeserializeOwned>(
             }
             match serde_json::from_str::<T>(&fetched.body) {
                 Ok(value) => {
+                    mark_route_success(target);
                     let _ = state.db.cache_put(
                         key,
                         &fetched.body,

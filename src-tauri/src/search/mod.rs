@@ -10,6 +10,8 @@ pub mod updates;
 
 pub use model::*;
 
+use std::time::Duration;
+
 use crate::{
     error::{Error, Result},
     state::AppState,
@@ -20,6 +22,7 @@ fn all_not_supported() -> Error {
 }
 
 const ALL_CHUNK: u32 = 50;
+const SOURCE_TIMEOUT: Duration = Duration::from_secs(8);
 
 #[derive(Default)]
 struct Prefix {
@@ -121,8 +124,12 @@ pub async fn search(
         Provider::All => {
             let depth = query.offset.saturating_add(query.limit).max(1);
             let mut curseforge_query = query.clone();
-            curseforge_query.categories =
-                curseforge_categories(state, kind, &query.categories).await;
+            curseforge_query.categories = tokio::time::timeout(
+                SOURCE_TIMEOUT,
+                curseforge_categories(state, kind, &query.categories),
+            )
+            .await
+            .unwrap_or_default();
             let mut modrinth = Prefix::default();
             let mut curseforge = Prefix::default();
             let mut merged: Vec<ProjectSummary>;
@@ -138,30 +145,42 @@ pub async fn search(
                     let (modrinth_page, curseforge_page) = tokio::join!(
                         async {
                             if need_modrinth {
-                                fetch_more(
-                                    state,
-                                    Provider::Modrinth,
-                                    kind,
-                                    query,
-                                    modrinth_offset,
+                                match tokio::time::timeout(
+                                    SOURCE_TIMEOUT,
+                                    fetch_more(
+                                        state,
+                                        Provider::Modrinth,
+                                        kind,
+                                        query,
+                                        modrinth_offset,
+                                    ),
                                 )
                                 .await
-                                .map(Some)
+                                {
+                                    Ok(result) => result.map(Some),
+                                    Err(_) => Err(Error::other("modrinth search timed out")),
+                                }
                             } else {
                                 Ok(None)
                             }
                         },
                         async {
                             if need_curseforge {
-                                fetch_more(
-                                    state,
-                                    Provider::Curseforge,
-                                    kind,
-                                    &curseforge_query,
-                                    curseforge_offset,
+                                match tokio::time::timeout(
+                                    SOURCE_TIMEOUT,
+                                    fetch_more(
+                                        state,
+                                        Provider::Curseforge,
+                                        kind,
+                                        &curseforge_query,
+                                        curseforge_offset,
+                                    ),
                                 )
                                 .await
-                                .map(Some)
+                                {
+                                    Ok(result) => result.map(Some),
+                                    Err(_) => Err(Error::other("curseforge search timed out")),
+                                }
                             } else {
                                 Ok(None)
                             }

@@ -4,7 +4,7 @@ use tokio::io::AsyncWriteExt;
 
 use crate::{error::Result, files::FileManager};
 
-const THRESHOLD: u64 = 4 * 1024 * 1024;
+pub const THRESHOLD: u64 = 1024 * 1024;
 const MIN_SIZE: u64 = 256 * 1024;
 const MAX_SEGMENTS: u64 = 512;
 
@@ -88,8 +88,15 @@ mod tests {
 
     #[test]
     fn plan_skips_small_files_and_single_connection() {
-        assert!(plan(4 * 1024 * 1024 - 1, 64).is_empty());
+        assert!(plan(THRESHOLD - 1, 64).is_empty());
         assert!(plan(64 * 1024 * 1024, 1).is_empty());
+    }
+
+    #[test]
+    fn plan_segments_mod_sized_files() {
+        let segments = plan(1_915_377, 64);
+        assert_eq!(segments.len(), 7);
+        assert_eq!(segments.last().unwrap().end, 1_915_377);
     }
 
     #[test]
