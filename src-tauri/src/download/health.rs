@@ -361,6 +361,9 @@ pub fn record_status_failure(
     } else {
         retry_after
     };
+    if throttled {
+        record_host_throttle(&super::mirror::host_of(&route.url), retry_after);
+    }
     record_failure(route, class, cooldown);
 }
 
@@ -504,6 +507,19 @@ pub fn record_host_failure(host: &str) {
     }
 }
 
+/// 429/503 立即冷却整个主机
+pub fn record_host_throttle(host: &str, retry_after: Option<Duration>) {
+    if host.is_empty() {
+        return;
+    }
+    let now = Instant::now();
+    let mut map = HOST_BREAKERS.lock().unwrap();
+    let entry = map.entry(host.to_string()).or_default();
+    entry.failures = 0;
+    entry.window_start = Some(now);
+    entry.cooldown_until = Some(now + throttle_cooldown(retry_after));
+}
+
 /// 主机是否冷却中
 pub fn host_cooling(host: &str) -> bool {
     let now = Instant::now();
@@ -609,6 +625,17 @@ mod tests {
         assert_eq!(
             throttle_cooldown(Some(Duration::from_secs(600))),
             THROTTLE_COOLDOWN_CAP
+        );
+    }
+
+    #[test]
+    fn throttle_cools_down_whole_host() {
+        let host = "throttle-test.invalid";
+        record_host_throttle(host, Some(Duration::from_secs(5)));
+        assert!(host_cooling(host));
+        assert_eq!(
+            throttle_cooldown(Some(Duration::from_secs(5))),
+            Duration::from_secs(5)
         );
     }
 

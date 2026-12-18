@@ -1041,6 +1041,20 @@ fn content_range_matches(
     })
 }
 
+fn record_throttle_response(
+    route: &mirror::Route,
+    class: mirror::ResourceClass,
+    response: &crate::network::ManagedResponse,
+) {
+    let status = response.status();
+    if status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        || status == reqwest::StatusCode::SERVICE_UNAVAILABLE
+    {
+        let retry_after = retry_after_duration(response);
+        health::record_status_failure(route, class, status, retry_after);
+    }
+}
+
 async fn send_download_range(
     client: &NetworkManager,
     url: &str,
@@ -1382,13 +1396,14 @@ async fn download_small(
                     hook(0);
                 }
             }
-            let mut request = with_connection_mode(client.download_get(&route.url), &route.url)
+            let mut request = client
+                .download_h2_get(&route.url)
                 .timeout(FILE_TOTAL_BUDGET_MAX);
             if offset > 0 {
                 request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
             }
             let response =
-                tokio::time::timeout(first_timeout, client.send_download_once(request))
+                tokio::time::timeout(first_timeout, client.send_download_h2_once(request))
                     .await
                     .map_err(|_| Error::other("connect timed out"))??;
             health::record_connect_ms(&route, class, started.elapsed().as_millis() as u64);
@@ -1403,6 +1418,7 @@ async fn download_small(
                     offset = 0;
                     response
                 } else {
+                    record_throttle_response(route, class, &response);
                     if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
                         files.remove_file_if_exists(&partial)?;
                     }
@@ -1413,6 +1429,7 @@ async fn download_small(
                     return Err(error);
                 }
             } else {
+                record_throttle_response(route, class, &response);
                 response.error_for_status()?
             };
             let use_live_hash = offset == 0;
@@ -2035,6 +2052,15 @@ async fn reuse_global(files: &FileManager, spec: &DownloadSpec) -> Result<bool> 
     Ok(true)
 }
 
+const ASSET_SEGMENT_THRESHOLD: u64 = 4 * 1024 * 1024;
+
+fn segment_threshold(class: mirror::ResourceClass) -> u64 {
+    match class {
+        mirror::ResourceClass::MinecraftAsset => ASSET_SEGMENT_THRESHOLD,
+        _ => segment::THRESHOLD,
+    }
+}
+
 async fn download_once(
     client: &NetworkManager,
     files: &FileManager,
@@ -2060,7 +2086,8 @@ async fn download_once(
         return Ok(true);
     }
 
-    if spec.size.is_none_or(|size| size < segment::THRESHOLD) {
+    let threshold = segment_threshold(mirror::resource_class(&spec.url));
+    if spec.size.is_none_or(|size| size < threshold) {
         return download_small(client, files, spec, on_bytes, route_offset).await;
     }
 
@@ -2361,7 +2388,7 @@ pub fn preconnect(client: &NetworkManager, urls: &[String]) {
     if targets.is_empty() {
         return;
     }
-    let http = client.download_client();
+    let http = client.download_h2_client();
     tokio::spawn(async move {
         let tasks = targets.into_iter().map(|url| {
             let http = http.clone();
@@ -3412,6 +3439,18 @@ mod tests {
     fn probe_threshold_requires_quarter_gain() {
         assert!(super::probe_significantly_faster(125, 100));
         assert!(!super::probe_significantly_faster(124, 100));
+    }
+
+    #[test]
+    fn asset_segments_need_larger_files() {
+        assert_eq!(
+            super::segment_threshold(mirror::ResourceClass::MinecraftAsset),
+            4 * 1024 * 1024
+        );
+        assert_eq!(
+            super::segment_threshold(mirror::ResourceClass::Modrinth),
+            segment::THRESHOLD
+        );
     }
 
     #[test]

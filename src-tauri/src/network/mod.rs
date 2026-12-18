@@ -28,6 +28,7 @@ pub const USER_AGENT: &str = concat!(
 pub struct NetworkManager {
     client: std::sync::RwLock<reqwest::Client>,
     download_client: std::sync::RwLock<reqwest::Client>,
+    download_h2_client: std::sync::RwLock<reqwest::Client>,
     max_attempts: std::sync::atomic::AtomicU32,
     source_mode: std::sync::RwLock<crate::config::DownloadSourceMode>,
     download_concurrency: std::sync::atomic::AtomicUsize,
@@ -42,6 +43,12 @@ pub fn build_download_client(
     settings: &crate::config::LauncherSettings,
 ) -> Result<reqwest::Client> {
     build_client_with(settings, true)
+}
+
+pub fn build_h2_download_client(
+    settings: &crate::config::LauncherSettings,
+) -> Result<reqwest::Client> {
+    build_client_base(settings, false, None)
 }
 
 fn build_client_with(
@@ -139,9 +146,13 @@ impl NetworkManager {
     pub fn with_client(client: reqwest::Client) -> Self {
         let download_client = build_download_client(&crate::config::LauncherSettings::default())
             .expect("failed to build the download HTTP client");
+        let download_h2_client =
+            build_h2_download_client(&crate::config::LauncherSettings::default())
+                .expect("failed to build the h2 download HTTP client");
         Self {
             client: std::sync::RwLock::new(client),
             download_client: std::sync::RwLock::new(download_client),
+            download_h2_client: std::sync::RwLock::new(download_h2_client),
             max_attempts: std::sync::atomic::AtomicU32::new(MAX_ATTEMPTS),
             source_mode: std::sync::RwLock::new(crate::config::DownloadSourceMode::default()),
             download_concurrency: std::sync::atomic::AtomicUsize::new(64),
@@ -161,6 +172,10 @@ impl NetworkManager {
         self.download_client.read().unwrap().clone()
     }
 
+    pub(crate) fn download_h2_client(&self) -> reqwest::Client {
+        self.download_h2_client.read().unwrap().clone()
+    }
+
     pub(crate) fn source_mode(&self) -> crate::config::DownloadSourceMode {
         *self.source_mode.read().unwrap()
     }
@@ -177,8 +192,10 @@ impl NetworkManager {
     pub fn reconfigure(&self, settings: &crate::config::LauncherSettings) -> Result<()> {
         let client = build_client(settings)?;
         let download_client = build_download_client(settings)?;
+        let download_h2_client = build_h2_download_client(settings)?;
         *self.client.write().unwrap() = client;
         *self.download_client.write().unwrap() = download_client;
+        *self.download_h2_client.write().unwrap() = download_h2_client;
         self.max_attempts.store(
             settings.max_retries.clamp(1, 10),
             std::sync::atomic::Ordering::Relaxed,
@@ -204,6 +221,10 @@ impl NetworkManager {
         self.download_client().get(url)
     }
 
+    pub fn download_h2_get(&self, url: impl IntoUrl) -> RequestBuilder {
+        self.download_h2_client().get(url)
+    }
+
     pub fn post(&self, url: impl IntoUrl) -> RequestBuilder {
         self.client().post(url)
     }
@@ -221,8 +242,19 @@ impl NetworkManager {
     }
 
     pub async fn send_download_once(&self, request: RequestBuilder) -> Result<ManagedResponse> {
-        // 下载必须走 h1 客户端：h2 会把并发复用进一条连接
+        // 大文件分段走 h1 客户端，避免单连接流控互相拖累
         let response = self.download_client().execute(request.build()?).await?;
+        Ok(ManagedResponse {
+            response,
+            _lease: None,
+        })
+    }
+
+    pub async fn send_download_h2_once(&self, request: RequestBuilder) -> Result<ManagedResponse> {
+        let response = self
+            .download_h2_client()
+            .execute(request.build()?)
+            .await?;
         Ok(ManagedResponse {
             response,
             _lease: None,
