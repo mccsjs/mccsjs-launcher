@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 
 import { cn } from "../lib/cn";
-import { translateCategoryName } from "../lib/categoryNames";
+import { CONTENT_KIND_LABELS } from "../lib/contentKinds";
 import { logoSrc } from "../lib/media";
 import { loaderIconSrc } from "../lib/instanceIcons";
 import type { View } from "../lib/types";
@@ -37,7 +37,7 @@ export function Breadcrumbs({ immersive }: { immersive?: boolean }) {
   const labelFor = (entry: View) => {
     if (entry === "instance") return instance?.name ?? "实例";
     if (entry === "project") return projectRef?.title ?? "项目";
-    if (entry === "discover") return `发现${translateCategoryName(discoverKind)}`;
+    if (entry === "discover") return `发现${CONTENT_KIND_LABELS[discoverKind]}`;
     return LABELS[entry];
   };
 

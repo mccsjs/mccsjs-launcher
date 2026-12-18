@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "../lib/cn";
+import { CONTENT_KIND_LABELS } from "../lib/contentKinds";
 import { resolveSearchQuery } from "../lib/projectNames";
 import { api } from "../lib/api";
 import { LOADERS, isLoaderCompatible } from "../lib/loader";
@@ -59,14 +60,14 @@ import type { InstallTarget } from "../lib/target";
 import { useStore } from "../store";
 
 const KINDS: Array<{ id: ContentKind; label: string }> = [
-  { id: "vanilla", label: "原版游戏" },
-  { id: "mods", label: "模组" },
-  { id: "modpacks", label: "整合包" },
-  { id: "resourcepacks", label: "资源包" },
-  { id: "shaderpacks", label: "光影包" },
-  { id: "datapacks", label: "数据包" },
-  { id: "worlds", label: "地图" },
-  { id: "servers", label: "服务器" },
+  { id: "vanilla", label: CONTENT_KIND_LABELS.vanilla },
+  { id: "mods", label: CONTENT_KIND_LABELS.mods },
+  { id: "modpacks", label: CONTENT_KIND_LABELS.modpacks },
+  { id: "resourcepacks", label: CONTENT_KIND_LABELS.resourcepacks },
+  { id: "shaderpacks", label: CONTENT_KIND_LABELS.shaderpacks },
+  { id: "datapacks", label: CONTENT_KIND_LABELS.datapacks },
+  { id: "worlds", label: CONTENT_KIND_LABELS.worlds },
+  { id: "servers", label: CONTENT_KIND_LABELS.servers },
 ];
 
 const PROVIDERS_FOR: Partial<Record<ContentKind, SearchProvider>> = {
