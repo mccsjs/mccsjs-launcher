@@ -259,8 +259,19 @@ pub struct FileDependency {
     pub relation_type: u32,
 }
 
-fn request(state: &AppState, url: String, api_key: &str) -> reqwest::RequestBuilder {
-    state.network.get(url).header("x-api-key", api_key)
+fn request(
+    state: &AppState,
+    url: &str,
+    api_key: &str,
+    mirror: bool,
+) -> reqwest::RequestBuilder {
+    let request = state.network.get(url);
+    if mirror {
+        // 镜像不带 API 密钥
+        request
+    } else {
+        request.header("x-api-key", api_key)
+    }
 }
 
 pub async fn search(
@@ -299,11 +310,13 @@ pub async fn search(
     }
 
     let cache_key = format!("cf:search:{}:{:?}", kind.as_str(), params);
+    let url = format!("{API}/mods/search");
     let response: Paged<Mod> = cache::fetch(
         state,
         &cache_key,
         cache::TTL_SEARCH,
-        request(state, format!("{API}/mods/search"), &api_key).query(&params),
+        &url,
+        |target, mirror| request(state, target, &api_key, mirror).query(&params),
     )
     .await?;
 
@@ -379,24 +392,24 @@ fn summary(item: Mod) -> ProjectSummary {
 
 pub async fn project_details(state: &AppState, project_id: &str) -> Result<ProjectDetails> {
     let api_key = key(state)?;
+    let url = format!("{API}/mods/{project_id}");
     let detail: Wrapped<Mod> = cache::fetch(
         state,
         &format!("cf:project:{project_id}"),
         cache::TTL_PROJECT,
-        request(state, format!("{API}/mods/{project_id}"), &api_key),
+        &url,
+        |target, mirror| request(state, target, &api_key, mirror),
     )
     .await?;
     let detail = detail.data;
 
+    let body_url = format!("{API}/mods/{project_id}/description");
     let body = cache::fetch::<Wrapped<String>>(
         state,
         &format!("cf:body:{project_id}"),
         cache::TTL_PROJECT,
-        request(
-            state,
-            format!("{API}/mods/{project_id}/description"),
-            &api_key,
-        ),
+        &body_url,
+        |target, mirror| request(state, target, &api_key, mirror),
     )
     .await
     .map(|d| d.data)
@@ -566,6 +579,7 @@ pub async fn project_versions(
     let api_key = key(state)?;
     let mut all = Vec::new();
     let mut index = 0u32;
+    let url = format!("{API}/mods/{project_id}/files");
 
     loop {
         let params = [
@@ -576,7 +590,8 @@ pub async fn project_versions(
             state,
             &format!("cf:files:{project_id}:{index}"),
             cache::TTL_VERSIONS,
-            request(state, format!("{API}/mods/{project_id}/files"), &api_key).query(&params),
+            &url,
+            |target, mirror| request(state, target, &api_key, mirror).query(&params),
         )
         .await?;
 
@@ -623,15 +638,13 @@ pub async fn server_pack(
 
 pub async fn version(state: &AppState, project_id: &str, version_id: &str) -> Result<File> {
     let api_key = key(state)?;
+    let url = format!("{API}/mods/{project_id}/files/{version_id}");
     let response: Wrapped<File> = cache::fetch(
         state,
         &format!("cf:file:{project_id}:{version_id}"),
         cache::TTL_VERSIONS,
-        request(
-            state,
-            format!("{API}/mods/{project_id}/files/{version_id}"),
-            &api_key,
-        ),
+        &url,
+        |target, mirror| request(state, target, &api_key, mirror),
     )
     .await?;
     Ok(response.data)
@@ -779,15 +792,13 @@ pub async fn match_fingerprints(
 
 pub async fn changelog(state: &AppState, project_id: &str, version_id: &str) -> Result<Changelog> {
     let api_key = key(state)?;
+    let url = format!("{API}/mods/{project_id}/files/{version_id}/changelog");
     let response: Wrapped<String> = cache::fetch(
         state,
         &format!("cf:changelog:{project_id}:{version_id}"),
         cache::TTL_VERSIONS,
-        request(
-            state,
-            format!("{API}/mods/{project_id}/files/{version_id}/changelog"),
-            &api_key,
-        ),
+        &url,
+        |target, mirror| request(state, target, &api_key, mirror),
     )
     .await?;
     Ok(Changelog {
@@ -799,14 +810,18 @@ pub async fn changelog(state: &AppState, project_id: &str, version_id: &str) -> 
 pub async fn taxonomy(state: &AppState, kind: ContentKind) -> Result<FilterTaxonomy> {
     let api_key = key(state)?;
     let class = class_id(kind);
+    let url = format!("{API}/categories");
     let response: Paged<Category> = cache::fetch(
         state,
         &format!("cf:categories:{class}"),
         cache::TTL_TAGS,
-        request(state, format!("{API}/categories"), &api_key).query(&[
-            ("gameId", GAME_MINECRAFT.to_string()),
-            ("classId", class.to_string()),
-        ]),
+        &url,
+        |target, mirror| {
+            request(state, target, &api_key, mirror).query(&[
+                ("gameId", GAME_MINECRAFT.to_string()),
+                ("classId", class.to_string()),
+            ])
+        },
     )
     .await?;
 

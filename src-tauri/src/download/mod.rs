@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 mod budget;
 pub(crate) mod content_cache;
 pub(crate) mod health;
-mod mirror;
+pub(crate) mod mirror;
 mod probe;
 mod segment;
 

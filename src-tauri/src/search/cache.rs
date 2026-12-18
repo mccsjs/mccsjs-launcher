@@ -3,7 +3,7 @@ use std::time::Duration;
 use reqwest::{header::IF_NONE_MATCH, RequestBuilder, StatusCode};
 use serde::de::DeserializeOwned;
 
-use crate::{db::CachedResponse, error::Result, state::AppState};
+use crate::{config::DownloadSourceMode, db::CachedResponse, error::Result, state::AppState};
 
 pub const TTL_TAGS: i64 = 60 * 60 * 24;
 pub const TTL_SEARCH: i64 = 60 * 5;
@@ -14,6 +14,8 @@ pub const TTL_FILES: i64 = 60 * 60;
 pub const MAX_STALE_FALLBACK: i64 = 60 * 60 * 24;
 
 const POST_DEADLINE: Duration = Duration::from_secs(30);
+const API_ROUTE_TIMEOUT: Duration = Duration::from_secs(12);
+const MCIM_STALE_SECS: i64 = 2 * 24 * 60 * 60;
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
@@ -29,11 +31,58 @@ fn rejects_key(status: StatusCode) -> bool {
     matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)
 }
 
+/// 校验 MCIM 缓存日期
+fn mcim_body_fresh(body: &str) -> bool {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(body) else {
+        return true;
+    };
+    let entries: Vec<&serde_json::Value> = match value.get("data") {
+        Some(data @ (serde_json::Value::Array(_) | serde_json::Value::Object(_))) => match data {
+            serde_json::Value::Array(items) => items.iter().collect(),
+            other => vec![other],
+        },
+        _ => match &value {
+            serde_json::Value::Array(items) => items.iter().collect(),
+            other => vec![other],
+        },
+    };
+    let now = chrono::Utc::now();
+    let mut saw_dated = false;
+    let mut saw_undated = false;
+    for entry in entries {
+        let mut latest: Option<chrono::DateTime<chrono::Utc>> = None;
+        for field in ["sync_at", "checked_at"] {
+            match entry.get(field) {
+                None | Some(serde_json::Value::Null) => {}
+                Some(serde_json::Value::String(text)) => {
+                    let Ok(date) = chrono::DateTime::parse_from_rfc3339(text) else {
+                        return false;
+                    };
+                    let date = date.with_timezone(&chrono::Utc);
+                    latest = Some(latest.map_or(date, |current| current.max(date)));
+                }
+                Some(_) => return false,
+            }
+        }
+        match latest {
+            Some(date) => {
+                saw_dated = true;
+                if (now - date).num_seconds().abs() > MCIM_STALE_SECS {
+                    return false;
+                }
+            }
+            None => saw_undated = true,
+        }
+    }
+    !(saw_dated && saw_undated)
+}
+
 pub async fn fetch<T: DeserializeOwned>(
     state: &AppState,
     key: &str,
     ttl_secs: i64,
-    request: RequestBuilder,
+    url: &str,
+    build: impl Fn(&str, bool) -> RequestBuilder,
 ) -> Result<T> {
     let cached = state.db.cache_get(key, now()).ok().flatten();
     if let Some(entry) = &cached {
@@ -44,42 +93,88 @@ pub async fn fetch<T: DeserializeOwned>(
         }
     }
 
-    let request = match cached.as_ref().and_then(|c| c.etag.as_deref()) {
-        Some(etag) => request.header(IF_NONE_MATCH, etag),
-        None => request,
-    };
+    let mirror = crate::download::mirror::api_mirror_url(url);
+    let mut routes: Vec<(&str, bool)> = Vec::with_capacity(2);
+    match state.network.source_mode() {
+        DownloadSourceMode::OfficialOnly => routes.push((url, false)),
+        DownloadSourceMode::MirrorPreferred => {
+            if let Some(mirror_url) = mirror.as_deref() {
+                routes.push((mirror_url, true));
+            }
+            routes.push((url, false));
+        }
+        _ => {
+            routes.push((url, false));
+            if let Some(mirror_url) = mirror.as_deref() {
+                routes.push((mirror_url, true));
+            }
+        }
+    }
 
-    let fetched = match state.network.fetch_body(request).await {
-        Ok(fetched) => fetched,
-        Err(e) => match servable_stale(&cached) {
-            Some(entry) => return Ok(serde_json::from_str(&entry.body)?),
-            None => return Err(e),
-        },
-    };
-
-    if fetched.status == StatusCode::NOT_MODIFIED {
-        if let Some(entry) = &cached {
-            let _ = state.db.cache_touch(key, now());
+    let mut last_error = None;
+    let mut key_rejected = false;
+    for (target, is_mirror) in routes {
+        let mut request = build(target, is_mirror);
+        if !is_mirror {
+            if let Some(etag) = cached.as_ref().and_then(|entry| entry.etag.as_deref()) {
+                request = request.header(IF_NONE_MATCH, etag);
+            }
+        }
+        let fetched = match state
+            .network
+            .fetch_body_once(request, API_ROUTE_TIMEOUT)
+            .await
+        {
+            Ok(fetched) => fetched,
+            Err(error) => {
+                last_error = Some(error);
+                continue;
+            }
+        };
+        if fetched.status == StatusCode::NOT_MODIFIED {
+            if let Some(entry) = &cached {
+                let _ = state.db.cache_touch(key, now());
+                return Ok(serde_json::from_str(&entry.body)?);
+            }
+            last_error = Some(crate::error::Error::other("意外的 304 响应"));
+            continue;
+        }
+        if fetched.status.is_success() {
+            if is_mirror && !mcim_body_fresh(&fetched.body) {
+                last_error = Some(crate::error::Error::other("镜像缓存已过期"));
+                continue;
+            }
+            match serde_json::from_str::<T>(&fetched.body) {
+                Ok(value) => {
+                    let _ = state.db.cache_put(
+                        key,
+                        &fetched.body,
+                        fetched.etag.as_deref(),
+                        now(),
+                        ttl_secs,
+                    );
+                    return Ok(value);
+                }
+                Err(error) => {
+                    last_error = Some(crate::error::Error::Json(error));
+                    continue;
+                }
+            }
+        }
+        if !is_mirror && rejects_key(fetched.status) {
+            key_rejected = true;
+        }
+        last_error = Some(crate::error::Error::http_response(
+            fetched.status,
+            fetched.body.as_bytes(),
+        ));
+    }
+    if !key_rejected {
+        if let Some(entry) = servable_stale(&cached) {
             return Ok(serde_json::from_str(&entry.body)?);
         }
     }
-
-    if !fetched.status.is_success() {
-        let error = crate::error::Error::http_response(fetched.status, fetched.body.as_bytes());
-        if rejects_key(fetched.status) {
-            return Err(error);
-        }
-        return match servable_stale(&cached) {
-            Some(entry) => Ok(serde_json::from_str(&entry.body)?),
-            None => Err(error),
-        };
-    }
-
-    let value = serde_json::from_str(&fetched.body)?;
-    let _ = state
-        .db
-        .cache_put(key, &fetched.body, fetched.etag.as_deref(), now(), ttl_secs);
-    Ok(value)
+    Err(last_error.unwrap_or_else(|| crate::error::Error::other("API 请求失败")))
 }
 
 pub async fn post<T: DeserializeOwned>(state: &AppState, request: RequestBuilder) -> Result<T> {
@@ -164,5 +259,27 @@ mod tests {
         assert!(!rejects_key(StatusCode::INTERNAL_SERVER_ERROR));
         assert!(!rejects_key(StatusCode::TOO_MANY_REQUESTS));
         assert!(!rejects_key(StatusCode::SERVICE_UNAVAILABLE));
+    }
+
+    #[test]
+    fn mcim_cache_dates_guard_staleness() {
+        let now = chrono::Utc::now();
+        let fresh = (now - chrono::Duration::hours(1)).to_rfc3339();
+        let stale = (now - chrono::Duration::days(3)).to_rfc3339();
+        assert!(super::mcim_body_fresh("[{\"id\":1}]"));
+        assert!(super::mcim_body_fresh(&format!(
+            "[{{\"id\":1,\"sync_at\":\"{fresh}\"}}]"
+        )));
+        assert!(!super::mcim_body_fresh(&format!(
+            "[{{\"id\":1,\"sync_at\":\"{stale}\"}}]"
+        )));
+        assert!(!super::mcim_body_fresh(&format!(
+            "[{{\"id\":1,\"sync_at\":\"{fresh}\"}},{{\"id\":2}}]"
+        )));
+        assert!(!super::mcim_body_fresh("[{\"sync_at\":\"bad\"}]"));
+        assert!(super::mcim_body_fresh(&format!(
+            "{{\"data\":{{\"sync_at\":\"{fresh}\"}}}}"
+        )));
+        assert!(super::mcim_body_fresh("not json"));
     }
 }

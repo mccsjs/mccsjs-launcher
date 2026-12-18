@@ -31,6 +31,15 @@ export const BUNDLED_ANNOUNCEMENTS: BundledAnnouncement[] = [
 - 修复自适应并发只能升不能降、批内固定不变的问题
 - 任务重试提示改为当前文件的重试次数，不再累计显示异常巨大的数字
 
+### 下载源
+- 修正 files.minecraftforge.net 镜像路径拼接错误
+- CurseForge 的 edge / media / mediafilez 三个 CDN 主机自动互补，任一地址都有备用源
+- MCIM 镜像改用 HTTPS，且文件路由始终排在最后兜底
+- 旧版退役镜像地址（cdn-alt.modrinth.com、mod.tianpao.top）自动还原为官方地址
+- Modrinth / CurseForge API 支持 MCIM 镜像，按下载源设置排序，失败自动回退官方
+- 镜像返回的缓存数据超过 2 天或日期不完整时拒绝采用，改走官方
+- CurseForge 镜像请求不携带 API 密钥
+
 ### 版本
 - 版本号 1.0.10 → 1.1.0`,
     published_at: "2026-12-18T07:00:00Z",

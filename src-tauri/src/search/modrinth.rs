@@ -178,11 +178,13 @@ pub async fn search(
     ];
 
     let cache_key = format!("mr:search:{params:?}");
+    let url = format!("{API}/search");
     let response: SearchResponse = cache::fetch(
         state,
         &cache_key,
         cache::TTL_SEARCH,
-        state.network.get(format!("{API}/search")).query(&params),
+        &url,
+        |target, _| state.network.get(target).query(&params),
     )
     .await?;
 
@@ -297,21 +299,23 @@ struct User {
 }
 
 pub async fn project_details(state: &AppState, project_id: &str) -> Result<ProjectDetails> {
+    let url = format!("{API}/project/{project_id}");
     let project: Project = cache::fetch(
         state,
         &format!("mr:project:{project_id}"),
         cache::TTL_PROJECT,
-        state.network.get(format!("{API}/project/{project_id}")),
+        &url,
+        |target, _| state.network.get(target),
     )
     .await?;
 
+    let members_url = format!("{API}/project/{project_id}/members");
     let author = cache::fetch::<Vec<Member>>(
         state,
         &format!("mr:members:{project_id}"),
         cache::TTL_PROJECT,
-        state
-            .network
-            .get(format!("{API}/project/{project_id}/members")),
+        &members_url,
+        |target, _| state.network.get(target),
     )
     .await
     .ok()
@@ -530,13 +534,13 @@ pub async fn project_versions(
     game_version: &str,
     loader: Option<&str>,
 ) -> Result<Vec<ProjectVersion>> {
+    let url = format!("{API}/project/{project_id}/version");
     let versions: Vec<Version> = cache::fetch(
         state,
         &format!("mr:versions:{project_id}"),
         cache::TTL_VERSIONS,
-        state
-            .network
-            .get(format!("{API}/project/{project_id}/version")),
+        &url,
+        |target, _| state.network.get(target),
     )
     .await?;
 
@@ -547,11 +551,13 @@ pub async fn project_versions(
 }
 
 pub async fn version(state: &AppState, version_id: &str) -> Result<Version> {
+    let url = format!("{API}/version/{version_id}");
     cache::fetch(
         state,
         &format!("mr:version:{version_id}"),
         cache::TTL_VERSIONS,
-        state.network.get(format!("{API}/version/{version_id}")),
+        &url,
+        |target, _| state.network.get(target),
     )
     .await
 }
@@ -588,14 +594,14 @@ pub async fn resolve_projects(state: &AppState, ids: &[String]) -> Result<Vec<Pr
     sorted.sort();
     sorted.dedup();
 
+    let ids_param = serde_json::to_string(&sorted)?;
+    let url = format!("{API}/projects");
     let projects: Vec<ProjectListItem> = cache::fetch(
         state,
         &format!("mr:projects:{}", sorted.join(",")),
         cache::TTL_PROJECT,
-        state
-            .network
-            .get(format!("{API}/projects"))
-            .query(&[("ids", serde_json::to_string(&sorted)?)]),
+        &url,
+        |target, _| state.network.get(target).query(&[("ids", ids_param.as_str())]),
     )
     .await?;
 
@@ -738,27 +744,33 @@ pub async fn taxonomy(
 ) -> Result<FilterTaxonomy> {
     let wanted = project_type(kind);
 
+    let categories_url = format!("{API}/tag/category");
     let categories: Vec<CategoryTag> = cache::fetch(
         state,
         "mr:tag:category",
         cache::TTL_TAGS,
-        state.network.get(format!("{API}/tag/category")),
+        &categories_url,
+        |target, _| state.network.get(target),
     )
     .await?;
 
+    let loaders_url = format!("{API}/tag/loader");
     let loaders: Vec<LoaderTag> = cache::fetch(
         state,
         "mr:tag:loader",
         cache::TTL_TAGS,
-        state.network.get(format!("{API}/tag/loader")),
+        &loaders_url,
+        |target, _| state.network.get(target),
     )
     .await?;
 
+    let versions_url = format!("{API}/tag/game_version");
     let game_versions: Vec<GameVersionTag> = cache::fetch(
         state,
         "mr:tag:game_version",
         cache::TTL_TAGS,
-        state.network.get(format!("{API}/tag/game_version")),
+        &versions_url,
+        |target, _| state.network.get(target),
     )
     .await?;
 

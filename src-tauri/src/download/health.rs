@@ -525,6 +525,8 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
             .then_with(|| left.4.cmp(&right.4))
             .then_with(|| right.0.source.is_mirror().cmp(&left.0.source.is_mirror()))
     });
+    // MCIM 文件始终排最后
+    scored.sort_by_key(|entry| entry.0.source == super::mirror::RouteSource::Mcim);
     for (slot, entry) in routes.iter_mut().zip(scored) {
         *slot = entry.0;
     }

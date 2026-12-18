@@ -6,8 +6,10 @@ const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
 const ALIYUN_MAVEN: &str = "https://maven.aliyun.com/repository/public";
 const CERNET_MAVEN: &str = "https://mirrors.cernet.edu.cn";
 const TENCENT_MAVEN: &str = "https://mirrors.cloud.tencent.com/nexus/repository/maven-public";
-const MCIM: &str = "http://mod.mcimirror.top";
+const MCIM: &str = "https://mod.mcimirror.top";
 const MEDIAFILEZ: &str = "https://mediafilez.forgecdn.net";
+const MEDIA_FORGECDN: &str = "https://media.forgecdn.net";
+const EDGE_FORGECDN: &str = "https://edge.forgecdn.net";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RouteSource {
@@ -75,8 +77,64 @@ fn with_base(base: &str, path: &str) -> String {
     format!("{}{}", base.trim_end_matches('/'), path)
 }
 
+fn replace_authority(url: &str, host: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_string();
+    };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    format!("{scheme}://{host}{}", &rest[end..])
+}
+
+fn retired_replacement(url: &str) -> Option<String> {
+    let parsed = Url::parse(url).ok()?;
+    if parsed.scheme() != "https" {
+        return None;
+    }
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    if host == "cdn-alt.modrinth.com" {
+        return Some(replace_authority(url, "cdn.modrinth.com"));
+    }
+    if host != "mod.tianpao.top" {
+        return None;
+    }
+    let path = parsed.path();
+    let (scheme, rest) = url.split_once("://")?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let suffix = &rest[end..];
+    if path.starts_with("/data/") && suffix.starts_with("/data/") {
+        return Some(format!("{scheme}://cdn.modrinth.com{suffix}"));
+    }
+    if path.starts_with("/files/") && suffix.starts_with("/files/") {
+        return Some(format!("{scheme}://edge.forgecdn.net{suffix}"));
+    }
+    if path.starts_with("/media/") && suffix.starts_with("/media/") {
+        return Some(format!(
+            "{scheme}://media.forgecdn.net{}",
+            &suffix["/media".len()..]
+        ));
+    }
+    None
+}
+
+/// 还原退役域名
+pub fn normalize_url(url: &str) -> String {
+    retired_replacement(url).unwrap_or_else(|| url.to_string())
+}
+
+/// API 镜像地址
+pub fn api_mirror_url(url: &str) -> Option<String> {
+    if let Some(rest) = url.strip_prefix("https://api.modrinth.com/v2") {
+        return Some(format!("{MCIM}/modrinth/v2{rest}"));
+    }
+    if let Some(rest) = url.strip_prefix("https://api.curseforge.com/v1") {
+        return Some(format!("{MCIM}/curseforge/v1{rest}"));
+    }
+    None
+}
+
 pub fn resource_class(url: &str) -> ResourceClass {
-    let Ok(parsed) = Url::parse(url) else {
+    let normalized = normalize_url(url);
+    let Ok(parsed) = Url::parse(&normalized) else {
         return ResourceClass::Other;
     };
     match parsed.host_str().unwrap_or("") {
@@ -94,7 +152,8 @@ pub fn resource_class(url: &str) -> ResourceClass {
         | "meta.fabricmc.net"
         | "files.minecraftforge.net" => ResourceClass::Loader,
         "cdn.modrinth.com" | "api.modrinth.com" => ResourceClass::Modrinth,
-        "edge.forgecdn.net" | "mediafilez.forgecdn.net" | "api.curseforge.com" => {
+        "edge.forgecdn.net" | "mediafilez.forgecdn.net" | "media.forgecdn.net"
+        | "api.curseforge.com" => {
             ResourceClass::CurseForge
         }
         _ => ResourceClass::Other,
@@ -110,6 +169,9 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
             source,
             range: true,
         });
+    };
+    let push_range = |out: &mut Vec<Route>, url: String, source: RouteSource, range: bool| {
+        out.push(Route { url, source, range });
     };
 
     match host {
@@ -160,12 +222,15 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
                 RouteSource::Cernet,
             );
         }
-        "maven.minecraftforge.net" | "maven.fabricmc.net" | "files.minecraftforge.net" => {
+        "maven.minecraftforge.net" | "maven.fabricmc.net" => {
             push(
                 &mut out,
                 with_base(BMCLAPI, &format!("/maven{path}")),
                 RouteSource::Bmclapi,
             );
+        }
+        "files.minecraftforge.net" if path.starts_with("/maven") => {
+            push(&mut out, with_base(BMCLAPI, path), RouteSource::Bmclapi);
         }
         "maven.neoforged.net" if path.starts_with("/releases/") => {
             let tail = path.trim_start_matches("/releases/");
@@ -199,10 +264,25 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
         "cdn.modrinth.com" => {
             push(&mut out, with_base(MCIM, path), RouteSource::Mcim);
         }
-        "edge.forgecdn.net" => {
-            // edge 对 Range 请求返回 404，直接给同路径的 mediafilez
-            push(&mut out, with_base(MEDIAFILEZ, path), RouteSource::Official);
-            push(&mut out, with_base(MCIM, path), RouteSource::Mcim);
+        "edge.forgecdn.net" | "mediafilez.forgecdn.net" | "media.forgecdn.net" => {
+            for (base, candidate) in [
+                (EDGE_FORGECDN, "edge.forgecdn.net"),
+                (MEDIA_FORGECDN, "media.forgecdn.net"),
+                (MEDIAFILEZ, "mediafilez.forgecdn.net"),
+            ] {
+                if candidate == host {
+                    continue;
+                }
+                push_range(
+                    &mut out,
+                    with_base(base, path),
+                    RouteSource::Official,
+                    candidate != "edge.forgecdn.net",
+                );
+            }
+            if host == "edge.forgecdn.net" {
+                push(&mut out, with_base(MCIM, path), RouteSource::Mcim);
+            }
         }
         _ => {}
     }
@@ -227,6 +307,8 @@ pub fn is_domestic(url: &str) -> bool {
 }
 
 pub fn resolve_routes(url: &str, mode: DownloadSourceMode) -> Vec<Route> {
+    let normalized = normalize_url(url);
+    let url = normalized.as_str();
     let official = Route {
         range: Url::parse(url)
             .ok()
@@ -260,5 +342,91 @@ pub fn resolve_routes(url: &str, mode: DownloadSourceMode) -> Vec<Route> {
         }
         DownloadSourceMode::OfficialOnly => {}
     }
+    // MCIM 文件只做最后兜底
+    if matches!(
+        host_of(url).as_str(),
+        "cdn.modrinth.com" | "edge.forgecdn.net"
+    ) {
+        routes.sort_by_key(|route| route.source == RouteSource::Mcim);
+    }
     routes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn urls(routes: &[Route]) -> Vec<String> {
+        routes.iter().map(|route| route.url.clone()).collect()
+    }
+
+    #[test]
+    fn forge_files_mirror_keeps_single_maven_prefix() {
+        let url =
+            "https://files.minecraftforge.net/maven/net/minecraftforge/forge/1.20.1/forge.jar";
+        let routes = resolve_routes(url, DownloadSourceMode::Auto);
+        assert!(urls(&routes).contains(
+            &"https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/1.20.1/forge.jar"
+                .to_string()
+        ));
+        assert!(urls(&routes).iter().all(|u| !u.contains("/maven/maven/")));
+    }
+
+    #[test]
+    fn forgecdn_hosts_cross_fill_candidates() {
+        let url = "https://mediafilez.forgecdn.net/files/1/2/mod.jar";
+        let routes = resolve_routes(url, DownloadSourceMode::Auto);
+        let all = urls(&routes);
+        assert!(all.contains(&"https://edge.forgecdn.net/files/1/2/mod.jar".to_string()));
+        assert!(all.contains(&"https://media.forgecdn.net/files/1/2/mod.jar".to_string()));
+        let edge = routes
+            .iter()
+            .find(|r| r.url == "https://edge.forgecdn.net/files/1/2/mod.jar")
+            .unwrap();
+        assert!(!edge.range);
+    }
+
+    #[test]
+    fn mcim_stays_last_for_files() {
+        let url = "https://cdn.modrinth.com/data/x/a.jar";
+        for mode in [DownloadSourceMode::Auto, DownloadSourceMode::MirrorPreferred] {
+            let routes = resolve_routes(url, mode);
+            let last = routes.last().unwrap();
+            assert_eq!(last.source, RouteSource::Mcim);
+            assert!(last.url.starts_with("https://mod.mcimirror.top/"));
+        }
+    }
+
+    #[test]
+    fn retired_hosts_restore_official_origins() {
+        assert_eq!(
+            normalize_url("https://cdn-alt.modrinth.com/data/a.jar?x=1"),
+            "https://cdn.modrinth.com/data/a.jar?x=1"
+        );
+        assert_eq!(
+            normalize_url("https://mod.tianpao.top/data/a.jar"),
+            "https://cdn.modrinth.com/data/a.jar"
+        );
+        assert_eq!(
+            normalize_url("https://mod.tianpao.top/files/1/2/a.jar"),
+            "https://edge.forgecdn.net/files/1/2/a.jar"
+        );
+        assert_eq!(
+            normalize_url("https://mod.tianpao.top/media/attachments/1/icon.png"),
+            "https://media.forgecdn.net/attachments/1/icon.png"
+        );
+    }
+
+    #[test]
+    fn api_urls_map_to_mcim_prefixes() {
+        assert_eq!(
+            api_mirror_url("https://api.modrinth.com/v2/project/abc").as_deref(),
+            Some("https://mod.mcimirror.top/modrinth/v2/project/abc")
+        );
+        assert_eq!(
+            api_mirror_url("https://api.curseforge.com/v1/mods/search").as_deref(),
+            Some("https://mod.mcimirror.top/curseforge/v1/mods/search")
+        );
+        assert_eq!(api_mirror_url("https://example.com/v2/x"), None);
+    }
 }
