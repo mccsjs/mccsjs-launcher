@@ -44,8 +44,6 @@ function isMedia(path: string): boolean {
 }
 
 export function DropHost() {
-  const view = useStore((s) => s.view);
-  const selectedInstanceId = useStore((s) => s.selectedInstanceId);
   const [hover, setHover] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
   const [current, setCurrent] = useState<DroppedPath | null>(null);
@@ -71,11 +69,6 @@ export function DropHost() {
   const tempPath = useRef<string | null>(null);
   const openRef = useRef(false);
   const resolving = useRef(false);
-  const context = useRef({ view, selectedInstanceId });
-
-  useEffect(() => {
-    context.current = { view, selectedInstanceId };
-  }, [view, selectedInstanceId]);
 
   const installDatapacks = useCallback(
     async (target: string, world: string, items: DroppedPath[]) => {
@@ -294,12 +287,7 @@ export function DropHost() {
         const content = usable.filter((item) => item.kind === "content");
         const rest = usable.filter((item) => item.kind !== "content");
         if (content.length > 0) {
-          const live = context.current;
-          if (live.view === "instance" && live.selectedInstanceId) {
-            void installContent(live.selectedInstanceId, content);
-          } else {
-            pendingContent.current.push(...content);
-          }
+          pendingContent.current.push(...content);
         }
         if (rest.length > 0) {
           queue.current.push(...rest);

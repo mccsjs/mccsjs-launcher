@@ -15,6 +15,13 @@ export function InstancePicker({
   onClose: () => void;
 }) {
   const instances = useStore((s) => s.instances);
+  const selectedId = useStore((s) => s.selectedInstanceId);
+  const ordered = selectedId
+    ? [
+        ...instances.filter((instance) => instance.id === selectedId),
+        ...instances.filter((instance) => instance.id !== selectedId),
+      ]
+    : instances;
 
   return (
     <Modal
@@ -42,7 +49,7 @@ export function InstancePicker({
           </div>
         ) : (
           <div className="flex flex-col gap-1">
-            {instances.map((instance) => (
+            {ordered.map((instance) => (
               <button
                 key={instance.id}
                 onClick={() => onSelect(instance.id)}
@@ -52,8 +59,15 @@ export function InstancePicker({
                   <Boxes className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium text-content">
-                    {instance.name}
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-[13px] font-medium text-content">
+                      {instance.name}
+                    </span>
+                    {instance.id === selectedId && (
+                      <span className="shrink-0 rounded-md bg-(--accent)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent)">
+                        当前
+                      </span>
+                    )}
                   </span>
                   <span className="block truncate text-[11px] text-content-faint">
                     {instance.version_id || "版本未知"}
