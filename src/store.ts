@@ -256,6 +256,10 @@ interface AppStore {
   clearLogs: () => Promise<void>;
   setLogLevel: (level: LogLevel) => Promise<void>;
   loadMedia: (instanceId: string) => Promise<void>;
+  refreshMedia: (instanceId: string) => Promise<void>;
+  applyScreenshotCover: (instanceId: string, name: string) => Promise<void>;
+  clearScreenshotCover: (instanceId: string) => Promise<void>;
+  setAutoCover: (instanceId: string, enabled: boolean) => Promise<void>;
   selectInstance: (id: string) => void;
   openInstance: (id: string) => void;
   openSearch: (kind: ContentKind) => void;
@@ -845,6 +849,9 @@ export const useStore = create<AppStore>((set) => ({
           }
         }
       }));
+      track(await listen<string>("instance:cover", (e) => {
+        void useStore.getState().refreshMedia(e.payload);
+      }));
     }
 
     try {
@@ -1162,6 +1169,33 @@ export const useStore = create<AppStore>((set) => ({
     }
   },
 
+  refreshMedia: async (instanceId) => {
+    set((s) => {
+      const media = { ...s.media };
+      delete media[instanceId];
+      return { media };
+    });
+    await useStore.getState().loadMedia(instanceId);
+  },
+
+  applyScreenshotCover: async (instanceId, name) => {
+    const media = await api.applyScreenshotCover(instanceId, name);
+    set((s) => ({ media: { ...s.media, [instanceId]: media } }));
+    await useStore.getState().refreshInstances();
+  },
+
+  clearScreenshotCover: async (instanceId) => {
+    await api.clearScreenshotCover(instanceId);
+    await useStore.getState().refreshInstances();
+    await useStore.getState().refreshMedia(instanceId);
+  },
+
+  setAutoCover: async (instanceId, enabled) => {
+    await api.setInstanceAutoCover(instanceId, enabled);
+    await useStore.getState().refreshInstances();
+    await useStore.getState().refreshMedia(instanceId);
+  },
+
   pickBanner: async (instanceId) => {
     const file = await openFileDialog({
       multiple: false,
@@ -1171,11 +1205,13 @@ export const useStore = create<AppStore>((set) => ({
     if (typeof file !== "string") return;
     const media = await api.setInstanceBanner(instanceId, file);
     set((s) => ({ media: { ...s.media, [instanceId]: media } }));
+    await useStore.getState().refreshInstances();
   },
 
   applyBanner: async (instanceId, bannerId) => {
     const media = await api.applyBanner(instanceId, bannerId);
     set((s) => ({ media: { ...s.media, [instanceId]: media } }));
+    await useStore.getState().refreshInstances();
   },
 
   applyLogo: async (instanceId, bannerId) => {
@@ -1187,6 +1223,7 @@ export const useStore = create<AppStore>((set) => ({
 
   clearBanner: async (instanceId) => {
     await api.clearInstanceBanner(instanceId);
+    await useStore.getState().refreshInstances();
     const media = await api.getInstanceMedia(instanceId).catch(() => null);
     set((s) => ({ media: { ...s.media, [instanceId]: media } }));
   },

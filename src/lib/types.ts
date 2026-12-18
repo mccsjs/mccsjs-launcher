@@ -92,6 +92,8 @@ export interface Instance {
   env_vars: string | null;
   env_vars_mode: string | null;
   banner_id: string | null;
+  auto_cover: boolean;
+  cover_screenshot: string | null;
   notes: string | null;
   wrapper_command: string | null;
   pre_launch_command: string | null;

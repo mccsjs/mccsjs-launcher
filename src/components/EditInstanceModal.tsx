@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { motion } from "motion/react";
 import {
   Boxes,
@@ -22,7 +23,7 @@ import { loaderIconSrc } from "../lib/instanceIcons";
 import { logoSrc } from "../lib/media";
 import { openFolder } from "../lib/reveal";
 import { formatPlaytime, relativeTime } from "../lib/time";
-import type { EnvVar, Instance, JavaInfo, LauncherSettings, ProjectSummary, SystemStats } from "../lib/types";
+import type { EnvVar, Instance, JavaInfo, LauncherSettings, ProjectSummary, Screenshot, SystemStats } from "../lib/types";
 import { Banner } from "./Banner";
 import { BannerLibrary } from "./BannerLibrary";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -31,7 +32,7 @@ import { LinkModpackModal } from "./LinkModpackModal";
 import { MemoryRange } from "./MemoryRange";
 import { Modal } from "./Modal";
 import { Select } from "./Select";
-import { SettingGroup, SettingRow } from "./ui";
+import { SettingGroup, SettingRow, Toggle } from "./ui";
 import { toast } from "sonner";
 
 import { useStore } from "../store";
@@ -188,6 +189,9 @@ export function EditInstanceModal({
   const clearLogo = useStore((s) => s.clearLogo);
   const applyBanner = useStore((s) => s.applyBanner);
   const applyLogo = useStore((s) => s.applyLogo);
+  const applyScreenshotCover = useStore((s) => s.applyScreenshotCover);
+  const clearScreenshotCover = useStore((s) => s.clearScreenshotCover);
+  const setAutoCover = useStore((s) => s.setAutoCover);
   const updateInstance = useStore((s) => s.updateInstance);
   const deleteInstance = useStore((s) => s.deleteInstance);
   const organization = useStore((s) => s.instanceOrganization);
@@ -206,6 +210,8 @@ export function EditInstanceModal({
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [library, setLibrary] = useState<"banner" | "logo" | null>(null);
+  const [shots, setShots] = useState<Screenshot[]>([]);
+  const [shotPreviews, setShotPreviews] = useState<Record<string, string>>({});
   const [pack, setPack] = useState<ProjectSummary | null>(null);
   const [packVersion, setPackVersion] = useState<string | null>(null);
   const [unlinking, setUnlinking] = useState(false);
@@ -305,6 +311,40 @@ export function EditInstanceModal({
     };
   }, [loader, gameVersion, instance?.id]);
 
+  useEffect(() => {
+    if (!instance) return;
+    let live = true;
+    setShots([]);
+    setShotPreviews({});
+    void api
+      .listScreenshots(instance.id)
+      .then(async (listed) => {
+        if (!live) return;
+        const recent = listed.slice(0, 6);
+        setShots(recent);
+        const previews: Record<string, string> = {};
+        for (const shot of recent) {
+          if (shot.thumbnail) previews[shot.name] = convertFileSrc(shot.thumbnail);
+        }
+        if (live) setShotPreviews(previews);
+        const pending = recent.filter((shot) => !shot.thumbnail).map((shot) => shot.name);
+        if (pending.length === 0) return;
+        const built = await api.ensureThumbnails(instance.id, pending);
+        if (!live) return;
+        setShotPreviews((current) => {
+          const next = { ...current };
+          for (const thumb of built) {
+            if (thumb.path) next[thumb.name] = convertFileSrc(thumb.path);
+          }
+          return next;
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [instance?.id]);
+
   if (!instance || !draft || !settings) return null;
   const { name, minMem, maxMem, javaPath, javaMode, javaRange, javaCustom, loaderVersion, jvmArgs, jvmArgsMode, envVars, envVarsMode, notes } = draft;
   const placedIn =
@@ -317,6 +357,30 @@ export function EditInstanceModal({
   const packLocked = !!instance.pack_project_id;
   const media = mediaMap[instance.id] ?? null;
   const logo = logoSrc(instance.logo);
+
+  const pickScreenshotCover = async (name: string) => {
+    try {
+      await applyScreenshotCover(instance.id, name);
+    } catch (cause) {
+      toast.error(String(cause));
+    }
+  };
+
+  const toggleAutoCover = async (enabled: boolean) => {
+    try {
+      await setAutoCover(instance.id, enabled);
+    } catch (cause) {
+      toast.error(String(cause));
+    }
+  };
+
+  const restoreAutoCover = async () => {
+    try {
+      await clearScreenshotCover(instance.id);
+    } catch (cause) {
+      toast.error(String(cause));
+    }
+  };
 
   const memoryCeiling = Math.max(4096, stats?.total_memory_mb ?? 16384);
   const usingDefaults = !minMem.trim() && !maxMem.trim();
@@ -553,12 +617,87 @@ export function EditInstanceModal({
                     选择背景
                   </button>
                   {media?.local && (
-                    <button onClick={() => clearBanner(instance.id)} className={chipCls}>
+                    <button
+                      onClick={() => clearBanner(instance.id)}
+                      title="同时关闭自动截图封面"
+                      className={chipCls}
+                    >
                       <ImageOff className="size-3.5" />
                       移除背景
                     </button>
                   )}
                 </div>
+              </div>
+            </SettingGroup>
+
+            <SettingGroup
+              title="游戏截图封面"
+              description="使用游戏内 F2 截图作为背景，不在游玩时截屏，不影响帧率。"
+            >
+              <div className="p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-content">自动使用最新截图</div>
+                    <div className="mt-0.5 text-xs text-content-faint">
+                      退出游戏后，最新一张截图会自动成为背景
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={instance.auto_cover}
+                    label="自动使用最新截图"
+                    onChange={(value) => void toggleAutoCover(value)}
+                  />
+                </div>
+                {shots.length > 0 ? (
+                  <>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {shots.map((shot) => {
+                        const selected = instance.cover_screenshot === shot.name;
+                        const src =
+                          shotPreviews[shot.name] ?? convertFileSrc(shot.path);
+                        return (
+                          <button
+                            key={shot.name}
+                            type="button"
+                            title={shot.name}
+                            onClick={() => void pickScreenshotCover(shot.name)}
+                            className={cn(
+                              "relative h-16 w-28 overflow-hidden rounded-lg border transition-colors",
+                              selected
+                                ? "border-(--accent) ring-2 ring-(--accent)/30"
+                                : "border-border-soft hover:border-border",
+                            )}
+                          >
+                            <img
+                              src={src}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              draggable={false}
+                            />
+                            {selected && (
+                              <span className="absolute right-1 top-1 rounded bg-(--accent) px-1 py-0.5 text-[10px] font-semibold leading-none text-black">
+                                已选
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {instance.cover_screenshot && (
+                      <button
+                        type="button"
+                        onClick={() => void restoreAutoCover()}
+                        className={cn(chipCls, "mt-2")}
+                      >
+                        恢复自动
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <div className="mt-3 rounded-lg border border-dashed border-border-soft px-3 py-3 text-xs text-content-faint">
+                    还没有游戏截图。进入游戏后按 F2 截图，退出时会自动成为背景。
+                  </div>
+                )}
               </div>
             </SettingGroup>
 

@@ -749,6 +749,8 @@ pub fn import(
                 pre_launch_command: None,
                 post_exit_command: None,
                 adjunct_loaders: None,
+                auto_cover: true,
+                cover_screenshot: None,
                 jvm_args: None,
                 jvm_args_mode: None,
                 env_vars: None,

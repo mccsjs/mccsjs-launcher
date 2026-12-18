@@ -189,6 +189,8 @@ fn import_folder(state: &AppState, dir: &Path, name: &str) -> Result<bool> {
         pre_launch_command: None,
         post_exit_command: None,
         adjunct_loaders: None,
+        auto_cover: true,
+        cover_screenshot: None,
     };
     state.db.insert_instance(&instance)?;
     let json_path = dir.join(format!("{name}.json"));

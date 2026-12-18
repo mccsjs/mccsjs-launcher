@@ -7,7 +7,7 @@ use crate::{
     java::{self, JavaStatus},
     loaders,
     meta::{
-        banners,
+        banners, covers,
         manifest::{self, VersionEntry},
         media::{self, VersionMedia},
     },
@@ -125,6 +125,8 @@ pub async fn create_instance(
         pre_launch_command: None,
         post_exit_command: None,
         adjunct_loaders: None,
+        auto_cover: true,
+        cover_screenshot: None,
         jvm_args: None,
         jvm_args_mode: None,
         env_vars: None,
@@ -404,6 +406,7 @@ pub async fn set_instance_banner(
     state
         .db
         .set_instance_banner_id(&instance_id, Some(&entry.id))?;
+    state.db.set_instance_cover_screenshot(&instance_id, None)?;
     let media = banners::media_for_instance(&state.files, &state.db, &instance_id)
         .ok_or_else(|| crate::error::Error::other("导入后背景消失了。"))?;
     state
@@ -451,6 +454,7 @@ pub async fn apply_banner(
     state
         .db
         .set_instance_banner_id(&instance_id, Some(&banner_id))?;
+    state.db.set_instance_cover_screenshot(&instance_id, None)?;
     let media = banners::media_for_instance(&state.files, &state.db, &instance_id)
         .ok_or_else(|| crate::error::Error::other("该背景已不在素材库中。"))?;
     state
@@ -465,7 +469,59 @@ pub async fn apply_banner(
 #[tracing::instrument(skip(state), err)]
 pub async fn clear_instance_banner(state: State<'_, AppState>, instance_id: String) -> Result<()> {
     state.db.set_instance_banner_id(&instance_id, None)?;
+    state.db.set_instance_cover_screenshot(&instance_id, None)?;
+    state.db.set_instance_auto_cover(&instance_id, false)?;
     media::clear_custom_banner(&state.files, &instance_id).await;
+    state.media_cache.lock().unwrap().remove(&instance_id);
+    Ok(())
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state), err)]
+pub async fn apply_screenshot_cover(
+    state: State<'_, AppState>,
+    instance_id: String,
+    name: String,
+) -> Result<VersionMedia> {
+    let instance = find_instance(&state, &instance_id)?;
+    let path = covers::screenshot_path(&instance, &name)
+        .ok_or_else(|| Error::other("找不到这张截图。"))?;
+    tracing::debug!(path = %path.display(), "screenshot cover selected");
+    state.db.set_instance_banner_id(&instance_id, None)?;
+    state
+        .db
+        .set_instance_cover_screenshot(&instance_id, Some(&name))?;
+    let media = banners::media_for_instance(&state.files, &state.db, &instance_id)
+        .ok_or_else(|| Error::other("选择截图后背景消失了。"))?;
+    state
+        .media_cache
+        .lock()
+        .unwrap()
+        .insert(instance_id, Some(media.clone()));
+    Ok(media)
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state), err)]
+pub async fn set_instance_auto_cover(
+    state: State<'_, AppState>,
+    instance_id: String,
+    enabled: bool,
+) -> Result<()> {
+    find_instance(&state, &instance_id)?;
+    state.db.set_instance_auto_cover(&instance_id, enabled)?;
+    state.media_cache.lock().unwrap().remove(&instance_id);
+    Ok(())
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state), err)]
+pub async fn clear_screenshot_cover(
+    state: State<'_, AppState>,
+    instance_id: String,
+) -> Result<()> {
+    find_instance(&state, &instance_id)?;
+    state.db.set_instance_cover_screenshot(&instance_id, None)?;
     state.media_cache.lock().unwrap().remove(&instance_id);
     Ok(())
 }

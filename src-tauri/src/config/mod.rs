@@ -261,4 +261,12 @@ pub struct Instance {
     pub post_exit_command: Option<String>,
     #[serde(default)]
     pub adjunct_loaders: Option<String>,
+    #[serde(default = "default_auto_cover")]
+    pub auto_cover: bool,
+    #[serde(default)]
+    pub cover_screenshot: Option<String>,
+}
+
+fn default_auto_cover() -> bool {
+    true
 }

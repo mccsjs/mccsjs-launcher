@@ -903,6 +903,8 @@ pub async fn install_modpack(
         pre_launch_command: None,
         post_exit_command: None,
         adjunct_loaders: adjunct_loaders_from_dependencies(&index.dependencies),
+        auto_cover: true,
+        cover_screenshot: None,
         jvm_args: None,
         jvm_args_mode: None,
         env_vars: None,

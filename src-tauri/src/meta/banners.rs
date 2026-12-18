@@ -219,19 +219,26 @@ pub fn media_for_instance(
     db: &Db,
     instance_id: &str,
 ) -> Option<crate::meta::media::VersionMedia> {
-    let id = db.instance_banner_id(instance_id).ok().flatten()?;
-    let record = db.banner(&id).ok().flatten()?;
-    let path = library_path(files, &record);
-    if !files.is_file(&path).unwrap_or(false) {
-        return None;
+    let instance = db
+        .list_instances(files)
+        .ok()?
+        .into_iter()
+        .find(|item| item.id == instance_id)?;
+    if let Some(id) = instance.banner_id.as_deref() {
+        if let Some(record) = db.banner(id).ok().flatten() {
+            let path = library_path(files, &record);
+            if files.is_file(&path).unwrap_or(false) {
+                return Some(crate::meta::media::VersionMedia {
+                    image_url: path.display().to_string(),
+                    short_text: None,
+                    accent: record.accent,
+                    local: true,
+                    kind: record.kind,
+                });
+            }
+        }
     }
-    Some(crate::meta::media::VersionMedia {
-        image_url: path.display().to_string(),
-        short_text: None,
-        accent: record.accent,
-        local: true,
-        kind: record.kind,
-    })
+    crate::meta::covers::screenshot_cover(&instance)
 }
 
 async fn probe_image(bytes: Vec<u8>) -> (Option<u32>, Option<u32>, Option<String>) {

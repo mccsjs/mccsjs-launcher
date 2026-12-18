@@ -154,6 +154,7 @@ pub fn delete_screenshots(
         }
     }
     tracing::info!(removed, "screenshots deleted");
+    state.media_cache.lock().unwrap().remove(&instance_id);
     Ok(removed)
 }
 

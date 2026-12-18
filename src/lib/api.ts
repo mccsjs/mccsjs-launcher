@@ -429,6 +429,12 @@ export const api = {
   deleteBanner: (bannerId: string) => call<void>("delete_banner", { bannerId }),
   applyBanner: (instanceId: string, bannerId: string) =>
     call<VersionMedia>("apply_banner", { instanceId, bannerId }),
+  applyScreenshotCover: (instanceId: string, name: string) =>
+    call<VersionMedia>("apply_screenshot_cover", { instanceId, name }),
+  setInstanceAutoCover: (instanceId: string, enabled: boolean) =>
+    call<void>("set_instance_auto_cover", { instanceId, enabled }),
+  clearScreenshotCover: (instanceId: string) =>
+    call<void>("clear_screenshot_cover", { instanceId }),
   applyLogo: (instanceId: string, bannerId: string) =>
     call<string>("apply_logo", { instanceId, bannerId }),
   setInstanceLogo: (instanceId: string, sourcePath: string) =>

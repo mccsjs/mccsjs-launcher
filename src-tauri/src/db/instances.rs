@@ -78,7 +78,7 @@ impl Db {
                     jvm_args, jvm_args_mode, env_vars, env_vars_mode,
                     import_source, import_source_id, banner_id, notes,
                     wrapper_command, pre_launch_command, post_exit_command, dir_override,
-                    adjunct_loaders
+                    adjunct_loaders, auto_cover, cover_screenshot
              FROM instances ORDER BY created_at",
         )?;
         let rows = stmt.query_map([], |row| {
@@ -119,6 +119,8 @@ impl Db {
                 pre_launch_command: row.get(24)?,
                 post_exit_command: row.get(25)?,
                 adjunct_loaders: row.get(27)?,
+                auto_cover: row.get(28)?,
+                cover_screenshot: row.get(29)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
@@ -183,6 +185,28 @@ impl Db {
         Ok(())
     }
 
+    pub fn set_instance_auto_cover(&self, instance_id: &str, enabled: bool) -> Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute(
+            "UPDATE instances SET auto_cover = ?2 WHERE id = ?1",
+            params![instance_id, enabled],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_instance_cover_screenshot(
+        &self,
+        instance_id: &str,
+        name: Option<&str>,
+    ) -> Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute(
+            "UPDATE instances SET cover_screenshot = ?2 WHERE id = ?1",
+            params![instance_id, name],
+        )?;
+        Ok(())
+    }
+
     pub fn link_instance_pack(
         &self,
         instance_id: &str,
@@ -242,9 +266,9 @@ impl Db {
                  launch_version_id, pack_provider, pack_project_id, pack_version_id,
                  jvm_args, jvm_args_mode, env_vars, env_vars_mode,
                  import_source, import_source_id, banner_id, notes, dir_override,
-                 adjunct_loaders)
+                 adjunct_loaders, auto_cover, cover_screenshot)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-                     ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)",
+                     ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)",
             params![
                 instance.id,
                 instance.name,
@@ -271,6 +295,8 @@ impl Db {
                 instance.notes,
                 instance.dir_override,
                 instance.adjunct_loaders,
+                instance.auto_cover,
+                instance.cover_screenshot,
             ],
         )?;
         Ok(())

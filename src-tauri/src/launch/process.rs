@@ -7,7 +7,7 @@ use std::{
 
 use serde::Serialize;
 use serde_json::json;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::{process::Command, sync::oneshot};
 
 use super::identity::{kill_recovered_process, process_matches, spawned_process_start, Identity};
@@ -386,6 +386,22 @@ pub fn spawn_process(
                 error = %error,
                 "could not finalize game playtime"
             ),
+        }
+        if let Some(state) = sup_app.try_state::<crate::state::AppState>() {
+            let auto_cover = state
+                .db
+                .list_instances(&state.files)
+                .ok()
+                .and_then(|list| list.into_iter().find(|item| item.id == sup_instance_id))
+                .is_some_and(|instance| {
+                    instance.auto_cover
+                        && instance.cover_screenshot.is_none()
+                        && crate::meta::covers::latest_screenshot(&instance).is_some()
+                });
+            if auto_cover {
+                state.media_cache.lock().unwrap().remove(&sup_instance_id);
+                let _ = sup_app.emit("instance:cover", &sup_instance_id);
+            }
         }
         if let Some(command) = post_exit {
             if let Err(error) =
