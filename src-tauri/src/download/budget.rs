@@ -9,7 +9,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use super::mirror::{Route, RouteSource};
 
 const OFFICIAL_HOST_LIMIT: usize = 32;
-const BMCLAPI_LIMIT: usize = 32;
+// BMCLAPI 429 敏感
+const BMCLAPI_LIMIT: usize = 16;
 const MIRROR_LIMIT: usize = 16;
 const DOMESTIC_RATE: f64 = 64.0;
 const DOMESTIC_BURST: f64 = 64.0;

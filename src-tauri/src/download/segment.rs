@@ -5,7 +5,8 @@ use tokio::io::AsyncWriteExt;
 use crate::{error::Result, files::FileManager};
 
 const THRESHOLD: u64 = 4 * 1024 * 1024;
-const MIN_SIZE: u64 = 2 * 1024 * 1024;
+const MIN_SIZE: u64 = 256 * 1024;
+const MAX_SEGMENTS: u64 = 512;
 
 #[derive(Clone, Debug)]
 pub struct Segment {
@@ -18,7 +19,9 @@ pub fn plan(size: u64, concurrency: usize) -> Vec<Segment> {
     if size < THRESHOLD || concurrency <= 1 {
         return Vec::new();
     }
-    let count = (size / MIN_SIZE).clamp(1, concurrency as u64) as usize;
+    let count = (size / MIN_SIZE)
+        .clamp(1, concurrency as u64)
+        .min(MAX_SEGMENTS) as usize;
     let chunk = size / count as u64;
     (0..count)
         .map(|index| {
@@ -36,6 +39,12 @@ pub fn plan(size: u64, concurrency: usize) -> Vec<Segment> {
 pub fn path(partial: &Path, index: usize) -> PathBuf {
     let mut name = partial.as_os_str().to_os_string();
     name.push(format!(".seg{index}"));
+    PathBuf::from(name)
+}
+
+pub fn tail_path(partial: &Path, index: usize, candidate: usize) -> PathBuf {
+    let mut name = partial.as_os_str().to_os_string();
+    name.push(format!(".seg{index}.tail{candidate}"));
     PathBuf::from(name)
 }
 
@@ -58,4 +67,34 @@ pub async fn merge(files: &FileManager, partial: &Path, segments: &[Segment]) ->
     output.flush().await?;
     output.sync_all().await?;
     Ok(total)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plan_splits_large_files_finely() {
+        let size = 23_028_853;
+        let segments = plan(size, 64);
+        assert_eq!(segments.len(), 64);
+        assert_eq!(segments[0].start, 0);
+        assert_eq!(segments.last().unwrap().end, size);
+        for pair in segments.windows(2) {
+            assert_eq!(pair[0].end, pair[1].start);
+        }
+        assert!(segments.iter().all(|seg| seg.end - seg.start >= MIN_SIZE));
+    }
+
+    #[test]
+    fn plan_skips_small_files_and_single_connection() {
+        assert!(plan(4 * 1024 * 1024 - 1, 64).is_empty());
+        assert!(plan(64 * 1024 * 1024, 1).is_empty());
+    }
+
+    #[test]
+    fn plan_caps_segment_count() {
+        let segments = plan(64 * 1024 * 1024 * 1024, 4096);
+        assert_eq!(segments.len(), MAX_SEGMENTS as usize);
+    }
 }

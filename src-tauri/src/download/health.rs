@@ -16,8 +16,20 @@ struct Health {
     cooldown_until: Option<Instant>,
     throughput: Option<f64>,
     #[serde(default)]
+    meta_throughput: Option<f64>,
+    #[serde(default)]
     connect_avg_ms: Option<u64>,
 }
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct StoredHealth {
+    v: u32,
+    entries: Vec<(String, Health)>,
+}
+
+const HEALTH_SCHEMA: u32 = 2;
+static LEGACY_DISCARDED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 type HealthKey = (ResourceClass, String, String);
 
@@ -30,12 +42,17 @@ const SAVE_EVERY: u32 = 20;
 
 pub fn init(db: &crate::db::Db) {
     let _ = HEALTH_DB.set(db.clone());
+    if LEGACY_DISCARDED.swap(false, std::sync::atomic::Ordering::Relaxed) {
+        save(db);
+    }
 }
 
 const EWMA_ALPHA: f64 = 0.25;
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
 const SLOW_THRESHOLD: f64 = 50.0 * 1024.0;
 const SLOW_COOLDOWN: Duration = Duration::from_secs(30);
+const DEFAULT_THROTTLE_COOLDOWN: Duration = Duration::from_secs(30);
+const THROTTLE_COOLDOWN_CAP: Duration = Duration::from_secs(60);
 const CONNECT_EWMA_ALPHA: f64 = 0.25;
 const FIRST_BYTE_FLOOR: u64 = 15_000;
 const FIRST_BYTE_CAP: u64 = 30_000;
@@ -137,11 +154,16 @@ pub fn load(db: &crate::db::Db) {
     let Ok(Some(body)) = db.route_health_get() else {
         return;
     };
-    let Ok(saved) = serde_json::from_str::<Vec<(String, Health)>>(&body) else {
+    let Ok(stored) = serde_json::from_str::<StoredHealth>(&body) else {
+        LEGACY_DISCARDED.store(true, std::sync::atomic::Ordering::Relaxed);
         return;
     };
+    if stored.v != HEALTH_SCHEMA {
+        LEGACY_DISCARDED.store(true, std::sync::atomic::Ordering::Relaxed);
+        return;
+    }
     let mut map = HEALTH.lock().unwrap();
-    for (key_text, health) in saved {
+    for (key_text, health) in stored.entries {
         let mut parts = key_text.splitn(3, '|');
         let (Some(class_text), Some(source), Some(host)) =
             (parts.next(), parts.next(), parts.next())
@@ -177,7 +199,10 @@ pub fn save(db: &crate::db::Db) {
             })
             .collect()
     };
-    if let Ok(body) = serde_json::to_string(&entries) {
+    if let Ok(body) = serde_json::to_string(&StoredHealth {
+        v: HEALTH_SCHEMA,
+        entries,
+    }) {
         let _ = db.route_health_put(&body);
     }
 }
@@ -187,7 +212,13 @@ fn key(route: &Route, class: ResourceClass) -> HealthKey {
     (class, route.source.as_str().to_string(), host)
 }
 
-pub fn record_success(route: &Route, class: ResourceClass, bytes: u64, elapsed: Duration) {
+fn record_success_with(
+    route: &Route,
+    class: ResourceClass,
+    bytes: u64,
+    elapsed: Duration,
+    meta: bool,
+) {
     let mut map = HEALTH.lock().unwrap();
     let entry = map.entry(key(route, class)).or_default();
     entry.successes = entry.successes.saturating_add(1);
@@ -195,12 +226,18 @@ pub fn record_success(route: &Route, class: ResourceClass, bytes: u64, elapsed: 
     entry.cooldown_until = None;
     if !elapsed.is_zero() && bytes > 0 {
         let rate = bytes as f64 / elapsed.as_secs_f64();
-        entry.throughput = Some(match entry.throughput {
+        let slot = if meta {
+            &mut entry.meta_throughput
+        } else {
+            &mut entry.throughput
+        };
+        *slot = Some(match *slot {
             Some(current) => current * (1.0 - EWMA_ALPHA) + rate * EWMA_ALPHA,
             None => rate,
         });
     }
-    if entry.successes >= 3
+    if !meta
+        && entry.successes >= 3
         && entry
             .throughput
             .is_some_and(|rate| rate < SLOW_THRESHOLD)
@@ -212,12 +249,30 @@ pub fn record_success(route: &Route, class: ResourceClass, bytes: u64, elapsed: 
     maybe_save();
 }
 
-pub fn set_throughput(class: ResourceClass, source: &str, host: &str, rate: f64) {
+/// 元数据请求按响应耗时单独记录，不参与文件排序
+pub fn record_meta_success(route: &Route, class: ResourceClass, bytes: u64, elapsed: Duration) {
+    record_success_with(route, class, bytes, elapsed, true);
+}
+
+/// 文件传输完成后按实际吞吐记录
+pub fn record_transfer_success(route: &Route, class: ResourceClass, bytes: u64, elapsed: Duration) {
+    record_success_with(route, class, bytes, elapsed, false);
+}
+
+pub fn file_throughput(route: &Route, class: ResourceClass) -> Option<f64> {
+    let map = HEALTH.lock().unwrap();
+    map.get(&key(route, class)).and_then(|entry| entry.throughput)
+}
+
+pub fn set_throughput(route: &Route, class: ResourceClass, rate: f64) {
     let mut map = HEALTH.lock().unwrap();
-    let entry = map
-        .entry((class, source.to_string(), host.to_string()))
-        .or_default();
-    entry.throughput = Some(match entry.throughput {
+    let entry = map.entry(key(route, class)).or_default();
+    let slot = if class == ResourceClass::Metadata {
+        &mut entry.meta_throughput
+    } else {
+        &mut entry.throughput
+    };
+    *slot = Some(match *slot {
         Some(current) => current * (1.0 - EWMA_ALPHA) + rate * EWMA_ALPHA,
         None => rate,
     });
@@ -284,6 +339,12 @@ pub fn is_client_fault(status: reqwest::StatusCode) -> bool {
         && status != reqwest::StatusCode::TOO_EARLY
 }
 
+pub fn throttle_cooldown(retry_after: Option<Duration>) -> Duration {
+    retry_after
+        .unwrap_or(DEFAULT_THROTTLE_COOLDOWN)
+        .min(THROTTLE_COOLDOWN_CAP)
+}
+
 pub fn record_status_failure(
     route: &Route,
     class: ResourceClass,
@@ -295,10 +356,12 @@ pub fn record_status_failure(
     }
     let throttled = status == reqwest::StatusCode::TOO_MANY_REQUESTS
         || status == reqwest::StatusCode::SERVICE_UNAVAILABLE;
-    if throttled && route.source == super::mirror::RouteSource::Bmclapi {
-        return;
-    }
-    record_failure(route, class, retry_after);
+    let cooldown = if throttled {
+        Some(throttle_cooldown(retry_after))
+    } else {
+        retry_after
+    };
+    record_failure(route, class, cooldown);
 }
 
 pub fn reset_class(class: ResourceClass) {
@@ -523,11 +586,50 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
                     .unwrap_or(std::cmp::Ordering::Equal)
             })
             .then_with(|| left.4.cmp(&right.4))
-            .then_with(|| right.0.source.is_mirror().cmp(&left.0.source.is_mirror()))
+            .then_with(|| left.0.source.is_mirror().cmp(&right.0.source.is_mirror()))
     });
     // MCIM 文件始终排最后
     scored.sort_by_key(|entry| entry.0.source == super::mirror::RouteSource::Mcim);
     for (slot, entry) in routes.iter_mut().zip(scored) {
         *slot = entry.0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn throttle_cooldown_defaults_and_caps() {
+        assert_eq!(throttle_cooldown(None), DEFAULT_THROTTLE_COOLDOWN);
+        assert_eq!(
+            throttle_cooldown(Some(Duration::from_secs(5))),
+            Duration::from_secs(5)
+        );
+        assert_eq!(
+            throttle_cooldown(Some(Duration::from_secs(600))),
+            THROTTLE_COOLDOWN_CAP
+        );
+    }
+
+    #[test]
+    fn route_tie_prefers_official_in_auto() {
+        let mirror = Route {
+            url: "https://tie-mirror.invalid/a.jar".into(),
+            source: super::super::mirror::RouteSource::Bmclapi,
+            range: true,
+        };
+        let official = Route {
+            url: "https://tie-official.invalid/a.jar".into(),
+            source: super::super::mirror::RouteSource::Official,
+            range: true,
+        };
+        let mut routes = vec![mirror, official];
+        sort_routes(
+            &mut routes,
+            ResourceClass::CurseForge,
+            crate::config::DownloadSourceMode::Auto,
+        );
+        assert_eq!(routes[0].source, super::super::mirror::RouteSource::Official);
     }
 }
