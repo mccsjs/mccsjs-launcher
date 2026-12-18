@@ -1,3 +1,5 @@
+pub mod autocover;
+pub mod capture;
 pub mod identity;
 pub mod process;
 pub mod tools;
