@@ -162,8 +162,13 @@ fn next_concurrency(
 
 const RETRY_BASE: Duration = Duration::from_millis(300);
 const RETRY_CEILING: Duration = Duration::from_secs(8);
-const FIRST_BYTE_TIMEOUT_MIRROR: Duration = Duration::from_secs(5);
+const ROUND_RETRY_DELAYS_MS: [u64; 3] = [100, 300, 750];
+const MIN_RETRY_ROUNDS: u32 = 3;
+const BATCH_RETRY_DELAYS: [Duration; 2] =
+    [Duration::from_secs(1), Duration::from_secs(2)];
+const FIRST_BYTE_TIMEOUT_MIRROR: Duration = Duration::from_secs(10);
 const FIRST_BYTE_TIMEOUT_PRIMARY: Duration = Duration::from_secs(20);
+const FIRST_BYTE_TIMEOUT_CAP: Duration = Duration::from_secs(30);
 const PRECONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const SEGMENT_ATTEMPTS: u32 = 4;
 const SEGMENT_IDLE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -635,8 +640,50 @@ pub fn is_retryable(error: &Error) -> bool {
                 | std::io::ErrorKind::TimedOut
                 | std::io::ErrorKind::WouldBlock
         ),
+        Error::Other(text) => transient_message(text),
         _ => false,
     }
+}
+
+fn transient_message(text: &str) -> bool {
+    const NEEDLES: [&str; 6] = [
+        "connect timed out",
+        "download timed out",
+        "small download timed out",
+        "download request timed out",
+        "download too slow",
+        "download stalled",
+    ];
+    NEEDLES.iter().any(|needle| text.contains(needle))
+}
+
+fn effective_first_byte_timeout(
+    source_timeout: Duration,
+    mirror_route: bool,
+    multi_route: bool,
+) -> Duration {
+    let floor = if multi_route && mirror_route {
+        FIRST_BYTE_TIMEOUT_MIRROR
+    } else {
+        FIRST_BYTE_TIMEOUT_PRIMARY
+    };
+    source_timeout.max(floor).min(FIRST_BYTE_TIMEOUT_CAP)
+}
+
+fn retry_round_delay(round: u32) -> Duration {
+    let index = round.saturating_sub(1).min(ROUND_RETRY_DELAYS_MS.len() as u32 - 1) as usize;
+    let base = ROUND_RETRY_DELAYS_MS[index] as f64;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.subsec_nanos())
+        .unwrap_or(0);
+    let jitter = 0.85 + (nanos % 301) as f64 / 1000.0;
+    Duration::from_millis((base * jitter) as u64)
+}
+
+fn retry_round_budget(configured: u32, route_total: usize) -> (u32, u32) {
+    let rounds = configured.clamp(MIN_RETRY_ROUNDS, MAX_DOWNLOAD_ATTEMPTS);
+    (rounds, rounds.saturating_mul(route_total.max(1) as u32))
 }
 
 /// 失败后动作
@@ -818,17 +865,17 @@ async fn download_one_inner(
 ) -> Result<bool> {
     let _guard = destination_lock(&spec.dest).await?;
     let class = mirror::resource_class(&spec.url);
-    let attempts = if class == mirror::ResourceClass::Metadata {
-        1
-    } else {
-        client.attempts().max(3).min(MAX_DOWNLOAD_ATTEMPTS)
-    };
     let mut attempt = 0;
     let mut hedges = 0;
     let mut route_offset = 0usize;
     let mut route_switches = 0usize;
     let route_total = mirror::resolve_routes(&spec.url, client.source_mode()).len();
-    let max_route_switches = route_total.saturating_mul(2);
+    let (attempts, route_attempt_budget) = if class == mirror::ResourceClass::Metadata {
+        (1, route_total.max(1) as u32)
+    } else {
+        retry_round_budget(client.attempts(), route_total)
+    };
+    let max_route_switches = route_attempt_budget.saturating_sub(route_total as u32) as usize;
     loop {
         match download_once(client, files, spec, on_bytes, route_offset).await {
             Ok(created) => return Ok(created),
@@ -900,7 +947,12 @@ async fn download_one_inner(
                     };
                     hook(attempt, attempts, &reason);
                 }
-                tokio::time::sleep(retry_delay(attempt)).await;
+                let delay = if transient_message(&e.to_string()) {
+                    retry_round_delay(attempt)
+                } else {
+                    retry_delay(attempt)
+                };
+                tokio::time::sleep(delay).await;
             }
         }
     }
@@ -1046,11 +1098,9 @@ async fn send_download_range(
         if with_range {
             request = request.header(reqwest::header::RANGE, range);
         }
-        let header_timeout = if has_alternate && route.source.is_mirror() {
-            FIRST_BYTE_TIMEOUT_MIRROR
-        } else {
-            FIRST_BYTE_TIMEOUT_PRIMARY
-        };
+        let source_first = health::source_timeouts(route, class).0;
+        let header_timeout =
+            effective_first_byte_timeout(source_first, route.source.is_mirror(), has_alternate);
         let result = match tokio::time::timeout(
             header_timeout,
             client.send_download_once(request),
@@ -1295,15 +1345,9 @@ async fn download_small(
     for index in order {
         let route = &routes[index];
         budget::throttle_domestic(&route.url).await;
-        let (mut first_timeout, base_total) = health::source_timeouts(route, class);
-        if routes.len() > 1 {
-            let tier = if route.source.is_mirror() {
-                FIRST_BYTE_TIMEOUT_MIRROR
-            } else {
-                FIRST_BYTE_TIMEOUT_PRIMARY
-            };
-            first_timeout = first_timeout.min(tier);
-        }
+        let (source_first, base_total) = health::source_timeouts(route, class);
+        let first_timeout =
+            effective_first_byte_timeout(source_first, route.source.is_mirror(), routes.len() > 1);
         let total_timeout = match spec.size {
             Some(size) => base_total
                 .max(Duration::from_secs(size / (16 * 1024) + 30))
@@ -2531,12 +2575,102 @@ where
     tracing::debug!(total, total_bytes, concurrency, "download batch started");
     let completed = AtomicUsize::new(0);
     let done_bytes = AtomicU64::new(0);
-    let failed_sink = std::sync::Mutex::new(Vec::<(PathBuf, String)>::new());
-    let on_progress = &on_progress;
-    let completed = &completed;
-    let done_bytes = &done_bytes;
+    let cancel_ref = &cancel;
+    let mut pending = specs;
+    let mut failed: Vec<(PathBuf, String)> = Vec::new();
+    let mut last_limit = concurrency.max(1).min(ADAPT_MAX);
+    let mut pass = 0usize;
+    while !pending.is_empty() {
+        if cancel
+            .as_ref()
+            .is_some_and(|token| token.is_cancelled())
+        {
+            return Err(Error::Cancelled);
+        }
+        if pass > 0 {
+            let delay = BATCH_RETRY_DELAYS[pass - 1];
+            tracing::warn!(
+                pass = pass + 1,
+                files = pending.len(),
+                delay_ms = delay.as_millis() as u64,
+                "retrying failed downloads"
+            );
+            tokio::time::sleep(delay).await;
+        }
+        let (pass_failed, limit) = run_batch_pass(
+            client,
+            files,
+            std::mem::take(&mut pending),
+            total,
+            total_bytes,
+            concurrency,
+            &completed,
+            &done_bytes,
+            &on_progress,
+            cancel_ref,
+            written,
+            on_retry,
+            on_success,
+        )
+        .await?;
+        last_limit = limit;
+        let allow_retry = pass < BATCH_RETRY_DELAYS.len();
+        let (retryable, terminal) = split_failed_downloads(pass_failed, allow_retry);
+        failed.extend(terminal);
+        pending = retryable;
+        pass += 1;
+    }
+    let elapsed = started.elapsed().as_secs_f64().max(0.001);
+    tracing::info!(
+        total,
+        total_bytes,
+        failures = failed.len(),
+        elapsed_ms = (elapsed * 1000.0) as u64,
+        concurrency = last_limit,
+        "download batch finished"
+    );
+    health::flush();
+    Ok(DownloadBatchReport { failed })
+}
+
+fn split_failed_downloads(
+    failed: Vec<(DownloadSpec, Error)>,
+    allow_retry: bool,
+) -> (Vec<DownloadSpec>, Vec<(PathBuf, String)>) {
+    let mut retryable = Vec::new();
+    let mut terminal = Vec::new();
+    for (spec, error) in failed {
+        if allow_retry && is_retryable(&error) {
+            retryable.push(spec);
+        } else {
+            terminal.push((spec.dest, error.to_string()));
+        }
+    }
+    (retryable, terminal)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_batch_pass<F>(
+    client: &NetworkManager,
+    files: &FileManager,
+    specs: Vec<DownloadSpec>,
+    total: usize,
+    total_bytes: u64,
+    concurrency: usize,
+    completed: &AtomicUsize,
+    done_bytes: &AtomicU64,
+    on_progress: &F,
+    cancel: &Option<CancellationToken>,
+    written: Option<&std::sync::Mutex<Vec<PathBuf>>>,
+    on_retry: RetryHook<'_>,
+    on_success: FileSuccessHook<'_>,
+) -> Result<(Vec<(DownloadSpec, Error)>, usize)>
+where
+    F: Fn(DownloadProgress) + Send + Sync,
+{
+    let started = std::time::Instant::now();
+    let failed_sink = std::sync::Mutex::new(Vec::<(DownloadSpec, Error)>::new());
     let sink = &failed_sink;
-    let cancel = &cancel;
 
     let base_concurrency = concurrency.max(1).min(ADAPT_MAX);
     let mut limit = base_concurrency;
@@ -2605,20 +2739,8 @@ where
             }
         }
     }
-    // 先释放持有 sink 引用的任务队列
     drop(in_flight);
-    let failed = failed_sink.into_inner().unwrap();
-    let elapsed = started.elapsed().as_secs_f64().max(0.001);
-    tracing::info!(
-        total,
-        total_bytes,
-        failures = failed.len(),
-        elapsed_ms = (elapsed * 1000.0) as u64,
-        concurrency = limit,
-        "download batch finished"
-    );
-    health::flush();
-    Ok(DownloadBatchReport { failed })
+    Ok((failed_sink.into_inner().unwrap(), limit))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2630,7 +2752,7 @@ async fn run_download_task<F>(
     total_bytes: u64,
     completed: &AtomicUsize,
     done_bytes: &AtomicU64,
-    sink: &std::sync::Mutex<Vec<(PathBuf, String)>>,
+    sink: &std::sync::Mutex<Vec<(DownloadSpec, Error)>>,
     on_progress: &F,
     cancel: &Option<CancellationToken>,
     written: Option<&std::sync::Mutex<Vec<PathBuf>>>,
@@ -2684,7 +2806,7 @@ where
             tracing::warn!(url = %spec.url, error = %error, "download failed");
             sink.lock()
                 .unwrap()
-                .push((spec.dest.clone(), error.to_string()));
+                .push((spec, error));
             on_progress(DownloadProgress {
                 completed: completed.load(Ordering::Relaxed),
                 total,
@@ -3290,5 +3412,91 @@ mod tests {
     fn probe_threshold_requires_quarter_gain() {
         assert!(super::probe_significantly_faster(125, 100));
         assert!(!super::probe_significantly_faster(124, 100));
+    }
+
+    #[test]
+    fn transient_timeout_errors_are_retryable() {
+        for message in [
+            "connect timed out",
+            "small download timed out",
+            "download request timed out",
+            "download too slow",
+            "download stalled with no data",
+        ] {
+            assert!(
+                super::is_retryable(&Error::Other(message.to_string())),
+                "{message} should be retryable"
+            );
+        }
+        assert!(!super::is_retryable(&Error::Cancelled));
+        assert!(!super::is_retryable(&Error::other(
+            "destination lock wait timed out"
+        )));
+    }
+
+    #[test]
+    fn first_byte_timeout_floors() {
+        let source = Duration::from_secs(15);
+        assert_eq!(
+            super::effective_first_byte_timeout(source, false, true),
+            Duration::from_secs(20)
+        );
+        let mirror_multi = super::effective_first_byte_timeout(source, true, true);
+        assert!(mirror_multi >= Duration::from_secs(10));
+        assert_eq!(
+            super::effective_first_byte_timeout(Duration::from_secs(5), true, true),
+            Duration::from_secs(10)
+        );
+        assert_eq!(
+            super::effective_first_byte_timeout(source, true, false),
+            Duration::from_secs(20)
+        );
+        assert_eq!(
+            super::effective_first_byte_timeout(Duration::from_secs(45), false, true),
+            Duration::from_secs(30)
+        );
+    }
+
+    #[test]
+    fn retry_rounds_and_route_budget() {
+        assert_eq!(super::retry_round_budget(10, 2), (5, 10));
+        assert_eq!(super::retry_round_budget(10, 3), (5, 15));
+        assert_eq!(super::retry_round_budget(1, 2), (3, 6));
+        let first = super::retry_round_delay(1);
+        let second = super::retry_round_delay(2);
+        let third = super::retry_round_delay(3);
+        assert!(first >= Duration::from_millis(85) && first <= Duration::from_millis(115));
+        assert!(second >= Duration::from_millis(255) && second <= Duration::from_millis(345));
+        assert!(third >= Duration::from_millis(637) && third <= Duration::from_millis(862));
+        assert!(first < second && second < third);
+    }
+
+    #[test]
+    fn batch_retry_only_selects_retryable_failures() {
+        let spec = |name: &str| DownloadSpec {
+            url: format!("https://example.invalid/{name}"),
+            dest: std::env::temp_dir().join(name),
+            sha1: None,
+            sha256: None,
+            size: None,
+        };
+        let failed = vec![
+            (spec("timeout.jar"), Error::other("connect timed out")),
+            (
+                spec("missing.jar"),
+                Error::HttpStatus(reqwest::StatusCode::NOT_FOUND),
+            ),
+        ];
+        let (retry, terminal) = super::split_failed_downloads(failed, true);
+        assert_eq!(retry.len(), 1);
+        assert_eq!(retry[0].dest.file_name().unwrap(), "timeout.jar");
+        assert_eq!(terminal.len(), 1);
+        assert!(terminal[0].0.ends_with("missing.jar"));
+        let (retry, terminal) = super::split_failed_downloads(
+            vec![(spec("timeout.jar"), Error::other("connect timed out"))],
+            false,
+        );
+        assert!(retry.is_empty());
+        assert_eq!(terminal.len(), 1);
     }
 }
