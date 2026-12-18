@@ -336,7 +336,7 @@ export function VersionBrowser({
                   </div>
 
                   <div className="hidden text-right text-[11px] leading-tight text-content-faint sm:block">
-                    <div>{formatCount(v.downloads)} downloads</div>
+                    <div>{formatCount(v.downloads)} 次下载</div>
                     <div>
                       {v.size != null && `${formatBytes(v.size)} · `}
                       {v.date && relativeTime(Math.floor(new Date(v.date).getTime() / 1000))}

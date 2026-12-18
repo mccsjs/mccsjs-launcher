@@ -560,7 +560,7 @@ export function DiscoverView() {
         setError(null);
         try {
           await api.installDatapack(projectProvider(project), project.id, destination.id, pinnedWorld);
-          setNotice(`Installed ${project.title} into ${pinnedWorld}`);
+          setNotice(`已将 ${project.title} 安装到 ${pinnedWorld}`);
         } catch (e) {
           setError(String(e));
         }
@@ -599,7 +599,7 @@ export function DiscoverView() {
       if (!files) return;
       setNotice(
         files.length > 1
-          ? `Installed ${project.title} and ${files.length - 1} more into ${destination.name}`
+          ? `已将 ${project.title} 等 ${files.length - 1} 个文件安装到 ${destination.name}`
           : `已将 ${project.title} 安装到 ${destination.name}`,
       );
     } catch (e) {
@@ -1153,7 +1153,7 @@ export function DiscoverView() {
                             <Loader2 className="size-3.5 animate-spin" />
                             {liveTask && taskFraction(liveTask) != null
                               ? `${Math.round((taskFraction(liveTask) ?? 0) * 100)}%`
-                              : "Installing"}
+                              : "安装中"}
                           </>
                         ) : (
                           <>

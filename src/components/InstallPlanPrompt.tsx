@@ -236,9 +236,9 @@ export function InstallPlanPrompt({
                   <Download className="size-4" />
                 )}
                 {deps.length > 0
-                  ? `Install ${total} files`
+                  ? `安装 ${total} 个文件`
                   : replacing.length > 0
-                    ? "Replace"
+                    ? "替换"
                     : "安装"}
               </button>
             </div>

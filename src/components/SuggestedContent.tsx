@@ -50,7 +50,7 @@ function Row({
           </span>
         </div>
         <div className="truncate text-[11px] text-content-faint">
-          by {project.author} · {formatCount(project.downloads)} downloads
+          作者 {project.author} · {formatCount(project.downloads)} 次下载
         </div>
       </div>
 
@@ -72,7 +72,7 @@ function Row({
         )}
       >
         {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-        Install
+        安装
       </button>
     </div>
   );
