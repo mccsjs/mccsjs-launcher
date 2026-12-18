@@ -40,10 +40,6 @@ export const BUNDLED_ANNOUNCEMENTS: BundledAnnouncement[] = [
 - 镜像返回的缓存数据超过 2 天或日期不完整时拒绝采用，改走官方
 - CurseForge 镜像请求不携带 API 密钥
 
-### AI 诊断
-- 默认模型切换到 sensenova-6.9-flash；使用内置密钥的旧 6.8 系列配置自动迁移
-- 6.8 系列模型将于 2026 年 12 月 28 日下线，请在此之前更新自定义模型 ID
-
 ### 版本
 - 版本号 1.0.10 → 1.1.0`,
     published_at: "2026-12-18T07:00:00Z",
