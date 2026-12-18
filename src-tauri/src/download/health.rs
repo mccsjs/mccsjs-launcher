@@ -207,6 +207,8 @@ pub fn record_success(route: &Route, class: ResourceClass, bytes: u64, elapsed: 
     {
         entry.cooldown_until = Some(Instant::now() + SLOW_COOLDOWN);
     }
+    drop(map);
+    record_host_success(&super::mirror::host_of(&route.url));
     maybe_save();
 }
 
@@ -399,6 +401,66 @@ pub fn record_breaker_success(route: &Route, class: ResourceClass) {
 /// 冷源先验吞吐，避免无样本的路由排到最后
 const COLD_PRIOR_BPS: f64 = 96.0 * 1024.0;
 
+const HOST_FAILURE_LIMIT: u32 = 5;
+const HOST_FAILURE_WINDOW: Duration = Duration::from_secs(60);
+const HOST_COOLDOWN: Duration = Duration::from_secs(60);
+
+#[derive(Default)]
+struct HostBreaker {
+    failures: u32,
+    window_start: Option<Instant>,
+    cooldown_until: Option<Instant>,
+}
+
+static HOST_BREAKERS: LazyLock<Mutex<HashMap<String, HostBreaker>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// 记录主机级失败
+pub fn record_host_failure(host: &str) {
+    if host.is_empty() {
+        return;
+    }
+    let now = Instant::now();
+    let mut map = HOST_BREAKERS.lock().unwrap();
+    let entry = map.entry(host.to_string()).or_default();
+    if entry
+        .window_start
+        .is_none_or(|start| now.saturating_duration_since(start) > HOST_FAILURE_WINDOW)
+    {
+        entry.failures = 0;
+        entry.window_start = Some(now);
+    }
+    if entry.cooldown_until.is_some_and(|until| until > now) {
+        return;
+    }
+    entry.failures = entry.failures.saturating_add(1);
+    if entry.failures >= HOST_FAILURE_LIMIT {
+        entry.failures = 0;
+        entry.window_start = Some(now);
+        entry.cooldown_until = Some(now + HOST_COOLDOWN);
+    }
+}
+
+/// 主机是否冷却中
+pub fn host_cooling(host: &str) -> bool {
+    let now = Instant::now();
+    let map = HOST_BREAKERS.lock().unwrap();
+    map.get(host)
+        .is_some_and(|entry| entry.cooldown_until.is_some_and(|until| until > now))
+}
+
+/// 主机成功后清零失败计数
+pub fn record_host_success(host: &str) {
+    let now = Instant::now();
+    let mut map = HOST_BREAKERS.lock().unwrap();
+    if let Some(entry) = map.get_mut(host) {
+        if !entry.cooldown_until.is_some_and(|until| until > now) {
+            entry.failures = 0;
+            entry.cooldown_until = None;
+        }
+    }
+}
+
 fn route_score(health: Option<&Health>) -> f64 {
     let Some(health) = health else {
         return COLD_PRIOR_BPS;
@@ -430,7 +492,8 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
                 });
                 let cooled = health
                     .and_then(|entry| entry.cooldown_until)
-                    .is_some_and(|until| until > now);
+                    .is_some_and(|until| until > now)
+                    || host_cooling(&host);
                 let failures = health.map(|entry| entry.failures).unwrap_or(0);
                 let mode_rank = match mode {
                     DownloadSourceMode::MirrorPreferred => u8::from(!route.source.is_mirror()),

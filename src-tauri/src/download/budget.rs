@@ -8,8 +8,9 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use super::mirror::{Route, RouteSource};
 
-const BMCLAPI_LIMIT: usize = 64;
-const MIRROR_LIMIT: usize = 64;
+const OFFICIAL_HOST_LIMIT: usize = 32;
+const BMCLAPI_LIMIT: usize = 32;
+const MIRROR_LIMIT: usize = 16;
 const DOMESTIC_RATE: f64 = 64.0;
 const DOMESTIC_BURST: f64 = 64.0;
 const WAIT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -26,12 +27,17 @@ struct Bucket {
     updated: Instant,
 }
 
-fn limit_for(source: RouteSource, official_concurrency: usize) -> usize {
-    match source {
-        RouteSource::Official => official_concurrency.max(1),
+fn limit_for(source: RouteSource, configured: usize) -> usize {
+    let cap = match source {
+        RouteSource::Official => OFFICIAL_HOST_LIMIT,
         RouteSource::Bmclapi => BMCLAPI_LIMIT,
-        RouteSource::Aliyun | RouteSource::Cernet | RouteSource::Tencent | RouteSource::Alternate | RouteSource::Mcim => MIRROR_LIMIT,
-    }
+        RouteSource::Aliyun
+        | RouteSource::Cernet
+        | RouteSource::Tencent
+        | RouteSource::Alternate
+        | RouteSource::Mcim => MIRROR_LIMIT,
+    };
+    cap.min(configured.max(1)).max(1)
 }
 
 pub async fn acquire(
@@ -39,7 +45,12 @@ pub async fn acquire(
     official_concurrency: usize,
 ) -> crate::error::Result<OwnedSemaphorePermit> {
     let host = super::mirror::host_of(&route.url);
-    let limit = limit_for(route.source, official_concurrency);
+    let base_limit = limit_for(route.source, official_concurrency);
+    let limit = if super::health::host_cooling(&host) {
+        (base_limit / 2).max(2)
+    } else {
+        base_limit
+    };
     let key = (host.clone(), limit);
     let semaphore = {
         let mut map = BUDGETS.lock().unwrap();
