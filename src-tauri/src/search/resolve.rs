@@ -354,6 +354,7 @@ pub async fn plan(
 
     if !with_dependencies || !kind.uses_loaders() {
         plan.total_bytes = plan.files().iter().filter_map(|f| f.size).sum();
+        preconnect_plan(state, &plan);
         return Ok(plan);
     }
 
@@ -484,7 +485,13 @@ pub async fn plan(
     }
 
     plan.total_bytes = plan.files().iter().filter_map(|f| f.size).sum();
+    preconnect_plan(state, &plan);
     Ok(plan)
+}
+
+fn preconnect_plan(state: &AppState, plan: &InstallPlan) {
+    let urls: Vec<String> = plan.files().iter().map(|file| file.url.clone()).collect();
+    crate::download::preconnect(&state.network, &urls);
 }
 
 pub async fn apply(

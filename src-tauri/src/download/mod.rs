@@ -162,7 +162,9 @@ fn next_concurrency(
 
 const RETRY_BASE: Duration = Duration::from_millis(300);
 const RETRY_CEILING: Duration = Duration::from_secs(8);
-const HEADER_TIMEOUT: Duration = Duration::from_secs(15);
+const FIRST_BYTE_TIMEOUT_MIRROR: Duration = Duration::from_secs(5);
+const FIRST_BYTE_TIMEOUT_PRIMARY: Duration = Duration::from_secs(20);
+const PRECONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const SEGMENT_ATTEMPTS: u32 = 4;
 const SEGMENT_IDLE_TIMEOUT: Duration = Duration::from_secs(10);
 pub(crate) const PART_SUFFIX: &str = ".mccsjs-part";
@@ -1010,6 +1012,7 @@ async fn send_download_range(
         .filter(|index| !avoid.contains(&routes[*index].url))
         .collect();
     let order = if preferred.is_empty() { order } else { preferred };
+    let has_alternate = routes.len() > 1;
     for index in order {
         let route = &routes[index];
         tracing::info!(i = index, url = %route.url, "download route start");
@@ -1043,8 +1046,13 @@ async fn send_download_range(
         if with_range {
             request = request.header(reqwest::header::RANGE, range);
         }
+        let header_timeout = if has_alternate && route.source.is_mirror() {
+            FIRST_BYTE_TIMEOUT_MIRROR
+        } else {
+            FIRST_BYTE_TIMEOUT_PRIMARY
+        };
         let result = match tokio::time::timeout(
-            HEADER_TIMEOUT,
+            header_timeout,
             client.send_download_once(request),
         )
         .await
@@ -1287,7 +1295,15 @@ async fn download_small(
     for index in order {
         let route = &routes[index];
         budget::throttle_domestic(&route.url).await;
-        let (first_timeout, base_total) = health::source_timeouts(route, class);
+        let (mut first_timeout, base_total) = health::source_timeouts(route, class);
+        if routes.len() > 1 {
+            let tier = if route.source.is_mirror() {
+                FIRST_BYTE_TIMEOUT_MIRROR
+            } else {
+                FIRST_BYTE_TIMEOUT_PRIMARY
+            };
+            first_timeout = first_timeout.min(tier);
+        }
         let total_timeout = match spec.size {
             Some(size) => base_total
                 .max(Duration::from_secs(size / (16 * 1024) + 30))
@@ -2282,7 +2298,66 @@ fn spawn_dns_prewarm(hosts: Vec<String>) {
     });
 }
 
+/// 提前建立下载连接并预热连接池
+pub fn preconnect(client: &NetworkManager, urls: &[String]) {
+    if urls.is_empty() {
+        return;
+    }
+    let mode = client.source_mode();
+    let mut targets: Vec<String> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for url in urls {
+        for route in mirror::resolve_routes(url, mode) {
+            let host = mirror::host_of(&route.url);
+            if seen.insert(host) {
+                targets.push(route.url);
+            }
+        }
+    }
+    if targets.is_empty() {
+        return;
+    }
+    let http = client.download_client();
+    tokio::spawn(async move {
+        let tasks = targets.into_iter().map(|url| {
+            let http = http.clone();
+            async move {
+                let request = http
+                    .get(&url)
+                    .header(reqwest::header::RANGE, "bytes=0-0")
+                    .header(reqwest::header::ACCEPT_ENCODING, "identity")
+                    .timeout(PRECONNECT_TIMEOUT);
+                let ok = tokio::time::timeout(PRECONNECT_TIMEOUT, async {
+                    let response = request.send().await.ok()?;
+                    if response.status() == reqwest::StatusCode::PARTIAL_CONTENT {
+                        // 读完 1 字节让连接回池
+                        let _ = response.bytes().await.ok()?;
+                        Some(())
+                    } else {
+                        // 忽略 Range 的源不读 body，避免拉整文件
+                        response.status().is_success().then_some(())
+                    }
+                })
+                .await
+                .ok()
+                .flatten()
+                .is_some();
+                (url, ok)
+            }
+        });
+        let results = stream::iter(tasks)
+            .buffer_unordered(8)
+            .collect::<Vec<_>>()
+            .await;
+        for (url, ok) in results {
+            tracing::debug!(url = %url, ok, "download preconnect");
+        }
+    });
+}
+
 fn spawn_warmup(client: &NetworkManager, specs: &[DownloadSpec]) {
+    let urls: Vec<String> = specs.iter().map(|spec| spec.url.clone()).collect();
+    preconnect(client, &urls);
     let mode = client.source_mode();
     let mut seen = std::collections::HashSet::new();
     let mut hosts: Vec<String> = Vec::new();

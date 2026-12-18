@@ -20,6 +20,7 @@ pub const MAX_STALE_FALLBACK: i64 = 60 * 60 * 24;
 const POST_DEADLINE: Duration = Duration::from_secs(30);
 const API_ROUTE_TIMEOUT: Duration = Duration::from_secs(5);
 const ROUTE_COOLDOWN: Duration = Duration::from_secs(120);
+const HEDGE_DELAY: Duration = Duration::from_secs(2);
 const MCIM_STALE_SECS: i64 = 2 * 24 * 60 * 60;
 
 static ROUTE_FAILED_AT: std::sync::LazyLock<Mutex<HashMap<String, Instant>>> =
@@ -111,6 +112,76 @@ fn mcim_body_fresh(body: &str) -> bool {
     !(saw_dated && saw_undated)
 }
 
+enum RouteOutcome<T> {
+    Success(T),
+    KeyRejected(crate::error::Error),
+    Failed(crate::error::Error),
+}
+
+async fn try_route<T: DeserializeOwned, F: Fn(&str, bool) -> RequestBuilder>(
+    state: &AppState,
+    key: &str,
+    ttl_secs: i64,
+    cached: &Option<CachedResponse>,
+    target: &str,
+    is_mirror: bool,
+    build: &F,
+) -> RouteOutcome<T> {
+    let mut request = build(target, is_mirror);
+    if !is_mirror {
+        if let Some(etag) = cached.as_ref().and_then(|entry| entry.etag.as_deref()) {
+            request = request.header(IF_NONE_MATCH, etag);
+        }
+    }
+    let fetched = match state
+        .network
+        .fetch_body_once(request, API_ROUTE_TIMEOUT)
+        .await
+    {
+        Ok(fetched) => fetched,
+        Err(error) => {
+            mark_route_failure(target);
+            return RouteOutcome::Failed(error);
+        }
+    };
+    if fetched.status == StatusCode::NOT_MODIFIED {
+        mark_route_success(target);
+        if let Some(entry) = cached {
+            let _ = state.db.cache_touch(key, now());
+            return match serde_json::from_str(&entry.body) {
+                Ok(value) => RouteOutcome::Success(value),
+                Err(error) => RouteOutcome::Failed(crate::error::Error::Json(error)),
+            };
+        }
+        return RouteOutcome::Failed(crate::error::Error::other("意外的 304 响应"));
+    }
+    if fetched.status.is_success() {
+        if is_mirror && !mcim_body_fresh(&fetched.body) {
+            return RouteOutcome::Failed(crate::error::Error::other("镜像缓存已过期"));
+        }
+        return match serde_json::from_str::<T>(&fetched.body) {
+            Ok(value) => {
+                mark_route_success(target);
+                let _ = state.db.cache_put(
+                    key,
+                    &fetched.body,
+                    fetched.etag.as_deref(),
+                    now(),
+                    ttl_secs,
+                );
+                RouteOutcome::Success(value)
+            }
+            Err(error) => RouteOutcome::Failed(crate::error::Error::Json(error)),
+        };
+    }
+    let error = crate::error::Error::http_response(fetched.status, fetched.body.as_bytes());
+    if !is_mirror && rejects_key(fetched.status) {
+        RouteOutcome::KeyRejected(error)
+    } else {
+        RouteOutcome::Failed(error)
+    }
+}
+
 pub async fn fetch<T: DeserializeOwned>(
     state: &AppState,
     key: &str,
@@ -160,64 +231,62 @@ pub async fn fetch<T: DeserializeOwned>(
         }
         ordered = routes;
     }
-    for (target, is_mirror) in ordered {
-        let mut request = build(target, is_mirror);
-        if !is_mirror {
-            if let Some(etag) = cached.as_ref().and_then(|entry| entry.etag.as_deref()) {
-                request = request.header(IF_NONE_MATCH, etag);
-            }
-        }
-        let fetched = match state
-            .network
-            .fetch_body_once(request, API_ROUTE_TIMEOUT)
-            .await
-        {
-            Ok(fetched) => fetched,
-            Err(error) => {
-                mark_route_failure(target);
+    let mut iter = ordered.into_iter();
+    let Some(first) = iter.next() else {
+        return Err(last_error.unwrap_or_else(|| crate::error::Error::other("API 请求失败")));
+    };
+    let second = iter.next();
+    match second {
+        None => match try_route(state, key, ttl_secs, &cached, first.0, first.1, &build).await {
+            RouteOutcome::Success(value) => return Ok(value),
+            RouteOutcome::KeyRejected(error) => {
+                key_rejected = true;
                 last_error = Some(error);
-                continue;
             }
-        };
-        if fetched.status == StatusCode::NOT_MODIFIED {
-            mark_route_success(target);
-            if let Some(entry) = &cached {
-                let _ = state.db.cache_touch(key, now());
-                return Ok(serde_json::from_str(&entry.body)?);
-            }
-            last_error = Some(crate::error::Error::other("意外的 304 响应"));
-            continue;
-        }
-        if fetched.status.is_success() {
-            if is_mirror && !mcim_body_fresh(&fetched.body) {
-                last_error = Some(crate::error::Error::other("镜像缓存已过期"));
-                continue;
-            }
-            match serde_json::from_str::<T>(&fetched.body) {
-                Ok(value) => {
-                    mark_route_success(target);
-                    let _ = state.db.cache_put(
-                        key,
-                        &fetched.body,
-                        fetched.etag.as_deref(),
-                        now(),
-                        ttl_secs,
-                    );
-                    return Ok(value);
+            RouteOutcome::Failed(error) => last_error = Some(error),
+        },
+        Some(second) => {
+            // 官方 2 秒未返回则并发请求镜像，先到先得
+            let notify = tokio::sync::Notify::new();
+            let first_fut = try_route(state, key, ttl_secs, &cached, first.0, first.1, &build);
+            let second_fut = async {
+                tokio::select! {
+                    _ = tokio::time::sleep(HEDGE_DELAY) => {}
+                    _ = notify.notified() => {}
                 }
-                Err(error) => {
-                    last_error = Some(crate::error::Error::Json(error));
-                    continue;
+                try_route(state, key, ttl_secs, &cached, second.0, second.1, &build).await
+            };
+            tokio::pin!(first_fut, second_fut);
+            let mut first_pending = true;
+            let mut second_done = false;
+            while first_pending || !second_done {
+                tokio::select! {
+                    outcome = &mut first_fut, if first_pending => {
+                        first_pending = false;
+                        match outcome {
+                            RouteOutcome::Success(value) => return Ok(value),
+                            RouteOutcome::KeyRejected(error) => {
+                                key_rejected = true;
+                                last_error = Some(error);
+                            }
+                            RouteOutcome::Failed(error) => last_error = Some(error),
+                        }
+                        notify.notify_one();
+                    }
+                    outcome = &mut second_fut, if !second_done => {
+                        second_done = true;
+                        match outcome {
+                            RouteOutcome::Success(value) => return Ok(value),
+                            RouteOutcome::KeyRejected(error) => {
+                                key_rejected = true;
+                                last_error = Some(error);
+                            }
+                            RouteOutcome::Failed(error) => last_error = Some(error),
+                        }
+                    }
                 }
             }
         }
-        if !is_mirror && rejects_key(fetched.status) {
-            key_rejected = true;
-        }
-        last_error = Some(crate::error::Error::http_response(
-            fetched.status,
-            fetched.body.as_bytes(),
-        ));
     }
     if !key_rejected {
         if let Some(entry) = servable_stale(&cached) {
