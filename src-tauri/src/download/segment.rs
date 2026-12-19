@@ -6,7 +6,8 @@ use crate::{error::Result, files::FileManager};
 
 pub const THRESHOLD: u64 = 1024 * 1024;
 const MIN_SIZE: u64 = 256 * 1024;
-const MAX_SEGMENTS: u64 = 512;
+pub const MAX_SEGMENTS: u64 = 512;
+pub const ASSET_MAX_SEGMENTS: u64 = 8;
 
 #[derive(Clone, Debug)]
 pub struct Segment {
@@ -16,12 +17,16 @@ pub struct Segment {
 }
 
 pub fn plan(size: u64, concurrency: usize) -> Vec<Segment> {
+    plan_limited(size, concurrency, MAX_SEGMENTS)
+}
+
+pub fn plan_limited(size: u64, concurrency: usize, max_segments: u64) -> Vec<Segment> {
     if size < THRESHOLD || concurrency <= 1 {
         return Vec::new();
     }
     let count = (size / MIN_SIZE)
         .clamp(1, concurrency as u64)
-        .min(MAX_SEGMENTS) as usize;
+        .min(max_segments) as usize;
     let chunk = size / count as u64;
     (0..count)
         .map(|index| {
@@ -103,5 +108,12 @@ mod tests {
     fn plan_caps_segment_count() {
         let segments = plan(64 * 1024 * 1024 * 1024, 4096);
         assert_eq!(segments.len(), MAX_SEGMENTS as usize);
+    }
+
+    #[test]
+    fn plan_limited_caps_assets_to_eight_segments() {
+        let segments = plan_limited(17_469_590, 64, ASSET_MAX_SEGMENTS);
+        assert_eq!(segments.len(), ASSET_MAX_SEGMENTS as usize);
+        assert_eq!(segments.last().unwrap().end, 17_469_590);
     }
 }

@@ -115,11 +115,12 @@ pub async fn retain_missing(
 }
 
 const ADAPT_STEP: usize = 16;
-const ADAPT_MAX: usize = 256;
+const ADAPT_MAX: usize = 512;
+const ASSET_BATCH_CONCURRENCY: usize = 512;
 const ADAPT_GAIN_RATIO: f64 = 1.05;
 const ADAPT_DROP_RATIO: f64 = 0.7;
 const ADAPT_EWMA_ALPHA: f64 = 0.25;
-const ADAPT_FLOOR_DIVISOR: usize = 8;
+const ADAPT_FLOOR_DIVISOR: usize = 2;
 const ADAPT_FAILURE_DROP: u32 = 2;
 const ADAPT_SAMPLE_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -337,6 +338,29 @@ fn range_allowed(route: &mirror::Route) -> bool {
 static BODY_ERRORS: LazyLock<Mutex<HashMap<String, (u32, std::time::Instant)>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+const H1_PREF_TTL: Duration = Duration::from_secs(30);
+static H1_PREF: LazyLock<Mutex<HashMap<String, std::time::Instant>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn h1_preferred(url: &str) -> bool {
+    let host = mirror::host_of(url);
+    H1_PREF
+        .lock()
+        .unwrap()
+        .get(&host)
+        .is_some_and(|at| at.elapsed() < H1_PREF_TTL)
+}
+
+fn note_h1_slow(url: &str) {
+    let host = mirror::host_of(url);
+    if !host.is_empty() {
+        H1_PREF
+            .lock()
+            .unwrap()
+            .insert(host, std::time::Instant::now());
+    }
+}
+
 const BODY_ERROR_LIMIT: u32 = 2;
 const BODY_ERROR_COOLDOWN: Duration = Duration::from_secs(60);
 
@@ -365,7 +389,6 @@ fn note_body_error(url: &str, error: &Error) {
             tracing::warn!(host = %host, "host body errors, disabling keep-alive");
         }
         drop(map);
-        health::record_host_failure(&host);
     }
 
 fn keepalive_disabled(url: &str) -> bool {
@@ -395,7 +418,6 @@ fn record_transfer_error(
     health::record_failure(route, class, None);
     let text = error.to_string();
     let cause = if text.contains("stalled") || text.contains("timed out") {
-        health::record_host_failure(&mirror::host_of(&route.url));
         health::FailCause::Stall
     } else {
         health::FailCause::Other
@@ -1063,11 +1085,19 @@ async fn send_download_range(
     end: Option<u64>,
     route_offset: usize,
     avoid: &[String],
+    fixed_routes: Option<&[mirror::Route]>,
 ) -> Result<(crate::network::ManagedResponse, mirror::Route)> {
     let class = mirror::resource_class(url);
     let mode = client.source_mode();
-    let mut routes = mirror::resolve_routes(url, mode);
-    health::sort_routes(&mut routes, class, mode);
+    let mut routes_owned;
+    let routes = match fixed_routes {
+        Some(routes) => routes,
+        None => {
+            routes_owned = mirror::resolve_routes(url, mode);
+            health::sort_routes(&mut routes_owned, class, mode);
+            &routes_owned
+        }
+    };
 
     // 只有真正需要发 Range 时才要求源支持续传
     let ranged = end.is_some() || offset > 0;
@@ -1167,12 +1197,6 @@ async fn send_download_range(
                     None
                 };
                 health::record_status_failure(route, class, status, retry_after);
-                if status.is_server_error()
-                    || status == reqwest::StatusCode::TOO_MANY_REQUESTS
-                    || status == reqwest::StatusCode::REQUEST_TIMEOUT
-                {
-                    health::record_host_failure(&mirror::host_of(&route.url));
-                }
                 let cause = if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
                     health::FailCause::RateLimited
                 } else if status.is_server_error() {
@@ -1212,7 +1236,7 @@ async fn send_download_request(
     offset: u64,
     route_offset: usize,
 ) -> Result<(crate::network::ManagedResponse, mirror::Route)> {
-    send_download_range(client, url, offset, None, route_offset, &[]).await
+    send_download_range(client, url, offset, None, route_offset, &[], None).await
 }
 
 /// 流式写入时同步计算哈希，避免下载后再全文件重读
@@ -1398,16 +1422,26 @@ async fn download_small(
                     hook(0);
                 }
             }
-            let mut request = client
-                .download_h2_get(&route.url)
-                .timeout(FILE_TOTAL_BUDGET_MAX);
+            let use_h1 = h1_preferred(&route.url);
+            let mut request = if use_h1 {
+                client.download_get(&route.url)
+            } else {
+                client.download_h2_get(&route.url)
+            }
+            .timeout(FILE_TOTAL_BUDGET_MAX);
             if offset > 0 {
                 request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
             }
-            let response =
-                tokio::time::timeout(first_timeout, client.send_download_h2_once(request))
-                    .await
-                    .map_err(|_| Error::other("connect timed out"))??;
+            let send = async {
+                if use_h1 {
+                    client.send_download_once(request).await
+                } else {
+                    client.send_download_h2_once(request).await
+                }
+            };
+            let response = tokio::time::timeout(first_timeout, send)
+                .await
+                .map_err(|_| Error::other("connect timed out"))??;
             health::record_connect_ms(&route, class, started.elapsed().as_millis() as u64);
             let status = response.status();
             let response = if offset > 0 {
@@ -1527,25 +1561,24 @@ async fn download_small(
                 }
                 if text.contains("too slow") {
                     // 只是慢，源本身没坏，不参与熔断
+                    note_h1_slow(&route.url);
                     health::record_failure(route, class, None);
                 } else if !error_status(&error).is_some_and(health::is_client_fault) {
                     let cause = if text.contains("stalled") {
+                        note_h1_slow(&route.url);
                         health::FailCause::Stall
                     } else {
                         health::FailCause::Other
                     };
                     health::record_failure(route, class, None);
                     health::record_breaker_failure(route, class, cause, None);
-                    if error_status(&error).is_some_and(|status| status.is_server_error()) {
-                        health::record_host_failure(&mirror::host_of(&route.url));
-                    }
                 }
                 last_error = Some(error);
             }
             Err(_) => {
                 tracing::debug!(url = %route.url, "small download source timed out");
+                note_h1_slow(&route.url);
                 health::record_failure(route, class, None);
-                health::record_host_failure(&mirror::host_of(&route.url));
                 health::record_breaker_failure(route, class, health::FailCause::Stall, None);
                 last_error = Some(Error::other("small download timed out"));
             }
@@ -1569,6 +1602,10 @@ async fn download_segmented(
     route_offset: usize,
 ) -> Result<bool> {
     let partial = partial_path(&spec.dest);
+    let class = mirror::resource_class(&spec.url);
+    let mode = client.source_mode();
+    let mut routes = mirror::resolve_routes(&spec.url, mode);
+    health::sort_routes(&mut routes, class, mode);
     let total: u64 = segments.iter().map(|seg| seg.end - seg.start).sum();
     let reported = AtomicU64::new(
         segments
@@ -1593,6 +1630,7 @@ async fn download_segmented(
             &reported,
             on_bytes,
             route_offset,
+            &routes,
         ));
     }
     for result in futures::future::join_all(tasks).await {
@@ -1625,6 +1663,7 @@ async fn download_segment(
     reported: &AtomicU64,
     on_bytes: ByteHook<'_>,
     route_offset: usize,
+    routes: &[mirror::Route],
 ) -> Result<()> {
     let seg_path = segment::path(partial, seg.index);
     let expected = seg.end - seg.start;
@@ -1658,6 +1697,7 @@ async fn download_segment(
             route_offset,
             &mut avoid,
             &mut hedges,
+            routes,
         )
         .await;
         match outcome {
@@ -1726,7 +1766,7 @@ async fn tail_candidate(
     };
     let last = end.saturating_sub(1);
     let (response, route) =
-        send_download_range(client, &spec.url, start, Some(last), route_offset, &[]).await?;
+        send_download_range(client, &spec.url, start, Some(last), route_offset, &[], None).await?;
     let status = response.status();
     if status != reqwest::StatusCode::PARTIAL_CONTENT {
         return Err(Error::HttpStatus(status));
@@ -1860,6 +1900,7 @@ async fn fetch_segment_once(
     route_offset: usize,
     avoid: &mut Vec<String>,
     hedges: &mut u32,
+    routes: &[mirror::Route],
 ) -> Result<()> {
     let Ok(_stream_slot) = SEGMENT_STREAMS.acquire().await else {
         return Err(Error::other("download streams busy"));
@@ -1873,6 +1914,7 @@ async fn fetch_segment_once(
         Some(seg.end.saturating_sub(1)),
         route_offset,
         avoid,
+        Some(routes),
     )
     .await?;
     let status = response.status();
@@ -2112,7 +2154,13 @@ async fn download_once(
             routes.iter().any(range_allowed)
         };
         if !domestic && range_possible {
-            let segments = segment::plan(size, client.download_concurrency());
+            let class = mirror::resource_class(&spec.url);
+            let max_segments = if class == mirror::ResourceClass::MinecraftAsset {
+                segment::ASSET_MAX_SEGMENTS
+            } else {
+                segment::MAX_SEGMENTS
+            };
+            let segments = segment::plan_limited(size, client.download_concurrency(), max_segments);
             if !segments.is_empty() {
                 match download_segmented(
                     client,
@@ -2603,13 +2651,21 @@ where
     spawn_warmup(client, &specs);
     let total = specs.len();
     let total_bytes: u64 = specs.iter().filter_map(|s| s.size).sum();
-    tracing::debug!(total, total_bytes, concurrency, "download batch started");
+    let asset_batch = specs
+        .iter()
+        .all(|spec| mirror::resource_class(&spec.url) == mirror::ResourceClass::MinecraftAsset);
+    let batch_concurrency = if asset_batch && total > 32 {
+        ASSET_BATCH_CONCURRENCY
+    } else {
+        concurrency
+    };
+    tracing::debug!(total, total_bytes, concurrency = batch_concurrency, "download batch started");
     let completed = AtomicUsize::new(0);
     let done_bytes = AtomicU64::new(0);
     let cancel_ref = &cancel;
     let mut pending = specs;
     let mut failed: Vec<(PathBuf, String)> = Vec::new();
-    let mut last_limit = concurrency.max(1).min(ADAPT_MAX);
+    let mut last_limit = batch_concurrency.max(1).min(ADAPT_MAX);
     let mut pass = 0usize;
     while !pending.is_empty() {
         if cancel
@@ -2634,7 +2690,7 @@ where
             std::mem::take(&mut pending),
             total,
             total_bytes,
-            concurrency,
+            batch_concurrency,
             &completed,
             &done_bytes,
             &on_progress,

@@ -50,7 +50,6 @@ pub fn init(db: &crate::db::Db) {
 const EWMA_ALPHA: f64 = 0.25;
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
 const SLOW_THRESHOLD: f64 = 50.0 * 1024.0;
-const SLOW_COOLDOWN: Duration = Duration::from_secs(30);
 const DEFAULT_THROTTLE_COOLDOWN: Duration = Duration::from_secs(30);
 const THROTTLE_COOLDOWN_CAP: Duration = Duration::from_secs(60);
 const CONNECT_EWMA_ALPHA: f64 = 0.25;
@@ -242,14 +241,6 @@ fn record_success_with(
             Some(current) => current * (1.0 - EWMA_ALPHA) + rate * EWMA_ALPHA,
             None => rate,
         });
-    }
-    if !meta
-        && entry.successes >= 3
-        && entry
-            .throughput
-            .is_some_and(|rate| rate < SLOW_THRESHOLD)
-    {
-        entry.cooldown_until = Some(Instant::now() + SLOW_COOLDOWN);
     }
     drop(map);
     record_host_success(&super::mirror::host_of(&route.url));
@@ -524,45 +515,13 @@ pub fn record_breaker_success(route: &Route, class: ResourceClass) {
 /// 冷源先验吞吐，避免无样本的路由排到最后
 const COLD_PRIOR_BPS: f64 = 96.0 * 1024.0;
 
-const HOST_FAILURE_LIMIT: u32 = 5;
-const HOST_FAILURE_WINDOW: Duration = Duration::from_secs(60);
-const HOST_COOLDOWN: Duration = Duration::from_secs(60);
-
 #[derive(Default)]
 struct HostBreaker {
-    failures: u32,
-    window_start: Option<Instant>,
     cooldown_until: Option<Instant>,
 }
 
 static HOST_BREAKERS: LazyLock<Mutex<HashMap<String, HostBreaker>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-
-/// 记录主机级失败
-pub fn record_host_failure(host: &str) {
-    if host.is_empty() {
-        return;
-    }
-    let now = Instant::now();
-    let mut map = HOST_BREAKERS.lock().unwrap();
-    let entry = map.entry(host.to_string()).or_default();
-    if entry
-        .window_start
-        .is_none_or(|start| now.saturating_duration_since(start) > HOST_FAILURE_WINDOW)
-    {
-        entry.failures = 0;
-        entry.window_start = Some(now);
-    }
-    if entry.cooldown_until.is_some_and(|until| until > now) {
-        return;
-    }
-    entry.failures = entry.failures.saturating_add(1);
-    if entry.failures >= HOST_FAILURE_LIMIT {
-        entry.failures = 0;
-        entry.window_start = Some(now);
-        entry.cooldown_until = Some(now + HOST_COOLDOWN);
-    }
-}
 
 /// 429/503 立即冷却整个主机
 pub fn record_host_throttle(host: &str, retry_after: Option<Duration>) {
@@ -572,8 +531,6 @@ pub fn record_host_throttle(host: &str, retry_after: Option<Duration>) {
     let now = Instant::now();
     let mut map = HOST_BREAKERS.lock().unwrap();
     let entry = map.entry(host.to_string()).or_default();
-    entry.failures = 0;
-    entry.window_start = Some(now);
     entry.cooldown_until = Some(now + throttle_cooldown(retry_after));
 }
 
@@ -585,30 +542,15 @@ pub fn host_cooling(host: &str) -> bool {
         .is_some_and(|entry| entry.cooldown_until.is_some_and(|until| until > now))
 }
 
-/// 主机成功后清零失败计数
+/// 主机成功后不清除服务端冷却
 pub fn record_host_success(host: &str) {
     let now = Instant::now();
     let mut map = HOST_BREAKERS.lock().unwrap();
     if let Some(entry) = map.get_mut(host) {
-        if !entry.cooldown_until.is_some_and(|until| until > now) {
-            entry.failures = 0;
+        if entry.cooldown_until.is_some_and(|until| until <= now) {
             entry.cooldown_until = None;
         }
     }
-}
-
-fn route_score(health: Option<&Health>) -> f64 {
-    let Some(health) = health else {
-        return COLD_PRIOR_BPS;
-    };
-    let rate = health.throughput.unwrap_or(COLD_PRIOR_BPS);
-    let total = health.successes.saturating_add(health.failures);
-    let reliability = if total == 0 {
-        1.0
-    } else {
-        (health.successes as f64 + 1.0) / (total as f64 + 1.0)
-    };
-    rate * reliability
 }
 
 pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSourceMode) {
@@ -616,7 +558,7 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
         return;
     }
     let now = Instant::now();
-    let mut scored: Vec<(Route, bool, u8, f64, u32)> = {
+    let mut scored: Vec<(Route, bool, bool, u8, u32, bool, u8, f64)> = {
         let map = HEALTH.lock().unwrap();
         routes
             .iter()
@@ -631,6 +573,11 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
                     .is_some_and(|until| until > now)
                     || host_cooling(&host);
                 let failures = health.map(|entry| entry.failures).unwrap_or(0);
+                let poor_mirror = route.source.is_mirror()
+                    && health
+                        .and_then(|entry| entry.throughput)
+                        .is_some_and(|rate| rate < 64.0 * 1024.0);
+                let has_samples = health.is_some_and(|entry| entry.successes > 0);
                 let mode_rank = match mode {
                     DownloadSourceMode::MirrorPreferred => u8::from(!route.source.is_mirror()),
                     DownloadSourceMode::OfficialPreferred | DownloadSourceMode::OfficialOnly => {
@@ -638,28 +585,30 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
                     }
                     DownloadSourceMode::Auto => 0,
                 };
+                let official = u8::from(route.source.is_mirror());
+                let rate = health.and_then(|entry| entry.throughput).unwrap_or(COLD_PRIOR_BPS);
                 (
                     route.clone(),
                     cooled,
+                    poor_mirror,
                     mode_rank,
-                    route_score(health),
                     failures,
+                    has_samples,
+                    official,
+                    rate,
                 )
             })
             .collect()
     };
     scored.sort_by(|left, right| {
-        left.1
-            .cmp(&right.1)
-            .then_with(|| left.2.cmp(&right.2))
-            .then_with(|| {
-                right
-                    .3
-                    .partial_cmp(&left.3)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
+        left.2
+            .cmp(&right.2)
+            .then_with(|| left.1.cmp(&right.1))
+            .then_with(|| left.3.cmp(&right.3))
             .then_with(|| left.4.cmp(&right.4))
-            .then_with(|| left.0.source.is_mirror().cmp(&right.0.source.is_mirror()))
+            .then_with(|| left.6.cmp(&right.6))
+            .then_with(|| right.5.cmp(&left.5))
+            .then_with(|| right.7.partial_cmp(&left.7).unwrap_or(std::cmp::Ordering::Equal))
     });
     // MCIM 文件始终排最后
     scored.sort_by_key(|entry| entry.0.source == super::mirror::RouteSource::Mcim);
@@ -725,5 +674,47 @@ mod tests {
             crate::config::DownloadSourceMode::Auto,
         );
         assert_eq!(routes[0].source, super::super::mirror::RouteSource::Official);
+    }
+
+    #[test]
+    fn slow_mirror_stays_behind_cooled_official() {
+        let official = Route {
+            url: "https://slow-official.invalid/a.bin".into(),
+            source: super::super::mirror::RouteSource::Official,
+            range: true,
+        };
+        let mirror = Route {
+            url: "https://slow-mirror.invalid/a.bin".into(),
+            source: super::super::mirror::RouteSource::Bmclapi,
+            range: true,
+        };
+        let class = ResourceClass::MinecraftAsset;
+        let official_key = key(&official, class);
+        let mirror_key = key(&mirror, class);
+        {
+            let mut map = HEALTH.lock().unwrap();
+            map.insert(
+                official_key.clone(),
+                Health {
+                    successes: 3,
+                    cooldown_until: Some(Instant::now() + Duration::from_secs(10)),
+                    throughput: Some(1024.0),
+                    ..Default::default()
+                },
+            );
+            map.insert(
+                mirror_key.clone(),
+                Health {
+                    successes: 1,
+                    throughput: Some(2.0 * 1024.0),
+                    ..Default::default()
+                },
+            );
+        }
+        let mut routes = vec![mirror, official];
+        sort_routes(&mut routes, class, crate::config::DownloadSourceMode::Auto);
+        assert_eq!(routes[0].source, super::super::mirror::RouteSource::Official);
+        HEALTH.lock().unwrap().remove(&official_key);
+        HEALTH.lock().unwrap().remove(&mirror_key);
     }
 }
