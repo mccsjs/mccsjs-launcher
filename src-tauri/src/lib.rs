@@ -214,6 +214,9 @@ pub fn run() {
                 Ok(cli::Request::Launch(selector)) => {
                     cli::start_launch(app.handle().clone(), selector, cli::Origin::Startup)
                 }
+                Ok(cli::Request::OpenPacks(paths)) => {
+                    cli::queue_open_packs(Some(app.handle()), paths)
+                }
                 Ok(cli::Request::List) | Ok(cli::Request::Nothing) => {}
                 Err(error) => cli::show_error(app.handle(), error, cli::Origin::Startup),
             }
@@ -224,6 +227,7 @@ pub fn run() {
             commands::app::update_settings,
             commands::app::set_home_background,
             commands::app::get_app_info,
+            commands::app::take_open_packs,
             commands::app::get_memory_status,
             commands::app::optimize_memory,
             commands::gc_commands::get_gc_preview,

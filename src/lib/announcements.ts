@@ -18,7 +18,8 @@ export const BUNDLED_ANNOUNCEMENTS: BundledAnnouncement[] = [
 - Modrinth 整合包的内容登记补齐数据包与地图分类，方便后续识别与更新
 
 ### 版本
-- 版本号 1.1.2 → 1.1.3`,
+- 版本号 1.1.2 → 1.1.3
+- 安装后 .mrpack 整合包关联到启动器，文件图标显示启动器图标，双击可直接打开导入窗口`,
     published_at: "2026-12-19T04:42:00Z",
   },
   {

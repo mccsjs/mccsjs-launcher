@@ -461,6 +461,7 @@ export const api = {
     call<Instance>("import_packwiz_url", { url, name }),
   inspectDropPaths: (paths: string[]) =>
     call<DroppedPath[]>("inspect_drop_paths", { paths }),
+  takeOpenPacks: () => call<string[]>("take_open_packs"),
   importDroppedInstance: (path: string, name: string | null, mode: ImportMode = "copy") =>
     call<Instance>("import_dropped_instance", { path, name, mode }),
   checkModCompatibility: (instanceId: string, path: string) =>

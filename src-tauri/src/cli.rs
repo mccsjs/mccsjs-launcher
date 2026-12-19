@@ -1,7 +1,13 @@
-use std::{ffi::OsString, io::IsTerminal, sync::OnceLock, time::Duration};
+use std::{
+    ffi::OsString,
+    io::IsTerminal,
+    path::Path,
+    sync::{LazyLock, Mutex, OnceLock},
+    time::Duration,
+};
 
 use clap::Parser;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use crate::{
@@ -50,6 +56,23 @@ pub enum Request {
     Nothing,
     Launch(String),
     List,
+    OpenPacks(Vec<String>),
+}
+
+static OPEN_PACKS: LazyLock<Mutex<Vec<String>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+pub fn queue_open_packs(app: Option<&AppHandle>, paths: Vec<String>) {
+    if paths.is_empty() {
+        return;
+    }
+    OPEN_PACKS.lock().unwrap().extend(paths);
+    if let Some(app) = app {
+        let _ = app.emit("pack:open", ());
+    }
+}
+
+pub fn take_open_packs() -> Vec<String> {
+    std::mem::take(&mut *OPEN_PACKS.lock().unwrap())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -77,6 +100,14 @@ pub fn startup_request() -> Result<Request> {
 pub fn handle_activation(app: &AppHandle, argv: Vec<String>) {
     match parse(argv, Origin::Activation) {
         Ok(Request::Launch(selector)) => start_launch(app.clone(), selector, Origin::Activation),
+        Ok(Request::OpenPacks(paths)) => {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+            queue_open_packs(Some(app), paths);
+        }
         Ok(Request::List | Request::Nothing) => {}
         Err(error) => show_error(app, error, Origin::Activation),
     }
@@ -159,7 +190,7 @@ where
     I: IntoIterator<Item = S>,
     S: Into<OsString> + Clone,
 {
-    let (known, ignored) = split_known(args);
+    let (known, ignored, packs) = split_known(args);
     warn_about(&ignored);
 
     let parsed = match Cli::try_parse_from(known) {
@@ -169,6 +200,10 @@ where
 
     if parsed.list {
         return Ok(Request::List);
+    }
+
+    if !packs.is_empty() && parsed.launch.is_empty() {
+        return Ok(Request::OpenPacks(packs));
     }
 
     match parsed.launch.as_slice() {
@@ -181,7 +216,7 @@ where
     }
 }
 
-fn split_known<I, S>(args: I) -> (Vec<OsString>, Vec<String>)
+fn split_known<I, S>(args: I) -> (Vec<OsString>, Vec<String>, Vec<String>)
 where
     I: IntoIterator<Item = S>,
     S: Into<OsString> + Clone,
@@ -189,6 +224,7 @@ where
     let mut args = args.into_iter().map(Into::into);
     let mut known: Vec<OsString> = args.next().into_iter().collect();
     let mut ignored = Vec::new();
+    let mut packs = Vec::new();
 
     while let Some(argument) = args.next() {
         let text = argument.to_string_lossy().into_owned();
@@ -197,12 +233,20 @@ where
             known.extend(args.next());
         } else if BARE_FLAGS.contains(&text.as_str()) || text.starts_with("--launch=") {
             known.push(argument);
+        } else if is_pack_file(&text) {
+            packs.push(text);
         } else {
             ignored.push(text);
         }
     }
 
-    (known, ignored)
+    (known, ignored, packs)
+}
+
+fn is_pack_file(argument: &str) -> bool {
+    Path::new(argument)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("mrpack"))
 }
 
 fn warn_about(ignored: &[String]) {
@@ -480,5 +524,29 @@ mod tests {
     fn extends_colliding_prefixes() {
         assert_eq!(unique_prefix(INSTANCES, INSTANCES[0].id), "4f9c2a81");
         assert_eq!(unique_prefix(INSTANCES, INSTANCES[1].id), "abcd12341");
+    }
+
+    #[test]
+    fn opens_mrpack_paths_from_file_association() {
+        let path = r"C:\Users\me\Downloads\Pack.MRPACK";
+        match parse(["mccsjs", path], Origin::Activation).unwrap() {
+            Request::OpenPacks(paths) => assert_eq!(paths, vec![path.to_string()]),
+            _ => panic!("expected open packs"),
+        }
+        match parse(["mccsjs", "a.mrpack", "b.mrpack"], Origin::Activation).unwrap() {
+            Request::OpenPacks(paths) => assert_eq!(paths, vec!["a.mrpack", "b.mrpack"]),
+            _ => panic!("expected open packs"),
+        }
+        assert!(matches!(
+            parse(["mccsjs", "--gtk-module=x"], Origin::Activation),
+            Ok(Request::Nothing)
+        ));
+    }
+
+    #[test]
+    fn open_packs_queue_is_consumed_once() {
+        super::queue_open_packs(None, vec!["one.mrpack".to_string()]);
+        assert_eq!(super::take_open_packs(), vec!["one.mrpack".to_string()]);
+        assert!(super::take_open_packs().is_empty());
     }
 }

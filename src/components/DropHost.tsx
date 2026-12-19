@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { listen } from "@tauri-apps/api/event";
 import { Loader2, PackageOpen } from "lucide-react";
 import { toast } from "sonner";
 
@@ -301,6 +302,32 @@ export function DropHost() {
     },
     [advance, installContent],
   );
+
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let live = true;
+    const consume = () => {
+      void api
+        .takeOpenPacks()
+        .then((paths) => {
+          if (paths.length > 0) void handleDrop(paths);
+        })
+        .catch(() => {});
+    };
+    consume();
+    listen("pack:open", consume)
+      .then((unlisten) => {
+        if (live) stop = unlisten;
+        else unlisten();
+      })
+      .catch(() => {
+        /* 忽略事件监听异常 */
+      });
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, [handleDrop]);
 
   useEffect(() => {
     let stop: (() => void) | undefined;

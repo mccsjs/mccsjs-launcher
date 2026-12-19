@@ -49,6 +49,11 @@ pub fn get_app_info(state: State<AppState>) -> Result<AppInfo> {
 }
 
 #[tauri::command]
+pub fn take_open_packs() -> Vec<String> {
+    crate::cli::take_open_packs()
+}
+
+#[tauri::command]
 #[tracing::instrument(skip_all, err)]
 pub async fn list_javas(state: State<'_, AppState>) -> Result<Vec<java::JavaInfo>> {
     Ok(java::list_all(&state.files).await)
