@@ -6,6 +6,22 @@ export interface BundledAnnouncement {
 
 export const BUNDLED_ANNOUNCEMENTS: BundledAnnouncement[] = [
   {
+    version: "1.1.3",
+    notes: `## 1.1.3 更新内容
+
+### 下载与来源
+- 401 / 403 / 404 / 410 视为终态：该地址短期内不再重试，同一主机连续 403 后整机冷却，避免同一个拒绝访问的光源被反复尝试
+- 移除 Forge CDN 文件的 MCIM 兜底通道（该镜像并不镜像 Forge CDN，只会产生必失败的无效请求）
+
+### 整合包导入
+- 修复光影包、资源包、数据包被放错目录的问题：CurseForge 整合包现在按项目类型（classId）分类，光影包正确进入 shaderpacks，不再误放进资源包目录
+- Modrinth 整合包的内容登记补齐数据包与地图分类，方便后续识别与更新
+
+### 版本
+- 版本号 1.1.2 → 1.1.3`,
+    published_at: "2026-12-19T04:42:00Z",
+  },
+  {
     version: "1.1.2",
     notes: `## 1.1.2 更新内容
 
