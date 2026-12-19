@@ -67,7 +67,8 @@
         "compression": "lzma",
         "languages": ["SimpChinese"],
         "installerIcon": "icons/icon.ico",
-        "uninstallerIcon": "icons/icon.ico"
+        "uninstallerIcon": "icons/icon.ico",
+        "installerHooks": "./nsis-hooks.nsh"
       }
     }
   }
