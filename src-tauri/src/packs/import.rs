@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use futures::future::{AbortHandle, Abortable, Aborted};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
@@ -1125,49 +1126,68 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
 
     let mut links = links;
     let mut skipped = skipped;
-    let outcome = match pending_cf {
-        Some(manifest) => {
-            let core = modpack::install_pack_core(app, state, &instance, &task);
-            let resolve = resolve_curseforge(state, &manifest);
-            let (core, resolved) = tokio::join!(core, resolve);
-            match (core, resolved) {
-                (Ok(launch_id), Ok(resolved)) => {
-                    links = resolved.links;
-                    skipped = resolved.skipped;
-                    skipped.extend(
-                        resolved
-                            .manual_downloads
-                            .iter()
-                            .map(|download| download.file_name.clone()),
-                    );
-                    modpack::install_pack_files(
-                        state,
-                        None,
-                        &instance,
-                        &instance_dir,
-                        staged_archive.as_deref(),
-                        &resolved.index,
-                        launch_id,
-                        &task,
-                    )
-                    .await
-                }
-                (Err(error), _) | (_, Err(error)) => Err(error),
+    // 核心安装与内容下载并行；内容失败或取消时中止核心安装
+    let (abort, registration) = AbortHandle::new_pair();
+    let core_task = task.background();
+    let core = Abortable::new(
+        modpack::install_pack_core(app, state, &instance, &core_task),
+        registration,
+    );
+    let content_abort = abort.clone();
+    let content = async {
+        let result = match &pending_cf {
+            Some(manifest) => {
+                let resolved = resolve_curseforge(state, manifest).await?;
+                links = resolved.links;
+                skipped = resolved.skipped;
+                skipped.extend(
+                    resolved
+                        .manual_downloads
+                        .iter()
+                        .map(|download| download.file_name.clone()),
+                );
+                modpack::install_pack_files(
+                    state,
+                    None,
+                    &instance,
+                    &instance_dir,
+                    staged_archive.as_deref(),
+                    &resolved.index,
+                    String::new(),
+                    &task,
+                )
+                .await
             }
+            None => {
+                modpack::install_pack_files(
+                    state,
+                    None,
+                    &instance,
+                    &instance_dir,
+                    staged_archive.as_deref(),
+                    &index,
+                    String::new(),
+                    &task,
+                )
+                .await
+            }
+        };
+        if result.is_err() {
+            content_abort.abort();
         }
-        None => {
-            modpack::install_pack_body(
-                app,
-                state,
-                None,
-                &instance,
-                &instance_dir,
-                staged_archive.as_deref(),
-                &index,
-                &task,
-            )
-            .await
-        }
+        result
+    };
+    let (core_result, content_result) = tokio::join!(core, content);
+    let outcome = match content_result {
+        Ok(mut artifacts) => match core_result {
+            Ok(Ok(launch_id)) => {
+                artifacts.launch_id = launch_id;
+                Ok(artifacts)
+            }
+            Ok(Err(error)) => Err(error),
+            Err(Aborted) => Err(Error::Cancelled),
+        },
+        Err(error) => Err(error),
     };
 
     let artifacts = match outcome {

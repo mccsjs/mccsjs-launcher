@@ -316,6 +316,7 @@ impl Tasks {
             last_emit: Mutex::new(Instant::now()),
             token,
             written: Mutex::new(Vec::new()),
+            silent: false,
         })
     }
 
@@ -373,6 +374,7 @@ pub struct TaskHandle {
     last_emit: Mutex<Instant>,
     token: CancellationToken,
     written: Mutex<Vec<PathBuf>>,
+    silent: bool,
 }
 
 impl TaskHandle {
@@ -382,6 +384,19 @@ impl TaskHandle {
 
     pub fn written(&self) -> &Mutex<Vec<PathBuf>> {
         &self.written
+    }
+
+    /// 共享取消信号但不写主进度的后台句柄
+    pub fn background(&self) -> TaskHandle {
+        TaskHandle {
+            id: self.id.clone(),
+            app: self.app.clone(),
+            tasks: Arc::clone(&self.tasks),
+            last_emit: Mutex::new(Instant::now()),
+            token: self.token.clone(),
+            written: Mutex::new(Vec::new()),
+            silent: true,
+        }
     }
 
     fn should_emit(&self) -> bool {
@@ -399,6 +414,9 @@ impl TaskHandle {
     }
 
     pub fn stage(&self, stage: &str) {
+        if self.silent {
+            return;
+        }
         if let Some(task) = self.tasks.mutate(&self.id, |t| {
             t.stage = stage.to_string();
         }) {
@@ -408,6 +426,9 @@ impl TaskHandle {
     }
 
     pub fn set_total(&self, total: u64, total_bytes: u64) {
+        if self.silent {
+            return;
+        }
         if let Some(task) = self.tasks.mutate(&self.id, |t| {
             t.total = total;
             t.total_bytes = total_bytes;
@@ -420,6 +441,9 @@ impl TaskHandle {
     }
 
     pub fn reset_progress(&self) {
+        if self.silent {
+            return;
+        }
         if let Some(task) = self.tasks.mutate(&self.id, |t| {
             t.completed = 0;
             t.total = 0;
@@ -432,6 +456,9 @@ impl TaskHandle {
     }
 
     pub fn finish_phase(&self) {
+        if self.silent {
+            return;
+        }
         if let Some(task) = self.tasks.mutate(&self.id, |t| {
             t.completed = t.total;
             t.downloaded_bytes = t.total_bytes;
@@ -442,6 +469,9 @@ impl TaskHandle {
     }
 
     pub fn progress(&self, completed: u64, total: u64, downloaded_bytes: u64, total_bytes: u64) {
+        if self.silent {
+            return;
+        }
         let mut cleared_retry = false;
         let updated = self.tasks.mutate(&self.id, |t| {
             let same_phase = t.total == total && t.total_bytes == total_bytes;
@@ -473,6 +503,9 @@ impl TaskHandle {
     }
 
     pub fn note_retry(&self, attempt: u32, max: u32, reason: &str) {
+        if self.silent {
+            return;
+        }
         if let Some(task) = self.tasks.mutate(&self.id, |t| {
             t.retries = attempt.max(1) as u64;
             t.retry_note = Some(format!("正在重试（第 {attempt}/{max} 次）：{reason}"));
@@ -483,6 +516,9 @@ impl TaskHandle {
     }
 
     fn settle(&self, state: TaskState, error: Option<String>) {
+        if self.silent {
+            return;
+        }
         let mut list = self.tasks.inner.lock().unwrap();
         let Some(task) = list.iter_mut().find(|t| t.id == self.id) else {
             return;
@@ -538,6 +574,9 @@ impl TaskHandle {
 
 impl Drop for TaskHandle {
     fn drop(&mut self) {
+        if self.silent {
+            return;
+        }
         let abandoned = {
             let Ok(list) = self.tasks.inner.try_lock() else {
                 self.tasks.tokens.lock().unwrap().remove(&self.id);
