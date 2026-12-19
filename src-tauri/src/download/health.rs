@@ -610,8 +610,13 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
             .then_with(|| right.5.cmp(&left.5))
             .then_with(|| right.7.partial_cmp(&left.7).unwrap_or(std::cmp::Ordering::Equal))
     });
-    // MCIM 文件始终排最后
-    scored.sort_by_key(|entry| entry.0.source == super::mirror::RouteSource::Mcim);
+    // 跨平台备用源与 MCIM 始终排最后，仅在主源失败后尝试
+    scored.sort_by_key(|entry| {
+        matches!(
+            entry.0.source,
+            super::mirror::RouteSource::Mcim | super::mirror::RouteSource::Alternate
+        )
+    });
     for (slot, entry) in routes.iter_mut().zip(scored) {
         *slot = entry.0;
     }

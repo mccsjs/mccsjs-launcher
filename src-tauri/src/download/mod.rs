@@ -449,12 +449,18 @@ async fn attempt_order(
         return Vec::new();
     }
     let offset = offset.min(total.saturating_sub(1));
+    // 终态（403/404/410）是文件级永久拒绝；熔断/冷却是临时性的，可等待后重试
+    let terminal: Vec<bool> = routes
+        .iter()
+        .map(|route| health::route_terminal(&route.url))
+        .collect();
     let open: Vec<bool> = routes
         .iter()
-        .map(|route| {
-            health::breaker_open(route, class)
+        .enumerate()
+        .map(|(index, route)| {
+            terminal[index]
+                || health::breaker_open(route, class)
                 || health::host_cooling(&mirror::host_of(&route.url))
-                || health::route_terminal(&route.url)
         })
         .collect();
     let window: Vec<usize> = (offset..total).collect();
@@ -463,11 +469,6 @@ async fn attempt_order(
         .copied()
         .filter(|index| !open[*index])
         .collect();
-    let cooling: Vec<usize> = window
-        .iter()
-        .copied()
-        .filter(|index| open[*index])
-        .collect();
     if healthy.is_empty() {
         for index in 0..total {
             if !window.contains(&index) && !open[index] {
@@ -475,13 +476,12 @@ async fn attempt_order(
             }
         }
     }
-    // 所有路由都被终态拒绝（403/404/410）时不再加回，避免无限重试同一个坏文件
-    let all_terminal = window
+    // 终态路由永不复活；临时熔断/冷却仍可等待后加回
+    let cooling: Vec<usize> = window
         .iter()
-        .all(|index| health::route_terminal(&routes[*index].url));
-    if all_terminal {
-        return Vec::new();
-    }
+        .copied()
+        .filter(|index| open[*index] && !terminal[*index])
+        .collect();
     if healthy.is_empty() && !cooling.is_empty() {
         let wait = cooling
             .iter()
@@ -3077,6 +3077,25 @@ mod tests {
             order.is_empty(),
             "all-terminal routes must not be resurrected, got {order:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn attempt_order_keeps_healthy_alternate_when_primaries_terminal() {
+        use super::mirror::RouteSource;
+        let primary = mirror::Route {
+            url: "https://term-c.invalid/dead-alt.jar".into(),
+            source: RouteSource::Official,
+            range: true,
+        };
+        let backup = mirror::Route {
+            url: "https://cdn.modrinth.com/data/abc/versions/xyz/dead-alt.jar".into(),
+            source: RouteSource::Alternate,
+            range: true,
+        };
+        health::record_terminal_failure(&primary, reqwest::StatusCode::FORBIDDEN);
+        let routes = vec![primary, backup];
+        let order = super::attempt_order(&routes, mirror::ResourceClass::CurseForge, 0).await;
+        assert_eq!(order, vec![1], "only the healthy alternate must remain");
     }
 
     #[test]

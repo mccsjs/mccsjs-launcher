@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
 use reqwest::Url;
 
 use crate::config::DownloadSourceMode;
@@ -10,6 +13,25 @@ const MCIM: &str = "https://mod.mcimirror.top";
 const MEDIAFILEZ: &str = "https://mediafilez.forgecdn.net";
 const MEDIA_FORGECDN: &str = "https://media.forgecdn.net";
 const EDGE_FORGECDN: &str = "https://edge.forgecdn.net";
+
+/// 主源不可用时的跨平台备用地址（如 CurseForge 文件的 Modrinth 镜像）
+static ALTERNATE_URLS: LazyLock<Mutex<HashMap<String, String>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// 登记备用地址，主源失败后自动切换
+pub fn register_alternate(primary: &str, alternate: &str) {
+    if primary == alternate {
+        return;
+    }
+    ALTERNATE_URLS
+        .lock()
+        .unwrap()
+        .insert(primary.to_string(), alternate.to_string());
+}
+
+fn alternate_of(url: &str) -> Option<String> {
+    ALTERNATE_URLS.lock().unwrap().get(url).cloned()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RouteSource {
@@ -327,6 +349,17 @@ pub fn resolve_routes(url: &str, mode: DownloadSourceMode) -> Vec<Route> {
     let mut seen = std::collections::HashSet::new();
     routes.retain(|route| seen.insert(route.url.clone()));
 
+    // 跨平台备用源（如 CurseForge 文件的 Modrinth 镜像）作为最后候选
+    if let Some(alternate) = alternate_of(url) {
+        if !seen.contains(&alternate) {
+            routes.push(Route {
+                url: alternate,
+                source: RouteSource::Alternate,
+                range: true,
+            });
+        }
+    }
+
     match mode {
         DownloadSourceMode::Auto => {
             // Auto: official-first, health data can push failing official behind mirror
@@ -355,6 +388,28 @@ mod tests {
 
     fn urls(routes: &[Route]) -> Vec<String> {
         routes.iter().map(|route| route.url.clone()).collect()
+    }
+
+    #[test]
+    fn registered_alternate_is_added_as_last_route() {
+        let primary = "https://edge.forgecdn.net/files/777/888/alternate-test.jar";
+        let backup = "https://cdn.modrinth.com/data/abc/versions/xyz/alternate-test.jar";
+        register_alternate(primary, backup);
+        let routes = resolve_routes(primary, DownloadSourceMode::Auto);
+        let list = urls(&routes);
+        assert!(list.contains(&backup.to_string()), "alternate missing: {list:?}");
+        assert_eq!(list.last().unwrap(), backup, "alternate must be last");
+        assert!(routes.last().unwrap().source == RouteSource::Alternate);
+    }
+
+    #[test]
+    fn official_only_ignores_registered_alternate() {
+        let primary = "https://edge.forgecdn.net/files/777/889/official-only-test.jar";
+        let backup = "https://cdn.modrinth.com/data/abc/versions/xyz/official-only-test.jar";
+        register_alternate(primary, backup);
+        let routes = resolve_routes(primary, DownloadSourceMode::OfficialOnly);
+        assert_eq!(routes.len(), 1);
+        assert_eq!(routes[0].source, RouteSource::Official);
     }
 
     #[test]

@@ -14,7 +14,7 @@ use crate::{
     error::{Error, Result},
     files::FileManager,
     modpack::{self, ManualDownload, MrFile, MrHashes, MrIndex},
-    search::curseforge,
+    search::{curseforge, modrinth},
     state::AppState,
     tasks::{TaskKind, TaskSpec},
 };
@@ -510,6 +510,30 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
     let by_id: HashMap<u64, &curseforge::File> =
         resolved.iter().map(|file| (file.id, file)).collect();
 
+    // 按 SHA1 批量查 Modrinth 同款文件，登记为备用源：Forge CDN 403 时自动切换
+    let sha1s: Vec<String> = resolved
+        .iter()
+        .filter_map(|file| {
+            file.hashes
+                .iter()
+                .find(|hash| hash.algo == 1)
+                .map(|hash| hash.value.clone())
+        })
+        .collect();
+    let modrinth_matches = if sha1s.is_empty() {
+        HashMap::new()
+    } else {
+        modrinth::versions_by_hash(state, &sha1s)
+            .await
+            .unwrap_or_default()
+    };
+    if !modrinth_matches.is_empty() {
+        tracing::info!(
+            count = modrinth_matches.len(),
+            "modrinth alternates registered for pack files"
+        );
+    }
+
     // 批量查项目 classId，按内容类型分目录（光影/资源包/数据包都是 zip，不能靠后缀猜）
     let project_ids: Vec<String> = manifest
         .files
@@ -568,6 +592,12 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
         ));
 
         if let Some(url) = file.download_url.clone() {
+            // Modrinth 同款作为备用下载源，主源 403/404 时自动切换
+            if let Some(version) = sha1.as_ref().and_then(|s| modrinth_matches.get(s)) {
+                if let Some(matched) = version.files.iter().find(|f| f.primary).or_else(|| version.files.first()) {
+                    crate::download::mirror::register_alternate(&url, &matched.url);
+                }
+            }
             files.push(MrFile {
                 path,
                 hashes: MrHashes {
