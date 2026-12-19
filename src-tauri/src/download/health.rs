@@ -54,6 +54,13 @@ const SLOW_COOLDOWN: Duration = Duration::from_secs(30);
 const DEFAULT_THROTTLE_COOLDOWN: Duration = Duration::from_secs(30);
 const THROTTLE_COOLDOWN_CAP: Duration = Duration::from_secs(60);
 const CONNECT_EWMA_ALPHA: f64 = 0.25;
+const TERMINAL_TTL: Duration = Duration::from_secs(120);
+const TERMINAL_HOST_COOLDOWN: Duration = Duration::from_secs(30);
+const TERMINAL_HOST_LIMIT: u32 = 2;
+static TERMINAL_ROUTES: LazyLock<Mutex<HashMap<String, Instant>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static TERMINAL_HOSTS: LazyLock<Mutex<HashMap<String, (u32, Instant)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 const FIRST_BYTE_FLOOR: u64 = 15_000;
 const FIRST_BYTE_CAP: u64 = 30_000;
 const TOTAL_FLOOR: u64 = 45_000;
@@ -345,6 +352,56 @@ pub fn throttle_cooldown(retry_after: Option<Duration>) -> Duration {
         .min(THROTTLE_COOLDOWN_CAP)
 }
 
+/// 401/403/404/410 属终态：本文件生命周期内不再重试该 URL
+pub fn is_terminal_status(status: reqwest::StatusCode) -> bool {
+    matches!(
+        status,
+        reqwest::StatusCode::UNAUTHORIZED
+            | reqwest::StatusCode::FORBIDDEN
+            | reqwest::StatusCode::NOT_FOUND
+            | reqwest::StatusCode::GONE
+    )
+}
+
+/// 记录终态失败：URL 级冷却 + 同主机累计到阈值后整机冷却
+pub fn record_terminal_failure(route: &Route, status: reqwest::StatusCode) {
+    if !is_terminal_status(status) {
+        return;
+    }
+    let now = Instant::now();
+    TERMINAL_ROUTES
+        .lock()
+        .unwrap()
+        .insert(route.url.clone(), now + TERMINAL_TTL);
+    if status == reqwest::StatusCode::FORBIDDEN {
+        let host = super::mirror::host_of(&route.url);
+        let mut hosts = TERMINAL_HOSTS.lock().unwrap();
+        let entry = hosts.entry(host.clone()).or_insert((0, now));
+        if now.saturating_duration_since(entry.1) > Duration::from_secs(60) {
+            *entry = (0, now);
+        }
+        entry.0 = entry.0.saturating_add(1);
+        if entry.0 >= TERMINAL_HOST_LIMIT {
+            drop(hosts);
+            record_host_throttle(&host, Some(TERMINAL_HOST_COOLDOWN));
+        }
+    }
+}
+
+/// 该 URL 是否处于终态冷却
+pub fn route_terminal(url: &str) -> bool {
+    let now = Instant::now();
+    let mut map = TERMINAL_ROUTES.lock().unwrap();
+    match map.get(url) {
+        Some(until) if *until > now => true,
+        Some(_) => {
+            map.remove(url);
+            false
+        }
+        None => false,
+    }
+}
+
 pub fn record_status_failure(
     route: &Route,
     class: ResourceClass,
@@ -614,6 +671,16 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_statuses_are_client_rejections() {
+        assert!(is_terminal_status(reqwest::StatusCode::FORBIDDEN));
+        assert!(is_terminal_status(reqwest::StatusCode::NOT_FOUND));
+        assert!(is_terminal_status(reqwest::StatusCode::GONE));
+        assert!(is_terminal_status(reqwest::StatusCode::UNAUTHORIZED));
+        assert!(!is_terminal_status(reqwest::StatusCode::TOO_MANY_REQUESTS));
+        assert!(!is_terminal_status(reqwest::StatusCode::SERVICE_UNAVAILABLE));
+    }
 
     #[test]
     fn throttle_cooldown_defaults_and_caps() {

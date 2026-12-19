@@ -427,6 +427,7 @@ async fn attempt_order(
         .map(|route| {
             health::breaker_open(route, class)
                 || health::host_cooling(&mirror::host_of(&route.url))
+                || health::route_terminal(&route.url)
         })
         .collect();
     let window: Vec<usize> = (offset..total).collect();
@@ -1153,6 +1154,7 @@ async fn send_download_range(
                     disable_range(&route.url);
                 }
                 if health::is_client_fault(status) {
+                    health::record_terminal_failure(route, status);
                     tracing::debug!(url = %route.url, status = %status, "resource unavailable on this source");
                     last_error = Some(Error::HttpStatus(status));
                     continue;
@@ -1515,11 +1517,13 @@ async fn download_small(
                 note_body_error(&route.url, &error);
                 tracing::debug!(url = %route.url, error = %error, "small download source failed");
                 let text = error.to_string();
-                if error_status(&error).is_some_and(|status| {
-                    status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE
+                if let Some(status) = error_status(&error) {
+                    health::record_terminal_failure(route, status);
+                    if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE
                         || status == reqwest::StatusCode::NOT_FOUND
-                }) {
-                    disable_range(&route.url);
+                    {
+                        disable_range(&route.url);
+                    }
                 }
                 if text.contains("too slow") {
                     // 只是慢，源本身没坏，不参与熔断

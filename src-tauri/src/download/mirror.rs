@@ -280,9 +280,6 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
                     candidate != "edge.forgecdn.net",
                 );
             }
-            if host == "edge.forgecdn.net" {
-                push(&mut out, with_base(MCIM, path), RouteSource::Mcim);
-            }
         }
         _ => {}
     }
@@ -384,6 +381,10 @@ mod tests {
             .find(|r| r.url == "https://edge.forgecdn.net/files/1/2/mod.jar")
             .unwrap();
         assert!(!edge.range);
+        assert!(
+            !all.iter().any(|url| url.contains("mcimirror")),
+            "Forge CDN 文件不由 MCIM 兜底"
+        );
     }
 
     #[test]
