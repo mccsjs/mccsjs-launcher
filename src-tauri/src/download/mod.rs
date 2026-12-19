@@ -182,6 +182,11 @@ const MAX_DOWNLOAD_ATTEMPTS: u32 = 5;
 const SEGMENT_ALWAYS_THRESHOLD: u64 = 16 * 1024 * 1024;
 const FILE_TOTAL_BUDGET: Duration = Duration::from_secs(300);
 const FILE_TOTAL_BUDGET_MAX: Duration = Duration::from_secs(1800);
+/// 所有源都终态拒绝该文件，停止重试
+const ALL_SOURCES_TERMINAL: &str = "all sources reject this file";
+fn is_all_terminal(error: &Error) -> bool {
+    matches!(error, Error::Other(text) if text == ALL_SOURCES_TERMINAL)
+}
 const SLOW_WINDOW: Duration = Duration::from_secs(3);
 const SLOW_MIN_FLOW: Duration = Duration::from_secs(10);
 const SLOW_FLOOR_ABSOLUTE: u64 = 16 * 1024;
@@ -470,6 +475,13 @@ async fn attempt_order(
             }
         }
     }
+    // 所有路由都被终态拒绝（403/404/410）时不再加回，避免无限重试同一个坏文件
+    let all_terminal = window
+        .iter()
+        .all(|index| health::route_terminal(&routes[*index].url));
+    if all_terminal {
+        return Vec::new();
+    }
     if healthy.is_empty() && !cooling.is_empty() {
         let wait = cooling
             .iter()
@@ -663,7 +675,7 @@ pub fn is_retryable(error: &Error) -> bool {
                 | std::io::ErrorKind::TimedOut
                 | std::io::ErrorKind::WouldBlock
         ),
-        Error::Other(text) => transient_message(text),
+        Error::Other(text) => !is_all_terminal(error) && transient_message(text),
         _ => false,
     }
 }
@@ -767,7 +779,9 @@ fn classify_failure(error: &Error) -> FailureAction {
             _ => FailureAction::Fatal,
         },
         Error::Other(text) => {
-            if text.contains("cannot resume") || text.contains("no download source") {
+            if is_all_terminal(error) {
+                FailureAction::Fatal
+            } else if text.contains("cannot resume") || text.contains("no download source") {
                 FailureAction::SwitchRoute
             } else {
                 FailureAction::Retry
@@ -1108,6 +1122,7 @@ async fn send_download_range(
         .copied()
         .filter(|index| !avoid.contains(&routes[*index].url))
         .collect();
+    let no_usable_route = order.is_empty();
     let order = if preferred.is_empty() { order } else { preferred };
     let has_alternate = routes.len() > 1;
     for index in order {
@@ -1214,6 +1229,9 @@ async fn send_download_range(
                 last_error = Some(error);
             }
         }
+    }
+    if no_usable_route {
+        return Err(Error::other(ALL_SOURCES_TERMINAL));
     }
     Err(last_error.unwrap_or_else(|| Error::other("no download source available")))
 }
@@ -1712,7 +1730,7 @@ async fn download_segment(
                 }
             }
             Err(error) => {
-                if matches!(error, Error::Cancelled) {
+                if matches!(error, Error::Cancelled) || is_all_terminal(&error) {
                     return Err(error);
                 }
                 failures += 1;
@@ -3025,6 +3043,40 @@ mod tests {
     #[test]
     fn cancellation_is_never_retried() {
         assert!(!is_retryable(&Error::Cancelled));
+    }
+
+    #[test]
+    fn all_terminal_sources_stop_retrying_immediately() {
+        let error = Error::other(super::ALL_SOURCES_TERMINAL);
+        assert!(super::is_all_terminal(&error));
+        assert!(!is_retryable(&error));
+        assert_eq!(super::classify_failure(&error), super::FailureAction::Fatal);
+        assert!(!super::is_range_failure(&error));
+    }
+
+    #[tokio::test]
+    async fn attempt_order_drops_all_terminal_routes() {
+        use super::mirror::RouteSource;
+        let routes = vec![
+            mirror::Route {
+                url: "https://term-a.invalid/dead.jar".into(),
+                source: RouteSource::Official,
+                range: true,
+            },
+            mirror::Route {
+                url: "https://term-b.invalid/dead.jar".into(),
+                source: RouteSource::Bmclapi,
+                range: true,
+            },
+        ];
+        for route in &routes {
+            health::record_terminal_failure(route, reqwest::StatusCode::FORBIDDEN);
+        }
+        let order = super::attempt_order(&routes, mirror::ResourceClass::CurseForge, 0).await;
+        assert!(
+            order.is_empty(),
+            "all-terminal routes must not be resurrected, got {order:?}"
+        );
     }
 
     #[test]
