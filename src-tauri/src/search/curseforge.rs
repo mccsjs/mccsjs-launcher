@@ -37,6 +37,17 @@ pub fn class_id(kind: ContentKind) -> u32 {
     }
 }
 
+/// CurseForge 项目 classId 反推内容目录（对齐 Axolotl project_type_for_class）
+pub fn kind_for_class_id(class_id: Option<u32>) -> ContentKind {
+    match class_id {
+        Some(12) => ContentKind::ResourcePack,
+        Some(6552) => ContentKind::Shader,
+        Some(6945) => ContentKind::DataPack,
+        Some(17) => ContentKind::World,
+        _ => ContentKind::Mod,
+    }
+}
+
 fn loader_type(loader: &str) -> Option<u32> {
     match loader.to_lowercase().as_str() {
         "forge" => Some(1),
@@ -124,6 +135,8 @@ struct Wrapped<T> {
 #[derive(Deserialize)]
 pub(crate) struct Mod {
     pub(crate) id: u64,
+    #[serde(rename = "classId", default)]
+    pub(crate) class_id: Option<u32>,
     name: String,
     #[serde(default)]
     slug: Option<String>,
@@ -858,7 +871,17 @@ pub async fn taxonomy(state: &AppState, kind: ContentKind) -> Result<FilterTaxon
 
 #[cfg(test)]
 mod tests {
-    use super::{split_game_versions, File, SortableGameVersion};
+    use super::{kind_for_class_id, split_game_versions, ContentKind, File, SortableGameVersion};
+
+    #[test]
+    fn class_id_maps_to_content_kind() {
+        assert_eq!(kind_for_class_id(Some(12)), ContentKind::ResourcePack);
+        assert_eq!(kind_for_class_id(Some(6552)), ContentKind::Shader);
+        assert_eq!(kind_for_class_id(Some(6945)), ContentKind::DataPack);
+        assert_eq!(kind_for_class_id(Some(17)), ContentKind::World);
+        assert_eq!(kind_for_class_id(Some(6)), ContentKind::Mod);
+        assert_eq!(kind_for_class_id(None), ContentKind::Mod);
+    }
 
     fn file_with(game_versions: &[&str]) -> File {
         File {

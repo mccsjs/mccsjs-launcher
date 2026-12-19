@@ -334,6 +334,10 @@ fn kind_for_path(path: &str) -> Option<&'static str> {
         Some("resourcepacks")
     } else if path.starts_with("shaderpacks/") {
         Some("shaderpacks")
+    } else if path.starts_with("datapacks/") {
+        Some("datapacks")
+    } else if path.starts_with("saves/") {
+        Some("worlds")
     } else {
         None
     }
@@ -1388,6 +1392,8 @@ mod tests {
         );
         assert_eq!(kind_for_path("mods/a.jar"), Some("mods"));
         assert_eq!(kind_for_path("shaderpacks/b.zip"), Some("shaderpacks"));
+        assert_eq!(kind_for_path("datapacks/c.zip"), Some("datapacks"));
+        assert_eq!(kind_for_path("saves/world.zip"), Some("worlds"));
         assert_eq!(kind_for_path("config/c.toml"), None);
     }
 

@@ -433,13 +433,17 @@ pub async fn inspect_pack(state: &AppState, path: &Path) -> Result<PackPreview> 
 }
 
 fn directory_for(class_id: Option<u32>, file_name: &str) -> &'static str {
-    match class_id {
-        Some(12) => "resourcepacks",
-        Some(6552) => "shaderpacks",
-        Some(6945) => "datapacks",
-        Some(6) => "mods",
-        _ if file_name.ends_with(".jar") => "mods",
-        _ => "resourcepacks",
+    if class_id.is_some() {
+        let kind = curseforge::kind_for_class_id(class_id);
+        return match kind {
+            crate::search::ContentKind::World => "saves",
+            other => other.as_str(),
+        };
+    }
+    if file_name.ends_with(".jar") {
+        "mods"
+    } else {
+        "resourcepacks"
     }
 }
 
@@ -505,6 +509,23 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
     let by_id: HashMap<u64, &curseforge::File> =
         resolved.iter().map(|file| (file.id, file)).collect();
 
+    // 批量查项目 classId，按内容类型分目录（光影/资源包/数据包都是 zip，不能靠后缀猜）
+    let project_ids: Vec<String> = manifest
+        .files
+        .iter()
+        .map(|file| file.project_id.to_string())
+        .collect();
+    let class_by_project: HashMap<u64, Option<u32>> = match curseforge::projects_by_ids(state, &project_ids).await {
+        Ok(projects) => projects
+            .into_iter()
+            .map(|project| (project.id, project.class_id))
+            .collect(),
+        Err(error) => {
+            tracing::warn!(error = %error, "无法获取整合包项目类型，按文件名后缀分类");
+            HashMap::new()
+        }
+    };
+
     let now = chrono::Utc::now().timestamp();
     let mut files = Vec::new();
     let mut links = Vec::new();
@@ -524,7 +545,8 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
             .iter()
             .find(|hash| hash.algo == 1)
             .map(|hash| hash.value.clone());
-        let kind = directory_for(None, &file.file_name);
+        let class_id = class_by_project.get(&(entry.project_id as u64)).copied().flatten();
+        let kind = directory_for(class_id, &file.file_name);
         let path = format!("{kind}/{}", file.file_name);
 
         links.push((
@@ -1361,6 +1383,11 @@ mod tests {
     fn routes_files_by_class() {
         assert_eq!(directory_for(Some(12), "pack.zip"), "resourcepacks");
         assert_eq!(directory_for(Some(6552), "shader.zip"), "shaderpacks");
+        assert_eq!(directory_for(Some(6945), "datapack.zip"), "datapacks");
+        assert_eq!(directory_for(Some(17), "world.zip"), "saves");
+        assert_eq!(directory_for(Some(6), "mod.jar"), "mods");
         assert_eq!(directory_for(None, "sodium.jar"), "mods");
+        // 无 classId 时按后缀猜测仍是旧行为
+        assert_eq!(directory_for(None, "shader.zip"), "resourcepacks");
     }
 }
