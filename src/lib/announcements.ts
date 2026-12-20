@@ -6,6 +6,23 @@ export interface BundledAnnouncement {
 
 export const BUNDLED_ANNOUNCEMENTS: BundledAnnouncement[] = [
   {
+    version: "1.1.5",
+    notes: `## 1.1.5 更新内容
+
+### 下载速度
+- Minecraft 原版资源改为共享 HTTP/2 连接批量下载：数千个小文件在一条连接上多路复用，不再逐个握手，资源阶段明显更快
+- 批量下载失败项统一重试，只重下失败的文件，不再每个文件各自反复尝试
+
+### 下载可靠性
+- 修复作者关闭第三方分发的模组总是下载失败的问题：这类文件自动改用 Modrinth 同款源，不再撞必然失败的官方 CDN
+- 下载失败后按文件哈希实时查找 Modrinth 同款重试，跨源兜底更可靠
+- 跨源下载增加明确日志，便于定位失败原因
+
+### 版本
+- 版本号 1.1.4 → 1.1.5`,
+    published_at: "2026-12-20T02:46:00Z",
+  },
+  {
     version: "1.1.4",
     notes: `## 1.1.4 更新内容
 
