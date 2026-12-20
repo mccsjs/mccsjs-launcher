@@ -17,6 +17,7 @@ const MAX_COMPRESSED_LEVEL_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_DECOMPRESSED_LEVEL_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_NBT_DEPTH: usize = 32;
 const MAX_NBT_TAGS: usize = 100_000;
+const MAX_SKIPPED_TAGS: usize = 2_000_000;
 const MAX_NBT_COLLECTION_ITEMS: usize = 1_000_000;
 const MAX_WORLD_ICON_BYTES: u64 = 512 * 1024;
 
@@ -74,6 +75,7 @@ struct NbtReader<'a> {
     bytes: &'a [u8],
     position: usize,
     tags: usize,
+    skipped: usize,
 }
 
 impl<'a> NbtReader<'a> {
@@ -82,6 +84,7 @@ impl<'a> NbtReader<'a> {
             bytes,
             position: 0,
             tags: 0,
+            skipped: 0,
         }
     }
 
@@ -140,6 +143,14 @@ impl<'a> NbtReader<'a> {
         Ok(())
     }
 
+    fn count_skipped(&mut self) -> Result<()> {
+        self.skipped += 1;
+        if self.skipped > MAX_SKIPPED_TAGS {
+            return Err(Error::other("NBT skipped tag count exceeds the safety limit"));
+        }
+        Ok(())
+    }
+
     fn skip_payload(&mut self, tag: u8, depth: usize) -> Result<()> {
         if depth > MAX_NBT_DEPTH {
             return Err(Error::other("NBT nesting exceeds the safety limit"));
@@ -176,7 +187,7 @@ impl<'a> NbtReader<'a> {
                 let item_tag = self.byte()?;
                 let length = self.collection_length()?;
                 for _ in 0..length {
-                    self.count_tag()?;
+                    self.count_skipped()?;
                     self.skip_payload(item_tag, depth + 1)?;
                 }
                 Ok(())
@@ -210,7 +221,7 @@ impl<'a> NbtReader<'a> {
             if tag == TAG_END {
                 return Ok(());
             }
-            self.count_tag()?;
+            self.count_skipped()?;
             self.string()?;
             self.skip_payload(tag, depth)?;
         }
@@ -541,6 +552,28 @@ mod tests {
         assert_eq!(metadata.data_version, Some(4440));
         assert_eq!(metadata.game_type, Some(1));
         assert!(metadata.hardcore);
+    }
+
+    #[test]
+    fn skipped_nbt_tags_do_not_consume_the_parse_budget() {
+        let mut data = Vec::new();
+        named_tag(8, "LevelName", &string_payload("Modded World"), &mut data);
+        named_tag(3, "GameType", &1_i32.to_be_bytes(), &mut data);
+        // 模拟整合包世界的大量自定义 NBT：这些字段只跳过，不应占用解析预算
+        let mut custom = Vec::new();
+        for i in 0..(super::MAX_NBT_TAGS + 1000) {
+            named_tag(3, &format!("tile_{i}"), &i.to_be_bytes(), &mut custom);
+        }
+        custom.push(0);
+        named_tag(10, "CustomData", &custom, &mut data);
+        data.push(0);
+        let mut root = vec![10, 0, 0];
+        named_tag(10, "Data", &data, &mut root);
+        root.push(0);
+
+        let metadata = NbtReader::new(&root).read_level().unwrap();
+        assert_eq!(metadata.name.as_deref(), Some("Modded World"));
+        assert_eq!(metadata.game_type, Some(1));
     }
 
     #[test]
