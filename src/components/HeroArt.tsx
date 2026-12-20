@@ -45,9 +45,9 @@ export function HeroArt({
     const cover: HeroImage[] = media
       ? [{ src: mediaSrc(media), pixelated: !media.local }]
       : [];
-    setImages([...base, ...cover]);
-    // 实例有自己的封面时优先展示，否则回退全局背景
-    setIndex(cover.length > 0 ? 1 : 0);
+    // 顺序：实例封面 → 游玩截图 → 全局背景兜底
+    setImages([...cover, ...base]);
+    setIndex(0);
     let alive = true;
     void api
       .listScreenshots(instanceId)
@@ -57,7 +57,7 @@ export function HeroArt({
           src: convertFileSrc(shot.thumbnail ?? shot.path),
           pixelated: false,
         }));
-        setImages([...base, ...cover, ...extra]);
+        setImages([...cover, ...extra, ...base]);
       })
       .catch(() => undefined);
     return () => {
