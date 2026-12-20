@@ -510,7 +510,36 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
     let by_id: HashMap<u64, &curseforge::File> =
         resolved.iter().map(|file| (file.id, file)).collect();
 
-    // 按 SHA1 批量查 Modrinth 同款文件，登记为备用源：Forge CDN 403 时自动切换
+    // 批量查项目元数据：classId 用于分目录，allowModDistribution 判断是否可直连 CF CDN
+    let project_ids: Vec<String> = manifest
+        .files
+        .iter()
+        .map(|file| file.project_id.to_string())
+        .collect();
+    let projects = match curseforge::projects_by_ids(state, &project_ids).await {
+        Ok(projects) => projects,
+        Err(error) => {
+            tracing::warn!(error = %error, "无法获取整合包项目元数据，按文件名后缀分类");
+            Vec::new()
+        }
+    };
+    let class_by_project: HashMap<u64, Option<u32>> = projects
+        .iter()
+        .map(|project| (project.id, project.class_id))
+        .collect();
+    let restricted: std::collections::HashSet<u64> = projects
+        .iter()
+        .filter(|project| project.allow_mod_distribution == Some(false))
+        .map(|project| project.id)
+        .collect();
+    if !restricted.is_empty() {
+        tracing::info!(
+            count = restricted.len(),
+            "pack projects disable third-party distribution, will seek Modrinth mirrors"
+        );
+    }
+
+    // 按 SHA1 批量查 Modrinth 同款：受限文件用作主源，其余登记为备用源
     let sha1s: Vec<String> = resolved
         .iter()
         .filter_map(|file| {
@@ -523,31 +552,19 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
     let modrinth_matches = if sha1s.is_empty() {
         HashMap::new()
     } else {
-        modrinth::versions_by_hash(state, &sha1s)
-            .await
-            .unwrap_or_default()
-    };
-    if !modrinth_matches.is_empty() {
-        tracing::info!(
-            count = modrinth_matches.len(),
-            "modrinth alternates registered for pack files"
-        );
-    }
-
-    // 批量查项目 classId，按内容类型分目录（光影/资源包/数据包都是 zip，不能靠后缀猜）
-    let project_ids: Vec<String> = manifest
-        .files
-        .iter()
-        .map(|file| file.project_id.to_string())
-        .collect();
-    let class_by_project: HashMap<u64, Option<u32>> = match curseforge::projects_by_ids(state, &project_ids).await {
-        Ok(projects) => projects
-            .into_iter()
-            .map(|project| (project.id, project.class_id))
-            .collect(),
-        Err(error) => {
-            tracing::warn!(error = %error, "无法获取整合包项目类型，按文件名后缀分类");
-            HashMap::new()
+        match modrinth::versions_by_hash(state, &sha1s).await {
+            Ok(matches) => {
+                tracing::info!(
+                    queried = sha1s.len(),
+                    matched = matches.len(),
+                    "modrinth hash lookup for pack files"
+                );
+                matches
+            }
+            Err(error) => {
+                tracing::warn!(error = %error, "modrinth hash lookup failed, no alternates");
+                HashMap::new()
+            }
         }
     };
 
@@ -591,12 +608,47 @@ async fn resolve_curseforge(state: &AppState, manifest: &CfManifest) -> Result<R
             },
         ));
 
+        let modrinth_url = sha1
+            .as_ref()
+            .and_then(|s| modrinth_matches.get(s))
+            .and_then(|version| {
+                version
+                    .files
+                    .iter()
+                    .find(|f| f.primary)
+                    .or_else(|| version.files.first())
+                    .map(|f| f.url.clone())
+            });
+        if restricted.contains(&(entry.project_id as u64)) {
+            // 作者关闭第三方分发：CF CDN 必然 403，直接用 Modrinth 同款替代
+            if let Some(url) = modrinth_url.clone() {
+                tracing::info!(
+                    file = %file.file_name,
+                    "using Modrinth mirror for distribution-restricted pack file"
+                );
+                files.push(MrFile {
+                    path,
+                    hashes: MrHashes {
+                        sha1,
+                        expected: None,
+                    },
+                    downloads: vec![url],
+                    file_size: file.file_length,
+                    env: None,
+                    local_source: None,
+                    preserve: false,
+                });
+                continue;
+            }
+            tracing::warn!(
+                file = %file.file_name,
+                "distribution-restricted file has no Modrinth mirror, will fail"
+            );
+        }
         if let Some(url) = file.download_url.clone() {
             // Modrinth 同款作为备用下载源，主源 403/404 时自动切换
-            if let Some(version) = sha1.as_ref().and_then(|s| modrinth_matches.get(s)) {
-                if let Some(matched) = version.files.iter().find(|f| f.primary).or_else(|| version.files.first()) {
-                    crate::download::mirror::register_alternate(&url, &matched.url);
-                }
+            if let Some(backup) = modrinth_url {
+                crate::download::mirror::register_alternate(&url, &backup);
             }
             files.push(MrFile {
                 path,

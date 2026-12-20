@@ -137,6 +137,8 @@ pub(crate) struct Mod {
     pub(crate) id: u64,
     #[serde(rename = "classId", default)]
     pub(crate) class_id: Option<u32>,
+    #[serde(rename = "allowModDistribution", default)]
+    pub(crate) allow_mod_distribution: Option<bool>,
     name: String,
     #[serde(default)]
     slug: Option<String>,
@@ -871,7 +873,17 @@ pub async fn taxonomy(state: &AppState, kind: ContentKind) -> Result<FilterTaxon
 
 #[cfg(test)]
 mod tests {
-    use super::{kind_for_class_id, split_game_versions, ContentKind, File, SortableGameVersion};
+    use super::{kind_for_class_id, split_game_versions, ContentKind, File, Mod, SortableGameVersion};
+
+    #[test]
+    fn restriction_field_parses_from_curseforge_json() {
+        let json = r#"{"id":1,"classId":6,"allowModDistribution":false,"name":"x"}"#;
+        let project: Mod = serde_json::from_str(json).unwrap();
+        assert_eq!(project.allow_mod_distribution, Some(false));
+        let open = r#"{"id":2,"classId":6,"name":"y"}"#;
+        let project: Mod = serde_json::from_str(open).unwrap();
+        assert_eq!(project.allow_mod_distribution, None);
+    }
 
     #[test]
     fn class_id_maps_to_content_kind() {

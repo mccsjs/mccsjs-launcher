@@ -1227,6 +1227,68 @@ pub(crate) async fn install_pack_files(
         tokio::time::sleep(std::time::Duration::from_secs(pass as u64 + 1)).await;
     }
 
+    // 失败项按 SHA1 实时查 Modrinth 同款重试（CF CDN 403 的跨源兜底）
+    if !report.failed.is_empty() {
+        let retry_specs: Vec<DownloadSpec> = report
+            .failed
+            .iter()
+            .filter_map(|(dest, _)| {
+                all_specs.iter().find(|spec| &spec.dest == dest).cloned()
+            })
+            .collect();
+        if !retry_specs.is_empty() {
+            let sha1s: Vec<String> = retry_specs
+                .iter()
+                .filter_map(|spec| spec.sha1.clone())
+                .collect();
+            if let Ok(matches) = search::modrinth::versions_by_hash(state, &sha1s).await {
+                let mut rescued = Vec::new();
+                let mut fallback_specs = Vec::new();
+                for spec in &retry_specs {
+                    let mirror = spec.sha1.as_ref().and_then(|s| matches.get(s)).and_then(|v| {
+                        v.files.iter().find(|f| f.primary).or_else(|| v.files.first())
+                    });
+                    if let Some(mirror) = mirror {
+                        fallback_specs.push(DownloadSpec {
+                            url: mirror.url.clone(),
+                            dest: spec.dest.clone(),
+                            sha1: spec.sha1.clone(),
+                            sha256: spec.sha256.clone(),
+                            size: spec.size,
+                        });
+                        rescued.push(spec.dest.clone());
+                    }
+                }
+                if !fallback_specs.is_empty() {
+                    tracing::info!(
+                        count = fallback_specs.len(),
+                        "retrying pack files via Modrinth mirrors"
+                    );
+                    let fallback = download::download_many_reporting(
+                        &state.network,
+                        &state.files,
+                        fallback_specs,
+                        concurrency,
+                        |_| {},
+                        Some(task.token()),
+                        Some(task.written()),
+                        None,
+                    )
+                    .await?;
+                    let recovered: HashSet<&PathBuf> = fallback.failed.iter().map(|(p, _)| p).collect();
+                    report.failed.retain(|(dest, _)| {
+                        !rescued.contains(dest) || recovered.contains(dest)
+                    });
+                    for (dest, error) in &fallback.failed {
+                        tracing::warn!(path = %dest.display(), error = %error, "Modrinth mirror also failed");
+                    }
+                }
+            } else {
+                tracing::warn!("Modrinth hash lookup failed during pack fallback");
+            }
+        }
+    }
+
     let mut failed_paths = HashSet::new();
     for (dest, error) in &report.failed {
         tracing::warn!(path = %dest.display(), error = %error, "pack file skipped");
