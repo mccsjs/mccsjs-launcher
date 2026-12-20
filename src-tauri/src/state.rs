@@ -33,6 +33,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(files: FileManager, db: Db) -> Self {
         let paths = files.paths().clone();
+        crate::loaders::init_meta_cache_dir(&paths);
         let credentials = CredentialStore::system();
         if !CredentialStore::available() {
             tracing::warn!("the operating system credential store is unavailable");

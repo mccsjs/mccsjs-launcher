@@ -4,7 +4,7 @@ pub mod optifine;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::{Arc, LazyLock, Mutex},
+    sync::{Arc, LazyLock, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -89,6 +89,24 @@ struct ForgePromotions {
 }
 
 #[derive(Deserialize)]
+struct LauncherManifest {
+    #[serde(rename = "gameVersions", default)]
+    game_versions: Vec<LauncherGameVersion>,
+}
+
+#[derive(Deserialize)]
+struct LauncherGameVersion {
+    id: String,
+    #[serde(default)]
+    loaders: Vec<LauncherLoaderVersion>,
+}
+
+#[derive(Deserialize)]
+struct LauncherLoaderVersion {
+    id: String,
+}
+
+#[derive(Deserialize)]
 struct LegacyFabricMetadata {
     loader: Vec<LegacyFabricLoaderEntry>,
 }
@@ -126,9 +144,39 @@ static META_CACHE: LazyLock<Mutex<HashMap<String, MetaCacheEntry>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static META_FLIGHT: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Arc<RawOutcome>>>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+static META_CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 const META_TTL: Duration = Duration::from_secs(30 * 60);
 const META_RETRY_DELAY: Duration = Duration::from_secs(5);
+
+pub fn init_meta_cache_dir(paths: &crate::paths::Paths) {
+    let dir = paths.cache().join("loader-meta");
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = META_CACHE_DIR.set(dir);
+}
+
+fn meta_file(url: &str) -> Option<PathBuf> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    url.hash(&mut hasher);
+    META_CACHE_DIR
+        .get()
+        .map(|dir| dir.join(format!("{:016x}.bin", hasher.finish())))
+}
+
+fn load_disk(url: &str) -> Option<Vec<u8>> {
+    let bytes = std::fs::read(meta_file(url)?).ok()?;
+    (bytes.first() == Some(&0)).then(|| bytes[1..].to_vec())
+}
+
+fn save_disk(url: &str, bytes: &[u8]) {
+    if let Some(path) = meta_file(url) {
+        let mut data = Vec::with_capacity(bytes.len() + 1);
+        data.push(0);
+        data.extend_from_slice(bytes);
+        let _ = std::fs::write(path, data);
+    }
+}
 
 fn is_not_found(error: &Error) -> bool {
     matches!(error, Error::HttpStatus(status) if *status == reqwest::StatusCode::NOT_FOUND)
@@ -136,17 +184,62 @@ fn is_not_found(error: &Error) -> bool {
         || matches!(error, Error::Http(response) if response.status() == Some(reqwest::StatusCode::NOT_FOUND))
 }
 
-async fn fetch_raw(client: &NetworkManager, url: &str) -> RawOutcome {
+async fn refresh_raw(client: &Arc<NetworkManager>, url: &str) -> RawOutcome {
+    let fetched = crate::download::fetch_metadata(client, url).await;
+    match fetched {
+        Ok(bytes) => {
+            save_disk(url, &bytes);
+            RawOutcome::Bytes(bytes)
+        }
+        Err(error) if is_not_found(&error) => RawOutcome::NotFound,
+        Err(error) => RawOutcome::Failed(error.to_string()),
+    }
+}
+
+async fn fetch_raw(client: &Arc<NetworkManager>, url: &str) -> RawOutcome {
     let now = Instant::now();
-    let cached = META_CACHE.lock().unwrap().get(url).and_then(|entry| {
-        let fresh = match &entry.outcome {
-            RawOutcome::Bytes(_) => now.duration_since(entry.at) < META_TTL,
-            _ => now.duration_since(entry.at) < META_RETRY_DELAY,
-        };
-        fresh.then(|| entry.outcome.clone())
-    });
-    if let Some(outcome) = cached {
+    let (fresh, stale) = {
+        let cache = META_CACHE.lock().unwrap();
+        let mut fresh = None;
+        let mut stale = None;
+        if let Some(entry) = cache.get(url) {
+            match &entry.outcome {
+                RawOutcome::Bytes(_) if now.duration_since(entry.at) < META_TTL => {
+                    fresh = Some(entry.outcome.clone());
+                }
+                RawOutcome::Bytes(_) => stale = Some(entry.outcome.clone()),
+                _ if now.duration_since(entry.at) < META_RETRY_DELAY => {
+                    fresh = Some(entry.outcome.clone());
+                }
+                _ => {}
+            }
+        }
+        (fresh, stale)
+    };
+    if let Some(outcome) = fresh {
         return outcome;
+    }
+
+    let stale = match stale {
+        Some(bytes) => Some(bytes),
+        None => load_disk(url).map(RawOutcome::Bytes),
+    };
+    if stale.is_some() {
+        let client = client.clone();
+        let url = url.to_string();
+        tokio::spawn(async move {
+            let outcome = refresh_raw(&client, &url).await;
+            if matches!(outcome, RawOutcome::Bytes(_)) {
+                META_CACHE.lock().unwrap().insert(
+                    url,
+                    MetaCacheEntry {
+                        at: Instant::now(),
+                        outcome,
+                    },
+                );
+            }
+        });
+        return stale.unwrap();
     }
 
     // 单飞复用请求
@@ -159,20 +252,15 @@ async fn fetch_raw(client: &NetworkManager, url: &str) -> RawOutcome {
     };
     let outcome = cell
         .get_or_init(|| async {
-            let fetched = crate::download::fetch_metadata(client, url).await;
-            let normalized = match fetched {
-                Ok(bytes) => RawOutcome::Bytes(bytes),
-                Err(error) if is_not_found(&error) => RawOutcome::NotFound,
-                Err(error) => RawOutcome::Failed(error.to_string()),
-            };
+            let outcome = refresh_raw(client, url).await;
             META_CACHE.lock().unwrap().insert(
                 url.to_string(),
                 MetaCacheEntry {
                     at: Instant::now(),
-                    outcome: normalized.clone(),
+                    outcome: outcome.clone(),
                 },
             );
-            Arc::new(normalized)
+            Arc::new(outcome)
         })
         .await
         .clone();
@@ -180,12 +268,12 @@ async fn fetch_raw(client: &NetworkManager, url: &str) -> RawOutcome {
     (*outcome).clone()
 }
 
-async fn fetch_json<T: serde::de::DeserializeOwned>(client: &NetworkManager, url: &str) -> Result<T> {
+async fn fetch_json<T: serde::de::DeserializeOwned>(client: &Arc<NetworkManager>, url: &str) -> Result<T> {
     let bytes = fetch_raw(client, url).await.into_result()?;
     Ok(serde_json::from_slice(&bytes)?)
 }
 
-async fn fetch_maven_versions(client: &NetworkManager, url: &str) -> Result<Vec<String>> {
+async fn fetch_maven_versions(client: &Arc<NetworkManager>, url: &str) -> Result<Vec<String>> {
     let bytes = fetch_raw(client, url).await.into_result()?;
     let metadata: MavenMetadata = quick_xml::de::from_reader(bytes.as_ref())
         .map_err(|error| Error::other(format!("解析 Maven 元数据失败：{error}")))?;
@@ -212,9 +300,42 @@ static LOADER_VERSION_CACHE: LazyLock<Mutex<HashMap<String, VersionCacheEntry>>>
 const VERSION_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
 const VERSION_CACHE_RETRY_DELAY: Duration = Duration::from_secs(5);
 
+fn fallback_url(loader: Loader) -> String {
+    let name = match loader {
+        Loader::Neoforge => "neo",
+        Loader::LegacyFabric => "legacy_fabric",
+        Loader::LiteLoader => "lite_loader",
+        Loader::Fabric => "fabric",
+        Loader::Quilt => "quilt",
+        Loader::Forge => "forge",
+        Loader::Cleanroom => "cleanroom",
+        Loader::Optifine => "optifine",
+        Loader::Babric => "babric",
+    };
+    let format = if loader == Loader::Quilt { 1 } else { 0 };
+    format!("https://launcher-meta.modrinth.com/{name}/v{format}/manifest.json")
+}
+
+async fn fallback_versions(
+    client: &Arc<NetworkManager>,
+    loader: Loader,
+    game_version: &str,
+) -> Result<Vec<String>> {
+    let url = fallback_url(loader);
+    let bytes = fetch_raw(client, &url).await.into_result()?;
+    let manifest: LauncherManifest = serde_json::from_slice(&bytes)?;
+    let versions = manifest
+        .game_versions
+        .into_iter()
+        .find(|entry| entry.id == game_version)
+        .map(|entry| entry.loaders.into_iter().map(|loader| loader.id).collect())
+        .unwrap_or_default();
+    Ok(versions)
+}
+
 #[tracing::instrument(skip(client), fields(loader = ?loader), err)]
 pub async fn list_loader_versions(
-    client: &NetworkManager,
+    client: &Arc<NetworkManager>,
     loader: Loader,
     game_version: &str,
 ) -> Result<Vec<String>> {
@@ -236,6 +357,13 @@ pub async fn list_loader_versions(
     }
 
     let inner = list_loader_versions_inner(client, loader, game_version).await;
+    let inner = match inner {
+        Ok(versions) => Ok(versions),
+        Err(error) => match fallback_versions(client, loader, game_version).await {
+            Ok(versions) if !versions.is_empty() => Ok(versions),
+            _ => Err(error),
+        },
+    };
     let normalized = match inner {
         Ok(versions) => Ok(versions),
         Err(Error::HttpStatus(status)) if status == reqwest::StatusCode::NOT_FOUND => Ok(Vec::new()),
@@ -259,7 +387,7 @@ pub async fn list_loader_versions(
 }
 
 async fn list_loader_versions_inner(
-    client: &NetworkManager,
+    client: &Arc<NetworkManager>,
     loader: Loader,
     game_version: &str,
 ) -> Result<Vec<String>> {
@@ -1504,8 +1632,9 @@ mod tests {
     use std::path::PathBuf;
 
     use super::{
-        adopt_installer_output, artifact_path, installer_target, merge_library_sources,
-        neoforge_prefix, stage_installer_target, RawOutcome, ProcessorVars,
+        adopt_installer_output, artifact_path, fallback_url, installer_target,
+        merge_library_sources, neoforge_prefix, stage_installer_target, RawOutcome,
+        LauncherManifest, Loader, ProcessorVars,
     };
     use crate::files::FileManager;
     use crate::paths::{DataRoot, Paths};
@@ -1530,6 +1659,27 @@ mod tests {
         assert_eq!(neoforge_prefix("1.21.1"), "21.1.");
         assert_eq!(neoforge_prefix("1.21"), "21.0.");
         assert_eq!(neoforge_prefix("26.1.2"), "26.1.2.");
+    }
+
+    #[test]
+    fn fallback_urls_use_launcher_meta_names() {
+        assert!(fallback_url(Loader::Neoforge).contains("/neo/v0/"));
+        assert!(fallback_url(Loader::Quilt).contains("/quilt/v1/"));
+        assert!(fallback_url(Loader::LegacyFabric).contains("/legacy_fabric/v0/"));
+        assert!(fallback_url(Loader::LiteLoader).contains("/lite_loader/v0/"));
+    }
+
+    #[test]
+    fn launcher_manifest_parses_scoped_loaders() {
+        let json = r#"{"gameVersions":[{"id":"26.4","stable":true,"loaders":[{"id":"26.4.13-beta","url":"u","stable":false}]}]}"#;
+        let manifest: LauncherManifest = serde_json::from_str(json).unwrap();
+        let versions = manifest
+            .game_versions
+            .into_iter()
+            .find(|entry| entry.id == "26.4")
+            .map(|entry| entry.loaders.into_iter().map(|loader| loader.id).collect::<Vec<_>>())
+            .unwrap_or_default();
+        assert_eq!(versions, vec!["26.4.13-beta"]);
     }
 
     #[test]

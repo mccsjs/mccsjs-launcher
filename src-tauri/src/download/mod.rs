@@ -815,7 +815,7 @@ pub type RetryHook<'a> = Option<&'a (dyn Fn(u32, u32, &str) + Send + Sync)>;
 type ByteHook<'a> = Option<&'a (dyn Fn(u64) + Send + Sync)>;
 
 /// 元数据请求硬超时，避免重定向下 reqwest timeout 失效
-const METADATA_TIMEOUT: Duration = Duration::from_secs(20);
+const METADATA_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// 按镜像路由拉取元数据，逐源尝试且带硬超时
 pub async fn fetch_metadata(client: &NetworkManager, url: &str) -> Result<Vec<u8>> {
