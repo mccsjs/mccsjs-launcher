@@ -46,7 +46,8 @@ export function HeroArt({
       ? [{ src: mediaSrc(media), pixelated: !media.local }]
       : [];
     setImages([...base, ...cover]);
-    setIndex(0);
+    // 实例有自己的封面时优先展示，否则回退全局背景
+    setIndex(cover.length > 0 ? 1 : 0);
     let alive = true;
     void api
       .listScreenshots(instanceId)
