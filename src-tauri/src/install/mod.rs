@@ -261,17 +261,37 @@ pub async fn install_version(
         specs.iter().filter_map(|s| s.size).sum(),
     );
     if !specs.is_empty() {
+        // 资源文件走共享 H2 批量，其余（客户端/依赖库/原生库）走原路径
+        let assets_root = state.paths.assets_objects();
+        let (asset_specs, other_specs): (Vec<_>, Vec<_>) = specs
+            .into_iter()
+            .partition(|spec| spec.dest.starts_with(&assets_root));
+        let asset_total = asset_specs.len() as u64;
+        let asset_bytes: u64 = asset_specs.iter().filter_map(|s| s.size).sum();
+        let total = asset_total + other_specs.len() as u64;
+        let total_bytes = asset_bytes + other_specs.iter().filter_map(|s| s.size).sum::<u64>();
+
+        let asset_failed = download::download_assets(
+            &state.network,
+            &state.files,
+            asset_specs,
+            Some(task.token()),
+            &|done, _, downloaded| {
+                task.progress(done, total, downloaded, total_bytes);
+            },
+        )
+        .await?;
         let report = download::download_many_reporting(
             &state.network,
             &state.files,
-            specs,
+            other_specs,
             concurrency,
             |progress| {
                 task.progress(
-                    progress.completed as u64,
-                    progress.total as u64,
-                    progress.downloaded_bytes,
-                    progress.total_bytes,
+                    asset_total + progress.completed as u64,
+                    total,
+                    progress.downloaded_bytes + asset_bytes,
+                    total_bytes,
                 );
             },
             Some(task.token()),
@@ -279,22 +299,16 @@ pub async fn install_version(
             Some(&|attempt, max, reason| task.note_retry(attempt, max, reason)),
         )
         .await?;
+
         // 资源文件失败不阻塞安装，关键文件（客户端 jar、依赖库、原生库）失败才中止
-        let assets_root = state.paths.assets_objects();
-        let mut critical = Vec::new();
-        let mut asset_failures = 0usize;
-        for (dest, error) in &report.failed {
-            if dest.starts_with(&assets_root) {
-                asset_failures += 1;
-                tracing::warn!(path = %dest.display(), %error, "asset download failed, continuing");
-            } else {
-                critical.push((dest.clone(), error.clone()));
-            }
+        let asset_failures = asset_failed.len();
+        for (dest, _) in &asset_failed {
+            tracing::warn!(path = %dest.display(), "asset download failed, continuing");
         }
-        if let Some((path, error)) = critical.first() {
+        if let Some((path, error)) = report.failed.first() {
             return Err(Error::other(format!(
                 "{} 个关键文件下载失败（例如 {}：{error}）",
-                critical.len(),
+                report.failed.len(),
                 path.display()
             )));
         }

@@ -19,10 +19,13 @@ use tokio_util::sync::CancellationToken;
 
 mod budget;
 pub(crate) mod content_cache;
+mod h2_batch;
 pub(crate) mod health;
 pub(crate) mod mirror;
 mod probe;
 mod segment;
+
+pub(crate) use h2_batch::download_assets;
 
 use crate::{
     error::{Error, Result},
