@@ -6,7 +6,7 @@ use std::{
 
 use futures::future::{AbortHandle, Abortable, Aborted};
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 
 use crate::{
     config::Instance,
@@ -1351,6 +1351,8 @@ pub async fn finish_import(app: &AppHandle, state: &AppState, prepared: Prepared
 
     if crate::meta::media::instance_logo(&state.files, &instance.id).is_none() {
         assign_pack_icon(state, &instance, &instance_dir).await;
+        state.media_cache.lock().unwrap().remove(&instance.id);
+        let _ = app.emit("instance:cover", &instance.id);
     }
 
     task.succeed();

@@ -850,6 +850,7 @@ export const useStore = create<AppStore>((set) => ({
         }
       }));
       track(await listen<string>("instance:cover", (e) => {
+        void useStore.getState().refreshInstances();
         void useStore.getState().refreshMedia(e.payload);
       }));
     }

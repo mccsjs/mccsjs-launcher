@@ -1,4 +1,4 @@
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::{
     config::{Instance, MemoryLimits},
@@ -528,13 +528,17 @@ pub async fn clear_screenshot_cover(
 
 #[tauri::command]
 pub async fn set_instance_logo(
+    app: AppHandle,
     state: State<'_, AppState>,
     instance_id: String,
     source_path: String,
 ) -> Result<String> {
     find_instance(&state, &instance_id)?;
     let _ = banners::import(&state.files, &state.db, &source_path).await;
-    media::set_instance_logo(&state.files, &instance_id, &source_path).await
+    let logo = media::set_instance_logo(&state.files, &instance_id, &source_path).await?;
+    state.media_cache.lock().unwrap().remove(&instance_id);
+    let _ = app.emit("instance:cover", &instance_id);
+    Ok(logo)
 }
 
 #[tauri::command]
