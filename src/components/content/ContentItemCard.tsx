@@ -119,7 +119,7 @@ export function ContentItemCard({
         <div className="flex items-center gap-2">
           <span className="truncate text-sm font-medium text-content">{displayName}</span>
           {source?.provider && <Tag>{source.provider}</Tag>}
-          {source?.origin === "pack" && <Tag tone="accent">整合包</Tag>}
+          {source?.origin === "pack" && <Tag tone="accent" title="随整合包导入，非内容类型">整合包自带</Tag>}
           {source?.origin === "dependency" && <Tag>依赖</Tag>}
           {!linked && source?.mod_id && (
             <Tag title="根据文件本身识别，未关联任何平台">本地</Tag>
