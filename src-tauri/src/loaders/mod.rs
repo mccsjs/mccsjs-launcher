@@ -4,7 +4,7 @@ pub mod optifine;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::{LazyLock, Mutex},
+    sync::{Arc, LazyLock, Mutex},
     time::{Duration, Instant},
 };
 
@@ -100,16 +100,93 @@ struct LegacyFabricLoaderEntry {
     game: Vec<String>,
 }
 
-async fn fetch_json<T: serde::de::DeserializeOwned>(
-    client: &NetworkManager,
-    url: &str,
-) -> Result<T> {
-    let bytes = crate::download::fetch_metadata(client, url).await?;
+#[derive(Clone)]
+enum RawOutcome {
+    Bytes(Vec<u8>),
+    NotFound,
+    Failed(String),
+}
+
+impl RawOutcome {
+    fn into_result(self) -> Result<Vec<u8>> {
+        match self {
+            Self::Bytes(bytes) => Ok(bytes),
+            Self::NotFound => Err(Error::HttpStatus(reqwest::StatusCode::NOT_FOUND)),
+            Self::Failed(text) => Err(Error::other(text)),
+        }
+    }
+}
+
+struct MetaCacheEntry {
+    at: Instant,
+    outcome: RawOutcome,
+}
+
+static META_CACHE: LazyLock<Mutex<HashMap<String, MetaCacheEntry>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static META_FLIGHT: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Arc<RawOutcome>>>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+const META_TTL: Duration = Duration::from_secs(30 * 60);
+const META_RETRY_DELAY: Duration = Duration::from_secs(5);
+
+fn is_not_found(error: &Error) -> bool {
+    matches!(error, Error::HttpStatus(status) if *status == reqwest::StatusCode::NOT_FOUND)
+        || matches!(error, Error::HttpResponse { status, .. } if *status == reqwest::StatusCode::NOT_FOUND)
+        || matches!(error, Error::Http(response) if response.status() == Some(reqwest::StatusCode::NOT_FOUND))
+}
+
+async fn fetch_raw(client: &NetworkManager, url: &str) -> RawOutcome {
+    let now = Instant::now();
+    let cached = META_CACHE.lock().unwrap().get(url).and_then(|entry| {
+        let fresh = match &entry.outcome {
+            RawOutcome::Bytes(_) => now.duration_since(entry.at) < META_TTL,
+            _ => now.duration_since(entry.at) < META_RETRY_DELAY,
+        };
+        fresh.then(|| entry.outcome.clone())
+    });
+    if let Some(outcome) = cached {
+        return outcome;
+    }
+
+    // 单飞复用请求
+    let cell = {
+        let mut flights = META_FLIGHT.lock().unwrap();
+        flights
+            .entry(url.to_string())
+            .or_insert_with(|| Arc::new(tokio::sync::OnceCell::new()))
+            .clone()
+    };
+    let outcome = cell
+        .get_or_init(|| async {
+            let fetched = crate::download::fetch_metadata(client, url).await;
+            let normalized = match fetched {
+                Ok(bytes) => RawOutcome::Bytes(bytes),
+                Err(error) if is_not_found(&error) => RawOutcome::NotFound,
+                Err(error) => RawOutcome::Failed(error.to_string()),
+            };
+            META_CACHE.lock().unwrap().insert(
+                url.to_string(),
+                MetaCacheEntry {
+                    at: Instant::now(),
+                    outcome: normalized.clone(),
+                },
+            );
+            Arc::new(normalized)
+        })
+        .await
+        .clone();
+    META_FLIGHT.lock().unwrap().remove(url);
+    (*outcome).clone()
+}
+
+async fn fetch_json<T: serde::de::DeserializeOwned>(client: &NetworkManager, url: &str) -> Result<T> {
+    let bytes = fetch_raw(client, url).await.into_result()?;
     Ok(serde_json::from_slice(&bytes)?)
 }
 
 async fn fetch_maven_versions(client: &NetworkManager, url: &str) -> Result<Vec<String>> {
-    let bytes = crate::download::fetch_metadata(client, url).await?;
+    let bytes = fetch_raw(client, url).await.into_result()?;
     let metadata: MavenMetadata = quick_xml::de::from_reader(bytes.as_ref())
         .map_err(|error| Error::other(format!("解析 Maven 元数据失败：{error}")))?;
     Ok(metadata.versioning.versions.values)
@@ -1428,7 +1505,7 @@ mod tests {
 
     use super::{
         adopt_installer_output, artifact_path, installer_target, merge_library_sources,
-        neoforge_prefix, stage_installer_target, ProcessorVars,
+        neoforge_prefix, stage_installer_target, RawOutcome, ProcessorVars,
     };
     use crate::files::FileManager;
     use crate::paths::{DataRoot, Paths};
@@ -1453,6 +1530,18 @@ mod tests {
         assert_eq!(neoforge_prefix("1.21.1"), "21.1.");
         assert_eq!(neoforge_prefix("1.21"), "21.0.");
         assert_eq!(neoforge_prefix("26.1.2"), "26.1.2.");
+    }
+
+    #[test]
+    fn raw_not_found_keeps_404_status() {
+        let error = RawOutcome::NotFound.into_result().unwrap_err();
+        assert!(super::is_not_found(&error));
+    }
+
+    #[test]
+    fn raw_bytes_and_failure_convert_back() {
+        assert_eq!(RawOutcome::Bytes(vec![1, 2, 3]).into_result().unwrap(), vec![1, 2, 3]);
+        assert!(RawOutcome::Failed("超时".into()).into_result().is_err());
     }
 
     #[test]
