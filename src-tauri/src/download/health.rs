@@ -558,12 +558,21 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
         return;
     }
     let now = Instant::now();
-    let mut scored: Vec<(Route, bool, bool, u8, u32, bool, u8, f64)> = {
+    let mut scored: Vec<(Route, bool, bool, u8, u32, bool, u8, u8, f64)> = {
         let map = HEALTH.lock().unwrap();
         routes
             .iter()
             .map(|route| {
                 let host = super::mirror::host_of(&route.url);
+                let preferred = u8::from(
+                    mode != crate::config::DownloadSourceMode::Auto
+                        || !matches!(
+                            route.source,
+                            super::mirror::RouteSource::Aliyun
+                                | super::mirror::RouteSource::Cernet
+                                | super::mirror::RouteSource::Tencent
+                        ),
+                );
                 let health = map.get(&key(route, class)).or_else(|| {
                     map.iter()
                         .find_map(|(k, entry)| (k.0 == class && k.2 == host).then_some(entry))
@@ -595,6 +604,7 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
                     failures,
                     has_samples,
                     official,
+                    preferred,
                     rate,
                 )
             })
@@ -604,11 +614,12 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
         left.2
             .cmp(&right.2)
             .then_with(|| left.1.cmp(&right.1))
+            .then_with(|| left.7.cmp(&right.7))
             .then_with(|| left.3.cmp(&right.3))
             .then_with(|| left.4.cmp(&right.4))
             .then_with(|| left.6.cmp(&right.6))
             .then_with(|| right.5.cmp(&left.5))
-            .then_with(|| right.7.partial_cmp(&left.7).unwrap_or(std::cmp::Ordering::Equal))
+            .then_with(|| right.8.partial_cmp(&left.8).unwrap_or(std::cmp::Ordering::Equal))
     });
     // 跨平台备用源与 MCIM 始终排最后，仅在主源失败后尝试
     scored.sort_by_key(|entry| {
@@ -677,6 +688,48 @@ mod tests {
             &mut routes,
             ResourceClass::CurseForge,
             crate::config::DownloadSourceMode::Auto,
+        );
+        assert_eq!(routes[0].source, super::super::mirror::RouteSource::Official);
+    }
+
+    #[test]
+    fn domestic_maven_precedes_official_in_auto() {
+        let official = Route {
+            url: "https://tie-official.invalid/a.jar".into(),
+            source: super::super::mirror::RouteSource::Official,
+            range: true,
+        };
+        let aliyun = Route {
+            url: "https://tie-aliyun.invalid/a.jar".into(),
+            source: super::super::mirror::RouteSource::Aliyun,
+            range: true,
+        };
+        let mut routes = vec![official, aliyun];
+        sort_routes(
+            &mut routes,
+            ResourceClass::MinecraftLibrary,
+            crate::config::DownloadSourceMode::Auto,
+        );
+        assert_eq!(routes[0].source, super::super::mirror::RouteSource::Aliyun);
+    }
+
+    #[test]
+    fn explicit_official_mode_still_precedes_aliyun() {
+        let official = Route {
+            url: "https://tie-official.invalid/a.jar".into(),
+            source: super::super::mirror::RouteSource::Official,
+            range: true,
+        };
+        let aliyun = Route {
+            url: "https://tie-aliyun.invalid/a.jar".into(),
+            source: super::super::mirror::RouteSource::Aliyun,
+            range: true,
+        };
+        let mut routes = vec![aliyun, official];
+        sort_routes(
+            &mut routes,
+            ResourceClass::MinecraftLibrary,
+            crate::config::DownloadSourceMode::OfficialPreferred,
         );
         assert_eq!(routes[0].source, super::super::mirror::RouteSource::Official);
     }
