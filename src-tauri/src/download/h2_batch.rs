@@ -7,7 +7,7 @@ use futures::StreamExt;
 use tokio::io::AsyncWriteExt;
 use tokio_util::sync::CancellationToken;
 
-use super::{Error, Result, DownloadSpec};
+use super::{health, mirror, Error, Result, DownloadSpec};
 use crate::{files::FileManager, network::NetworkManager};
 
 const BATCH_CONCURRENCY: usize = 64;
@@ -45,6 +45,9 @@ where
             }
         }
         let batch = std::mem::take(&mut pending);
+        let batch_size = batch.len();
+        let started = std::time::Instant::now();
+        tracing::info!(pass, batch_size, total, "asset batch started");
         let results = fetch_batch(
             client,
             files,
@@ -56,6 +59,13 @@ where
             on_progress,
         )
         .await?;
+        tracing::info!(
+            pass,
+            batch_size,
+            failed = results.len(),
+            elapsed_ms = started.elapsed().as_millis(),
+            "asset batch finished"
+        );
         for (spec, error) in results {
             if matches!(error, Error::Cancelled) {
                 return Err(Error::Cancelled);
@@ -124,6 +134,17 @@ where
     Ok(failed.into_inner().unwrap())
 }
 
+fn pick_route(client: &NetworkManager, url: &str) -> String {
+    let class = mirror::resource_class(url);
+    let mut routes = mirror::resolve_routes(url, client.source_mode());
+    health::sort_routes(&mut routes, class, client.source_mode());
+    routes
+        .iter()
+        .find(|route| !health::breaker_open(route, class))
+        .map(|route| route.url.clone())
+        .unwrap_or_else(|| url.to_string())
+}
+
 async fn fetch_one(
     client: &NetworkManager,
     files: &FileManager,
@@ -131,8 +152,9 @@ async fn fetch_one(
     cancel: &Option<CancellationToken>,
 ) -> Result<u64> {
     let partial = super::partial_path(&spec.dest);
+    let url = pick_route(client, &spec.url);
     let request = client
-        .download_h2_get(&spec.url)
+        .download_h2_get(&url)
         .header(reqwest::header::ACCEPT_ENCODING, "identity")
         .timeout(super::FILE_TOTAL_BUDGET_MAX);
     let response = tokio::time::timeout(FIRST_BYTE_TIMEOUT, client.send_download_h2_once(request))
@@ -191,6 +213,15 @@ mod tests {
     fn batch_passes_are_bounded() {
         assert!(BATCH_PASSES >= 2);
         assert!(BATCH_CONCURRENCY > 0);
+    }
+
+    #[test]
+    fn asset_url_has_mirror_routes() {
+        let url = "https://resources.download.minecraft.net/ab/abcdef";
+        assert_eq!(mirror::resource_class(url), mirror::ResourceClass::MinecraftAsset);
+        let routes = mirror::resolve_routes(url, crate::config::DownloadSourceMode::Auto);
+        assert!(routes.len() > 1, "asset URL must have mirror candidates");
+        assert!(routes.iter().any(|route| route.source == mirror::RouteSource::Bmclapi));
     }
 
     #[test]
