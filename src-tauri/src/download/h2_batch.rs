@@ -1,16 +1,20 @@
 //! 共享 H2 连接的批量小文件下载。
 
+use std::future::Future;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
+use futures::stream::FuturesUnordered;
 use futures::StreamExt;
 use tokio::io::AsyncWriteExt;
 use tokio_util::sync::CancellationToken;
 
-use super::{health, mirror, Error, Result, DownloadSpec};
+use super::{health, mirror, next_concurrency, Error, Result, DownloadSpec, ADAPT_MAX, ADAPT_SAMPLE_INTERVAL};
 use crate::{files::FileManager, network::NetworkManager};
 
-const BATCH_CONCURRENCY: usize = 64;
+const BATCH_CONCURRENCY: usize = 72;
 const BATCH_PASSES: usize = 3;
 const FIRST_BYTE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 const STREAM_IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
@@ -106,31 +110,86 @@ where
 {
     let failed = std::sync::Mutex::new(Vec::new());
     let sink = &failed;
-    let stream = futures::stream::iter(specs).map(|spec| async move {
-        if let Some(token) = cancel {
-            if token.is_cancelled() {
-                return;
+    let mut pending = specs.into_iter();
+    let mut in_flight: FuturesUnordered<
+        Pin<Box<dyn Future<Output = ()> + Send + '_>>,
+    > = FuturesUnordered::new();
+
+    let base = BATCH_CONCURRENCY.max(1).min(ADAPT_MAX);
+    let mut limit = base;
+    let mut baseline = 0.0_f64;
+    let mut seen_failures = 0usize;
+    let mut last_bytes = bytes.load(Ordering::Relaxed);
+    let mut last_at = Instant::now();
+    let mut ticker = tokio::time::interval_at(
+        tokio::time::Instant::now() + ADAPT_SAMPLE_INTERVAL,
+        ADAPT_SAMPLE_INTERVAL,
+    );
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+    loop {
+        while in_flight.len() < limit {
+            let Some(spec) = pending.next() else { break };
+            let task: Pin<Box<dyn Future<Output = ()> + Send + '_>> = Box::pin(async move {
+                if let Some(token) = cancel {
+                    if token.is_cancelled() {
+                        return;
+                    }
+                }
+                match fetch_one(client, files, &spec, cancel).await {
+                    Ok(len) => {
+                        completed.fetch_add(1, Ordering::Relaxed);
+                        bytes.fetch_add(len, Ordering::Relaxed);
+                        on_progress(
+                            completed.load(Ordering::Relaxed),
+                            total,
+                            bytes.load(Ordering::Relaxed),
+                        );
+                    }
+                    Err(error) => {
+                        sink.lock().unwrap().push((spec, error));
+                    }
+                }
+            });
+            in_flight.push(task);
+        }
+        if in_flight.is_empty() {
+            break;
+        }
+        let active = in_flight.len();
+        tokio::select! {
+            _ = in_flight.next() => {}
+            _ = ticker.tick() => {
+                let now = bytes.load(Ordering::Relaxed);
+                let elapsed = last_at.elapsed().as_secs_f64();
+                let delta = now.saturating_sub(last_bytes);
+                last_bytes = now;
+                last_at = Instant::now();
+                if elapsed < 1.0 {
+                    continue;
+                }
+                let total_failed = sink.lock().unwrap().len();
+                let failures = total_failed.saturating_sub(seen_failures) as u32;
+                seen_failures = total_failed;
+                let sample_bps = delta as f64 / elapsed;
+                let saturated = active >= limit;
+                let (next_limit, next_baseline) =
+                    next_concurrency(base, limit, baseline, sample_bps, failures, saturated);
+                baseline = next_baseline;
+                if next_limit != limit {
+                    tracing::debug!(
+                        from = limit,
+                        to = next_limit,
+                        sample_bps = sample_bps as u64,
+                        failures,
+                        "asset concurrency adjusted"
+                    );
+                    limit = next_limit;
+                }
             }
         }
-        match fetch_one(client, files, &spec, cancel).await {
-            Ok(len) => {
-                completed.fetch_add(1, Ordering::Relaxed);
-                bytes.fetch_add(len, Ordering::Relaxed);
-                on_progress(
-                    completed.load(Ordering::Relaxed),
-                    total,
-                    bytes.load(Ordering::Relaxed),
-                );
-            }
-            Err(error) => {
-                sink.lock().unwrap().push((spec, error));
-            }
-        }
-    });
-    stream
-        .buffer_unordered(BATCH_CONCURRENCY)
-        .collect::<Vec<_>>()
-        .await;
+    }
+    drop(in_flight);
     Ok(failed.into_inner().unwrap())
 }
 
@@ -212,7 +271,17 @@ mod tests {
     #[test]
     fn batch_passes_are_bounded() {
         assert!(BATCH_PASSES >= 2);
-        assert!(BATCH_CONCURRENCY > 0);
+        assert_eq!(BATCH_CONCURRENCY, 72);
+        assert!(BATCH_CONCURRENCY <= ADAPT_MAX);
+    }
+
+    #[test]
+    fn adaptive_concurrency_grows_and_shrinks() {
+        let base = BATCH_CONCURRENCY;
+        let (grown, _) = next_concurrency(base, base, 1024.0, 1200.0, 0, true);
+        assert!(grown > base, "fast network must raise concurrency");
+        let (slow, _) = next_concurrency(base, base, 1024.0, 400.0, 0, true);
+        assert!(slow < base, "slow network must lower concurrency");
     }
 
     #[test]
