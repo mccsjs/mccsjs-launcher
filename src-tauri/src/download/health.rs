@@ -420,6 +420,15 @@ pub fn reset_class(class: ResourceClass) {
     map.retain(|key, _| key.0 != class);
 }
 
+#[cfg(test)]
+pub fn reset_host(host: &str) {
+    HOST_BREAKERS.lock().unwrap().remove(host);
+    TERMINAL_HOSTS.lock().unwrap().remove(host);
+    HEALTH.lock().unwrap().retain(|key, _| key.2 != host);
+    BREAKERS.lock().unwrap().retain(|(key, _), _| key.2 != host);
+    PROBES.lock().unwrap().retain(|key, _| key.2 != host);
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FailCause {
     Stall,

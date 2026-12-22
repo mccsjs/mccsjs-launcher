@@ -2969,6 +2969,14 @@ mod tests {
         String::from_utf8_lossy(&request[..read]).into_owned()
     }
 
+    fn clear_loopback_state() {
+        let host = "127.0.0.1";
+        super::NO_RANGE.lock().unwrap().remove(host);
+        super::H1_PREF.lock().unwrap().remove(host);
+        super::BODY_ERRORS.lock().unwrap().remove(host);
+        super::health::reset_host(host);
+    }
+
     #[tokio::test]
     async fn verified_copies_reject_corrupt_manual_files() {
         let dir = std::env::temp_dir().join(format!("mccsjs-manual-{}", uuid::Uuid::new_v4()));
@@ -3211,12 +3219,12 @@ mod tests {
                 ..Default::default()
             })
             .unwrap();
-        let attempts = network.attempts();
         let result = download_one(&network, &files, &spec).await;
         let message = result.unwrap_err().to_string();
 
+        let expected = retry_round_budget(network.attempts(), 1).0;
         assert!(
-            message.contains(&format!("after {attempts} attempts")),
+            message.contains(&format!("after {expected} attempts")),
             "error should report the retries, got: {message}"
         );
         assert!(
@@ -3275,6 +3283,7 @@ mod tests {
 
     #[tokio::test]
     async fn cancelling_an_active_download_preserves_its_partial_file() {
+        clear_loopback_state();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         std::thread::spawn(move || {
@@ -3285,15 +3294,25 @@ mod tests {
                 b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\n",
             )
             .unwrap();
-            std::io::Write::write_all(&mut socket, &vec![b'x'; 128 * 1024]).unwrap();
-            std::io::Write::flush(&mut socket).unwrap();
-            std::thread::sleep(Duration::from_secs(2));
+            for _ in 0..20 {
+                if std::io::Write::write_all(&mut socket, &vec![b'x'; 16 * 1024]).is_err() {
+                    return;
+                }
+                if std::io::Write::flush(&mut socket).is_err() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(80));
+            }
         });
 
         let dir =
             std::env::temp_dir().join(format!("mccsjs-active-cancel-{}", uuid::Uuid::new_v4()));
         let token = CancellationToken::new();
-        let cancel_on_progress = token.clone();
+        let cancel_on_timer = token.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            cancel_on_timer.cancel();
+        });
         let destination = dir.join("file.jar");
 
         let result = download_many_cancellable(
@@ -3307,11 +3326,7 @@ mod tests {
                 size: Some(1_000_000),
             }],
             1,
-            move |progress| {
-                if progress.downloaded_bytes > 0 {
-                    cancel_on_progress.cancel();
-                }
-            },
+            |_| {},
             Some(token),
             None,
             None,
@@ -3320,16 +3335,18 @@ mod tests {
 
         assert!(
             matches!(result, Err(Error::Cancelled)),
-            "expected cancellation after receiving the first chunk, got {result:?}"
+            "expected cancellation mid-flight, got {result:?}"
         );
         let saved = std::fs::read(partial_path(&destination)).unwrap();
         assert!(!saved.is_empty());
         assert!(saved.iter().all(|byte| *byte == b'x'));
         let _ = std::fs::remove_dir_all(&dir);
+        clear_loopback_state();
     }
 
     #[tokio::test]
     async fn interrupted_transfer_resumes_from_the_saved_byte() {
+        clear_loopback_state();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let server = std::thread::spawn(move || {
@@ -3374,6 +3391,7 @@ mod tests {
 
     #[tokio::test]
     async fn persisted_partial_is_resumed_by_a_later_download() {
+        clear_loopback_state();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let server = std::thread::spawn(move || {
@@ -3409,6 +3427,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_server_ignoring_range_restarts_without_duplicating_bytes() {
+        clear_loopback_state();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let server = std::thread::spawn(move || {
@@ -3439,6 +3458,7 @@ mod tests {
         server.join().unwrap();
         assert_eq!(std::fs::read(&destination).unwrap(), b"abcdefgh");
         let _ = std::fs::remove_dir_all(&dir);
+        clear_loopback_state();
     }
 
     #[test]
