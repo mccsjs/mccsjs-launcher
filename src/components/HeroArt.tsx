@@ -54,7 +54,7 @@ export function HeroArt({
       .then((shots) => {
         if (!alive) return;
         const extra = shots.slice(0, 4).map((shot) => ({
-          src: convertFileSrc(shot.thumbnail ?? shot.path),
+          src: convertFileSrc(shot.path),
           pixelated: false,
         }));
         setImages([...cover, ...extra, ...base]);
