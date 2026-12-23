@@ -39,7 +39,7 @@ pub fn plan_limited(size: u64, concurrency: usize, max_segments: u64) -> Vec<Seg
 
 pub fn path(partial: &Path, seg: &Segment) -> PathBuf {
     let mut name = partial.as_os_str().to_os_string();
-    name.push(format!(".seg{}_{}_{}", seg.index, seg.start, seg.end));
+    name.push(format!(".seg{}_{}", seg.index, seg.start));
     PathBuf::from(name)
 }
 
@@ -108,12 +108,13 @@ mod tests {
     }
 
     #[test]
-    fn segment_paths_encode_bounds_so_stale_ranges_never_mix() {
+    fn segment_paths_encode_start_and_index() {
         let partial = Path::new("dir/a.mccsjs-part");
         let a = Segment { index: 0, start: 0, end: 100 };
+        let shrunk = Segment { index: 0, start: 0, end: 50 };
         let b = Segment { index: 0, start: 100, end: 200 };
+        assert_eq!(path(partial, &a), path(partial, &shrunk));
         assert_ne!(path(partial, &a), path(partial, &b));
-        assert!(path(partial, &a).to_string_lossy().contains("0_0_100"));
     }
 
     #[test]

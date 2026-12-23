@@ -1629,6 +1629,32 @@ async fn download_small(
 
 const SEGMENT_WORKER_LIMIT: usize = 16;
 const SEGMENTED_FILES_LIMIT: usize = 4;
+const SPLIT_MIN_REMAINING: u64 = 4 * 1024 * 1024;
+const MAX_SEGMENT_SPLITS: usize = 64;
+const SEGMENT_SPLIT_REQUEST: &str = "segment split requested";
+
+fn contiguous_total(segments: &[segment::Segment]) -> Option<u64> {
+    let mut end = None;
+    let mut total = 0u64;
+    for seg in segments {
+        if seg.end <= seg.start {
+            return None;
+        }
+        if let Some(prev_end) = end {
+            if prev_end != seg.start {
+                return None;
+            }
+        }
+        end = Some(seg.end);
+        total = total.saturating_add(seg.end - seg.start);
+    }
+    Some(total)
+}
+
+enum SegmentStep {
+    Done,
+    Split(Vec<segment::Segment>),
+}
 
 static SEGMENTED_FILE_SLOTS: LazyLock<tokio::sync::Semaphore> =
     LazyLock::new(|| tokio::sync::Semaphore::new(SEGMENTED_FILES_LIMIT));
@@ -1661,10 +1687,14 @@ async fn download_segmented(
         hook(reported.load(Ordering::Relaxed).min(total));
     }
 
-    // 固定 worker 拉取队列，避免超额段挤占连接配额超时
+    // 队列拉取分段
     let queue = std::sync::Arc::new(std::sync::Mutex::new(std::collections::VecDeque::from(
         segments.to_vec(),
     )));
+    let all_segments = std::sync::Arc::new(std::sync::Mutex::new(segments.to_vec()));
+    let pending = std::sync::Arc::new(AtomicU64::new(segments.len() as u64));
+    let next_index = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(segments.len()));
+    let split_budget = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(MAX_SEGMENT_SPLITS));
     let failure: std::sync::Arc<std::sync::Mutex<Option<Error>>> =
         std::sync::Arc::new(std::sync::Mutex::new(None));
     let worker_count = segments
@@ -1673,6 +1703,10 @@ async fn download_segmented(
     let mut workers = Vec::with_capacity(worker_count);
     for _ in 0..worker_count {
         let queue = std::sync::Arc::clone(&queue);
+        let all_segments = std::sync::Arc::clone(&all_segments);
+        let pending = std::sync::Arc::clone(&pending);
+        let next_index = std::sync::Arc::clone(&next_index);
+        let split_budget = std::sync::Arc::clone(&split_budget);
         let failure = std::sync::Arc::clone(&failure);
         let reported = &reported;
         let routes = &routes;
@@ -1683,18 +1717,36 @@ async fn download_segmented(
                     return;
                 }
                 let next = queue.lock().unwrap().pop_front();
-                let Some(seg) = next else { return };
-                if let Err(error) = download_segment(
-                    client, files, spec, partial, &seg, total, reported, on_bytes, route_offset,
-                    routes,
+                let Some(seg) = next else {
+                    if pending.load(Ordering::Relaxed) == 0 {
+                        return;
+                    }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    continue;
+                };
+                let can_split = split_budget.load(Ordering::Relaxed) > 0;
+                match download_segment(
+                    client, files, spec, partial, seg, total, reported, on_bytes, route_offset,
+                    routes, can_split, &split_budget, &next_index, &all_segments,
                 )
                 .await
                 {
-                    let mut guard = failure.lock().unwrap();
-                    if guard.is_none() {
-                        *guard = Some(error);
+                    Ok(SegmentStep::Done) => {
+                        pending.fetch_sub(1, Ordering::Relaxed);
                     }
-                    return;
+                    Ok(SegmentStep::Split(tasks)) => {
+                        let added = tasks.len() as u64;
+                        pending.fetch_add(added, Ordering::Relaxed);
+                        queue.lock().unwrap().extend(tasks);
+                        pending.fetch_sub(1, Ordering::Relaxed);
+                    }
+                    Err(error) => {
+                        let mut guard = failure.lock().unwrap();
+                        if guard.is_none() {
+                            *guard = Some(error);
+                        }
+                        return;
+                    }
                 }
             }
         });
@@ -1704,7 +1756,13 @@ async fn download_segmented(
         return Err(error);
     }
 
-    let merged = segment::merge(files, &partial, segments).await?;
+    let mut ordered = all_segments.lock().unwrap().clone();
+    ordered.sort_by_key(|seg| seg.start);
+    if contiguous_total(&ordered) != Some(total) {
+        clear_segment_files(files, &partial);
+        return Err(Error::other("segment layout inconsistent"));
+    }
+    let merged = segment::merge(files, &partial, &ordered).await?;
     if let Some(expected) = spec.size {
         if merged != expected {
             return Err(Error::SizeMismatch {
@@ -1720,25 +1778,30 @@ async fn download_segmented(
     Ok(true)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn download_segment(
     client: &NetworkManager,
     files: &FileManager,
     spec: &DownloadSpec,
     partial: &Path,
-    seg: &segment::Segment,
+    mut seg: segment::Segment,
     total: u64,
     reported: &AtomicU64,
     on_bytes: ByteHook<'_>,
     route_offset: usize,
     routes: &[mirror::Route],
-) -> Result<()> {
-    let seg_path = segment::path(partial, seg);
-    let expected = seg.end - seg.start;
+    mut can_split: bool,
+    split_budget: &std::sync::atomic::AtomicUsize,
+    next_index: &std::sync::atomic::AtomicUsize,
+    all_segments: &std::sync::Mutex<Vec<segment::Segment>>,
+) -> Result<SegmentStep> {
+    let seg_path = segment::path(partial, &seg);
     let mut failures = 0u32;
     let mut avoid: Vec<String> = Vec::new();
     let mut hedges = 0u32;
     loop {
-        let mut have = segment::downloaded(files, partial, seg);
+        let expected = seg.end - seg.start;
+        let mut have = segment::downloaded(files, partial, &seg);
         if have > expected {
             // 段边界变化，丢弃超长残片
             files.remove_file_if_exists(&seg_path)?;
@@ -1747,14 +1810,14 @@ async fn download_segment(
             have = 0;
         }
         if have >= expected {
-            return Ok(());
+            return Ok(SegmentStep::Done);
         }
         let outcome = fetch_segment_once(
             client,
             files,
             spec,
             partial,
-            seg,
+            &seg,
             &seg_path,
             have,
             expected,
@@ -1765,18 +1828,46 @@ async fn download_segment(
             &mut avoid,
             &mut hedges,
             routes,
+            can_split,
         )
         .await;
         match outcome {
             Ok(()) => {
-                let done = segment::downloaded(files, partial, seg);
+                let done = segment::downloaded(files, partial, &seg);
                 if done >= expected {
-                    return Ok(());
+                    return Ok(SegmentStep::Done);
                 }
                 failures += 1;
                 if failures >= SEGMENT_ATTEMPTS {
                     return Err(Error::other(format!("segment {} incomplete", seg.index)));
                 }
+            }
+            Err(error) if error.to_string().contains(SEGMENT_SPLIT_REQUEST) => {
+                let original_end = seg.end;
+                let written = segment::downloaded(files, partial, &seg);
+                let consumed = (seg.start + written).min(original_end);
+                let remaining = original_end - consumed;
+                if can_split
+                    && remaining >= SPLIT_MIN_REMAINING
+                    && split_budget.fetch_sub(1, Ordering::Relaxed) > 0
+                {
+                    let mid = consumed + remaining / 2;
+                    let first = segment::Segment { index: next_index.fetch_add(1, Ordering::Relaxed), start: consumed, end: mid };
+                    let second = segment::Segment { index: next_index.fetch_add(1, Ordering::Relaxed), start: mid, end: original_end };
+                    seg.end = consumed;
+                    {
+                        let mut all = all_segments.lock().unwrap();
+                        if let Some(slot) = all.iter_mut().find(|item| item.index == seg.index) {
+                            slot.end = consumed;
+                        }
+                        all.push(first.clone());
+                        all.push(second.clone());
+                    }
+                    tracing::debug!(seg = seg.index, consumed, remaining, "slow segment split in half");
+                    return Ok(SegmentStep::Split(vec![first, second]));
+                }
+                can_split = false;
+                continue;
             }
             Err(error) => {
                 if matches!(error, Error::Cancelled) || is_all_terminal(&error) {
@@ -1968,6 +2059,7 @@ async fn fetch_segment_once(
     avoid: &mut Vec<String>,
     hedges: &mut u32,
     routes: &[mirror::Route],
+    can_split: bool,
 ) -> Result<()> {
     let Ok(_stream_slot) = SEGMENT_STREAMS.acquire().await else {
         return Err(Error::other("download streams busy"));
@@ -2040,6 +2132,11 @@ async fn fetch_segment_once(
                             drop(writer);
                             health::record_failure(&route, class, None);
                             return Err(Error::other("download too slow"));
+                        }
+                        if can_split && remaining >= SPLIT_MIN_REMAINING {
+                            writer.flush().await?;
+                            drop(writer);
+                            return Err(Error::other(SEGMENT_SPLIT_REQUEST));
                         }
                         slow.commit();
                     }
@@ -3505,6 +3602,49 @@ mod tests {
         assert_eq!(std::fs::read(&destination).unwrap(), b"abcdefgh");
         let _ = std::fs::remove_dir_all(&dir);
         clear_loopback_state();
+    }
+
+    #[test]
+    fn contiguous_total_validates_coverage() {
+        use segment::Segment;
+        let ok = vec![Segment { index: 0, start: 0, end: 4 }, Segment { index: 1, start: 4, end: 10 }];
+        assert_eq!(contiguous_total(&ok), Some(10));
+        let gap = vec![Segment { index: 0, start: 0, end: 3 }, Segment { index: 1, start: 4, end: 10 }];
+        assert_eq!(contiguous_total(&gap), None);
+        let overlap = vec![Segment { index: 0, start: 0, end: 6 }, Segment { index: 1, start: 4, end: 10 }];
+        assert_eq!(contiguous_total(&overlap), None);
+        assert_eq!(contiguous_total(&[]), Some(0));
+    }
+
+    #[tokio::test]
+    async fn shrunk_segment_and_split_halves_merge_in_order() {
+        use segment::Segment;
+        let dir = std::env::temp_dir().join(format!("mccsjs-segmerge-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fm = files(&dir);
+        let partial = dir.join("m.mccsjs-part");
+        let mb = 1024 * 1024u64;
+        let full: Vec<u8> = (0..10 * mb).map(|i| (i % 251) as u8).collect();
+
+        let original = Segment { index: 0, start: 0, end: 10 * mb };
+        let orig_path = segment::path(&partial, &original);
+        std::fs::write(&orig_path, &full[..4 * mb as usize]).unwrap();
+        let shrunk = Segment { index: 0, start: 0, end: 4 * mb };
+        assert_eq!(orig_path, segment::path(&partial, &shrunk));
+
+        let first = Segment { index: 1, start: 4 * mb, end: 7 * mb };
+        let second = Segment { index: 2, start: 7 * mb, end: 10 * mb };
+        std::fs::write(segment::path(&partial, &first), &full[4 * mb as usize..7 * mb as usize]).unwrap();
+        std::fs::write(segment::path(&partial, &second), &full[7 * mb as usize..]).unwrap();
+
+        let mut layout = vec![first.clone(), second, shrunk];
+        layout.sort_by_key(|s| s.start);
+        assert_eq!(contiguous_total(&layout), Some(10 * mb));
+        let merged = segment::merge(&fm, &partial, &layout).await.unwrap();
+        assert_eq!(merged, 10 * mb);
+        assert_eq!(std::fs::read(&partial).unwrap(), full);
+        assert!(!segment::path(&partial, &first).exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
