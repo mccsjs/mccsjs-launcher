@@ -5,7 +5,7 @@ use tokio::io::AsyncWriteExt;
 use crate::{error::Result, files::FileManager};
 
 pub const THRESHOLD: u64 = 1024 * 1024;
-const MIN_SIZE: u64 = 256 * 1024;
+const MIN_SIZE: u64 = 2 * 1024 * 1024;
 pub const MAX_SEGMENTS: u64 = 512;
 pub const ASSET_MAX_SEGMENTS: u64 = 8;
 
@@ -14,10 +14,6 @@ pub struct Segment {
     pub index: usize,
     pub start: u64,
     pub end: u64,
-}
-
-pub fn plan(size: u64, concurrency: usize) -> Vec<Segment> {
-    plan_limited(size, concurrency, MAX_SEGMENTS)
 }
 
 pub fn plan_limited(size: u64, concurrency: usize, max_segments: u64) -> Vec<Segment> {
@@ -41,9 +37,9 @@ pub fn plan_limited(size: u64, concurrency: usize, max_segments: u64) -> Vec<Seg
         .collect()
 }
 
-pub fn path(partial: &Path, index: usize) -> PathBuf {
+pub fn path(partial: &Path, seg: &Segment) -> PathBuf {
     let mut name = partial.as_os_str().to_os_string();
-    name.push(format!(".seg{index}"));
+    name.push(format!(".seg{}_{}_{}", seg.index, seg.start, seg.end));
     PathBuf::from(name)
 }
 
@@ -53,9 +49,9 @@ pub fn tail_path(partial: &Path, index: usize, candidate: usize) -> PathBuf {
     PathBuf::from(name)
 }
 
-pub fn downloaded(files: &FileManager, partial: &Path, index: usize) -> u64 {
+pub fn downloaded(files: &FileManager, partial: &Path, seg: &Segment) -> u64 {
     files
-        .metadata(&path(partial, index))
+        .metadata(&path(partial, seg))
         .map(|meta| meta.len())
         .unwrap_or(0)
 }
@@ -64,10 +60,10 @@ pub async fn merge(files: &FileManager, partial: &Path, segments: &[Segment]) ->
     let mut output = files.open_download_part(partial, false).await?;
     let mut total = 0;
     for segment in segments {
-        let bytes = files.read_async(&path(partial, segment.index)).await?;
+        let bytes = files.read_async(&path(partial, segment)).await?;
         output.write_all(&bytes).await?;
         total += bytes.len() as u64;
-        files.remove_file_if_exists(&path(partial, segment.index))?;
+        files.remove_file_if_exists(&path(partial, segment))?;
     }
     output.flush().await?;
     output.sync_all().await?;
@@ -79,10 +75,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn plan_splits_large_files_finely() {
+    fn plan_splits_large_files_by_target_size() {
         let size = 23_028_853;
-        let segments = plan(size, 64);
-        assert_eq!(segments.len(), 64);
+        let segments = plan_limited(size, 64, MAX_SEGMENTS);
+        assert_eq!(segments.len(), (size / MIN_SIZE) as usize);
         assert_eq!(segments[0].start, 0);
         assert_eq!(segments.last().unwrap().end, size);
         for pair in segments.windows(2) {
@@ -93,21 +89,31 @@ mod tests {
 
     #[test]
     fn plan_skips_small_files_and_single_connection() {
-        assert!(plan(THRESHOLD - 1, 64).is_empty());
-        assert!(plan(64 * 1024 * 1024, 1).is_empty());
+        assert!(plan_limited(THRESHOLD - 1, 64, MAX_SEGMENTS).is_empty());
+        assert!(plan_limited(64 * 1024 * 1024, 1, MAX_SEGMENTS).is_empty());
     }
 
     #[test]
     fn plan_segments_mod_sized_files() {
-        let segments = plan(1_915_377, 64);
-        assert_eq!(segments.len(), 7);
-        assert_eq!(segments.last().unwrap().end, 1_915_377);
+        let segments = plan_limited(5 * 1024 * 1024, 64, MAX_SEGMENTS);
+        assert_eq!(segments.len(), 2);
+        assert_eq!(segments.last().unwrap().end, 5 * 1024 * 1024);
+        assert!(plan_limited(1_915_377, 64, MAX_SEGMENTS).len() == 1);
     }
 
     #[test]
     fn plan_caps_segment_count() {
-        let segments = plan(64 * 1024 * 1024 * 1024, 4096);
+        let segments = plan_limited(64 * 1024 * 1024 * 1024, 4096, MAX_SEGMENTS);
         assert_eq!(segments.len(), MAX_SEGMENTS as usize);
+    }
+
+    #[test]
+    fn segment_paths_encode_bounds_so_stale_ranges_never_mix() {
+        let partial = Path::new("dir/a.mccsjs-part");
+        let a = Segment { index: 0, start: 0, end: 100 };
+        let b = Segment { index: 0, start: 100, end: 200 };
+        assert_ne!(path(partial, &a), path(partial, &b));
+        assert!(path(partial, &a).to_string_lossy().contains("0_0_100"));
     }
 
     #[test]

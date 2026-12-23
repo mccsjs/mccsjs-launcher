@@ -963,7 +963,7 @@ async fn download_one_inner(
                     || matches!(e, Error::SizeMismatch { expected, actual, .. } if actual > expected);
                 if restart {
                     health::reset_class(mirror::resource_class(&spec.url));
-                    clear_partial(files, spec, client.download_concurrency())?;
+                    clear_partial(files, spec)?;
                     if let Some(hook) = on_bytes {
                         hook(0);
                     }
@@ -1240,15 +1240,28 @@ async fn send_download_range(
 }
 
 /// 清理残片
-fn clear_partial(files: &FileManager, spec: &DownloadSpec, concurrency: usize) -> Result<()> {
+fn clear_partial(files: &FileManager, spec: &DownloadSpec) -> Result<()> {
     let partial = partial_path(&spec.dest);
     files.remove_file_if_exists(&partial)?;
-    if let Some(size) = spec.size {
-        for seg in segment::plan(size, concurrency) {
-            let _ = files.remove_file_if_exists(&segment::path(&partial, seg.index));
+    clear_segment_files(files, &partial);
+    Ok(())
+}
+
+fn clear_segment_files(files: &FileManager, partial: &Path) {
+    let Some(parent) = partial.parent() else { return };
+    let Some(prefix) = partial.file_name().map(|name| format!("{}.seg", name.to_string_lossy())) else {
+        return;
+    };
+    if let Ok(entries) = files.read_dir(parent) {
+        for entry in entries {
+            if entry
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with(&prefix))
+            {
+                let _ = files.remove_file_if_exists(&entry);
+            }
         }
     }
-    Ok(())
 }
 
 async fn send_download_request(
@@ -1614,6 +1627,12 @@ async fn download_small(
     Err(error)
 }
 
+const SEGMENT_WORKER_LIMIT: usize = 16;
+const SEGMENTED_FILES_LIMIT: usize = 4;
+
+static SEGMENTED_FILE_SLOTS: LazyLock<tokio::sync::Semaphore> =
+    LazyLock::new(|| tokio::sync::Semaphore::new(SEGMENTED_FILES_LIMIT));
+
 async fn download_segmented(
     client: &NetworkManager,
     files: &FileManager,
@@ -1622,6 +1641,10 @@ async fn download_segmented(
     on_bytes: ByteHook<'_>,
     route_offset: usize,
 ) -> Result<bool> {
+    let _file_slot = SEGMENTED_FILE_SLOTS
+        .acquire()
+        .await
+        .map_err(|_| Error::other("segment gate closed"))?;
     let partial = partial_path(&spec.dest);
     let class = mirror::resource_class(&spec.url);
     let mode = client.source_mode();
@@ -1631,31 +1654,54 @@ async fn download_segmented(
     let reported = AtomicU64::new(
         segments
             .iter()
-            .map(|seg| segment::downloaded(files, &partial, seg.index))
+            .map(|seg| segment::downloaded(files, &partial, seg))
             .sum(),
     );
     if let Some(hook) = on_bytes {
         hook(reported.load(Ordering::Relaxed).min(total));
     }
 
-    // 全部段同时起跑，由 host 预算控制实际连接数
-    let mut tasks = Vec::with_capacity(segments.len());
-    for seg in segments {
-        tasks.push(download_segment(
-            client,
-            files,
-            spec,
-            partial.as_path(),
-            seg,
-            total,
-            &reported,
-            on_bytes,
-            route_offset,
-            &routes,
-        ));
+    // 固定 worker 拉取队列，避免超额段挤占连接配额超时
+    let queue = std::sync::Arc::new(std::sync::Mutex::new(std::collections::VecDeque::from(
+        segments.to_vec(),
+    )));
+    let failure: std::sync::Arc<std::sync::Mutex<Option<Error>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(None));
+    let worker_count = segments
+        .len()
+        .min(client.download_concurrency().clamp(1, SEGMENT_WORKER_LIMIT));
+    let mut workers = Vec::with_capacity(worker_count);
+    for _ in 0..worker_count {
+        let queue = std::sync::Arc::clone(&queue);
+        let failure = std::sync::Arc::clone(&failure);
+        let reported = &reported;
+        let routes = &routes;
+        let partial = &partial;
+        workers.push(async move {
+            loop {
+                if failure.lock().unwrap().is_some() {
+                    return;
+                }
+                let next = queue.lock().unwrap().pop_front();
+                let Some(seg) = next else { return };
+                if let Err(error) = download_segment(
+                    client, files, spec, partial, &seg, total, reported, on_bytes, route_offset,
+                    routes,
+                )
+                .await
+                {
+                    let mut guard = failure.lock().unwrap();
+                    if guard.is_none() {
+                        *guard = Some(error);
+                    }
+                    return;
+                }
+            }
+        });
     }
-    for result in futures::future::join_all(tasks).await {
-        result?;
+    futures::future::join_all(workers).await;
+    if let Some(error) = failure.lock().unwrap().take() {
+        return Err(error);
     }
 
     let merged = segment::merge(files, &partial, segments).await?;
@@ -1686,13 +1732,13 @@ async fn download_segment(
     route_offset: usize,
     routes: &[mirror::Route],
 ) -> Result<()> {
-    let seg_path = segment::path(partial, seg.index);
+    let seg_path = segment::path(partial, seg);
     let expected = seg.end - seg.start;
     let mut failures = 0u32;
     let mut avoid: Vec<String> = Vec::new();
     let mut hedges = 0u32;
     loop {
-        let mut have = segment::downloaded(files, partial, seg.index);
+        let mut have = segment::downloaded(files, partial, seg);
         if have > expected {
             // 段边界变化，丢弃超长残片
             files.remove_file_if_exists(&seg_path)?;
@@ -1723,7 +1769,7 @@ async fn download_segment(
         .await;
         match outcome {
             Ok(()) => {
-                let done = segment::downloaded(files, partial, seg.index);
+                let done = segment::downloaded(files, partial, seg);
                 if done >= expected {
                     return Ok(());
                 }
@@ -2068,7 +2114,7 @@ async fn fetch_segment_once(
     writer.sync_all().await?;
     drop(writer);
 
-    let now = segment::downloaded(files, partial, seg.index);
+    let now = segment::downloaded(files, partial, seg);
     if now <= have {
         return Err(Error::other(format!(
             "segment {} made no progress",
@@ -2197,7 +2243,7 @@ async fn download_once(
                     Err(error) if is_range_failure(&error) => {
                         let partial = partial_path(&spec.dest);
                         for seg in &segments {
-                            let _ = files.remove_file_if_exists(&segment::path(&partial, seg.index));
+                            let _ = files.remove_file_if_exists(&segment::path(&partial, seg));
                         }
                         tracing::debug!(
                             url = %spec.url,
@@ -3459,6 +3505,32 @@ mod tests {
         assert_eq!(std::fs::read(&destination).unwrap(), b"abcdefgh");
         let _ = std::fs::remove_dir_all(&dir);
         clear_loopback_state();
+    }
+
+    #[test]
+    fn clear_segment_files_removes_only_matching_residue() {
+        let dir = std::env::temp_dir().join(format!("mccsjs-segclean-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fm = files(&dir);
+        let partial = dir.join("a.jar.mccsjs-part");
+        std::fs::write(&partial, b"abc").unwrap();
+        std::fs::write(segment::path(&partial, &segment::Segment { index: 0, start: 0, end: 10 }), b"x").unwrap();
+        std::fs::write(segment::tail_path(&partial, 0, 1), b"y").unwrap();
+        let keep = dir.join("other.jar.mccsjs-part.seg0_0_10");
+        std::fs::write(&keep, b"z").unwrap();
+
+        clear_partial(&fm, &DownloadSpec {
+            url: "https://example.invalid/a.jar".into(),
+            dest: dir.join("a.jar"),
+            sha1: None,
+            sha256: None,
+            size: Some(10),
+        }).unwrap();
+
+        assert!(!partial.exists());
+        assert!(!segment::path(&partial, &segment::Segment { index: 0, start: 0, end: 10 }).exists());
+        assert!(keep.exists(), "unrelated partial residue must be kept");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
