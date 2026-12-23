@@ -71,9 +71,10 @@ pub fn run() {
                 let _ = window.set_icon(icon);
             }
             let paths = Paths::resolve(app.handle())?;
-            let _ = app
-                .asset_protocol_scope()
-                .allow_directory(&paths.root, true);
+            let asset_scope = app.asset_protocol_scope();
+            for root in paths.capability_roots() {
+                let _ = asset_scope.allow_directory(&root, true);
+            }
             tracing::info!(versions = %paths.versions().display(), "resolved data roots");
             let unavailable = paths.unavailable();
             if !unavailable.is_empty() {
@@ -149,6 +150,9 @@ pub fn run() {
                     );
                 }
                 state.paths.adopt_extras(extras);
+                for root in state.paths.extra_roots() {
+                    let _ = asset_scope.allow_directory(&root, true);
+                }
                 if let Err(e) = state.files.reopen() {
                     tracing::warn!(error = %e, "could not open linked instance folders");
                 }
