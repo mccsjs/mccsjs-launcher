@@ -18,8 +18,9 @@ pub const TTL_FILES: i64 = 60 * 60;
 pub const MAX_STALE_FALLBACK: i64 = 60 * 60 * 24;
 
 const POST_DEADLINE: Duration = Duration::from_secs(30);
-const API_ROUTE_TIMEOUT: Duration = Duration::from_secs(5);
-const ROUTE_COOLDOWN: Duration = Duration::from_secs(120);
+const API_ROUTE_TIMEOUT: Duration = Duration::from_secs(10);
+const API_TOTAL_DEADLINE: Duration = Duration::from_secs(30);
+const ROUTE_COOLDOWN: Duration = Duration::from_secs(20);
 const HEDGE_DELAY: Duration = Duration::from_secs(2);
 const MCIM_STALE_SECS: i64 = 2 * 24 * 60 * 60;
 
@@ -50,6 +51,29 @@ fn mark_route_failure(target: &str) {
 
 fn mark_route_success(target: &str) {
     ROUTE_FAILED_AT.lock().unwrap().remove(&route_key(target));
+}
+
+fn is_coolable_status(status: StatusCode) -> bool {
+    status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error()
+}
+
+fn is_coolable_error(error: &crate::error::Error) -> bool {
+    let text = error.to_string().to_ascii_lowercase();
+    text.contains("timed out") || text.contains("timeout") || text.contains("error sending request")
+}
+
+fn order_routes<'a>(routes: &[(&'a str, bool)]) -> Vec<(&'a str, bool)> {
+    let mut fresh = Vec::new();
+    let mut cooling = Vec::new();
+    for &route in routes {
+        if route_cooling(route.0) {
+            cooling.push(route);
+        } else {
+            fresh.push(route);
+        }
+    }
+    fresh.extend(cooling);
+    fresh
 }
 
 fn now() -> i64 {
@@ -126,24 +150,32 @@ async fn try_route<T: DeserializeOwned, F: Fn(&str, bool) -> RequestBuilder>(
     target: &str,
     is_mirror: bool,
     build: &F,
+    deadline: tokio::time::Instant,
 ) -> RouteOutcome<T> {
+    let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+    if remaining.is_zero() {
+        return RouteOutcome::Failed(crate::error::Error::other("API deadline exceeded"));
+    }
+    let timeout = API_ROUTE_TIMEOUT.min(remaining);
     let mut request = build(target, is_mirror);
     if !is_mirror {
         if let Some(etag) = cached.as_ref().and_then(|entry| entry.etag.as_deref()) {
             request = request.header(IF_NONE_MATCH, etag);
         }
     }
-    let fetched = match state
-        .network
-        .fetch_body_once(request, API_ROUTE_TIMEOUT)
-        .await
-    {
+    tracing::debug!(target = %target, is_mirror, "API route start");
+    let started = Instant::now();
+    let fetched = match state.network.fetch_body_once(request, timeout).await {
         Ok(fetched) => fetched,
         Err(error) => {
-            mark_route_failure(target);
+            if is_coolable_error(&error) {
+                mark_route_failure(target);
+            }
+            tracing::warn!(target = %target, elapsed_ms = started.elapsed().as_millis() as u64, error = %error, "API route failed");
             return RouteOutcome::Failed(error);
         }
     };
+    tracing::debug!(target = %target, status = %fetched.status, elapsed_ms = started.elapsed().as_millis() as u64, "API route response");
     if fetched.status == StatusCode::NOT_MODIFIED {
         mark_route_success(target);
         if let Some(entry) = cached {
@@ -173,6 +205,9 @@ async fn try_route<T: DeserializeOwned, F: Fn(&str, bool) -> RequestBuilder>(
             }
             Err(error) => RouteOutcome::Failed(crate::error::Error::Json(error)),
         };
+    }
+    if is_coolable_status(fetched.status) {
+        mark_route_failure(target);
     }
     let error = crate::error::Error::http_response(fetched.status, fetched.body.as_bytes());
     if !is_mirror && rejects_key(fetched.status) {
@@ -220,29 +255,15 @@ pub async fn fetch<T: DeserializeOwned>(
 
     let mut last_error = None;
     let mut key_rejected = false;
-    let mut ordered: Vec<(&str, bool)> = routes
-        .iter()
-        .copied()
-        .filter(|(target, _)| !route_cooling(target))
-        .collect();
-    if ordered.is_empty() {
-        if let Some(entry) = servable_stale(&cached) {
-            if let Ok(value) = serde_json::from_str(&entry.body) {
-                return Ok(value);
-            }
-        }
-        if routes.len() > 1 {
-            return Err(crate::error::Error::other("API 来源暂不可用"));
-        }
-        ordered = routes;
-    }
+    let deadline = tokio::time::Instant::now() + API_TOTAL_DEADLINE;
+    let ordered = order_routes(&routes);
     let mut iter = ordered.into_iter();
     let Some(first) = iter.next() else {
         return Err(last_error.unwrap_or_else(|| crate::error::Error::other("API 请求失败")));
     };
     let second = iter.next();
     match second {
-        None => match try_route(state, key, ttl_secs, &cached, first.0, first.1, &build).await {
+        None => match try_route(state, key, ttl_secs, &cached, first.0, first.1, &build, deadline).await {
             RouteOutcome::Success(value) => return Ok(value),
             RouteOutcome::KeyRejected(error) => {
                 key_rejected = true;
@@ -253,13 +274,13 @@ pub async fn fetch<T: DeserializeOwned>(
         Some(second) => {
             // 官方 2 秒未返回则并发请求镜像，先到先得
             let notify = tokio::sync::Notify::new();
-            let first_fut = try_route(state, key, ttl_secs, &cached, first.0, first.1, &build);
+            let first_fut = try_route(state, key, ttl_secs, &cached, first.0, first.1, &build, deadline);
             let second_fut = async {
                 tokio::select! {
                     _ = tokio::time::sleep(HEDGE_DELAY) => {}
                     _ = notify.notified() => {}
                 }
-                try_route(state, key, ttl_secs, &cached, second.0, second.1, &build).await
+                try_route(state, key, ttl_secs, &cached, second.0, second.1, &build, deadline).await
             };
             tokio::pin!(first_fut, second_fut);
             let mut first_pending = true;
@@ -383,6 +404,20 @@ mod tests {
         assert!(!rejects_key(StatusCode::INTERNAL_SERVER_ERROR));
         assert!(!rejects_key(StatusCode::TOO_MANY_REQUESTS));
         assert!(!rejects_key(StatusCode::SERVICE_UNAVAILABLE));
+    }
+
+    #[test]
+    fn only_transient_api_failures_cool_a_route() {
+        assert!(super::is_coolable_status(StatusCode::TOO_MANY_REQUESTS));
+        assert!(super::is_coolable_status(StatusCode::INTERNAL_SERVER_ERROR));
+        assert!(super::is_coolable_status(StatusCode::BAD_GATEWAY));
+        assert!(!super::is_coolable_status(StatusCode::BAD_REQUEST));
+        assert!(!super::is_coolable_status(StatusCode::UNAUTHORIZED));
+        assert!(!super::is_coolable_status(StatusCode::NOT_FOUND));
+        assert!(super::is_coolable_error(&crate::error::Error::other("request timed out")));
+        assert!(super::is_coolable_error(&crate::error::Error::other("error sending request")));
+        assert!(!super::is_coolable_error(&crate::error::Error::other("API deadline exceeded")));
+        assert!(!super::is_coolable_error(&crate::error::Error::other("镜像缓存已过期")));
     }
 
     #[test]
