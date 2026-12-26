@@ -410,8 +410,8 @@ export function SettingsView() {
 
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="[background:linear-gradient(120deg,#ffffff59,#e4f1ff38)] m-3 mr-0 flex w-[92px] shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/45 p-[7px] shadow-[0_8px_28px_rgba(16,29,49,.14),inset_0_1px_0_#ffffff99] backdrop-blur-[13px] backdrop-saturate-108">
-        <div role="tablist" aria-label="设置分区" className="flex w-full flex-col gap-[5px]">
+      <aside className="[background:linear-gradient(120deg,#ffffff59,#e4f1ff38)] mx-3 my-auto flex max-h-[calc(100%-24px)] w-[71px] shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/45 p-[7px] shadow-[0_8px_28px_rgba(16,29,49,.14),inset_0_1px_0_#ffffff99] backdrop-blur-[13px] backdrop-saturate-108">
+        <div role="tablist" aria-label="设置分区" className="flex w-full flex-col items-center gap-[5px]">
           {TABS.map((entry) => (
             <button
               key={entry.id}
@@ -419,7 +419,7 @@ export function SettingsView() {
               aria-selected={tab === entry.id}
               onClick={() => setTab(entry.id)}
               className={cn(
-                "flex h-[40px] w-full shrink-0 items-center justify-center rounded-[17px] text-[12px] font-medium transition-colors",
+                "flex h-[44px] w-[57px] shrink-0 items-center justify-center rounded-[17px] text-[12px] font-medium transition-colors",
                 tab === entry.id
                   ? "bg-[#ffffffae] text-[#101d31] shadow-[inset_0_1px_#ffffff]"
                   : "text-[#08162c] hover:bg-white/50",
