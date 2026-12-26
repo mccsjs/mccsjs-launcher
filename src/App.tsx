@@ -129,7 +129,7 @@ function App() {
     <div
       className={cn(
         "relative flex h-full w-full overflow-hidden bg-void text-content",
-        !maximized && "rounded-xl border border-border-soft",
+        !maximized && "rounded-xl",
       )}
     >
       <WindowFrame enabled={!maximized} />
