@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { applyTheme, themeVars } from "./lib/accent";
-import { applyColorTheme, readTheme } from "./lib/theme";
+import { useColorTheme } from "./lib/theme";
 import { cn } from "./lib/cn";
 import { api } from "./lib/api";
 import { Sidebar } from "./components/Sidebar";
@@ -77,6 +77,7 @@ function App() {
   const settings = useStore((s) => s.settings);
 
   const [maximized, setMaximized] = useState(false);
+  const [colorTheme] = useColorTheme();
 
   useEffect(() => {
     init();
@@ -126,11 +127,6 @@ function App() {
     applyTheme(themeVars(settings, banner));
   }, [settings, banner]);
 
-  useEffect(() => {
-    applyColorTheme(readTheme());
-  }, []);
-
-
   const Current = VIEWS[view];
   const immersive = view === "instance" || view === "project";
 
@@ -144,7 +140,7 @@ function App() {
     >
       <WindowFrame enabled={!maximized} />
       <Toaster
-        theme="dark"
+        theme={colorTheme}
         position="bottom-left"
         offset={16}
         gap={8}
