@@ -431,7 +431,7 @@ export function SettingsView() {
         </div>
       </aside>
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="glass-modal m-3 ml-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[24px]">
         <div className="flex items-center justify-end gap-4 border-b border-border-soft px-8 py-3">
           <span
             className={cn(
