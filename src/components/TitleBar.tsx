@@ -4,7 +4,6 @@ import { ArrowLeft, Minus, Square, X } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useStore } from "../store";
 import { ActivityCenter } from "./ActivityCenter";
-import { PlayerHead } from "./Avatar";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { RunningPill } from "./RunningPill";
 
@@ -47,8 +46,6 @@ function Control({
 export function TitleBar({ immersive = false }: { immersive?: boolean }) {
   const canGoBack = useStore((s) => s.viewStack.length > 0);
   const goBack = useStore((s) => s.goBack);
-  const setView = useStore((s) => s.setView);
-  const activeAccount = useStore((s) => s.accounts.find((a) => a.active));
 
   return (
     <div
@@ -68,28 +65,6 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
         data-tauri-drag-region
         className="relative flex min-w-0 flex-1 items-center"
       >
-        <button
-          onClick={() => setView("accounts")}
-          aria-label="mccsjs"
-          className="group relative size-9 shrink-0 overflow-hidden rounded-xl transition-transform hover:scale-105 active:scale-95"
-        >
-          {activeAccount ? (
-            <PlayerHead
-              uuid={activeAccount.id}
-              name={activeAccount.name}
-              accountType={activeAccount.account_type}
-              size={40}
-              className="size-full rounded-xl"
-            />
-          ) : (
-            <img
-              src="/icon.webp"
-              alt="mccsjs"
-              className="size-full object-contain"
-              draggable={false}
-            />
-          )}
-        </button>
         {canGoBack && (
           <button
             onClick={goBack}
