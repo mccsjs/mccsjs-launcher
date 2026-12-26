@@ -131,7 +131,6 @@ function App() {
   }, [settings, banner]);
 
   const Current = VIEWS[view];
-  const immersive = view === "instance" || view === "project";
 
   return (
     <ContentInstallerProvider>
@@ -142,7 +141,7 @@ function App() {
       )}
     >
       <WindowFrame enabled={!maximized} />
-      {ready && view === "home" && (
+      {ready && (
         <div className="pointer-events-none absolute inset-0 z-0">
           <HeroArt media={media} instanceId={selectedInstanceId ?? ""} />
         </div>
@@ -182,7 +181,7 @@ function App() {
         <>
       <Sidebar />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <TitleBar immersive={immersive || view === "home"} />
+        <TitleBar immersive />
         <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col pt-9">
         <RecoveryBanner />
         <UpdateModal />

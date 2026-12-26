@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import {
@@ -371,7 +371,20 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="relative z-30 flex w-16 shrink-0 flex-col items-center border-r border-border-soft bg-surface/40 py-3">
+    <aside
+      style={
+        {
+          "--color-content": "#ffffff",
+          "--color-content-muted": "rgba(255,255,255,.72)",
+          "--color-content-faint": "rgba(255,255,255,.62)",
+          "--color-border": "rgba(255,255,255,.18)",
+          "--color-border-soft": "rgba(255,255,255,.12)",
+          "--color-surface-2": "rgba(255,255,255,.12)",
+          "--color-surface-3": "rgba(255,255,255,.18)",
+        } as CSSProperties
+      }
+      className="relative z-30 m-3 mr-0 flex w-16 shrink-0 flex-col items-center rounded-2xl border border-white/15 bg-[#0d213a]/55 py-3 shadow-2xl shadow-black/30 backdrop-blur-2xl"
+    >
       <button
         onClick={() => setView("accounts")}
         aria-label="mccsjs"
