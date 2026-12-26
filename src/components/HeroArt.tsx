@@ -48,6 +48,7 @@ export function HeroArt({
     // 顺序：实例封面 → 游玩截图 → 全局背景兜底
     setImages([...cover, ...base]);
     setIndex(0);
+    if (!instanceId) return;
     let alive = true;
     void api
       .listScreenshots(instanceId)

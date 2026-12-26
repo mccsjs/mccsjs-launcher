@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ChevronDown,
@@ -19,7 +18,6 @@ import { formatPlaytime, relativeTime } from "../lib/time";
 import { useUptime } from "../lib/useUptime";
 import type { JavaStatus } from "../lib/types";
 import { CreateInstance } from "../components/CreateInstance";
-import { HeroArt } from "../components/HeroArt";
 import { UploadModal } from "../components/UploadModal";
 import { ImportPackModal } from "../components/ImportPackModal";
 import { InstanceSheet } from "../components/InstanceSheet";
@@ -38,21 +36,6 @@ const STAGE_LABEL: Record<string, string> = {
   done: "就绪",
 };
 
-function GridFallback() {
-  const homeBackground = useStore((s) => s.settings?.home_background ?? null);
-  const src = homeBackground ? convertFileSrc(homeBackground) : "/bg.webp";
-  return (
-    <div className="hero-breathe absolute inset-0">
-      <img
-        src={src}
-        alt=""
-        draggable={false}
-        className="absolute inset-0 h-full w-full object-cover"
-      />
-    </div>
-  );
-}
-
 export function HomeView() {
   const instances = useStore((s) => s.instances);
   const installedIds = useStore((s) => s.installedIds);
@@ -64,7 +47,6 @@ export function HomeView() {
   const openInstance = useStore((s) => s.openInstance);
   const running = useStore((s) => s.running);
   const account = useStore((s) => s.accounts.find((a) => a.active) ?? null);
-  const mediaMap = useStore((s) => s.media);
   const loadMedia = useStore((s) => s.loadMedia);
   const setView = useStore((s) => s.setView);
   const selectedId = useStore((s) => s.selectedInstanceId);
@@ -80,7 +62,6 @@ export function HomeView() {
 
   const selected = instances.find((i) => i.id === selectedId) ?? instances[0];
   const hasInstance = !!selected;
-  const media = selected ? (mediaMap[selected.id] ?? null) : null;
   const install = useInstanceTask(selected?.id);
   const installing = !!install;
   const installed = selected ? installedIds.includes(selected.id) : false;
@@ -197,14 +178,8 @@ export function HomeView() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 p-5">
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-border bg-surface">
-        {hasInstance ? (
-          <HeroArt media={media} instanceId={selected.id} />
-        ) : (
-          <GridFallback />
-        )}
-
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/85 via-black/35 to-transparent" />
 
         <div className="absolute right-5 top-5 flex items-center gap-2">

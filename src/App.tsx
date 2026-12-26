@@ -18,6 +18,7 @@ import { UpdateModal, loadIgnoredUpdateVersion } from "./components/UpdateModal"
 import { LaunchFailureModal } from "./components/LaunchFailureModal";
 import { Toaster } from "sonner";
 import { HomeView } from "./views/HomeView";
+import { HeroArt } from "./components/HeroArt";
 import { useStore } from "./store";
 import type { View } from "./lib/types";
 
@@ -75,6 +76,8 @@ function App() {
     s.selectedInstanceId ? (s.media[s.selectedInstanceId]?.accent ?? null) : null,
   );
   const settings = useStore((s) => s.settings);
+  const selectedInstanceId = useStore((s) => s.selectedInstanceId);
+  const media = useStore((s) => s.media[selectedInstanceId ?? ""] ?? null);
 
   const [maximized, setMaximized] = useState(false);
   const [colorTheme] = useColorTheme();
@@ -134,11 +137,16 @@ function App() {
     <ContentInstallerProvider>
     <div
       className={cn(
-        "flex h-full w-full overflow-hidden bg-void text-content",
+        "relative flex h-full w-full overflow-hidden bg-void text-content",
         !maximized && "rounded-xl border border-border-soft",
       )}
     >
       <WindowFrame enabled={!maximized} />
+      {ready && view === "home" && (
+        <div className="pointer-events-none absolute inset-0 z-0">
+          <HeroArt media={media} instanceId={selectedInstanceId ?? ""} />
+        </div>
+      )}
       <Toaster
         theme={colorTheme}
         position="bottom-left"
@@ -174,8 +182,8 @@ function App() {
         <>
       <Sidebar />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <TitleBar immersive={immersive} />
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-9">
+        <TitleBar immersive={immersive || view === "home"} />
+        <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col pt-9">
         <RecoveryBanner />
         <UpdateModal />
         <LaunchFailureModal />
