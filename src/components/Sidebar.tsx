@@ -373,7 +373,7 @@ export function Sidebar() {
           "--color-surface-3": "rgba(255,255,255,.6)",
         } as CSSProperties
       }
-      className="[background:var(--pane)] absolute left-6 top-[95px] z-30 flex max-h-[calc(100%-120px)] w-[71px] shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/45 p-[7px] shadow-[0_8px_28px_rgba(16,29,49,.14),inset_0_1px_0_#ffffff99] backdrop-blur-[13px] backdrop-saturate-108"
+      className="[background:var(--pane)] absolute left-6 top-1/2 z-30 flex max-h-[calc(100%-120px)] w-[71px] -translate-y-1/2 shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/45 p-[7px] shadow-[0_8px_28px_rgba(16,29,49,.14),inset_0_1px_0_#ffffff99] backdrop-blur-[13px] backdrop-saturate-108"
     >
       <nav className="flex w-full flex-col items-center gap-[5px]">
         {NAV.map(({ id, label, icon: Icon }) => (
