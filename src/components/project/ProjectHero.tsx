@@ -22,7 +22,7 @@ function Stat({
   children: React.ReactNode;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-white/70">
+    <span className="inline-flex items-center gap-1.5 text-xs text-content-muted">
       <Icon className="size-3.5" />
       {children}
     </span>
@@ -67,17 +67,15 @@ export function ProjectHero({
   const accent = accentFrom(details?.color ?? null);
 
   return (
-    <div className="relative shrink-0 overflow-hidden border-b border-border-soft">
-      {backdrop ? (
-        <>
-          <img
-            src={backdrop}
-            className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
-            draggable={false}
-          />
-          <div className="absolute inset-0 bg-linear-to-t from-void via-void/85 to-void/60" />
-        </>
-      ) : (
+    <div className="relative shrink-0">
+      {backdrop && (
+        <img
+          src={backdrop}
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-45"
+          draggable={false}
+        />
+      )}
+      <div className="glass-modal relative overflow-hidden">
         <div
           className="absolute inset-0"
           style={{
@@ -86,9 +84,8 @@ export function ProjectHero({
               : undefined,
           }}
         />
-      )}
 
-      <div className="relative flex items-start gap-4 px-6 pb-5 pt-12">
+        <div className="relative flex items-start gap-4 px-6 pb-5 pt-12">
         {details?.icon_url ? (
           <img
             src={details.icon_url}
@@ -104,17 +101,17 @@ export function ProjectHero({
 
         <div className="min-w-0 flex-1 pt-0.5">
           <div className="flex min-w-0 items-baseline gap-2.5">
-            <h1 className="truncate font-display text-2xl font-bold tracking-tight text-white">
+            <h1 className="truncate font-display text-2xl font-bold tracking-tight text-content">
               {details ? localizedName(details.slug, details.title) : loading ? "加载中" : "项目"}
             </h1>
             {details?.author && (
-              <span className="shrink-0 truncate text-sm font-medium text-white/55">
+              <span className="shrink-0 truncate text-sm font-medium text-content-faint">
                 by {details.author}
               </span>
             )}
           </div>
           {details?.description && (
-            <p className="mt-1 line-clamp-2 max-w-3xl text-sm text-white/70">
+            <p className="mt-1 line-clamp-2 max-w-3xl text-sm text-content-muted">
               {details.description}
             </p>
           )}
@@ -126,11 +123,11 @@ export function ProjectHero({
                 {relativeTime(Math.floor(new Date(details.updated).getTime() / 1000))}
               </Stat>
             )}
-            <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-white/60">
+            <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-content-faint">
               {provider}
             </span>
             {details?.license && (
-              <span className="text-[11px] text-white/50">{details.license}</span>
+              <span className="text-[11px] text-content-faint">{details.license}</span>
             )}
           </div>
         </div>
@@ -172,7 +169,7 @@ export function ProjectHero({
           {!installedLabel && installedNote && (
             <button
               onClick={onOpenInstalled}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-2 hover:text-content"
             >
               <Check className="size-3 text-ok" />
               {installedNote}
@@ -195,7 +192,7 @@ export function ProjectHero({
             <span
               key={category}
               className={cn(
-                "rounded-md bg-white/[0.07] px-2 py-0.5 text-[11px] font-medium capitalize text-white/70",
+                "rounded-md bg-surface-2/60 px-2 py-0.5 text-[11px] font-medium capitalize text-content-muted",
               )}
             >
               {category}
@@ -203,6 +200,7 @@ export function ProjectHero({
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }
