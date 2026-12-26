@@ -180,7 +180,6 @@ export function HomeView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-black/35 via-black/8 to-transparent" />
 
         <div className="absolute right-5 top-5 flex items-center gap-2">
           {java && !java.ok && (
@@ -233,7 +232,7 @@ export function HomeView() {
                   onClick={() => setSheetOpen(true)}
                   className="group flex max-w-full items-center gap-2.5 text-left"
                 >
-                  <h1 className="truncate font-display text-4xl font-bold tracking-tight text-white drop-shadow-lg transition-colors group-hover:text-white/80">
+                  <h1 className="truncate font-display text-4xl font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,.85)] transition-colors group-hover:text-white/80">
                     {selected.name}
                   </h1>
                   <span className="mt-1.5 grid size-7 shrink-0 place-items-center rounded-full bg-black/40 text-white/60 backdrop-blur transition-all group-hover:bg-black/60 group-hover:text-white">
@@ -265,10 +264,10 @@ export function HomeView() {
               </>
             ) : (
               <>
-                <h1 className="font-display text-4xl font-bold tracking-tight text-white drop-shadow-lg">
+                <h1 className="font-display text-4xl font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,.85)]">
                   暂无实例
                 </h1>
-                <p className="mt-2 max-w-md text-sm text-white/70 drop-shadow">
+                <p className="mt-2 max-w-md text-sm text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,.9)]">
                   创建实例以选择 Minecraft 版本并开始游戏。
                 </p>
               </>
