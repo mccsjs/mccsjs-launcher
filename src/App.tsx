@@ -1,7 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
-import { Loader2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { applyTheme, themeVars } from "./lib/accent";
@@ -18,34 +17,17 @@ import { UpdateModal, loadIgnoredUpdateVersion } from "./components/UpdateModal"
 import { LaunchFailureModal } from "./components/LaunchFailureModal";
 import { Toaster } from "sonner";
 import { HomeView } from "./views/HomeView";
+import { AccountsView } from "./views/AccountsView";
+import { InstanceView } from "./views/InstanceView";
+import { InstancesView } from "./views/InstancesView";
+import { DiscoverView } from "./views/DiscoverView";
+import { LogsView } from "./views/LogsView";
+import { ProjectView } from "./views/ProjectView";
+import { SettingsView } from "./views/SettingsView";
+import { DownloadView } from "./views/DownloadView";
 import { HeroArt } from "./components/HeroArt";
 import { useStore } from "./store";
 import type { View } from "./lib/types";
-
-const AccountsView = lazy(() =>
-  import("./views/AccountsView").then((module) => ({ default: module.AccountsView })),
-);
-const InstanceView = lazy(() =>
-  import("./views/InstanceView").then((module) => ({ default: module.InstanceView })),
-);
-const InstancesView = lazy(() =>
-  import("./views/InstancesView").then((module) => ({ default: module.InstancesView })),
-);
-const DiscoverView = lazy(() =>
-  import("./views/DiscoverView").then((module) => ({ default: module.DiscoverView })),
-);
-const LogsView = lazy(() =>
-  import("./views/LogsView").then((module) => ({ default: module.LogsView })),
-);
-const ProjectView = lazy(() =>
-  import("./views/ProjectView").then((module) => ({ default: module.ProjectView })),
-);
-const SettingsView = lazy(() =>
-  import("./views/SettingsView").then((module) => ({ default: module.SettingsView })),
-);
-const DownloadView = lazy(() =>
-  import("./views/DownloadView").then((module) => ({ default: module.DownloadView })),
-);
 
 const VIEWS: Record<View, React.ComponentType> = {
   home: HomeView,
@@ -194,18 +176,16 @@ function App() {
             </div>
           </div>
         ) : (
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={view}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              initial={{ opacity: 0, y: 10, scale: 0.995 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.995 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               className="flex min-h-0 flex-1 flex-col"
             >
-              <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Loader2 className="size-6 animate-spin text-content-faint" /></div>}>
-                <Current />
-              </Suspense>
+              <Current />
             </motion.div>
           </AnimatePresence>
         )}
