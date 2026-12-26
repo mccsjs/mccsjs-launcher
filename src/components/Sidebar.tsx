@@ -33,9 +33,9 @@ import { ExportPackModal } from "./ExportPackModal";
 import { useStore } from "../store";
 
 const MAX_TILES = 8;
-const TILE_SIZE = 44;
-const TILE_GAP = 8;
-const DOCK_HEADING = 25;
+const TILE_SIZE = 62;
+const TILE_GAP = 5;
+const DOCK_HEADING = 12;
 
 const NAV: Array<{ id: View; label: string; icon: typeof Play }> = [
   { id: "home", label: "开始游戏", icon: Play },
@@ -63,25 +63,16 @@ function RailButton({
       aria-label={label}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex w-full flex-col items-center gap-1 rounded-2xl py-1.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-(--accent)",
+        "group flex h-[62px] w-[57px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-[17px] p-1 text-[12px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-(--accent)",
         disabled
           ? "cursor-not-allowed text-content-faint/40"
           : active
-            ? "text-(--accent-bright)"
-            : "text-content hover:bg-white/10",
+            ? "bg-[#b5eaff38] text-white shadow-[inset_0_1px_#ffffff33]"
+            : "text-[#e4eeff] hover:bg-white/15 hover:text-white",
       )}
     >
-      <span
-        className={cn(
-          "grid size-10 place-items-center rounded-xl transition-colors",
-          active
-            ? "bg-[color-mix(in_srgb,var(--accent)_25%,transparent)] shadow-[0_0_12px_var(--accent-glow)]"
-            : "bg-white/10 group-hover:bg-white/15",
-        )}
-      >
-        {children}
-      </span>
-      <span className="max-w-full truncate text-[10px] leading-none font-medium">{label}</span>
+      {children}
+      <span className="max-w-full truncate leading-none">{label}</span>
     </button>
   );
 }
@@ -115,13 +106,16 @@ function RecentTile({
       onContextMenu={onContextMenu}
       aria-label={instance.name}
       aria-current={active ? "page" : undefined}
-      className="group flex w-full flex-col items-center gap-1 rounded-2xl py-1.5 outline-none transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-(--accent)"
+      className={cn(
+        "group flex h-[62px] w-[57px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-[17px] p-1 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-(--accent)",
+        active ? "bg-[#b5eaff38] shadow-[inset_0_1px_#ffffff33]" : "hover:bg-white/15",
+      )}
     >
       <span
         className={cn(
-          "relative grid size-10 place-items-center overflow-hidden rounded-xl",
+          "relative grid size-9 place-items-center overflow-hidden rounded-[11px]",
           src === logo || src === loaderIcon ? "bg-white/10" : "bg-surface-2",
-          active ? "ring-2 ring-(--accent)" : running ? "ring-2 ring-ok" : "ring-1 ring-white/10",
+          active ? "ring-2 ring-[#b5eaff]" : running ? "ring-2 ring-ok" : "ring-1 ring-white/20",
         )}
       >
         {src ? (
@@ -142,7 +136,7 @@ function RecentTile({
           </span>
         )}
       </span>
-      <span className="max-w-full truncate text-[10px] leading-none font-medium text-content">
+      <span className="max-w-full truncate text-[11px] leading-none font-medium text-[#e4eeff]">
         {instance.name}
       </span>
     </button>
@@ -347,16 +341,17 @@ export function Sidebar() {
     <aside
       style={
         {
-          "--color-content": "#ffffff",
-          "--color-content-muted": "rgba(255,255,255,.72)",
-          "--color-content-faint": "rgba(255,255,255,.62)",
-          "--color-border": "rgba(255,255,255,.18)",
+          "--pane": "linear-gradient(128deg,rgba(31,58,83,.68),rgba(14,32,58,.66))",
+          "--color-content": "#e4eeff",
+          "--color-content-muted": "#bfd3e6",
+          "--color-content-faint": "rgba(228,238,255,.7)",
+          "--color-border": "rgba(255,255,255,.2)",
           "--color-border-soft": "rgba(255,255,255,.12)",
           "--color-surface-2": "rgba(255,255,255,.12)",
           "--color-surface-3": "rgba(255,255,255,.18)",
         } as CSSProperties
       }
-      className="absolute left-3 top-24 z-30 flex max-h-[calc(100%-7rem)] w-[76px] shrink-0 flex-col items-center overflow-y-auto rounded-[28px] border border-white/15 bg-[#0d213a]/45 px-2 py-3 shadow-2xl shadow-black/30 backdrop-blur-2xl"
+      className="[background:var(--pane)] absolute left-6 top-[95px] z-30 flex max-h-[calc(100%-120px)] w-[71px] shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/20 p-[7px] shadow-[inset_0_1px_0_#ffffff2b,0_10px_34px_#030b2428] backdrop-blur-[25px] backdrop-saturate-120"
     >
       <button
         onClick={() => setView("accounts")}
@@ -381,9 +376,9 @@ export function Sidebar() {
         )}
       </button>
 
-      <div className="my-2 h-px w-9 shrink-0 bg-border-soft" />
+      <div className="my-0.5 h-px w-8 shrink-0 bg-white/10" />
 
-      <nav className="flex w-full flex-col items-center gap-1">
+      <nav className="flex w-full flex-col items-center gap-[5px]">
         {NAV.map(({ id, label, icon: Icon }) => (
           <RailButton
             key={id}
@@ -397,8 +392,8 @@ export function Sidebar() {
       </nav>
 
       <div ref={dockRef} className="flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden">
-        <div className="my-2 h-px w-9 shrink-0 bg-border-soft" />
-        <div className="flex w-full flex-col items-center gap-1">
+        <div className="my-0.5 h-px w-8 shrink-0 bg-white/10" />
+        <div className="flex w-full flex-col items-center gap-[5px]">
           {shownTiles.map((instance) => (
             <RecentTile
               key={instance.id}
@@ -415,19 +410,19 @@ export function Sidebar() {
           <button
             onClick={startInstanceCreate}
             aria-label="新建实例"
-            className="group flex w-full flex-col items-center gap-1 rounded-2xl py-1.5 text-content outline-none transition-colors hover:text-(--accent-bright) focus-visible:ring-2 focus-visible:ring-(--accent)"
+            className="group flex h-[62px] w-[57px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-[17px] p-1 text-[#e4eeff] outline-none transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-(--accent)"
           >
-            <span className="grid size-10 place-items-center rounded-xl border border-dashed border-border bg-white/10 transition-colors group-hover:border-(--accent)/50">
+            <span className="grid size-9 place-items-center rounded-[11px] border border-dashed border-white/30 bg-white/10 transition-colors group-hover:border-white/50">
               <Plus className="size-4.5" />
             </span>
-            <span className="max-w-full truncate text-[10px] leading-none font-medium">新建</span>
+            <span className="max-w-full truncate text-[12px] leading-none font-medium">新建</span>
           </button>
         </div>
       </div>
 
-      <div className="my-2 h-px w-9 shrink-0 bg-border-soft" />
+      <div className="my-0.5 h-px w-8 shrink-0 bg-white/10" />
 
-      <div className="flex w-full flex-col items-center gap-1">
+      <div className="flex w-full flex-col items-center gap-[5px]">
         <RailButton
           label={anyRunning ? "日志（运行中）" : "日志"}
           active={view === "logs"}
