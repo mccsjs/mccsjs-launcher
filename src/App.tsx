@@ -22,9 +22,6 @@ import { HeroArt } from "./components/HeroArt";
 import { useStore } from "./store";
 import type { View } from "./lib/types";
 
-const StatsView = lazy(() =>
-  import("./views/StatsView").then((module) => ({ default: module.StatsView })),
-);
 const AccountsView = lazy(() =>
   import("./views/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
@@ -61,7 +58,6 @@ const VIEWS: Record<View, React.ComponentType> = {
   instance: InstanceView,
   discover: DiscoverView,
   project: ProjectView,
-  stats: StatsView,
   logs: LogsView,
   download: DownloadView,
   multiplayer: MultiplayerView,

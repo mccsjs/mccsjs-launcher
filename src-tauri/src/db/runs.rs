@@ -85,17 +85,28 @@ mod tests {
         assert_eq!(db.active_runs().unwrap()[0].checkpointed_at, 1260);
         assert!(db.checkpoint_active_run("run-1", 1230).unwrap());
         assert_eq!(db.active_runs().unwrap()[0].checkpointed_at, 1260);
-        assert_eq!(db.play_stats(None, None).unwrap().session_count, 0);
-        assert_eq!(db.play_stats(None, None).unwrap().lifetime_secs, 0);
+        let sessions = || -> (i64, i64) {
+            let conn = db.0.lock().unwrap();
+            let count = conn
+                .query_row("SELECT COUNT(*) FROM play_sessions", [], |row| row.get(0))
+                .unwrap();
+            let secs = conn
+                .query_row(
+                    "SELECT COALESCE(SUM(played_secs), 0) FROM play_sessions",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            (count, secs)
+        };
+        assert_eq!(sessions(), (0, 0));
 
         assert!(db.finalize_active_run("run-1", 1260, false).unwrap());
         assert!(db.active_runs().unwrap().is_empty());
-        let stats = db.play_stats(None, None).unwrap();
-        assert_eq!(stats.session_count, 1);
-        assert_eq!(stats.lifetime_secs, 60);
+        assert_eq!(sessions(), (1, 60));
 
         assert!(!db.finalize_active_run("run-1", 1320, false).unwrap());
-        assert_eq!(db.play_stats(None, None).unwrap().session_count, 1);
+        assert_eq!(sessions().0, 1);
         assert!(!db.checkpoint_active_run("run-1", 1320).unwrap());
     }
 }

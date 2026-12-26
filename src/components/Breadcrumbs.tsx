@@ -15,7 +15,6 @@ const LABELS: Record<View, string> = {
   instance: "实例",
   discover: "发现内容",
   project: "项目",
-  stats: "统计",
   logs: "日志",
   download: "下载",
   multiplayer: "联机",

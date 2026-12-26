@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { toast } from "sonner";
 import {
   Boxes,
-  ChartNoAxesColumn,
   CircleStop,
   Compass,
   Copy,
@@ -434,14 +433,6 @@ export function Sidebar() {
               <span className="absolute -right-1 -top-1 size-2 rounded-full bg-ok ring-2 ring-void" />
             )}
           </span>
-        </RailButton>
-
-        <RailButton
-          label="统计"
-          active={view === "stats"}
-          onClick={() => setView("stats")}
-        >
-          <ChartNoAxesColumn className="size-5" />
         </RailButton>
 
         <RailButton
