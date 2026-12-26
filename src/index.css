@@ -104,19 +104,22 @@
   }
 
   .glass-modal {
-    background: linear-gradient(120deg, rgba(16, 32, 56, 0.82), rgba(13, 28, 48, 0.72));
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    box-shadow: 0 16px 48px rgba(3, 11, 36, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(32px) saturate(115%);
-    -webkit-backdrop-filter: blur(32px) saturate(115%);
+    background: linear-gradient(120deg, #ffffff59, #e4f1ff38);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 8px 28px rgba(16, 29, 49, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(13px) saturate(108%);
+    -webkit-backdrop-filter: blur(13px) saturate(108%);
   }
 
-  html[data-theme="light"] .glass-modal {
-    background: linear-gradient(120deg, rgba(255, 255, 255, 0.82), rgba(228, 241, 255, 0.68));
-    border-color: rgba(255, 255, 255, 0.75);
-    box-shadow: 0 16px 48px rgba(16, 29, 49, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(28px) saturate(130%);
-    -webkit-backdrop-filter: blur(28px) saturate(130%);
+  html[data-theme="dark"] .glass-modal {
+    --color-content: #101d31;
+    --color-content-muted: #254163;
+    --color-content-faint: #3a597c;
+    --color-border: rgba(255, 255, 255, 0.45);
+    --color-border-soft: rgba(255, 255, 255, 0.35);
+    --color-surface-2: rgba(255, 255, 255, 0.45);
+    --color-surface-3: rgba(255, 255, 255, 0.6);
+    --color-void: rgba(255, 255, 255, 0.35);
   }
 
   .prose-mccsjs {
