@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use tauri::{AppHandle, Emitter, State};
 
 use crate::{
@@ -321,7 +323,13 @@ pub async fn delete_instance(state: State<'_, AppState>, instance_id: String) ->
         .into_iter()
         .find(|instance| instance.id == instance_id)
         .map(|instance| std::path::PathBuf::from(instance.dir))
-        .filter(|path| path.starts_with(state.paths.versions()));
+        .filter(|path| {
+            is_deletable_instance_dir(
+                path,
+                &state.paths.versions(),
+                &state.paths.minecraft_versions(),
+            )
+        });
     state.db.delete_instance(&instance_id)?;
     let _ = state.db.delete_instance_link(&instance_id);
     if let Some(path) = owned {
@@ -786,4 +794,54 @@ pub async fn get_java_status(
         found: choice.java,
         ok,
     })
+}
+
+fn is_deletable_instance_dir(
+    path: &Path,
+    managed_versions: &Path,
+    minecraft_versions: &Path,
+) -> bool {
+    [managed_versions, minecraft_versions]
+        .iter()
+        .any(|root| path.starts_with(root) && path != *root)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::is_deletable_instance_dir;
+
+    #[test]
+    fn delete_allows_managed_and_portable_instance_dirs() {
+        let managed = Path::new("E:/mcl/meta/versions");
+        let portable = Path::new("E:/.minecraft/versions");
+        assert!(is_deletable_instance_dir(
+            Path::new("E:/mcl/meta/versions/1.20.1-forge"),
+            managed,
+            portable
+        ));
+        assert!(is_deletable_instance_dir(
+            Path::new("E:/.minecraft/versions/Nirvana-0.6-fix2 破晓之日"),
+            managed,
+            portable
+        ));
+    }
+
+    #[test]
+    fn delete_rejects_external_and_root_paths() {
+        let managed = Path::new("E:/mcl/meta/versions");
+        let portable = Path::new("E:/.minecraft/versions");
+        assert!(!is_deletable_instance_dir(
+            Path::new("E:/other/instances/pack"),
+            managed,
+            portable
+        ));
+        assert!(!is_deletable_instance_dir(portable, managed, portable));
+        assert!(!is_deletable_instance_dir(
+            Path::new("E:/.minecraft/versions-backup/pack"),
+            managed,
+            portable
+        ));
+    }
 }
