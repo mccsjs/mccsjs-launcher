@@ -66,8 +66,8 @@ function RailButton({
         disabled
           ? "cursor-not-allowed text-content-faint/40"
           : active
-            ? "bg-[#b5eaff38] text-white shadow-[inset_0_1px_#ffffff33]"
-            : "text-[#e4eeff] hover:bg-white/15 hover:text-white",
+            ? "bg-[#ffffffae] text-[#101d31] shadow-[inset_0_1px_#ffffff]"
+            : "text-[#08162c] hover:bg-white/50",
       )}
     >
       {children}
@@ -107,14 +107,14 @@ function RecentTile({
       aria-current={active ? "page" : undefined}
       className={cn(
         "group flex h-[62px] w-[57px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-[17px] p-1 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-(--accent)",
-        active ? "bg-[#b5eaff38] shadow-[inset_0_1px_#ffffff33]" : "hover:bg-white/15",
+        active ? "bg-[#ffffffae] shadow-[inset_0_1px_#ffffff]" : "hover:bg-white/50",
       )}
     >
       <span
         className={cn(
           "relative grid size-9 place-items-center overflow-hidden rounded-[11px]",
           src === logo || src === loaderIcon ? "bg-white/10" : "bg-surface-2",
-          active ? "ring-2 ring-[#b5eaff]" : running ? "ring-2 ring-ok" : "ring-1 ring-white/20",
+          active ? "ring-2 ring-(--accent)" : running ? "ring-2 ring-ok" : "ring-1 ring-white/40",
         )}
       >
         {src ? (
@@ -135,7 +135,7 @@ function RecentTile({
           </span>
         )}
       </span>
-      <span className="max-w-full truncate text-[11px] leading-none font-medium text-[#e4eeff]">
+      <span className="max-w-full truncate text-[11px] leading-none font-medium text-[#08162c]">
         {instance.name}
       </span>
     </button>
@@ -340,17 +340,17 @@ export function Sidebar() {
     <aside
       style={
         {
-          "--pane": "linear-gradient(128deg,rgba(31,58,83,.52),rgba(14,32,58,.48))",
-          "--color-content": "#e4eeff",
-          "--color-content-muted": "#bfd3e6",
-          "--color-content-faint": "rgba(228,238,255,.7)",
-          "--color-border": "rgba(255,255,255,.2)",
-          "--color-border-soft": "rgba(255,255,255,.12)",
-          "--color-surface-2": "rgba(255,255,255,.12)",
-          "--color-surface-3": "rgba(255,255,255,.18)",
+          "--pane": "linear-gradient(120deg,#ffffff59,#e4f1ff38)",
+          "--color-content": "#101d31",
+          "--color-content-muted": "#254163",
+          "--color-content-faint": "#3a597c",
+          "--color-border": "rgba(255,255,255,.45)",
+          "--color-border-soft": "rgba(255,255,255,.35)",
+          "--color-surface-2": "rgba(255,255,255,.45)",
+          "--color-surface-3": "rgba(255,255,255,.6)",
         } as CSSProperties
       }
-      className="[background:var(--pane)] absolute left-6 top-[95px] z-30 flex max-h-[calc(100%-120px)] w-[71px] shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/20 p-[7px] shadow-[inset_0_1px_0_#ffffff2b,0_10px_34px_#030b2428] backdrop-blur-[25px] backdrop-saturate-120"
+      className="[background:var(--pane)] absolute left-6 top-[95px] z-30 flex max-h-[calc(100%-120px)] w-[71px] shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/45 p-[7px] shadow-[0_8px_28px_rgba(16,29,49,.14),inset_0_1px_0_#ffffff99] backdrop-blur-[13px] backdrop-saturate-108"
     >
       <button
         onClick={() => setView("accounts")}
@@ -375,7 +375,7 @@ export function Sidebar() {
         )}
       </button>
 
-      <div className="my-0.5 h-px w-8 shrink-0 bg-white/10" />
+      <div className="my-0.5 h-px w-8 shrink-0 bg-white/45" />
 
       <nav className="flex w-full flex-col items-center gap-[5px]">
         {NAV.map(({ id, label, icon: Icon }) => (
@@ -391,7 +391,7 @@ export function Sidebar() {
       </nav>
 
       <div ref={dockRef} className="flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden">
-        <div className="my-0.5 h-px w-8 shrink-0 bg-white/10" />
+        <div className="my-0.5 h-px w-8 shrink-0 bg-white/45" />
         <div className="flex w-full flex-col items-center gap-[5px]">
           {shownTiles.map((instance) => (
             <RecentTile
@@ -409,9 +409,9 @@ export function Sidebar() {
           <button
             onClick={startInstanceCreate}
             aria-label="新建实例"
-            className="group flex h-[62px] w-[57px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-[17px] p-1 text-[#e4eeff] outline-none transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-(--accent)"
+            className="group flex h-[62px] w-[57px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-[17px] p-1 text-[#08162c] outline-none transition-colors hover:bg-white/50 focus-visible:ring-2 focus-visible:ring-(--accent)"
           >
-            <span className="grid size-9 place-items-center rounded-[11px] border border-dashed border-white/30 bg-white/10 transition-colors group-hover:border-white/50">
+            <span className="grid size-9 place-items-center rounded-[11px] border border-dashed border-white/60 bg-white/25 transition-colors group-hover:border-white/90">
               <Plus className="size-4.5" />
             </span>
             <span className="max-w-full truncate text-[12px] leading-none font-medium">新建</span>
@@ -419,7 +419,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      <div className="my-0.5 h-px w-8 shrink-0 bg-white/10" />
+      <div className="my-0.5 h-px w-8 shrink-0 bg-white/45" />
 
       <div className="flex w-full flex-col items-center gap-[5px]">
         <RailButton
