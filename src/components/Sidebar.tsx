@@ -340,7 +340,7 @@ export function Sidebar() {
     <aside
       style={
         {
-          "--pane": "linear-gradient(128deg,rgba(31,58,83,.68),rgba(14,32,58,.66))",
+          "--pane": "linear-gradient(128deg,rgba(31,58,83,.52),rgba(14,32,58,.48))",
           "--color-content": "#e4eeff",
           "--color-content-muted": "#bfd3e6",
           "--color-content-faint": "rgba(228,238,255,.7)",
