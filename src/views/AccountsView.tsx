@@ -99,7 +99,7 @@ export function AccountsView() {
   const active = accounts.find((a) => a.active) ?? null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="glass-modal m-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
       <div className="flex items-center justify-between gap-4 border-b border-border-soft px-8 py-3.5">
         <div className="flex items-baseline gap-3">
           <h1 className="font-display text-[1rem] font-semibold tracking-tight text-content">
