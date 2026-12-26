@@ -161,7 +161,7 @@ export function CreateInstance({
   };
 
   return (
-    <Modal open={open} onClose={onClose} size="xl" labelledBy="new-instance-title">
+    <Modal open={open} onClose={onClose} size={mode === "blank" ? "lg" : "md"} labelledBy="new-instance-title">
       <ModalHeader
         id="new-instance-title"
         title="新建实例"
