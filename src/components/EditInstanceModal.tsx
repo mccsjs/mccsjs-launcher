@@ -632,14 +632,14 @@ export function EditInstanceModal({
 
             <SettingGroup
               title="游戏截图封面"
-              description="进入世界 10 分钟后自动截取一张（每局仅一次），也可使用游戏内 F2 截图。"
+              description="使用游戏内 F2 截图，退出后自动选用最新截图作为封面。"
             >
               <div className="p-4">
                 <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <div className="text-sm font-medium text-content">自动封面</div>
                     <div className="mt-0.5 text-xs text-content-faint">
-                      退出后使用最新截图作为背景；关闭后不再自动截取
+                      退出后使用最新截图作为背景
                     </div>
                   </div>
                   <Toggle
@@ -695,7 +695,7 @@ export function EditInstanceModal({
                   </>
                 ) : (
                   <div className="mt-3 rounded-lg border border-dashed border-border-soft px-3 py-3 text-xs text-content-faint">
-                    还没有游戏截图。进入世界 10 分钟后会自动截取一张，也可按 F2 手动截图。
+                    还没有游戏截图。在游戏内按 F2 即可手动截图。
                   </div>
                 )}
               </div>

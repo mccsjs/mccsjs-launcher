@@ -293,15 +293,6 @@ pub fn spawn_process(
         status.clone(),
         logs.clone(),
     );
-    super::autocover::spawn(
-        app.clone(),
-        instance_id.to_string(),
-        pid,
-        cwd.to_path_buf(),
-        logs.clone(),
-        status.clone(),
-    );
-
     let sup_app = app.clone();
     let sup_logs = logs.clone();
     let sup_cwd = cwd.to_path_buf();
