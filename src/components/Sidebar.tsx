@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { motion } from "motion/react";
 import { toast } from "sonner";
 import {
   Boxes,
@@ -44,14 +43,6 @@ const NAV: Array<{ id: View; label: string; icon: typeof Play }> = [
   { id: "discover", label: "发现", icon: Compass },
 ];
 
-function RailLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="pointer-events-none absolute left-[calc(100%+12px)] top-1/2 z-50 max-w-44 -translate-x-1 -translate-y-1/2 truncate whitespace-nowrap rounded-lg border border-border bg-surface-3 px-2 py-1 text-[11px] font-medium text-content opacity-0 shadow-xl transition duration-150 group-hover:translate-x-0 group-hover:opacity-100">
-      {children}
-    </span>
-  );
-}
-
 function RailButton({
   label,
   active,
@@ -66,32 +57,32 @@ function RailButton({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative flex w-full justify-center">
-      {active && (
-        <motion.span
-          layoutId="rail-active"
-          className="absolute left-0 top-1/2 h-7 w-0.75 -translate-y-1/2 rounded-r-full bg-(--accent) shadow-[0_0_10px_var(--accent-glow)]"
-          transition={{ type: "spring", stiffness: 520, damping: 40 }}
-        />
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group flex w-full flex-col items-center gap-1 rounded-2xl py-1.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-(--accent)",
+        disabled
+          ? "cursor-not-allowed text-content-faint/40"
+          : active
+            ? "text-(--accent-bright)"
+            : "text-content hover:bg-white/10",
       )}
-      <button
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={label}
-        aria-current={active ? "page" : undefined}
+    >
+      <span
         className={cn(
-          "group relative grid size-11 place-items-center rounded-xl outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-(--accent)",
-          disabled
-            ? "cursor-not-allowed text-content-faint/40"
-            : active
-              ? "bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] text-(--accent-bright)"
-              : "text-content-faint hover:bg-surface-2 hover:text-content",
+          "grid size-10 place-items-center rounded-xl transition-colors",
+          active
+            ? "bg-[color-mix(in_srgb,var(--accent)_25%,transparent)] shadow-[0_0_12px_var(--accent-glow)]"
+            : "bg-white/10 group-hover:bg-white/15",
         )}
       >
         {children}
-        <RailLabel>{label}</RailLabel>
-      </button>
-    </div>
+      </span>
+      <span className="max-w-full truncate text-[10px] leading-none font-medium">{label}</span>
+    </button>
   );
 }
 
@@ -119,60 +110,42 @@ function RecentTile({
   useEffect(() => setBroken([]), [instance.logo, media?.image_url]);
 
   return (
-    <div className="relative flex w-full justify-center">
-      {active && (
-        <motion.span
-          layoutId="rail-active"
-          className="absolute left-0 top-1/2 h-7 w-0.75 -translate-y-1/2 rounded-r-full bg-(--accent) shadow-[0_0_10px_var(--accent-glow)]"
-          transition={{ type: "spring", stiffness: 520, damping: 40 }}
-        />
-      )}
-      <button
-        onClick={onClick}
-        onContextMenu={onContextMenu}
-        aria-label={instance.name}
-        aria-current={active ? "page" : undefined}
-        className="group relative grid size-11 place-items-center rounded-xl outline-none transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-(--accent)"
+    <button
+      onClick={onClick}
+      onContextMenu={onContextMenu}
+      aria-label={instance.name}
+      aria-current={active ? "page" : undefined}
+      className="group flex w-full flex-col items-center gap-1 rounded-2xl py-1.5 outline-none transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-(--accent)"
+    >
+      <span
+        className={cn(
+          "relative grid size-10 place-items-center overflow-hidden rounded-xl",
+          src === logo || src === loaderIcon ? "bg-white/10" : "bg-surface-2",
+          active ? "ring-2 ring-(--accent)" : running ? "ring-2 ring-ok" : "ring-1 ring-white/10",
+        )}
       >
-        <span
-          className={cn(
-            "absolute inset-0 grid place-items-center overflow-hidden rounded-[10px]",
-            src === logo || src === loaderIcon ? "bg-transparent" : "bg-surface-2",
-          )}
-        >
-          {src ? (
-            <img
-              src={src}
-              onError={() => setBroken((b) => (b.includes(src) ? b : [...b, src]))}
-              alt=""
-              draggable={false}
-              className={cn(
-                "size-full",
-                src === logo || src === loaderIcon ? "object-contain" : "object-cover",
-                src === banner && media && !media.local && "[image-rendering:pixelated]",
-              )}
-            />
-          ) : (
-            <span className="font-display text-[13px] font-semibold text-content-muted">
-              {instance.name.slice(0, 1).toUpperCase()}
-            </span>
-          )}
-        </span>
-        <span
-          className={cn(
-            "pointer-events-none absolute inset-0 rounded-[10px] ring-inset transition-colors",
-            active
-              ? "ring-2 ring-(--accent)"
-              : running
-                ? "ring-2 ring-ok"
-                : src === logo
-                  ? "ring-0"
-                  : "ring-1 ring-white/10",
-          )}
-        />
-        <RailLabel>{instance.name}</RailLabel>
-      </button>
-    </div>
+        {src ? (
+          <img
+            src={src}
+            onError={() => setBroken((b) => (b.includes(src) ? b : [...b, src]))}
+            alt=""
+            draggable={false}
+            className={cn(
+              "size-full",
+              src === logo || src === loaderIcon ? "object-contain" : "object-cover",
+              src === banner && media && !media.local && "[image-rendering:pixelated]",
+            )}
+          />
+        ) : (
+          <span className="font-display text-[13px] font-semibold text-content-muted">
+            {instance.name.slice(0, 1).toUpperCase()}
+          </span>
+        )}
+      </span>
+      <span className="max-w-full truncate text-[10px] leading-none font-medium text-content">
+        {instance.name}
+      </span>
+    </button>
   );
 }
 
@@ -383,12 +356,12 @@ export function Sidebar() {
           "--color-surface-3": "rgba(255,255,255,.18)",
         } as CSSProperties
       }
-      className="relative z-30 m-3 mr-0 flex w-16 shrink-0 flex-col items-center rounded-2xl border border-white/15 bg-[#0d213a]/55 py-3 shadow-2xl shadow-black/30 backdrop-blur-2xl"
+      className="absolute left-3 top-24 z-30 flex max-h-[calc(100%-7rem)] w-[76px] shrink-0 flex-col items-center overflow-y-auto rounded-[28px] border border-white/15 bg-[#0d213a]/45 px-2 py-3 shadow-2xl shadow-black/30 backdrop-blur-2xl"
     >
       <button
         onClick={() => setView("accounts")}
         aria-label="mccsjs"
-        className="group relative size-10 shrink-0 overflow-hidden rounded-xl transition-transform hover:scale-105 active:scale-95"
+        className="group relative size-9 shrink-0 overflow-hidden rounded-xl transition-transform hover:scale-105 active:scale-95"
       >
         {activeAccount ? (
           <PlayerHead
@@ -408,9 +381,9 @@ export function Sidebar() {
         )}
       </button>
 
-      <div className="my-3 h-px w-7 shrink-0 bg-border-soft" />
+      <div className="my-2 h-px w-9 shrink-0 bg-border-soft" />
 
-      <nav className="flex w-full flex-col items-center gap-2">
+      <nav className="flex w-full flex-col items-center gap-1">
         {NAV.map(({ id, label, icon: Icon }) => (
           <RailButton
             key={id}
@@ -424,8 +397,8 @@ export function Sidebar() {
       </nav>
 
       <div ref={dockRef} className="flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden">
-        <div className="my-3 h-px w-7 shrink-0 bg-border-soft" />
-        <div className="flex w-full flex-col items-center gap-2">
+        <div className="my-2 h-px w-9 shrink-0 bg-border-soft" />
+        <div className="flex w-full flex-col items-center gap-1">
           {shownTiles.map((instance) => (
             <RecentTile
               key={instance.id}
@@ -439,22 +412,22 @@ export function Sidebar() {
               }
             />
           ))}
-          <div className="relative flex w-full justify-center">
-            <button
-              onClick={startInstanceCreate}
-              aria-label="新建实例"
-              className="group relative grid size-11 place-items-center rounded-xl border border-dashed border-border text-content-faint outline-none transition-colors hover:border-(--accent)/50 hover:bg-surface-2 hover:text-content focus-visible:ring-2 focus-visible:ring-(--accent)"
-            >
+          <button
+            onClick={startInstanceCreate}
+            aria-label="新建实例"
+            className="group flex w-full flex-col items-center gap-1 rounded-2xl py-1.5 text-content outline-none transition-colors hover:text-(--accent-bright) focus-visible:ring-2 focus-visible:ring-(--accent)"
+          >
+            <span className="grid size-10 place-items-center rounded-xl border border-dashed border-border bg-white/10 transition-colors group-hover:border-(--accent)/50">
               <Plus className="size-4.5" />
-              <RailLabel>新建实例</RailLabel>
-            </button>
-          </div>
+            </span>
+            <span className="max-w-full truncate text-[10px] leading-none font-medium">新建</span>
+          </button>
         </div>
       </div>
 
-      <div className="my-3 h-px w-7 shrink-0 bg-border-soft" />
+      <div className="my-2 h-px w-9 shrink-0 bg-border-soft" />
 
-      <div className="flex w-full flex-col items-center gap-2">
+      <div className="flex w-full flex-col items-center gap-1">
         <RailButton
           label={anyRunning ? "日志（运行中）" : "日志"}
           active={view === "logs"}
