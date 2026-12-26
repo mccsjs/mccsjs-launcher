@@ -1,10 +1,8 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ArrowLeft, Minus, Square, X } from "lucide-react";
+import { Minus, Square, X } from "lucide-react";
 
 import { cn } from "../lib/cn";
-import { useStore } from "../store";
 import { ActivityCenter } from "./ActivityCenter";
-import { Breadcrumbs } from "./Breadcrumbs";
 import { RunningPill } from "./RunningPill";
 
 const win = getCurrentWindow();
@@ -44,9 +42,6 @@ function Control({
 }
 
 export function TitleBar({ immersive = false }: { immersive?: boolean }) {
-  const canGoBack = useStore((s) => s.viewStack.length > 0);
-  const goBack = useStore((s) => s.goBack);
-
   return (
     <div
       data-tauri-drag-region
@@ -61,27 +56,7 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
         />
       )}
 
-      <div
-        data-tauri-drag-region
-        className="relative flex min-w-0 flex-1 items-center pl-[68px]"
-      >
-        {canGoBack && (
-          <button
-            onClick={goBack}
-            aria-label="返回"
-            title="返回"
-            className={cn(
-              "ml-1.5 grid size-8 place-items-center rounded-lg transition-colors",
-              immersive
-                ? "text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] hover:bg-white/15 hover:text-white"
-                : "text-content hover:bg-surface-3",
-            )}
-          >
-            <ArrowLeft className="size-5" />
-          </button>
-        )}
-        <Breadcrumbs immersive={immersive} />
-      </div>
+      <div data-tauri-drag-region className="relative min-w-0 flex-1" />
 
       <div
         data-tauri-drag-region

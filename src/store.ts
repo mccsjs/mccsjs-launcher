@@ -171,7 +171,6 @@ interface AppStore {
   logsTab: LogsTab;
   media: Record<string, VersionMedia | null>;
   detailInstanceId: string | null;
-  viewStack: View[];
   searchKind: ContentKind | null;
   discoverKind: ContentKind;
   discoverTargetId: string | null;
@@ -285,8 +284,6 @@ interface AppStore {
     versionId: string,
     manualDownloads?: ManualDownloadSource[],
   ) => Promise<Instance>;
-  goBack: () => void;
-  goBackTo: (index: number) => void;
   refreshContentSources: (instanceId: string, kind: string) => Promise<void>;
   installContent: (params: {
     provider: SearchProvider;
@@ -380,13 +377,6 @@ function enqueueProcessLog(payload: LogPayload) {
   processLogTimer ??= setTimeout(flushProcessLogs, PROCESS_LOG_FLUSH_MS);
 }
 
-function pushStack(stack: View[], current: View, target: View): View[] {
-  if (current === target) return stack;
-  const seen = stack.indexOf(target);
-  if (seen >= 0) return stack.slice(0, seen);
-  return [...stack.filter((view) => view !== current), current].slice(-3);
-}
-
 function pruneInstances(ids: string[]) {
   const gone = new Set(ids);
   return (s: AppStore): Partial<AppStore> => {
@@ -412,9 +402,6 @@ function pruneInstances(ids: string[]) {
         ),
       },
       view: closingDetail && s.view === "instance" ? "instances" : s.view,
-      viewStack: closingDetail
-        ? s.viewStack.filter((view) => view !== "instance")
-        : s.viewStack,
       detailInstanceId: closingDetail ? null : s.detailInstanceId,
       discoverTargetId:
         s.discoverTargetId && gone.has(s.discoverTargetId) ? null : s.discoverTargetId,
@@ -460,7 +447,6 @@ export const useStore = create<AppStore>((set) => ({
   updateProgress: null,
   updateDownloading: false,
   detailInstanceId: null,
-  viewStack: [],
   searchKind: null,
   discoverKind: "mods",
   discoverTargetId: null,
@@ -473,27 +459,15 @@ export const useStore = create<AppStore>((set) => ({
   tasks: {},
   taskOrder: [],
 
-  setView: (view) => set({ view, viewStack: [] }),
+  setView: (view) => set({ view }),
   bumpDropEpoch: () => set((s) => ({ dropEpoch: s.dropEpoch + 1 })),
   lockDrop: () => set((s) => ({ dropLock: s.dropLock + 1 })),
   unlockDrop: () => set((s) => ({ dropLock: Math.max(0, s.dropLock - 1) })),
 
   creatingInstance: false,
   startInstanceCreate: () =>
-    set({ view: "instances", viewStack: [], creatingInstance: true }),
+    set({ view: "instances", creatingInstance: true }),
   endInstanceCreate: () => set({ creatingInstance: false }),
-
-  goBack: () =>
-    set((s) => ({
-      view: s.viewStack[s.viewStack.length - 1] ?? "home",
-      viewStack: s.viewStack.slice(0, -1),
-    })),
-
-  goBackTo: (index) =>
-    set((s) => ({
-      view: s.viewStack[index] ?? s.view,
-      viewStack: s.viewStack.slice(0, index),
-    })),
 
   openSearch: (kind) =>
     set((s) => ({
@@ -501,7 +475,6 @@ export const useStore = create<AppStore>((set) => ({
       discoverKind: kind,
       discoverTargetId: s.detailInstanceId,
       view: "discover",
-      viewStack: pushStack(s.viewStack, s.view, "discover"),
     })),
 
   openDiscover: (kind, targetInstanceId, world) =>
@@ -511,7 +484,6 @@ export const useStore = create<AppStore>((set) => ({
       discoverTargetId: targetInstanceId !== undefined ? targetInstanceId : s.discoverTargetId,
       discoverWorld: world !== undefined ? world : s.discoverWorld,
       view: "discover",
-      viewStack: pushStack(s.viewStack, s.view, "discover"),
     })),
 
   setDiscoverKind: (kind) =>
@@ -707,7 +679,6 @@ export const useStore = create<AppStore>((set) => ({
       projectRef: { provider, id, title },
       searchKind: kind ?? s.searchKind,
       view: "project",
-      viewStack: pushStack(s.viewStack, s.view, "project"),
     })),
 
   init: async () => {
@@ -1098,12 +1069,11 @@ export const useStore = create<AppStore>((set) => ({
     } finally {
       set((s) => ({ launching: s.launching.filter((v) => v !== id) }));
     }
-    set((s) => ({
+    set({
       activeRunningId: runningId,
       logsTab: "game",
       view: "logs",
-      viewStack: pushStack(s.viewStack, s.view, "logs"),
-    }));
+    });
     if (useStore.getState().settings?.minimize_on_launch) {
       minimizedForPlay = true;
       void getCurrentWindow().minimize().catch(() => {});
@@ -1141,23 +1111,21 @@ export const useStore = create<AppStore>((set) => ({
   },
 
   openConsole: (runningId) =>
-    set((s) => ({
+    set({
       activeRunningId: runningId,
       logsTab: "game",
       view: "logs",
-      viewStack: pushStack(s.viewStack, s.view, "logs"),
-    })),
+    }),
 
   setLogsTab: (tab) => set({ logsTab: tab }),
 
   selectInstance: (id) => set({ selectedInstanceId: id }),
 
   openInstance: (id) =>
-    set((s) => ({
+    set({
       detailInstanceId: id,
       view: "instance",
-      viewStack: s.view === "instance" ? s.viewStack : ["instances"],
-    })),
+    }),
 
   loadMedia: async (instanceId) => {
     if (instanceId in useStore.getState().media) return;
