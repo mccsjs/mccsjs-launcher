@@ -36,7 +36,7 @@ const TILE_GAP = 5;
 const DOCK_HEADING = 12;
 
 const NAV: Array<{ id: View; label: string; icon: typeof Play }> = [
-  { id: "home", label: "开始游戏", icon: Play },
+  { id: "home", label: "首页", icon: Play },
   { id: "instances", label: "实例", icon: Boxes },
   { id: "discover", label: "发现", icon: Compass },
 ];
