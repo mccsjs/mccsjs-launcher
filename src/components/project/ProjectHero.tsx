@@ -85,7 +85,7 @@ export function ProjectHero({
           }}
         />
 
-        <div className="relative flex items-start gap-4 px-6 pb-5 pt-12">
+        <div className="relative flex items-start gap-4 px-6 pb-5 pt-6">
         {details?.icon_url ? (
           <img
             src={details.icon_url}

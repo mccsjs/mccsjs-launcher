@@ -328,7 +328,7 @@ export function ProjectView() {
   ];
 
   return (
-    <div className="-mt-9 flex min-h-0 flex-1 flex-col">
+    <div className="m-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
       <ProjectHero
         details={details}
         provider={projectRef.provider}
@@ -351,7 +351,7 @@ export function ProjectView() {
         }
       />
 
-      <div className="glass-modal mx-3 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
+      <div className="glass-modal flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex gap-1 border-b border-border-soft px-6">
         {tabs.map((t) => (
           <button
