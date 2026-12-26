@@ -54,6 +54,7 @@ function App() {
   const media = useStore((s) => s.media[selectedInstanceId ?? ""] ?? null);
 
   const [maximized, setMaximized] = useState(false);
+  const [bgAccent, setBgAccent] = useState<string | null>(null);
   const [colorTheme] = useColorTheme();
 
   useEffect(() => {
@@ -101,8 +102,8 @@ function App() {
   }, []);
 
   useEffect(() => {
-    applyTheme(themeVars(settings, banner));
-  }, [settings, banner]);
+    applyTheme(themeVars(settings, banner ?? bgAccent));
+  }, [settings, banner, bgAccent]);
 
   const Current = VIEWS[view];
 
@@ -117,7 +118,11 @@ function App() {
       <WindowFrame enabled={!maximized} />
       {ready && (
         <div className="pointer-events-none absolute inset-0 z-0">
-          <HeroArt media={media} instanceId={selectedInstanceId ?? ""} />
+          <HeroArt
+            media={media}
+            instanceId={selectedInstanceId ?? ""}
+            onAccent={setBgAccent}
+          />
           <div
             className={cn(
               "absolute inset-0 transition-colors duration-300 ease-in-out",

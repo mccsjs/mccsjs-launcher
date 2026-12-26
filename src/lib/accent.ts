@@ -77,3 +77,61 @@ export function applyTheme(vars: Record<string, string>) {
     root.style.setProperty(name, value);
   }
 }
+
+export function accentFromPixels(data: Uint8ClampedArray | Uint8Array): string | null {
+  const buckets = Array.from({ length: 36 }, () => ({ weight: 0, r: 0, g: 0, b: 0 }));
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    const r = data[i] / 255;
+    const g = data[i + 1] / 255;
+    const b = data[i + 2] / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const delta = max - min;
+    if (max < 0.15 || delta < 0.12) continue;
+    const sat = delta / max;
+    if (sat < 0.25) continue;
+    let hue =
+      max === r
+        ? 60 * (((g - b) / delta) % 6)
+        : max === g
+          ? 60 * ((b - r) / delta + 2)
+          : 60 * ((r - g) / delta + 4);
+    if (hue < 0) hue += 360;
+    const weight = sat * max;
+    const bucket = buckets[Math.min(35, Math.floor(hue / 10))];
+    bucket.weight += weight;
+    bucket.r += r * weight;
+    bucket.g += g * weight;
+    bucket.b += b * weight;
+  }
+  const best = buckets.reduce((a, b) => (b.weight > a.weight ? b : a));
+  if (best.weight <= 1) return null;
+  const r = best.r / best.weight;
+  const g = best.g / best.weight;
+  const b = best.b / best.weight;
+  const max = Math.max(r, g, b);
+  const boost = max > 0 ? Math.min(1.8, Math.max(1, 0.82 / max)) : 1;
+  const byte = (v: number) => Math.round(Math.min(1, v * boost) * 255).toString(16).padStart(2, "0");
+  return `#${byte(r)}${byte(g)}${byte(b)}`;
+}
+
+export function accentFromImage(url: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0, 64, 64);
+        resolve(accentFromPixels(ctx.getImageData(0, 0, 64, 64).data));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}

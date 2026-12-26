@@ -68,10 +68,14 @@ pub fn latest_screenshot(instance: &Instance) -> Option<PathBuf> {
 }
 
 fn media_from(path: PathBuf) -> VersionMedia {
+    let accent = std::fs::read(&path)
+        .ok()
+        .and_then(|bytes| image::load_from_memory(&bytes).ok())
+        .and_then(|image| super::media::accent_from_pixels(&image.to_rgb8()));
     VersionMedia {
         image_url: path.display().to_string(),
         short_text: None,
-        accent: None,
+        accent,
         local: true,
         kind: "image".to_string(),
     }

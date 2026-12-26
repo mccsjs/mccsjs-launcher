@@ -2,6 +2,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 
+import { accentFromImage } from "../lib/accent";
 import { api } from "../lib/api";
 import { mediaSrc } from "../lib/media";
 import type { VersionMedia } from "../lib/types";
@@ -30,9 +31,11 @@ function GridFallback({ src }: { src: string }) {
 export function HeroArt({
   media,
   instanceId,
+  onAccent,
 }: {
   media: VersionMedia | null;
   instanceId: string;
+  onAccent?: (hex: string | null) => void;
 }) {
   const anyRunning = useStore((s) => Object.values(s.running).some((r) => r.state === "running"));
   const homeBackground = useStore((s) => s.settings?.home_background ?? null);
@@ -75,6 +78,18 @@ export function HeroArt({
   }, [images.length, anyRunning]);
 
   const image = images[index];
+
+  useEffect(() => {
+    if (!image || !onAccent) return;
+    let alive = true;
+    void accentFromImage(image.src).then((hex) => {
+      if (alive) onAccent(hex);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [image?.src, onAccent]);
+
   if (!image) return <GridFallback src={backdrop} />;
 
   return (
