@@ -556,7 +556,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
               </div>
             ) : (
               <div className="text-sm text-content-faint">
-                {accountName} has no capes on this account.
+                {accountName} 的账号下没有披风。
               </div>
             )}
           </section>}
