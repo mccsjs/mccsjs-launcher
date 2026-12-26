@@ -26,10 +26,10 @@
   --color-content-muted: #9aa1b0;
   --color-content-faint: #5e6472;
 
-  --color-lava: #ff6a2b;
-  --color-lava-bright: #ff8554;
-  --color-lava-deep: #d9480f;
-  --color-ember: #ffb066;
+  --color-lava: #ffa347;
+  --color-lava-bright: #ffc171;
+  --color-lava-deep: #ef6307;
+  --color-ember: #ffdba8;
 
   --color-ok: #46c08a;
   --color-warn: #e9b949;
@@ -40,10 +40,10 @@
 
 @layer base {
   :root {
-    --accent: #ff6a2b;
-    --accent-bright: #ff8554;
-    --accent-deep: #d9480f;
-    --accent-glow: rgba(255, 106, 43, 0.28);
+    --accent: #ffa347;
+    --accent-bright: #ffc171;
+    --accent-deep: #ef6307;
+    --accent-glow: rgba(255, 163, 71, 0.28);
   }
 
   html[data-theme="light"] {

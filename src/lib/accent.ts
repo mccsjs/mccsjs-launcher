@@ -1,6 +1,6 @@
 import type { AccentMode, LauncherSettings } from "./types";
 
-export const LAVA = "#ff6a2b";
+export const LAVA = "#ffa347";
 
 export const DEFAULTS = {
   accent: LAVA,
@@ -10,7 +10,7 @@ export const DEFAULTS = {
 };
 
 export const ACCENT_PRESETS = [
-  "#ff6a2b",
+  "#ffa347",
   "#f2545b",
   "#e8a33d",
   "#46c08a",

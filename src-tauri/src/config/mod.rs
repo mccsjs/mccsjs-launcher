@@ -130,7 +130,7 @@ pub fn default_accent_mode() -> String {
 }
 
 pub fn default_accent_color() -> String {
-    "#ff6a2b".to_string()
+    "#ffa347".to_string()
 }
 
 pub fn default_ok_color() -> String {
