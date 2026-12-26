@@ -4,7 +4,6 @@ use std::{
 };
 
 use crate::{
-    commands::terracotta_commands::Session,
     config::LauncherSettings,
     credentials::CredentialStore,
     db::Db,
@@ -27,7 +26,6 @@ pub struct AppState {
     pub media_cache: Mutex<HashMap<String, Option<VersionMedia>>>,
     pub gc_report: Mutex<Option<crate::gc::GcLaunchReport>>,
     pub tasks: std::sync::Arc<Tasks>,
-    pub terracotta: Mutex<Session>,
 }
 
 impl AppState {
@@ -61,7 +59,6 @@ impl AppState {
             media_cache: Mutex::new(HashMap::new()),
             gc_report: Mutex::new(None),
             tasks,
-            terracotta: Mutex::new(Session::new()),
         }
     }
 

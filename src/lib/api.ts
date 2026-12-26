@@ -74,8 +74,6 @@ import type {
   DataRoot,
   LocationCandidate,
   Task,
-  TerracottaSnapshot,
-  TerracottaStatus,
   VersionEntry,
   VersionMedia,
   WorldImportInspection,
@@ -105,13 +103,6 @@ export const api = {
     call<string>("download_app_update", { info }),
   installAppUpdate: (path: string) =>
     call<void>("install_app_update", { path }),
-  installTerracotta: () => call<boolean>("install_terracotta"),
-  hostTerracotta: (player: string) =>
-    call<TerracottaSnapshot>("host_terracotta", { player }),
-  joinTerracotta: (player: string, room: string) =>
-    call<TerracottaSnapshot>("join_terracotta", { player, room }),
-  terracottaStatus: () => call<TerracottaStatus>("terracotta_status"),
-  stopTerracotta: () => call<void>("stop_terracotta"),
   restartApp: () => call<void>("restart_app"),
   getGcPreview: (instanceId: string | null = null) =>
     call<GcPreview>("get_gc_preview", { instanceId }),
@@ -571,7 +562,6 @@ export const api = {
   inspectPaths: (paths: string[]) => call<PathKind[]>("inspect_paths", { paths }),
   openFolder: (path: string) => call<void>("open_folder", { path }),
   openFile: (path: string) => call<void>("open_file", { path }),
-  getLanAddress: () => call<string | null>("get_lan_address"),
   getSystemStats: () => call<SystemStats>("get_system_stats"),
   getSystemUsage: () => call<SystemUsage>("get_system_usage"),
   getDataLocations: () => call<DataLocation[]>("get_data_locations"),

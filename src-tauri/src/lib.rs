@@ -23,7 +23,6 @@ mod logging;
 mod memory;
 mod meta;
 mod migrate;
-mod terracotta;
 mod modpack;
 mod network;
 mod packs;
@@ -282,11 +281,6 @@ pub fn run() {
             commands::tasks::cancel_task,
             commands::tasks::retry_task,
             commands::tasks::recover_interrupted,
-            commands::terracotta_commands::install_terracotta,
-            commands::terracotta_commands::host_terracotta,
-            commands::terracotta_commands::join_terracotta,
-            commands::terracotta_commands::terracotta_status,
-            commands::terracotta_commands::stop_terracotta,
             commands::instances::install_instance,
             commands::instances::get_java_status,
             commands::accounts::auth_begin,
@@ -393,7 +387,6 @@ pub fn run() {
             commands::app::inspect_paths,
             commands::app::open_folder,
             commands::app::open_file,
-            commands::app::get_lan_address,
             commands::app::get_system_stats,
             commands::app::get_system_usage,
             commands::app::preview_launch_args,

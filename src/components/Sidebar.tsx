@@ -15,7 +15,6 @@ import {
   Share,
   SquareChartGantt,
   Trash2,
-  Users,
   Wrench,
 } from "lucide-react";
 
@@ -440,14 +439,6 @@ export function Sidebar() {
           onClick={() => setView("download")}
         >
           <Download className="size-5" />
-        </RailButton>
-
-        <RailButton
-          label="联机"
-          active={view === "multiplayer"}
-          onClick={() => setView("multiplayer")}
-        >
-          <Users className="size-5" />
         </RailButton>
 
         <RailButton

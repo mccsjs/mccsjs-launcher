@@ -46,9 +46,6 @@ const SettingsView = lazy(() =>
 const DownloadView = lazy(() =>
   import("./views/DownloadView").then((module) => ({ default: module.DownloadView })),
 );
-const MultiplayerView = lazy(() =>
-  import("./views/MultiplayerView").then((module) => ({ default: module.MultiplayerView })),
-);
 
 const VIEWS: Record<View, React.ComponentType> = {
   home: HomeView,
@@ -60,7 +57,6 @@ const VIEWS: Record<View, React.ComponentType> = {
   project: ProjectView,
   logs: LogsView,
   download: DownloadView,
-  multiplayer: MultiplayerView,
 };
 
 function App() {
