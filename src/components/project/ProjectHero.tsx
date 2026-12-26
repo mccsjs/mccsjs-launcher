@@ -62,30 +62,20 @@ export function ProjectHero({
   onJoinGame?: () => void;
   onOpenInstalled: () => void;
 }) {
-  const backdrop =
-    details?.gallery.find((g) => g.featured)?.url ?? details?.gallery[0]?.url ?? null;
   const accent = accentFrom(details?.color ?? null);
 
   return (
-    <div className="relative shrink-0 overflow-hidden">
-      {backdrop && (
-        <img
-          src={backdrop}
-          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-45"
-          draggable={false}
-        />
-      )}
-      <div className="glass-modal relative overflow-hidden">
-        <div
-          className="absolute inset-0"
-          style={{
-            background: accent
-              ? `radial-gradient(120% 140% at 12% 0%, ${accent}22, transparent 60%)`
-              : undefined,
-          }}
-        />
+    <div className="glass-modal relative shrink-0 overflow-hidden">
+      <div
+        className="absolute inset-0"
+        style={{
+          background: accent
+            ? `radial-gradient(120% 140% at 12% 0%, ${accent}22, transparent 60%)`
+            : undefined,
+        }}
+      />
 
-        <div className="relative flex items-start gap-4 px-6 pb-5 pt-6">
+      <div className="relative flex items-start gap-4 px-6 pb-5 pt-6">
         {details?.icon_url ? (
           <img
             src={details.icon_url}
@@ -200,7 +190,6 @@ export function ProjectHero({
           ))}
         </div>
       )}
-      </div>
     </div>
   );
 }
