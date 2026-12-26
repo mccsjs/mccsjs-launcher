@@ -67,7 +67,7 @@ export function ProjectHero({
   const accent = accentFrom(details?.color ?? null);
 
   return (
-    <div className="relative shrink-0">
+    <div className="relative shrink-0 overflow-hidden">
       {backdrop && (
         <img
           src={backdrop}
