@@ -4,6 +4,7 @@ import { ArrowLeft, Minus, Square, X } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useStore } from "../store";
 import { ActivityCenter } from "./ActivityCenter";
+import { PlayerHead } from "./Avatar";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { RunningPill } from "./RunningPill";
 
@@ -47,12 +48,13 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
   const canGoBack = useStore((s) => s.viewStack.length > 0);
   const goBack = useStore((s) => s.goBack);
   const setView = useStore((s) => s.setView);
+  const activeAccount = useStore((s) => s.accounts.find((a) => a.active));
 
   return (
     <div
       data-tauri-drag-region
       className={cn(
-        "absolute inset-x-0 top-0 z-50 flex h-11 items-center justify-between",
+        "absolute inset-x-0 top-0 z-50 flex h-9 items-center justify-between",
         !immersive && "border-b border-border-soft bg-void/80 backdrop-blur",
       )}
     >
@@ -68,18 +70,25 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
       >
         <button
           onClick={() => setView("accounts")}
-          aria-label="账户"
-          className="group relative flex shrink-0 items-center gap-2 rounded-xl px-2 py-1 transition-colors hover:bg-white/15"
+          aria-label="mccsjs"
+          className="group relative size-9 shrink-0 overflow-hidden rounded-xl transition-transform hover:scale-105 active:scale-95"
         >
-          <img
-            src="/icon.webp"
-            alt="mccsjs"
-            draggable={false}
-            className="size-7 object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,.7)]"
-          />
-          <span className="font-display text-[16px] font-bold tracking-wide text-white drop-shadow-[0_2px_6px_rgba(0,0,0,.85)]">
-            mccsjs
-          </span>
+          {activeAccount ? (
+            <PlayerHead
+              uuid={activeAccount.id}
+              name={activeAccount.name}
+              accountType={activeAccount.account_type}
+              size={40}
+              className="size-full rounded-xl"
+            />
+          ) : (
+            <img
+              src="/icon.webp"
+              alt="mccsjs"
+              className="size-full object-contain"
+              draggable={false}
+            />
+          )}
         </button>
         {canGoBack && (
           <button
@@ -97,6 +106,18 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
           </button>
         )}
         <Breadcrumbs immersive={immersive} />
+      </div>
+
+      <div
+        data-tauri-drag-region
+        className={cn(
+          "pointer-events-none absolute inset-x-0 text-center font-pixel text-[11px] tracking-[0.35em]",
+          immersive
+            ? "text-white/70 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]"
+            : "text-content-faint",
+        )}
+      >
+        mccsjs Launcher
       </div>
 
       <div data-tauri-drag-region className="relative flex shrink-0 items-center">
