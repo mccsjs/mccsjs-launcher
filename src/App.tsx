@@ -136,7 +136,12 @@ function App() {
       {ready && (
         <div className="pointer-events-none absolute inset-0 z-0">
           <HeroArt media={media} instanceId={selectedInstanceId ?? ""} />
-          <div className={cn("absolute inset-0", colorTheme === "dark" ? "bg-black/20" : "bg-black/5")} />
+          <div
+            className={cn(
+              "absolute inset-0 transition-colors duration-300 ease-in-out",
+              colorTheme === "dark" ? "bg-black/20" : "bg-black/5",
+            )}
+          />
         </div>
       )}
       <Toaster
