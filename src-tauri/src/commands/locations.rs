@@ -261,6 +261,32 @@ mod tests {
     }
 
     #[test]
+    fn portable_defaults_pass_location_validation() {
+        let base = scratch("portable-default");
+        std::fs::create_dir_all(base.join("mcl")).unwrap();
+        std::fs::create_dir_all(base.join(".minecraft")).unwrap();
+        let paths = Paths::with_game_root(base.join("mcl"), base.join(".minecraft"), BTreeMap::new());
+        for slot in DataRoot::ALL {
+            std::fs::create_dir_all(paths.default_for(slot)).unwrap();
+        }
+
+        for slot in DataRoot::ALL {
+            assert!(
+                validate(&paths, slot, &paths.default_for(slot)).is_ok(),
+                "{:?} should be valid at its default",
+                slot
+            );
+            assert_eq!(
+                paths.located_at(slot),
+                paths.default_for(slot),
+                "{:?} should be at its default",
+                slot
+            );
+        }
+        std::fs::remove_dir_all(base).ok();
+    }
+
+    #[test]
     fn a_move_refuses_to_write_into_an_occupied_folder() {
         let base = scratch("occupied-move");
         let source = base.join("from");
