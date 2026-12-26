@@ -126,7 +126,7 @@ export function Modal({
           transition={{ duration: 0.14 }}
           onClick={() => dismissable && onClose?.()}
           className={cn(
-            "fixed inset-0 grid place-items-center p-6",
+            "fixed inset-0 grid place-items-center overflow-hidden rounded-xl p-6",
             backdropClassName ?? "bg-black/45",
             nested ? "z-70" : "z-50",
           )}
