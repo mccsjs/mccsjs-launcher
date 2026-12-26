@@ -410,11 +410,8 @@ export function SettingsView() {
 
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-28 shrink-0 flex-col overflow-y-auto border-r border-border-soft">
-        <div className="px-4 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-wider text-content-faint/70">
-          设置
-        </div>
-        <div role="tablist" aria-label="设置分区" className="flex flex-col gap-0.5 px-2 pb-3">
+      <aside className="[background:linear-gradient(120deg,#ffffff59,#e4f1ff38)] m-3 mr-0 flex w-[92px] shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/45 p-[7px] shadow-[0_8px_28px_rgba(16,29,49,.14),inset_0_1px_0_#ffffff99] backdrop-blur-[13px] backdrop-saturate-108">
+        <div role="tablist" aria-label="设置分区" className="flex w-full flex-col gap-[5px]">
           {TABS.map((entry) => (
             <button
               key={entry.id}
@@ -422,19 +419,12 @@ export function SettingsView() {
               aria-selected={tab === entry.id}
               onClick={() => setTab(entry.id)}
               className={cn(
-                "relative rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors",
+                "flex h-[40px] w-full shrink-0 items-center justify-center rounded-[17px] text-[12px] font-medium transition-colors",
                 tab === entry.id
-                  ? "bg-surface-2 text-content"
-                  : "text-content-muted hover:bg-surface-2/50 hover:text-content",
+                  ? "bg-[#ffffffae] text-[#101d31] shadow-[inset_0_1px_#ffffff]"
+                  : "text-[#08162c] hover:bg-white/50",
               )}
             >
-              {tab === entry.id && (
-                <motion.span
-                  layoutId="settings-tab-indicator"
-                  transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                  className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-(--accent)"
-                />
-              )}
               {entry.label}
             </button>
           ))}
