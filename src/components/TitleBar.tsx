@@ -46,12 +46,13 @@ function Control({
 export function TitleBar({ immersive = false }: { immersive?: boolean }) {
   const canGoBack = useStore((s) => s.viewStack.length > 0);
   const goBack = useStore((s) => s.goBack);
+  const setView = useStore((s) => s.setView);
 
   return (
     <div
       data-tauri-drag-region
       className={cn(
-        "absolute inset-x-0 top-0 z-50 flex h-9 items-center justify-between",
+        "absolute inset-x-0 top-0 z-50 flex h-11 items-center justify-between",
         !immersive && "border-b border-border-soft bg-void/80 backdrop-blur",
       )}
     >
@@ -65,6 +66,21 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
         data-tauri-drag-region
         className="relative flex min-w-0 flex-1 items-center"
       >
+        <button
+          onClick={() => setView("accounts")}
+          aria-label="账户"
+          className="group relative flex shrink-0 items-center gap-2 rounded-xl px-2 py-1 transition-colors hover:bg-white/15"
+        >
+          <img
+            src="/icon.webp"
+            alt="mccsjs"
+            draggable={false}
+            className="size-7 object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,.7)]"
+          />
+          <span className="font-display text-[16px] font-bold tracking-wide text-white drop-shadow-[0_2px_6px_rgba(0,0,0,.85)]">
+            mccsjs
+          </span>
+        </button>
         {canGoBack && (
           <button
             onClick={goBack}
@@ -81,18 +97,6 @@ export function TitleBar({ immersive = false }: { immersive?: boolean }) {
           </button>
         )}
         <Breadcrumbs immersive={immersive} />
-      </div>
-
-      <div
-        data-tauri-drag-region
-        className={cn(
-          "pointer-events-none absolute inset-x-0 text-center font-pixel text-[11px] tracking-[0.35em]",
-          immersive
-            ? "text-white/70 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]"
-            : "text-content-faint",
-        )}
-      >
-        mccsjs Launcher
       </div>
 
       <div data-tauri-drag-region className="relative flex shrink-0 items-center">

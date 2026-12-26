@@ -178,7 +178,7 @@ function App() {
       <Sidebar />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <TitleBar immersive />
-        <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col pl-[104px] pt-9">
+        <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col pl-[104px] pt-11">
         <RecoveryBanner />
         <UpdateModal />
         <LaunchFailureModal />
