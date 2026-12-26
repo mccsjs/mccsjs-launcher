@@ -337,25 +337,11 @@ export function Sidebar() {
   };
 
   return (
-    <aside
-      style={
-        {
-          "--pane": "linear-gradient(120deg,#ffffff59,#e4f1ff38)",
-          "--color-content": "#101d31",
-          "--color-content-muted": "#254163",
-          "--color-content-faint": "#3a597c",
-          "--color-border": "rgba(255,255,255,.45)",
-          "--color-border-soft": "rgba(255,255,255,.35)",
-          "--color-surface-2": "rgba(255,255,255,.45)",
-          "--color-surface-3": "rgba(255,255,255,.6)",
-        } as CSSProperties
-      }
-      className="[background:var(--pane)] absolute left-6 top-[95px] z-30 flex max-h-[calc(100%-120px)] w-[71px] shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/45 p-[7px] shadow-[0_8px_28px_rgba(16,29,49,.14),inset_0_1px_0_#ffffff99] backdrop-blur-[13px] backdrop-saturate-108"
-    >
+    <>
       <button
         onClick={() => setView("accounts")}
         aria-label="mccsjs"
-        className="group relative size-10 shrink-0 overflow-hidden rounded-xl transition-transform hover:scale-105 active:scale-95"
+        className="group absolute left-6 top-3 z-[60] size-10 shrink-0 overflow-hidden rounded-xl transition-transform hover:scale-105 active:scale-95"
       >
         {activeAccount ? (
           <PlayerHead
@@ -375,6 +361,21 @@ export function Sidebar() {
         )}
       </button>
 
+      <aside
+      style={
+        {
+          "--pane": "linear-gradient(120deg,#ffffff59,#e4f1ff38)",
+          "--color-content": "#101d31",
+          "--color-content-muted": "#254163",
+          "--color-content-faint": "#3a597c",
+          "--color-border": "rgba(255,255,255,.45)",
+          "--color-border-soft": "rgba(255,255,255,.35)",
+          "--color-surface-2": "rgba(255,255,255,.45)",
+          "--color-surface-3": "rgba(255,255,255,.6)",
+        } as CSSProperties
+      }
+      className="[background:var(--pane)] absolute left-6 top-[95px] z-30 flex max-h-[calc(100%-120px)] w-[71px] shrink-0 flex-col items-center gap-[5px] overflow-y-auto rounded-[24px] border border-white/45 p-[7px] shadow-[0_8px_28px_rgba(16,29,49,.14),inset_0_1px_0_#ffffff99] backdrop-blur-[13px] backdrop-saturate-108"
+    >
       <div className="my-0.5 h-px w-8 shrink-0 bg-white/45" />
 
       <nav className="flex w-full flex-col items-center gap-[5px]">
@@ -476,6 +477,7 @@ export function Sidebar() {
         }}
         onCancel={() => setRemoving(null)}
       />
-    </aside>
+      </aside>
+    </>
   );
 }
