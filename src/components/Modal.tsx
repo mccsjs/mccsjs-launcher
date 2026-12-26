@@ -127,7 +127,7 @@ export function Modal({
           onClick={() => dismissable && onClose?.()}
           className={cn(
             "fixed inset-0 grid place-items-center p-6 backdrop-blur-sm",
-            backdropClassName ?? "bg-black/60",
+            backdropClassName ?? "bg-black/45",
             nested ? "z-70" : "z-50",
           )}
         >
@@ -142,7 +142,7 @@ export function Modal({
             onClick={(e) => e.stopPropagation()}
             className={cn(
               variant === "panel"
-                ? "flex max-h-[min(760px,calc(100vh-48px))] w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+                ? "glass-modal flex max-h-[min(760px,calc(100vh-48px))] w-full flex-col overflow-hidden rounded-[24px]"
                 : "flex h-full w-full min-h-0 flex-col items-center justify-center gap-3",
               variant === "panel" ? SIZES[size] : "max-w-none",
               className,
