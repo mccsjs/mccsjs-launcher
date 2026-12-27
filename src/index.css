@@ -142,6 +142,16 @@
     background: linear-gradient(120deg, #ffffff99, #e4f1ff80);
   }
 
+  .glass-inset {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(120deg, rgba(255, 255, 255, 0.42), rgba(228, 241, 255, 0.28));
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(6px) saturate(108%);
+    -webkit-backdrop-filter: blur(6px) saturate(108%);
+  }
+
   html[data-theme="dark"] .glass-modal {
     --color-content: #101d31;
     --color-content-muted: #254163;
