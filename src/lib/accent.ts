@@ -145,14 +145,18 @@ export function syncGlassBackgrounds() {
   const baseX = (vw - bgW) / 2;
   const baseY = (vh - bgH) / 2;
   for (const el of document.querySelectorAll<HTMLElement>(".glass-modal")) {
-    const rect = el.getBoundingClientRect();
-    const factor = el.offsetWidth > 0 ? rect.width / el.offsetWidth : 1;
-    const padX = el.clientLeft * factor;
-    const padY = el.clientTop * factor;
-    el.style.setProperty("--glass-bg-size", `${bgW / factor}px ${bgH / factor}px`);
+    let x = 0;
+    let y = 0;
+    let node: HTMLElement | null = el;
+    while (node) {
+      x += node.offsetLeft;
+      y += node.offsetTop;
+      node = node.offsetParent as HTMLElement | null;
+    }
+    el.style.setProperty("--glass-bg-size", `${bgW}px ${bgH}px`);
     el.style.setProperty(
       "--glass-bg-pos",
-      `${(baseX - rect.left - padX) / factor}px ${(baseY - rect.top - padY) / factor}px`,
+      `${baseX - x - el.clientLeft}px ${baseY - y - el.clientTop}px`,
     );
   }
 }
