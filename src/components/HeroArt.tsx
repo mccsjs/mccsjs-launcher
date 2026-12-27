@@ -86,6 +86,7 @@ export function HeroArt({
     const root = document.documentElement;
     root.style.setProperty("--hero-src", `url("${url}")`);
     const probe = new Image();
+    if (image.src.startsWith("asset://")) probe.crossOrigin = "anonymous";
     probe.onload = () => {
       if (!alive) return;
       root.style.setProperty("--hero-natural-w", String(probe.naturalWidth));

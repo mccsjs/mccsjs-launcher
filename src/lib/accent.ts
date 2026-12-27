@@ -164,6 +164,7 @@ export function syncGlassBackgrounds() {
 export function accentFromImage(url: string): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
+    if (url.startsWith("asset://")) img.crossOrigin = "anonymous";
     img.onload = () => {
       try {
         const canvas = document.createElement("canvas");
