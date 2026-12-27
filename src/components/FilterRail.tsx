@@ -152,8 +152,8 @@ export function FilterRail({
   const active = countActive(filters);
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-border-soft px-4 pb-6">
-      <div className="sticky top-0 z-10 flex items-center justify-between bg-void py-3">
+    <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-white/35 bg-white/25 px-4 pb-6">
+      <div className="sticky top-0 z-10 flex items-center justify-between bg-white/70 py-3 backdrop-blur-sm">
         <span className="text-xs font-semibold text-content">筛选</span>
         {active > 0 && (
           <button
