@@ -65,7 +65,7 @@ export function WorldTargetPicker({
           "inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors",
           selected
             ? "border-(--accent)/40 bg-(--accent)/10 text-(--accent) hover:bg-(--accent)/20"
-            : "border-dashed border-border text-content-faint hover:text-content",
+            : "border-dashed border-[#08162c]/40 bg-white/40 text-[#08162c] hover:bg-white/60",
         )}
       >
         <Globe2 className="size-3.5" />

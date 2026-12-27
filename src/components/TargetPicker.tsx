@@ -172,8 +172,8 @@ export function TargetPicker({
         className={cn(
           "inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors",
           selected
-            ? "border-border bg-surface-2 text-content hover:bg-surface-3"
-            : "border-dashed border-border text-content-faint hover:text-content",
+            ? "border-white/60 bg-white/70 text-[#101d31] hover:bg-white/85"
+            : "border-dashed border-[#08162c]/40 bg-white/40 text-[#08162c] hover:bg-white/60",
         )}
       >
         {selected ? (
