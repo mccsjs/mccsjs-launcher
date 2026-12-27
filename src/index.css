@@ -283,6 +283,22 @@
     background: var(--color-border);
     background-clip: padding-box;
   }
+
+  .filter-rail-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(8, 22, 44, 0.2) transparent;
+  }
+  .filter-rail-scroll::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  .filter-rail-scroll::-webkit-scrollbar-thumb {
+    background: rgba(8, 22, 44, 0.2);
+    border: 0;
+  }
+  .filter-rail-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(8, 22, 44, 0.32);
+  }
 }
 
 @keyframes hero-breathe {
