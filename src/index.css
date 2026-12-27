@@ -134,6 +134,14 @@
     background: linear-gradient(120deg, #ffffff59, #e4f1ff38);
   }
 
+  .glass-dialog::before {
+    filter: blur(6px) saturate(108%) brightness(0.5);
+  }
+
+  .glass-dialog::after {
+    background: linear-gradient(120deg, #ffffff63, #e4f1ff45);
+  }
+
   html[data-theme="dark"] .glass-modal {
     --color-content: #101d31;
     --color-content-muted: #254163;

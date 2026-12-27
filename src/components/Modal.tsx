@@ -142,7 +142,7 @@ export function Modal({
             onClick={(e) => e.stopPropagation()}
             className={cn(
               variant === "panel"
-                ? "glass-modal flex max-h-[min(760px,calc(100vh-48px))] w-full flex-col overflow-hidden rounded-[24px]"
+                ? "glass-modal glass-dialog flex max-h-[min(760px,calc(100vh-48px))] w-full flex-col overflow-hidden rounded-[24px]"
                 : "flex h-full w-full min-h-0 flex-col items-center justify-center gap-3",
               variant === "panel" ? SIZES[size] : "max-w-none",
               className,
