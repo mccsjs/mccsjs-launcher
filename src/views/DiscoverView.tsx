@@ -685,8 +685,8 @@ export function DiscoverView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 border-b border-border-soft px-6 pt-5">
-        <div className="flex gap-1">
+      <div className="flex items-center gap-3 px-6 pt-5">
+        <div className="glass-modal flex items-center gap-[5px] overflow-hidden rounded-[24px] border border-white/45 px-[7px] py-[6px] shadow-[0_8px_28px_rgba(16,29,49,.14),inset_0_1px_0_#ffffff99]">
           {KINDS.map((k) => {
             const needsCf = PROVIDERS_FOR[k.id] === "curseforge";
             const disabled =
@@ -709,17 +709,14 @@ export function DiscoverView() {
                 disabled={disabled}
                 title={tip}
                 className={cn(
-                  "relative px-3.5 py-2.5 text-sm font-medium transition-colors",
+                  "flex h-[38px] shrink-0 items-center justify-center rounded-[17px] px-3.5 text-[12px] font-medium transition-colors",
                   kind === k.id
-                    ? "text-content"
-                    : "text-content-faint hover:text-content-muted",
-                  disabled && "cursor-not-allowed opacity-35 hover:text-content-faint",
+                    ? "bg-[#ffffffae] text-[#101d31] shadow-[inset_0_1px_#ffffff]"
+                    : "text-[#08162c] hover:bg-white/50",
+                  disabled && "cursor-not-allowed opacity-35 hover:bg-transparent",
                 )}
               >
                 {k.label}
-                {kind === k.id && (
-                  <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-(--accent) transition-colors duration-500" />
-                )}
               </button>
             );
           })}
