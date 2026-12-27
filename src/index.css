@@ -133,15 +133,15 @@
     background-image: var(--hero-blur-src, var(--hero-src, none));
     background-size: var(--glass-bg-size, cover);
     background-position: var(--glass-bg-pos, center);
-    filter: var(--glass-blur-fallback, none);
+    filter: var(--glass-blur-fallback, blur(0)) brightness(var(--glass-dim, 1));
   }
 
   .glass-modal::after {
     background: linear-gradient(120deg, #ffffff9e, #e4f1ff85);
   }
 
-  .glass-dialog::before {
-    filter: var(--glass-blur-fallback, blur(0)) brightness(0.5);
+  .glass-dialog {
+    --glass-dim: 0.5;
   }
 
   .glass-dialog::after {
@@ -194,6 +194,7 @@
   }
 
   html[data-theme="dark"] .glass-modal {
+    --glass-dim: 0.72;
     --color-content: #101d31;
     --color-content-muted: #254163;
     --color-content-faint: #3a597c;
@@ -202,6 +203,18 @@
     --color-surface-2: rgba(255, 255, 255, 0.45);
     --color-surface-3: rgba(255, 255, 255, 0.6);
     --color-void: rgba(255, 255, 255, 0.35);
+  }
+
+  html[data-theme="dark"] .glass-modal::after {
+    background: linear-gradient(120deg, #ffffff6e, #e4f1ff52);
+  }
+
+  html[data-theme="dark"] .glass-dialog {
+    --glass-dim: 0.42;
+  }
+
+  html[data-theme="dark"] .glass-dialog::after {
+    background: linear-gradient(120deg, #ffffff70, #e4f1ff55);
   }
 
   .prose-mccsjs {
