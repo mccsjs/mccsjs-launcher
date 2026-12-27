@@ -125,10 +125,9 @@
   }
 
   .glass-modal::before {
-    background-image: var(--hero-src, none);
+    background-image: var(--hero-blur-src, var(--hero-src, none));
     background-size: var(--glass-bg-size, cover);
     background-position: var(--glass-bg-pos, center);
-    filter: blur(6px) saturate(108%);
   }
 
   .glass-modal::after {
@@ -136,7 +135,7 @@
   }
 
   .glass-dialog::before {
-    filter: blur(6px) saturate(108%) brightness(0.5);
+    filter: brightness(0.5);
   }
 
   .glass-dialog::after {

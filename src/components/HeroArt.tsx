@@ -2,7 +2,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 
-import { accentFromImage, syncGlassBackgrounds } from "../lib/accent";
+import { accentFromImage, preblurredBackdrop, syncGlassBackgrounds } from "../lib/accent";
 import { api } from "../lib/api";
 import { mediaSrc } from "../lib/media";
 import type { VersionMedia } from "../lib/types";
@@ -90,6 +90,8 @@ export function HeroArt({
       if (!alive) return;
       root.style.setProperty("--hero-natural-w", String(probe.naturalWidth));
       root.style.setProperty("--hero-natural-h", String(probe.naturalHeight));
+      const blurred = preblurredBackdrop(probe);
+      if (blurred) root.style.setProperty("--hero-blur-src", `url("${blurred}")`);
       syncGlassBackgrounds();
     };
     probe.src = image.src;

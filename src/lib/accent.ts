@@ -115,6 +115,24 @@ export function accentFromPixels(data: Uint8ClampedArray | Uint8Array): string |
   return `#${byte(r)}${byte(g)}${byte(b)}`;
 }
 
+export function preblurredBackdrop(img: HTMLImageElement): string | null {
+  try {
+    const factor = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const width = Math.round(img.naturalWidth * factor);
+    const height = Math.round(img.naturalHeight * factor);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.filter = "blur(6px) saturate(108%)";
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL("image/jpeg", 0.72);
+  } catch {
+    return null;
+  }
+}
+
 export function syncGlassBackgrounds() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
