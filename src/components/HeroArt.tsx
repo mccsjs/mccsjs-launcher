@@ -2,7 +2,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 
-import { accentFromImage } from "../lib/accent";
+import { accentFromImage, blurredBackdrop } from "../lib/accent";
 import { api } from "../lib/api";
 import { mediaSrc } from "../lib/media";
 import type { VersionMedia } from "../lib/types";
@@ -81,8 +81,17 @@ export function HeroArt({
 
   useEffect(() => {
     if (!image) return;
+    let alive = true;
     const url = image.src.replace(/"/g, '\\"');
-    document.documentElement.style.setProperty("--hero-src", `url("${url}")`);
+    const root = document.documentElement;
+    root.style.setProperty("--hero-src", `url("${url}")`);
+    void blurredBackdrop(image.src).then((data) => {
+      if (!alive || !data) return;
+      root.style.setProperty("--hero-blur-src", `url("${data}")`);
+    });
+    return () => {
+      alive = false;
+    };
   }, [image?.src]);
 
   useEffect(() => {

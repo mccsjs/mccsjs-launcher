@@ -115,6 +115,33 @@ export function accentFromPixels(data: Uint8ClampedArray | Uint8Array): string |
   return `#${byte(r)}${byte(g)}${byte(b)}`;
 }
 
+export function blurredBackdrop(url: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const width = 1280;
+        const height = 720;
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(null);
+        const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight) * 1.06;
+        const dw = img.naturalWidth * scale;
+        const dh = img.naturalHeight * scale;
+        ctx.filter = "blur(6px) saturate(108%)";
+        ctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
 export function accentFromImage(url: string): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
