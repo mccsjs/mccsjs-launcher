@@ -869,7 +869,7 @@ export function InstanceView() {
   };
 
   return (
-    <div className="-mt-9 flex min-h-0 flex-1 flex-col">
+    <div className="glass-modal m-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
       <div className="relative h-68 shrink-0 overflow-hidden">
         {media ? (
           <Banner media={media} className="absolute inset-0 h-full w-full" />

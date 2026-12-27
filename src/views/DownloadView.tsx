@@ -468,7 +468,7 @@ export function DownloadView() {
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="glass-modal m-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px]">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3">
         <div
           role="tablist"
