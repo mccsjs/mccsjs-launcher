@@ -80,6 +80,12 @@ export function HeroArt({
   const image = images[index];
 
   useEffect(() => {
+    if (!image) return;
+    const url = image.src.replace(/"/g, '\\"');
+    document.documentElement.style.setProperty("--hero-src", `url("${url}")`);
+  }, [image?.src]);
+
+  useEffect(() => {
     if (!image || !onAccent) return;
     let alive = true;
     void accentFromImage(image.src).then((hex) => {
