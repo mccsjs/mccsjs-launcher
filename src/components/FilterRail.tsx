@@ -152,7 +152,8 @@ export function FilterRail({
   const active = countActive(filters);
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-white/35 bg-white/25 px-4 pb-6">
+    <aside className="glass-modal flex w-56 shrink-0 flex-col overflow-hidden rounded-[24px] px-4 pb-6">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="sticky top-0 z-10 flex items-center justify-between bg-white/70 py-3 backdrop-blur-sm">
         <span className="text-xs font-semibold text-content">筛选</span>
         {active > 0 && (
@@ -257,6 +258,7 @@ export function FilterRail({
           ))}
         </Section>
       ))}
+      </div>
     </aside>
   );
 }

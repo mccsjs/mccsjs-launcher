@@ -746,7 +746,17 @@ export function DiscoverView() {
         </div>
       </div>
 
-      <div className={cn("flex min-h-0 flex-1 flex-col", kind !== "vanilla" && "glass-modal mx-3 mb-3 mt-2 overflow-hidden rounded-[24px]")}>
+      <div className={cn("flex min-h-0 flex-1", kind !== "vanilla" && "mt-2 gap-3 px-3 pb-3")}>
+      {showFilters && kind !== "vanilla" && (
+        <FilterRail
+          taxonomy={taxonomy}
+          filters={filters}
+          onChange={setFilters}
+          showLoaders={usesLoaders}
+          showEnvironment={provider === "modrinth" && kind === "mods"}
+        />
+      )}
+      <div className={cn("flex min-h-0 flex-1 flex-col", kind !== "vanilla" && "glass-modal overflow-hidden rounded-[24px]")}>
       <div className={cn("flex items-center gap-2 px-6 py-3", kind === "vanilla" && "hidden")}>
         {kind !== "vanilla" && (
           <>
@@ -828,17 +838,6 @@ export function DiscoverView() {
           </span>
         </div>
       )}
-
-      <div className="flex min-h-0 flex-1">
-        {showFilters && kind !== "vanilla" && (
-          <FilterRail
-            taxonomy={taxonomy}
-            filters={filters}
-            onChange={setFilters}
-            showLoaders={usesLoaders}
-            showEnvironment={provider === "modrinth" && kind === "mods"}
-          />
-        )}
 
         <div ref={scrollRef} onScroll={syncGlassBackgrounds} className={cn("min-h-0 flex-1 overflow-y-auto px-4 pb-6", kind === "vanilla" && "flex flex-col")}>
           {kind === "vanilla" ? (
