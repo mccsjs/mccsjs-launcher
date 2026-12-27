@@ -128,6 +128,7 @@
     background-image: var(--hero-blur-src, var(--hero-src, none));
     background-size: var(--glass-bg-size, cover);
     background-position: var(--glass-bg-pos, center);
+    filter: var(--glass-blur-fallback, none);
   }
 
   .glass-modal::after {
@@ -135,7 +136,7 @@
   }
 
   .glass-dialog::before {
-    filter: brightness(0.5);
+    filter: var(--glass-blur-fallback, blur(0)) brightness(0.5);
   }
 
   .glass-dialog::after {

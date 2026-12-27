@@ -91,7 +91,13 @@ export function HeroArt({
       root.style.setProperty("--hero-natural-w", String(probe.naturalWidth));
       root.style.setProperty("--hero-natural-h", String(probe.naturalHeight));
       const blurred = preblurredBackdrop(probe);
-      if (blurred) root.style.setProperty("--hero-blur-src", `url("${blurred}")`);
+      if (blurred) {
+        root.style.setProperty("--hero-blur-src", `url("${blurred}")`);
+        root.style.removeProperty("--glass-blur-fallback");
+      } else {
+        root.style.removeProperty("--hero-blur-src");
+        root.style.setProperty("--glass-blur-fallback", "blur(6px) saturate(108%)");
+      }
       syncGlassBackgrounds();
     };
     probe.src = image.src;
