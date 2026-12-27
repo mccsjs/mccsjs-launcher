@@ -107,6 +107,8 @@
     --color-content: #0b1626;
     --color-content-muted: #22354c;
     --color-content-faint: #3c5068;
+    --color-surface-2: rgba(255, 255, 255, 0.38);
+    --color-surface-3: rgba(255, 255, 255, 0.55);
     position: relative;
     isolation: isolate;
     background: transparent;
