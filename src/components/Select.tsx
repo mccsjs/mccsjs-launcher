@@ -125,23 +125,23 @@ export function Select({
                 ? { bottom: window.innerHeight - rect.top + 4 }
                 : { top: rect.bottom + 4 }),
             }}
-            className="z-100 flex flex-col overflow-hidden rounded-lg border border-border bg-surface-2 shadow-2xl shadow-black/50"
+            className="z-100 flex flex-col overflow-hidden rounded-lg border border-white/60 bg-white/95 shadow-2xl shadow-black/30"
           >
             {searchable && (
-              <div className="flex shrink-0 items-center gap-2 border-b border-border-soft px-2.5 py-2">
-                <Search className="size-3.5 shrink-0 text-content-faint" />
+              <div className="flex shrink-0 items-center gap-2 border-b border-[#0b1626]/10 px-2.5 py-2">
+                <Search className="size-3.5 shrink-0 text-[#3c5068]" />
                 <input
                   ref={searchRef}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="min-w-0 flex-1 bg-transparent text-xs text-content outline-none placeholder:text-content-faint"
+                  className="min-w-0 flex-1 bg-transparent text-xs text-[#0b1626] outline-none placeholder:text-[#3c5068]"
                 />
               </div>
             )}
             <div className="min-h-0 flex-1 overflow-y-auto py-1">
               {shown.length === 0 ? (
-                <div className="px-3 py-3 text-center text-xs text-content-faint">
+                <div className="px-3 py-3 text-center text-xs text-[#3c5068]">
                   {emptyText}
                 </div>
               ) : (
@@ -158,8 +158,8 @@ export function Select({
                       "flex w-full items-center justify-between text-left transition-colors",
                       compact ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm",
                       option === value
-                        ? "bg-(--accent-glow) text-content"
-                        : "text-content-muted hover:bg-surface-3 hover:text-content",
+                        ? "bg-[#0b1626]/10 font-medium text-[#0b1626]"
+                        : "text-[#22354c] hover:bg-[#0b1626]/8 hover:text-[#0b1626]",
                     )}
                   >
                     <span className={cn("truncate", compact ? "text-xs" : "")}>
