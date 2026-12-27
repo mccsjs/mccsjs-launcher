@@ -154,7 +154,7 @@ export function FilterRail({
   return (
     <aside className="glass-modal flex w-56 shrink-0 flex-col overflow-hidden rounded-[24px]">
       <div className="filter-rail-scroll flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pb-4">
-      <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between bg-white/40 px-4 py-3 backdrop-blur-sm">
+      <div className="sticky top-0 z-10 flex items-center justify-between py-3">
         <span className="text-xs font-semibold text-content">筛选</span>
         {active > 0 && (
           <button
