@@ -131,7 +131,7 @@
   }
 
   .glass-modal::after {
-    background: linear-gradient(120deg, #ffffff59, #e4f1ff38);
+    background: linear-gradient(120deg, #ffffff8c, #e4f1ff6e);
   }
 
   .glass-dialog::before {
@@ -139,7 +139,7 @@
   }
 
   .glass-dialog::after {
-    background: linear-gradient(120deg, #ffffff63, #e4f1ff45);
+    background: linear-gradient(120deg, #ffffff99, #e4f1ff80);
   }
 
   html[data-theme="dark"] .glass-modal {
