@@ -184,21 +184,13 @@ function App() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={view}
-              initial={{ y: 10, scale: 0.995 }}
+              initial={{ y: 18, scale: 0.985 }}
               animate={{ y: 0, scale: 1 }}
-              exit={{ y: -6, scale: 0.995 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="relative flex min-h-0 flex-1 flex-col"
+              exit={{ y: -10, scale: 0.99 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="flex min-h-0 flex-1 flex-col"
             >
               <Current />
-              <motion.div
-                aria-hidden
-                initial={{ opacity: 1 }}
-                animate={{ opacity: 0 }}
-                exit={{ opacity: 1 }}
-                transition={{ duration: 0.16, ease: "easeOut" }}
-                className="pointer-events-none absolute inset-0 z-40 bg-void/60"
-              />
             </motion.div>
           </AnimatePresence>
         )}
