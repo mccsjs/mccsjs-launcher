@@ -125,23 +125,23 @@ export function Select({
                 ? { bottom: window.innerHeight - rect.top + 4 }
                 : { top: rect.bottom + 4 }),
             }}
-            className="z-100 flex flex-col overflow-hidden rounded-lg border border-white/60 bg-white/95 shadow-2xl shadow-black/30"
+            className="menu-popover z-100 flex flex-col overflow-hidden rounded-lg"
           >
             {searchable && (
-              <div className="flex shrink-0 items-center gap-2 border-b border-[#0b1626]/10 px-2.5 py-2">
-                <Search className="size-3.5 shrink-0 text-[#3c5068]" />
+              <div className="flex shrink-0 items-center gap-2 border-b border-(--menu-divider) px-2.5 py-2">
+                <Search className="size-3.5 shrink-0 text-(--menu-faint)" />
                 <input
                   ref={searchRef}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="min-w-0 flex-1 bg-transparent text-xs text-[#0b1626] outline-none placeholder:text-[#3c5068]"
+                  className="min-w-0 flex-1 bg-transparent text-xs text-(--menu-text) outline-none placeholder:text-(--menu-faint)"
                 />
               </div>
             )}
             <div className="min-h-0 flex-1 overflow-y-auto py-1">
               {shown.length === 0 ? (
-                <div className="px-3 py-3 text-center text-xs text-[#3c5068]">
+                <div className="px-3 py-3 text-center text-xs text-(--menu-faint)">
                   {emptyText}
                 </div>
               ) : (
@@ -158,8 +158,8 @@ export function Select({
                       "flex w-full items-center justify-between text-left transition-colors",
                       compact ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm",
                       option === value
-                        ? "bg-[#0b1626]/10 font-medium text-[#0b1626]"
-                        : "text-[#22354c] hover:bg-[#0b1626]/8 hover:text-[#0b1626]",
+                        ? "bg-(--menu-active) font-medium text-(--menu-text)"
+                        : "text-(--menu-muted) hover:bg-(--menu-hover) hover:text-(--menu-text)",
                     )}
                   >
                     <span className={cn("truncate", compact ? "text-xs" : "")}>

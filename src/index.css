@@ -168,6 +168,31 @@
     color: #101d31;
   }
 
+  .menu-popover {
+    --menu-text: #e8eaf0;
+    --menu-muted: #a8b1c2;
+    --menu-faint: #7b8698;
+    --menu-hover: rgba(255, 255, 255, 0.1);
+    --menu-active: rgba(255, 255, 255, 0.16);
+    --menu-divider: rgba(255, 255, 255, 0.12);
+    background: rgba(14, 22, 38, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    color: var(--menu-text);
+  }
+
+  html[data-theme="light"] .menu-popover {
+    --menu-text: #0b1626;
+    --menu-muted: #22354c;
+    --menu-faint: #3c5068;
+    --menu-hover: rgba(11, 22, 38, 0.08);
+    --menu-active: rgba(11, 22, 38, 0.12);
+    --menu-divider: rgba(11, 22, 38, 0.1);
+    background: rgba(255, 255, 255, 0.94);
+    border-color: rgba(255, 255, 255, 0.6);
+    box-shadow: 0 12px 32px rgba(16, 29, 49, 0.18);
+  }
+
   html[data-theme="dark"] .glass-modal {
     --color-content: #101d31;
     --color-content-muted: #254163;
