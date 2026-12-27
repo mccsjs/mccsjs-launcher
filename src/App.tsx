@@ -113,7 +113,12 @@ function App() {
     };
     sync();
     const observer = new MutationObserver(sync);
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
     window.addEventListener("resize", sync);
     return () => {
       cancelAnimationFrame(frame);
