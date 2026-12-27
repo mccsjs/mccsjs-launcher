@@ -96,7 +96,7 @@ export function HeroArt({
         root.style.removeProperty("--glass-blur-fallback");
       } else {
         root.style.removeProperty("--hero-blur-src");
-        root.style.setProperty("--glass-blur-fallback", "blur(6px) saturate(108%)");
+        root.style.setProperty("--glass-blur-fallback", "blur(12px) saturate(108%)");
       }
       syncGlassBackgrounds();
     };

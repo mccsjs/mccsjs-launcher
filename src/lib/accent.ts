@@ -125,7 +125,7 @@ export function preblurredBackdrop(img: HTMLImageElement): string | null {
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.filter = "blur(6px) saturate(108%)";
+    ctx.filter = "blur(12px) saturate(108%)";
     ctx.drawImage(img, 0, 0, width, height);
     return canvas.toDataURL("image/jpeg", 0.72);
   } catch {
