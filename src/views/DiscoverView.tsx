@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Check,
   ChevronDown,
@@ -746,7 +747,16 @@ export function DiscoverView() {
         </div>
       </div>
 
-      <div className={cn("flex min-h-0 flex-1", kind !== "vanilla" && "mt-2 gap-3 px-3 pb-3")}>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={kind}
+          initial={{ opacity: 0, y: 10, scale: 0.995 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -6, scale: 0.995 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          onUpdate={syncGlassBackgrounds}
+          className={cn("flex min-h-0 flex-1", kind !== "vanilla" && "mt-2 gap-3 px-3 pb-3")}
+        >
       {showFilters && kind !== "vanilla" && (
         <FilterRail
           taxonomy={taxonomy}
@@ -1194,7 +1204,8 @@ export function DiscoverView() {
           )}
         </div>
       </div>
-      </div>
+        </motion.div>
+      </AnimatePresence>
 
       {needsTarget && (
         <TargetPicker
