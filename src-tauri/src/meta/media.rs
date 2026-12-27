@@ -54,7 +54,7 @@ pub async fn fetch_notes(client: &NetworkManager, files: &FileManager) -> Result
     Ok(serde_json::from_slice(&bytes)?)
 }
 
-pub(super) fn accent_from_pixels(img: &image::RgbImage) -> Option<String> {
+pub(crate) fn accent_from_pixels(img: &image::RgbImage) -> Option<String> {
     let mut buckets = [(0f32, 0f32, 0f32, 0f32); 36];
     for pixel in img.pixels() {
         let (r, g, b) = (

@@ -97,6 +97,8 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   getSettings: () => call<LauncherSettings>("get_settings"),
   getAppInfo: () => call<AppInfo>("get_app_info"),
+  getImagePalette: (path: string) =>
+    call<{ accent: string | null; blur: string | null }>("get_image_palette", { path }),
   checkAppUpdate: (channel: string) =>
     call<UpdateInfo | null>("check_app_update", { channel }),
   downloadAppUpdate: (info: UpdateInfo) =>

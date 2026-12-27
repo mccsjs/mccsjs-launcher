@@ -229,6 +229,7 @@ pub fn run() {
             commands::app::get_settings,
             commands::app::update_settings,
             commands::app::set_home_background,
+            commands::app::get_image_palette,
             commands::app::get_app_info,
             commands::app::take_open_packs,
             commands::app::get_memory_status,

@@ -10,6 +10,7 @@ import { useStore } from "../store";
 
 interface HeroImage {
   src: string;
+  file?: string;
   pixelated: boolean;
 }
 
@@ -44,9 +45,17 @@ export function HeroArt({
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
-    const base: HeroImage[] = [{ src: backdrop, pixelated: false }];
+    const base: HeroImage[] = [
+      { src: backdrop, file: homeBackground ?? undefined, pixelated: false },
+    ];
     const cover: HeroImage[] = media
-      ? [{ src: mediaSrc(media), pixelated: !media.local }]
+      ? [
+          {
+            src: mediaSrc(media),
+            file: media.local ? media.image_url : undefined,
+            pixelated: !media.local,
+          },
+        ]
       : [];
     // 顺序：实例封面 → 游玩截图 → 全局背景兜底
     setImages([...cover, ...base]);
@@ -59,6 +68,7 @@ export function HeroArt({
         if (!alive) return;
         const extra = shots.slice(0, 4).map((shot) => ({
           src: convertFileSrc(shot.path),
+          file: shot.path,
           pixelated: false,
         }));
         setImages([...cover, ...extra, ...base]);
@@ -86,11 +96,11 @@ export function HeroArt({
     const root = document.documentElement;
     root.style.setProperty("--hero-src", `url("${url}")`);
     const probe = new Image();
-    if (image.src.startsWith("asset://")) probe.crossOrigin = "anonymous";
     probe.onload = () => {
       if (!alive) return;
       root.style.setProperty("--hero-natural-w", String(probe.naturalWidth));
       root.style.setProperty("--hero-natural-h", String(probe.naturalHeight));
+      if (image.file) return;
       const blurred = preblurredBackdrop(probe);
       if (blurred) {
         root.style.setProperty("--hero-blur-src", `url("${blurred}")`);
@@ -102,21 +112,29 @@ export function HeroArt({
       syncGlassBackgrounds();
     };
     probe.src = image.src;
-    return () => {
-      alive = false;
-    };
-  }, [image?.src]);
 
-  useEffect(() => {
-    if (!image || !onAccent) return;
-    let alive = true;
-    void accentFromImage(image.src).then((hex) => {
-      if (alive) onAccent(hex);
-    });
+    if (image.file) {
+      void api.getImagePalette(image.file).then((palette) => {
+        if (!alive) return;
+        if (palette.blur) {
+          root.style.setProperty("--hero-blur-src", `url("${palette.blur}")`);
+          root.style.removeProperty("--glass-blur-fallback");
+        } else {
+          root.style.removeProperty("--hero-blur-src");
+          root.style.setProperty("--glass-blur-fallback", "blur(12px) saturate(108%)");
+        }
+        syncGlassBackgrounds();
+        if (palette.accent) onAccent?.(palette.accent);
+      });
+    } else if (onAccent) {
+      void accentFromImage(image.src).then((hex) => {
+        if (alive) onAccent(hex);
+      });
+    }
     return () => {
       alive = false;
     };
-  }, [image?.src, onAccent]);
+  }, [image?.src, image?.file, onAccent]);
 
   if (!image) return <GridFallback src={backdrop} />;
 

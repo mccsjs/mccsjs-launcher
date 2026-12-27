@@ -173,6 +173,42 @@ pub fn update_settings(state: State<AppState>, settings: LauncherSettings) -> Re
 const HOME_BACKGROUND_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "webp", "gif"];
 const HOME_BACKGROUND_MAX_BYTES: u64 = 20 * 1024 * 1024;
 
+#[derive(Serialize)]
+pub struct ImagePalette {
+    pub accent: Option<String>,
+    pub blur: Option<String>,
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all)]
+pub fn get_image_palette(path: String) -> ImagePalette {
+    let Ok(img) = image::open(&path) else {
+        return ImagePalette {
+            accent: None,
+            blur: None,
+        };
+    };
+    let accent = {
+        let small = img.resize_exact(32, 32, image::imageops::FilterType::Triangle);
+        crate::meta::media::accent_from_pixels(&small.to_rgb8())
+    };
+    let blur = (|| -> Option<String> {
+        let factor = (1280.0 / img.width().max(img.height()) as f32).min(1.0);
+        let width = (img.width() as f32 * factor).round() as u32;
+        let height = (img.height() as f32 * factor).round() as u32;
+        let resized = img.resize_exact(width, height, image::imageops::FilterType::Triangle);
+        let blurred = image::imageops::blur(&resized, 6.0);
+        let mut out = std::io::Cursor::new(Vec::new());
+        blurred.write_to(&mut out, image::ImageFormat::Jpeg).ok()?;
+        let encoded = base64::Engine::encode(
+            &base64::engine::general_purpose::STANDARD,
+            out.into_inner(),
+        );
+        Some(format!("data:image/jpeg;base64,{encoded}"))
+    })();
+    ImagePalette { accent, blur }
+}
+
 #[tauri::command]
 #[tracing::instrument(skip_all, err)]
 pub async fn set_home_background(
