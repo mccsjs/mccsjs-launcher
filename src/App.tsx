@@ -184,9 +184,9 @@ function App() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={view}
-              initial={{ opacity: 0, y: 10, scale: 0.995 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.995 }}
+              initial={{ y: 10, scale: 0.995 }}
+              animate={{ y: 0, scale: 1 }}
+              exit={{ y: -6, scale: 0.995 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               className="flex min-h-0 flex-1 flex-col"
             >
