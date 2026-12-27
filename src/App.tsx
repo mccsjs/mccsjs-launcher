@@ -205,6 +205,7 @@ function App() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.995 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              onUpdate={syncGlassBackgrounds}
               className="flex min-h-0 flex-1 flex-col"
             >
               <Current />
