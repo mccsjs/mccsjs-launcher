@@ -90,11 +90,11 @@ function Check({
       <span
         className={cn(
           "grid size-3.5 shrink-0 place-items-center rounded border transition-colors",
-          checked ? "border-(--accent) bg-(--accent)" : "border-border",
+          checked ? "border-[#08162c] bg-[#08162c]" : "border-[#08162c]/60 bg-white/40",
         )}
       >
         {checked && (
-          <svg viewBox="0 0 10 10" className="size-2.5 text-black">
+          <svg viewBox="0 0 10 10" className="size-2.5 text-white">
             <path
               d="M2 5.2l2 2 4-4.4"
               fill="none"
