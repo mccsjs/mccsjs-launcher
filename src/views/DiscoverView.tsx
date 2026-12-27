@@ -14,6 +14,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
+import { syncGlassBackgrounds } from "../lib/accent";
 import { cn } from "../lib/cn";
 import { CONTENT_KIND_LABELS } from "../lib/contentKinds";
 import { resolveSearchQuery } from "../lib/projectNames";
@@ -838,9 +839,9 @@ export function DiscoverView() {
           />
         )}
 
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+        <div ref={scrollRef} onScroll={syncGlassBackgrounds} className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
           {kind === "vanilla" ? (
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-6 py-7">
+            <div className="glass-modal mx-auto flex w-full max-w-3xl flex-col gap-5 rounded-[24px] p-7">
               <div className="flex flex-col gap-2">
                 <span className="text-sm font-medium text-content">实例名</span>
                 <input
