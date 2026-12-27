@@ -170,10 +170,8 @@ export function TargetPicker({
           setOpen((v) => !v);
         }}
         className={cn(
-          "inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors",
-          selected
-            ? "border-white/60 bg-white/70 text-[#101d31] hover:bg-white/85"
-            : "border-dashed border-[#08162c]/40 bg-white/40 text-[#08162c] hover:bg-white/60",
+          "glass-chip inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors",
+          selected ? "glass-chip-on" : "hover:brightness-105",
         )}
       >
         {selected ? (
