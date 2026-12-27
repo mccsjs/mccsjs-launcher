@@ -135,7 +135,7 @@ function SourceDrawer({
         <div
           role="listbox"
           aria-label="选择来源"
-          className="absolute right-0 top-full z-50 mt-1 flex w-36 flex-col gap-0.5 rounded-lg border border-border bg-surface-2 p-1 shadow-2xl shadow-black/50"
+          className="absolute right-0 top-full z-50 mt-1 flex w-36 flex-col gap-0.5 rounded-lg border border-white/15 bg-[#0b1626]/85 p-1 shadow-2xl shadow-black/50 backdrop-blur-md"
         >
           {SOURCES.map((item) => {
             const disabled = item.id === "curseforge" && disabledCf;
@@ -154,8 +154,8 @@ function SourceDrawer({
                 className={cn(
                   "flex items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
                   value === item.id
-                    ? "bg-(--accent-glow) text-content"
-                    : "text-content-muted hover:bg-surface-3 hover:text-content",
+                    ? "bg-white/20 text-white"
+                    : "text-white/75 hover:bg-white/15 hover:text-white",
                   disabled && "cursor-not-allowed opacity-40",
                 )}
               >
