@@ -202,7 +202,7 @@ export function CreateInstance({
       )}
 
       {mode === "blank" && (
-        <div className="glass-inset mx-4 mb-4 flex w-auto max-w-3xl flex-col gap-5 self-center rounded-[20px] p-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-6 py-7">
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-content">实例名</span>
             <input
