@@ -746,7 +746,7 @@ export function DiscoverView() {
         </div>
       </div>
 
-      <div className={cn("flex min-h-0 flex-1 flex-col", kind !== "vanilla" && "glass-modal mx-3 mb-3 overflow-hidden rounded-[24px]")}>
+      <div className={cn("flex min-h-0 flex-1 flex-col", kind !== "vanilla" && "glass-modal mx-3 mb-3 mt-2 overflow-hidden rounded-[24px]")}>
       <div className={cn("flex items-center gap-2 px-6 py-3", kind === "vanilla" && "hidden")}>
         {kind !== "vanilla" && (
           <>
