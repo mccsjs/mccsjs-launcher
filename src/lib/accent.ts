@@ -115,50 +115,27 @@ export function accentFromPixels(data: Uint8ClampedArray | Uint8Array): string |
   return `#${byte(r)}${byte(g)}${byte(b)}`;
 }
 
-export function blurredBackdrop(url: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const width = 1280;
-        const height = 720;
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return resolve(null);
-        const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight) * 1.06;
-        const dw = img.naturalWidth * scale;
-        const dh = img.naturalHeight * scale;
-        ctx.filter = "blur(6px) saturate(108%)";
-        ctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh);
-        resolve(canvas.toDataURL("image/jpeg", 0.72));
-      } catch {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
-}
-
 export function syncGlassBackgrounds() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const scale = Math.max(vw / 1280, vh / 720);
-  const bgW = 1280 * scale;
-  const bgH = 720 * scale;
+  const iw = Number(document.documentElement.style.getPropertyValue("--hero-natural-w")) || 0;
+  const ih = Number(document.documentElement.style.getPropertyValue("--hero-natural-h")) || 0;
+  if (!iw || !ih) return;
+  const scale = Math.max(vw / iw, vh / ih);
+  const bgW = iw * scale;
+  const bgH = ih * scale;
   const baseX = (vw - bgW) / 2;
   const baseY = (vh - bgH) / 2;
   for (const el of document.querySelectorAll<HTMLElement>(".glass-modal")) {
     const rect = el.getBoundingClientRect();
     const factor = el.offsetWidth > 0 ? rect.width / el.offsetWidth : 1;
-    const w = bgW / factor;
-    const h = bgH / factor;
-    const x = (baseX - rect.left) / factor;
-    const y = (baseY - rect.top) / factor;
-    el.style.setProperty("--glass-bg-size", `${w}px ${h}px`);
-    el.style.setProperty("--glass-bg-pos", `${x}px ${y}px`);
+    const padX = el.clientLeft * factor;
+    const padY = el.clientTop * factor;
+    el.style.setProperty("--glass-bg-size", `${bgW / factor}px ${bgH / factor}px`);
+    el.style.setProperty(
+      "--glass-bg-pos",
+      `${(baseX - rect.left - padX) / factor}px ${(baseY - rect.top - padY) / factor}px`,
+    );
   }
 }
 

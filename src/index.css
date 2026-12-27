@@ -124,9 +124,10 @@
   }
 
   .glass-modal::before {
-    background-image: var(--hero-blur-src, var(--hero-src, none));
+    background-image: var(--hero-src, none);
     background-size: var(--glass-bg-size, cover);
     background-position: var(--glass-bg-pos, center);
+    filter: blur(6px) saturate(108%);
   }
 
   .glass-modal::after {
