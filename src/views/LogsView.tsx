@@ -235,7 +235,7 @@ export function LogsView() {
   const onFileResult = useCallback((search: LogSearch | null) => setFileResult(search), []);
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="glass-modal m-3 flex min-h-0 flex-1 overflow-hidden rounded-[24px]">
       <LogSourceTree
         selection={selection}
         onSelect={select}
