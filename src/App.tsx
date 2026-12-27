@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { AnimatePresence, motion } from "motion/react";
 
-import { applyTheme, themeVars } from "./lib/accent";
+import { applyTheme, syncGlassBackgrounds, themeVars } from "./lib/accent";
 import { useColorTheme } from "./lib/theme";
 import { cn } from "./lib/cn";
 import { api } from "./lib/api";
@@ -104,6 +104,23 @@ function App() {
   useEffect(() => {
     applyTheme(themeVars(settings, banner ?? bgAccent));
   }, [settings, banner, bgAccent]);
+
+  useEffect(() => {
+    let frame = 0;
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(syncGlassBackgrounds);
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, [view]);
 
   const Current = VIEWS[view];
 

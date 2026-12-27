@@ -142,6 +142,28 @@ export function blurredBackdrop(url: string): Promise<string | null> {
   });
 }
 
+export function syncGlassBackgrounds() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const scale = Math.max(vw / 1280, vh / 720);
+  const bgW = 1280 * scale;
+  const bgH = 720 * scale;
+  const baseX = (vw - bgW) / 2;
+  const baseY = (vh - bgH) / 2;
+  for (const el of document.querySelectorAll<HTMLElement>(".glass-modal")) {
+    let x = 0;
+    let y = 0;
+    let node: HTMLElement | null = el;
+    while (node) {
+      x += node.offsetLeft;
+      y += node.offsetTop;
+      node = node.offsetParent as HTMLElement | null;
+    }
+    el.style.setProperty("--glass-bg-size", `${bgW}px ${bgH}px`);
+    el.style.setProperty("--glass-bg-pos", `${baseX - x}px ${baseY - y}px`);
+  }
+}
+
 export function accentFromImage(url: string): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
