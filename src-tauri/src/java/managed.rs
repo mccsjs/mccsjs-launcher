@@ -1,6 +1,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::OnceLock,
+    time::Duration,
 };
 
 use flate2::read::GzDecoder;
@@ -119,12 +120,17 @@ async fn fetch_package(
     platform: Platform,
     image_type: &str,
 ) -> Result<Option<Package>> {
-    let releases: Vec<Release> = network
-        .send(network.get(metadata_url(major, platform, image_type)))
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let releases: Vec<Release> = tokio::time::timeout(
+        Duration::from_secs(20),
+        async {
+            let response = network
+                .send(network.get(metadata_url(major, platform, image_type)))
+                .await?;
+            Ok::<_, Error>(response.error_for_status()?.json().await?)
+        },
+    )
+    .await
+    .map_err(|_| Error::other("managed Java metadata request timed out"))??;
     Ok(releases
         .into_iter()
         .flat_map(|release| release.binaries)
@@ -272,6 +278,11 @@ pub async fn install(
     major: u32,
     task: &TaskHandle,
 ) -> Result<JavaInfo> {
+    if !super::MANAGED_MAJORS.contains(&major) {
+        return Err(Error::other(format!(
+            "managed Java {major} is not available; supported versions: 8, 17, 21, 25"
+        )));
+    }
     let _guard = INSTALL_LOCK.get_or_init(|| Mutex::new(())).lock().await;
     let platform = current_platform()?;
     if let Some(info) = installed_runtime(files, major, platform).await {

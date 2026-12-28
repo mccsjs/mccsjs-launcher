@@ -21,6 +21,8 @@ struct CachedProbe {
 static PROBE_CACHE: LazyLock<Mutex<HashMap<String, CachedProbe>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+pub const MANAGED_MAJORS: &[u32] = &[8, 17, 21, 25];
+
 const JAVA_CACHE_FILE: &str = "java-cache.json";
 const JAVA_CACHE_TTL_SECS: u64 = 24 * 60 * 60;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -1159,19 +1161,34 @@ pub async fn select_for_instance(
 }
 
 pub fn install_major_for(range: &JavaRange) -> u32 {
-    range
-        .min
-        .map(|min| min.major)
-        .or_else(|| range.max.map(|max| max.major.saturating_sub(1).max(8)))
+    let min = range.min.map(|min| min.major);
+    let max = range.max.map(|max| max.major);
+    if min.is_none() && max.is_none() {
+        return 21;
+    }
+    let min = min.unwrap_or(8);
+    MANAGED_MAJORS
+        .iter()
+        .copied()
+        .find(|&major| major >= min && max.is_none_or(|max| major < max))
+        .or_else(|| {
+            max.and_then(|max| {
+                MANAGED_MAJORS
+                    .iter()
+                    .copied()
+                    .rev()
+                    .find(|&major| major < max)
+            })
+        })
         .unwrap_or(21)
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        bfs_scan, install_roots, issue_for, java_binary, normalize_arch, parse_major, pick,
-        pick_range, probe_paths, property_value, release_info, runtime_binaries_in, JavaInfo,
-        JavaRange, JavaVersion,
+        bfs_scan, install_major_for, install_roots, issue_for, java_binary, normalize_arch,
+        parse_major, pick, pick_range, probe_paths, property_value, release_info,
+        runtime_binaries_in, JavaInfo, JavaRange, JavaVersion,
     };
     use crate::{files::FileManager, paths::Paths};
 
@@ -1303,6 +1320,22 @@ mod tests {
         let found = vec![broken, java(17)];
         assert_eq!(pick(&found, 21).unwrap().major, 17);
         assert!(pick_range(&found[..1], &JavaRange::all()).is_none());
+    }
+
+    #[test]
+    fn auto_install_picks_supported_managed_majors() {
+        let version = JavaVersion::from_major;
+        assert_eq!(install_major_for(&JavaRange::at_least(version(16))), 17);
+        assert_eq!(install_major_for(&JavaRange::less_than(version(9))), 8);
+        assert_eq!(install_major_for(&JavaRange::at_least(version(22))), 25);
+        assert_eq!(install_major_for(&JavaRange::all()), 21);
+        assert_eq!(
+            install_major_for(&JavaRange {
+                min: Some(version(12)),
+                max: Some(version(16)),
+            }),
+            8
+        );
     }
 
     #[tokio::test]

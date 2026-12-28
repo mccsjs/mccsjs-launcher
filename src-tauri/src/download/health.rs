@@ -577,7 +577,9 @@ pub fn sort_routes(routes: &mut [Route], class: ResourceClass, mode: DownloadSou
                     mode != crate::config::DownloadSourceMode::Auto
                         || !matches!(
                             route.source,
-                            super::mirror::RouteSource::Aliyun
+                            super::mirror::RouteSource::Tuna
+                                | super::mirror::RouteSource::Ustc
+                                | super::mirror::RouteSource::Aliyun
                                 | super::mirror::RouteSource::Cernet
                                 | super::mirror::RouteSource::Tencent
                         ),

@@ -6,6 +6,8 @@ use reqwest::Url;
 use crate::config::DownloadSourceMode;
 
 const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
+const TUNA_ADOPTIUM: &str = "https://mirrors.tuna.tsinghua.edu.cn/Adoptium";
+const USTC_GITHUB_RELEASE: &str = "https://mirrors.ustc.edu.cn/github-release";
 const ALIYUN_MAVEN: &str = "https://maven.aliyun.com/repository/public";
 const CERNET_MAVEN: &str = "https://mirrors.cernet.edu.cn";
 const TENCENT_MAVEN: &str = "https://mirrors.cloud.tencent.com/nexus/repository/maven-public";
@@ -37,6 +39,8 @@ fn alternate_of(url: &str) -> Option<String> {
 pub enum RouteSource {
     Official,
     Bmclapi,
+    Tuna,
+    Ustc,
     Aliyun,
     Cernet,
     Tencent,
@@ -53,6 +57,8 @@ impl RouteSource {
         match self {
             RouteSource::Official => "official",
             RouteSource::Bmclapi => "bmclapi",
+            RouteSource::Tuna => "tuna",
+            RouteSource::Ustc => "ustc",
             RouteSource::Aliyun => "aliyun",
             RouteSource::Cernet => "cernet",
             RouteSource::Tencent => "tencent",
@@ -182,6 +188,58 @@ pub fn resource_class(url: &str) -> ResourceClass {
     }
 }
 
+fn adoptium_routes(path: &str) -> Vec<Route> {
+    let Some(rest) = path.strip_prefix("/adoptium/") else {
+        return Vec::new();
+    };
+    let Some((repo, tail)) = rest.split_once("/releases/download/") else {
+        return Vec::new();
+    };
+    let Some((_, filename)) = tail.rsplit_once('/') else {
+        return Vec::new();
+    };
+    if !filename.ends_with(".zip") && !filename.ends_with(".tar.gz") {
+        return Vec::new();
+    }
+    let Some(major) = repo
+        .strip_prefix("temurin")
+        .and_then(|text| text.strip_suffix("-binaries"))
+        .and_then(|text| text.parse::<u32>().ok())
+    else {
+        return Vec::new();
+    };
+    let Some(rest) = filename.strip_prefix(&format!("OpenJDK{major}U-")) else {
+        return Vec::new();
+    };
+    let Some((kind, rest)) = rest.split_once('_') else {
+        return Vec::new();
+    };
+    if !matches!(kind, "jdk" | "jre") {
+        return Vec::new();
+    }
+    let Some((arch, rest)) = rest.split_once('_') else {
+        return Vec::new();
+    };
+    let Some((os, _)) = rest.split_once('_') else {
+        return Vec::new();
+    };
+    if arch.is_empty() || os.is_empty() {
+        return Vec::new();
+    }
+    vec![
+        Route {
+            url: format!("{TUNA_ADOPTIUM}/{major}/{kind}/{arch}/{os}/{filename}"),
+            source: RouteSource::Tuna,
+            range: true,
+        },
+        Route {
+            url: format!("{USTC_GITHUB_RELEASE}/adoptium/{repo}/LatestRelease/{filename}"),
+            source: RouteSource::Ustc,
+            range: true,
+        },
+    ]
+}
+
 fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
     let host = parsed.host_str().unwrap_or("");
     let mut out = Vec::new();
@@ -197,6 +255,7 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
     };
 
     match host {
+        "github.com" => out.extend(adoptium_routes(path)),
         "resources.download.minecraft.net" => {
             push(
                 &mut out,
@@ -321,7 +380,10 @@ pub fn is_domestic(url: &str) -> bool {
             .ok()
             .and_then(|parsed| parsed.host_str().map(str::to_string))
             .as_deref(),
-        Some("bmclapi2.bangbang93.com") | Some("mod.mcimirror.top")
+        Some("bmclapi2.bangbang93.com")
+        | Some("mod.mcimirror.top")
+        | Some("mirrors.tuna.tsinghua.edu.cn")
+        | Some("mirrors.ustc.edu.cn")
     )
 }
 
@@ -470,6 +532,58 @@ mod tests {
         assert_eq!(
             normalize_url("https://mod.tianpao.top/media/attachments/1/icon.png"),
             "https://media.forgecdn.net/attachments/1/icon.png"
+        );
+    }
+
+    #[test]
+    fn adoptium_archives_use_domestic_mirrors() {
+        let url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.8%2B9/OpenJDK21U-jre_x64_windows_hotspot_21.0.8_9.zip";
+        let routes = resolve_routes(url, DownloadSourceMode::Auto);
+        assert_eq!(routes[0].url, "https://mirrors.tuna.tsinghua.edu.cn/Adoptium/21/jre/x64/windows/OpenJDK21U-jre_x64_windows_hotspot_21.0.8_9.zip");
+        assert_eq!(routes[0].source, RouteSource::Tuna);
+        assert_eq!(routes[1].url, "https://mirrors.ustc.edu.cn/github-release/adoptium/temurin21-binaries/LatestRelease/OpenJDK21U-jre_x64_windows_hotspot_21.0.8_9.zip");
+        assert_eq!(routes[1].source, RouteSource::Ustc);
+        assert_eq!(routes.last().unwrap().url, url);
+    }
+
+    #[test]
+    fn adoptium_supported_majors_map_mirror_paths() {
+        for (major, name) in [
+            (8, "OpenJDK8U-jdk_x64_windows_hotspot_8u492b09.zip"),
+            (17, "OpenJDK17U-jre_aarch64_mac_hotspot_17.0.17_10.tar.gz"),
+            (25, "OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip"),
+        ] {
+            let url = format!(
+                "https://github.com/adoptium/temurin{major}-binaries/releases/download/jdk/OpenJDK{major}U-x/{name}"
+            );
+            let routes = resolve_routes(&url, DownloadSourceMode::Auto);
+            assert!(
+                routes
+                    .iter()
+                    .any(|route| route.source == RouteSource::Tuna
+                        && route.url.contains(&format!("/Adoptium/{major}/"))),
+                "missing TUNA route for {url}"
+            );
+            assert!(
+                routes
+                    .iter()
+                    .any(|route| route.source == RouteSource::Ustc
+                        && route.url.ends_with(name)),
+                "missing USTC route for {url}"
+            );
+        }
+    }
+
+    #[test]
+    fn non_adoptium_github_archives_have_no_mirror() {
+        let url = "https://github.com/example/repo/releases/download/v1/app.zip";
+        let routes = resolve_routes(url, DownloadSourceMode::Auto);
+        assert_eq!(routes.len(), 1);
+        assert_eq!(routes[0].source, RouteSource::Official);
+        let adoptium = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.8%2B9/OpenJDK21U-jre_x64_windows_hotspot_21.0.8_9.zip";
+        assert_eq!(
+            resolve_routes(adoptium, DownloadSourceMode::OfficialOnly).len(),
+            1
         );
     }
 

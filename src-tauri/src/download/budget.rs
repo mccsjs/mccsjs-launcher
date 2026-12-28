@@ -32,7 +32,9 @@ fn limit_for(source: RouteSource, configured: usize) -> usize {
     let cap = match source {
         RouteSource::Official => OFFICIAL_HOST_LIMIT,
         RouteSource::Bmclapi => BMCLAPI_LIMIT,
-        RouteSource::Aliyun
+        RouteSource::Tuna
+        | RouteSource::Ustc
+        | RouteSource::Aliyun
         | RouteSource::Cernet
         | RouteSource::Tencent
         | RouteSource::Alternate

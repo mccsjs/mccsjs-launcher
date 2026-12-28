@@ -654,7 +654,7 @@ export function SettingsView() {
             >
               <div className="w-full space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  {[8, 16, 17, 21, 25].map((major) => (
+                  {[8, 17, 21, 25].map((major) => (
                     <button
                       key={major}
                       onClick={() => {
