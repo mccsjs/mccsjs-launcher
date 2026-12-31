@@ -129,9 +129,9 @@ function ProgressStrip({ task }: { task: Task }) {
 function StatusLine({ instance, task }: { instance: Instance; task?: Task }) {
   if (task) {
     return task.retry_note ? (
-      <span className="text-warn">重试中</span>
+      <span className="text-(--warn-ink)">重试中</span>
     ) : (
-      <span className="capitalize text-(--accent)">{instanceTaskLabel(task)}</span>
+      <span className="capitalize text-(--accent-ink)">{instanceTaskLabel(task)}</span>
     );
   }
   const played = formatPlaytime(instance.playtime_secs);
@@ -637,7 +637,7 @@ export function InstancesView() {
             className={cn(
               "grid size-8 place-items-center rounded-lg border transition-colors",
               selecting || creatingGroup
-                ? "border-(--accent)/40 bg-(--accent)/10 text-(--accent)"
+                ? "border-(--accent)/40 bg-(--accent)/10 text-(--accent-ink)"
                 : "border-border-soft bg-surface-2/60 text-content-faint hover:text-content",
             )}
           >
@@ -689,7 +689,7 @@ export function InstancesView() {
             <button
               onClick={() => setRemovingPicked(true)}
               disabled={picked.size === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-danger/15 px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/25 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-danger/15 px-3 py-1.5 text-xs font-semibold text-(--danger-ink) transition-colors hover:bg-danger/25 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Trash2 className="size-3.5" />
               删除

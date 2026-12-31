@@ -183,7 +183,7 @@ export function HomeView() {
 
         <div className="absolute right-5 top-5 flex items-center gap-2">
           {java && !java.ok && (
-            <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-warn/40 bg-black/75 p-2 pl-3 text-xs font-medium text-warn shadow-xl backdrop-blur">
+            <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-warn/40 bg-black/75 p-2 pl-3 text-xs font-medium text-(--warn-ink) shadow-xl backdrop-blur">
               <TriangleAlert className="size-4 shrink-0" />
               <span className="mr-1">
                 {java.required_range}
@@ -279,7 +279,7 @@ export function HomeView() {
               <button
                 onClick={() => killInstance(activeRun.running_id)}
                 title="停止游戏"
-                className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-black/50 text-white/80 backdrop-blur transition-colors hover:border-danger/50 hover:bg-danger/20 hover:text-danger"
+                className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-black/50 text-white/80 backdrop-blur transition-colors hover:border-danger/50 hover:bg-danger/20 hover:text-(--danger-ink)"
               >
                 <Square className="size-4 fill-current" />
               </button>

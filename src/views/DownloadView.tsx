@@ -81,9 +81,9 @@ const STATUS: Record<TaskState, { label: string; tone: "orange" | "green" | "red
 };
 
 const TONE_CLASS: Record<string, string> = {
-  orange: "bg-warn/15 text-warn",
-  green: "bg-ok/15 text-ok",
-  red: "bg-danger/15 text-danger",
+  orange: "bg-warn/15 text-(--warn-ink)",
+  green: "bg-ok/15 text-(--ok-ink)",
+  red: "bg-danger/15 text-(--danger-ink)",
   gray: "bg-surface-3 text-content-muted",
 };
 
@@ -172,7 +172,7 @@ function ProgressBar({
         <span className="flex shrink-0 items-center gap-1.5 text-content-faint">
           {!waiting && <span className="tabular-nums">{Math.round(percent)}%</span>}
           {done ? (
-            <Check className="size-4 text-ok" />
+            <Check className="size-4 text-(--ok-ink)" />
           ) : running ? (
             <Loader2 className="size-4 animate-spin" />
           ) : null}
@@ -215,7 +215,7 @@ function ActionButton({
         quiet
           ? "text-content-faint hover:bg-surface-3 hover:text-content"
           : tone === "danger"
-            ? "border border-danger/40 text-danger hover:bg-danger/10"
+            ? "border border-danger/40 text-(--danger-ink) hover:bg-danger/10"
             : "border border-border bg-surface-2 text-content-muted hover:bg-surface-3 hover:text-content",
       )}
     >
@@ -336,7 +336,7 @@ function DownloadCard({
               {task.retries > 0 && (
                 <>
                   <Dot />
-                  <span className="text-warn">已重试 {task.retries} 次</span>
+                  <span className="text-(--warn-ink)">已重试 {task.retries} 次</span>
                 </>
               )}
             </div>
@@ -391,13 +391,13 @@ function DownloadCard({
             ))}
           </dl>
           {task.retry_note && (
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-warn">
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-(--warn-ink)">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
               <span className="break-words">{task.retry_note}</span>
             </div>
           )}
           {task.error && (
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-(--danger-ink)">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
               <div className="min-w-0">
                 <p className="whitespace-pre-wrap break-words">{localizeError(task.error)}</p>

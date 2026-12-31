@@ -262,7 +262,7 @@ function Group({
         <h4 className="text-[13px] font-semibold text-content">{title}</h4>
         <button
           onClick={() => onAll(ids, all)}
-          className="text-[11px] font-medium text-(--accent) transition-opacity hover:opacity-80"
+          className="text-[11px] font-medium text-(--accent-ink) transition-opacity hover:opacity-80"
         >
           {all ? "清除选择" : "全选"}
         </button>
@@ -437,7 +437,7 @@ export function StoragePanel() {
   }
 
   if (error && !report) {
-    return <div className="py-10 text-sm text-danger">{error}</div>;
+    return <div className="py-10 text-sm text-(--danger-ink)">{error}</div>;
   }
 
   if (!report) return null;
@@ -566,7 +566,7 @@ export function StoragePanel() {
         <button
           onClick={() => setConfirming(true)}
           disabled={picked.length === 0 || clearing}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs font-semibold text-(--danger-ink) transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {clearing ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
           {picked.length === 0 ? "未选择任何项" : `释放 ${formatBytes(selectedBytes)}`}

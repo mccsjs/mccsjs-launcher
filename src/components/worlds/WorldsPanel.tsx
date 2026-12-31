@@ -64,8 +64,8 @@ function StatusBadge({ status }: { status: WorldStatus }) {
       className={cn(
         "shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide",
         status === "damaged"
-          ? "bg-danger/15 text-danger"
-          : "bg-warn/15 text-warn",
+          ? "bg-danger/15 text-(--danger-ink)"
+          : "bg-warn/15 text-(--warn-ink)",
       )}
     >
       {label}
@@ -119,7 +119,7 @@ function CandidateRow({
           {candidate.file_count.toLocaleString()} files · {formatBytes(candidate.total_bytes)}
         </span>
         {candidate.error && (
-          <span className="mt-1 block text-[11px] text-danger">{candidate.error}</span>
+          <span className="mt-1 block text-[11px] text-(--danger-ink)">{candidate.error}</span>
         )}
       </span>
     </button>
@@ -226,7 +226,7 @@ function ImportDialog({
         title="导入世界"
         subtitle={`启动器将世界直接复制到 ${instance.name}。文件不会经过网页视图。`}
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <HardDriveUpload className="size-4" />
           </div>
         }
@@ -236,7 +236,7 @@ function ImportDialog({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
           {inspecting && (
             <div className="flex flex-col items-center gap-3 py-14 text-center">
-              <Loader2 className="size-5 animate-spin text-(--accent)" />
+              <Loader2 className="size-5 animate-spin text-(--accent-ink)" />
               <div>
                 <div className="text-sm font-medium text-content">
                   正在检查备份
@@ -287,13 +287,13 @@ function ImportDialog({
           )}
 
           {running && (
-            <div className="mt-4 flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-3 text-xs text-warn">
+            <div className="mt-4 flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-3 text-xs text-(--warn-ink)">
               <ShieldAlert className="mt-0.5 size-4 shrink-0" />
               导入存档到该实例前，请先关闭游戏。
             </div>
           )}
           {error && (
-            <div className="mt-4 flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-danger">
+            <div className="mt-4 flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-(--danger-ink)">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
               <span className="wrap-break-word">{error}</span>
             </div>
@@ -382,7 +382,7 @@ function WorldCard({
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-semibold text-content">{world.name}</span>
           {world.hardcore && (
-            <span className="shrink-0 rounded-md bg-danger/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-danger">
+            <span className="shrink-0 rounded-md bg-danger/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-(--danger-ink)">
               极限模式
             </span>
           )}
@@ -397,7 +397,7 @@ function WorldCard({
 
         <div className="truncate text-[11px] text-content-faint">
           {world.error ? (
-            <span className="text-danger">{world.error}</span>
+            <span className="text-(--danger-ink)">{world.error}</span>
           ) : (
             <>
               {world.last_played_ms != null
@@ -536,7 +536,7 @@ export function WorldsPanel({
       </div>
 
       {error ? (
-        <div className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-4 py-3 text-sm text-danger">
+        <div className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-4 py-3 text-sm text-(--danger-ink)">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <span>{error}</span>
         </div>

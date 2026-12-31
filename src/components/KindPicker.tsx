@@ -42,7 +42,7 @@ export function KindPicker({
         title="这是哪种内容？"
         subtitle={item?.name}
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <Palette className="size-4" />
           </div>
         }
@@ -62,7 +62,7 @@ export function KindPicker({
               onClick={() => onSelect(kind)}
               className="flex items-center gap-3 rounded-xl border border-border-soft bg-surface-2/50 px-4 py-3 text-left transition-colors hover:border-(--accent)/40 hover:bg-surface-2"
             >
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-3 text-(--accent)">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-3 text-(--accent-ink)">
                 <Icon className="size-5" />
               </span>
               <span className="min-w-0 flex-1">

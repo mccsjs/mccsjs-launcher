@@ -7,8 +7,8 @@ export interface Token {
 
 const COMMENT = "text-content-faint";
 const KEY = "text-content";
-const STRING = "text-ok";
-const LITERAL = "text-warn";
+const STRING = "text-(--ok-ink)";
+const LITERAL = "text-(--warn-ink)";
 const PUNCT = "text-content-faint";
 const PLAIN = "text-content-muted";
 

@@ -29,7 +29,7 @@ function Choice({
       onClick={onClick}
       className="group flex w-full items-center gap-3.5 rounded-xl border border-border-soft bg-surface-2/50 px-4 py-3.5 text-left transition-colors hover:border-border hover:bg-surface-2"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border-soft bg-surface-3 text-content-muted transition-colors group-hover:text-(--accent)">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border-soft bg-surface-3 text-content-muted transition-colors group-hover:text-(--accent-ink)">
         <Icon className="size-4.5" />
       </span>
       <span className="min-w-0 flex-1">
@@ -236,7 +236,7 @@ export function CreateInstance({
                     className={cn(
                       "relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-lg border pr-2.5 pl-3 text-xs transition-colors",
                       isSelected
-                        ? "border-lava/40 bg-lava/10 font-medium text-ember"
+                        ? "border-lava/40 bg-lava/10 font-medium text-(--accent-ink)"
                         : "border-border bg-surface-2 text-content-muted hover:text-content",
                     )}
                   >
@@ -281,7 +281,7 @@ export function CreateInstance({
                     className={cn(
                       "relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-lg border px-3 text-xs transition-colors",
                       isSelected
-                        ? "border-lava/40 bg-lava/10 font-medium text-ember"
+                        ? "border-lava/40 bg-lava/10 font-medium text-(--accent-ink)"
                         : "border-border bg-surface-2 text-content-muted hover:text-content",
                       !compatible && "cursor-not-allowed opacity-40 hover:text-content-muted",
                     )}

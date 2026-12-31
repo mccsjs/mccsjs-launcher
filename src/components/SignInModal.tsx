@@ -101,7 +101,7 @@ export function SignInModal({
 
       {auth.status === "error" ? (
         <div className="px-5 py-6 text-center">
-          <TriangleAlert className="mx-auto size-6 text-danger" />
+          <TriangleAlert className="mx-auto size-6 text-(--danger-ink)" />
           <div className="mt-2 font-display font-semibold text-content">登录失败</div>
           <p className="mt-1 wrap-break-word text-sm text-content-muted">{auth.message}</p>
           <Button variant="ghost" className="mt-5" onClick={close}>
@@ -137,7 +137,7 @@ export function SignInModal({
                   {auth.userCode}
                 </span>
                 {copied === "code" ? (
-                  <Check className="size-4 text-ok" />
+                  <Check className="size-4 text-(--ok-ink)" />
                 ) : (
                   <Copy className="size-4 text-content-faint" />
                 )}
@@ -174,7 +174,7 @@ export function SignInModal({
             className="mt-1 w-full rounded-lg border border-border bg-void px-3 py-2 text-sm text-content"
           />
           {name && !nameValid && (
-            <p className="mt-1 text-xs text-danger">玩家名只能用字母、数字和下划线，最多 16 位</p>
+            <p className="mt-1 text-xs text-(--danger-ink)">玩家名只能用字母、数字和下划线，最多 16 位</p>
           )}
           {hasChinese && (
             <p className="mt-1 text-xs text-content-muted">离线账户不建议使用中文名，部分服务器可能无法识别</p>
@@ -196,9 +196,9 @@ export function SignInModal({
                 placeholder="32 位十六进制 UUID"
                 className="mt-2 w-full rounded-lg border border-border bg-void px-3 py-2 font-mono text-sm text-content"
               />
-              {uuid && !uuidValid && <p className="mt-1 text-xs text-danger">UUID 格式不正确</p>}
+              {uuid && !uuidValid && <p className="mt-1 text-xs text-(--danger-ink)">UUID 格式不正确</p>}
               {uuidDuplicate && (
-                <p className="mt-1 text-xs text-danger">该 UUID 已被其他账户使用</p>
+                <p className="mt-1 text-xs text-(--danger-ink)">该 UUID 已被其他账户使用</p>
               )}
             </>
           )}

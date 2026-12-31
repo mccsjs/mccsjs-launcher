@@ -127,7 +127,7 @@ export function ProjectHero({
             <button
               onClick={onJoinGame}
               disabled={installing || loading}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-ok/15 px-5 text-sm font-semibold text-ok transition-colors hover:bg-ok/25 disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-ok/15 px-5 text-sm font-semibold text-(--ok-ink) transition-colors hover:bg-ok/25 disabled:opacity-60"
             >
               <Check className="size-4" />
               加入游戏
@@ -135,7 +135,7 @@ export function ProjectHero({
           ) : installedLabel ? (
             <button
               onClick={onOpenInstalled}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-ok/15 px-5 text-sm font-semibold text-ok transition-colors hover:bg-ok/25"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-ok/15 px-5 text-sm font-semibold text-(--ok-ink) transition-colors hover:bg-ok/25"
             >
               <Check className="size-4" />
               {installedLabel}
@@ -161,7 +161,7 @@ export function ProjectHero({
               onClick={onOpenInstalled}
               className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium text-content-muted transition-colors hover:bg-surface-2 hover:text-content"
             >
-              <Check className="size-3 text-ok" />
+              <Check className="size-3 text-(--ok-ink)" />
               {installedNote}
             </button>
           )}

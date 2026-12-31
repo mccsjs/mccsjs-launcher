@@ -82,7 +82,7 @@ export function ImportInstance({
         title="导入实例"
         subtitle={source?.name}
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <Boxes className="size-4" />
           </div>
         }
@@ -152,7 +152,7 @@ export function ImportInstance({
                 {source.warnings.map((warning) => (
                   <div
                     key={warning}
-                    className="flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-2.5 text-xs text-warn"
+                    className="flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-2.5 text-xs text-(--warn-ink)"
                   >
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                     <span className="wrap-break-word">{warning}</span>
@@ -164,7 +164,7 @@ export function ImportInstance({
         )}
 
         {error && (
-          <div className="flex shrink-0 gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-danger">
+          <div className="flex shrink-0 gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-(--danger-ink)">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span className="wrap-break-word">{error}</span>
           </div>

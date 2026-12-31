@@ -197,7 +197,7 @@ export function ContentResults({
                 <Tags items={project.categories} max={3} />
               </div>
               {subline && (
-                <div className="mt-1.5 truncate text-[11px] text-ok">{subline}</div>
+                <div className="mt-1.5 truncate text-[11px] text-(--ok-ink)">{subline}</div>
               )}
               <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                 <span className="truncate text-[10px] text-content-faint">
@@ -245,7 +245,7 @@ export function ContentResults({
                 </span>
               )}
             </div>
-            {subline && <div className="mt-0.5 truncate text-[11px] text-ok">{subline}</div>}
+            {subline && <div className="mt-0.5 truncate text-[11px] text-(--ok-ink)">{subline}</div>}
           </div>
           {action}
         </div>

@@ -61,7 +61,7 @@ export function notifyTaskFinished(task: Task) {
             <div
               className={cn(
                 "mt-0.5 line-clamp-2 text-[11px]",
-                success ? "text-content-muted" : "text-danger/90",
+                success ? "text-content-muted" : "text-(--danger-ink)/90",
               )}
             >
               {description}
@@ -188,7 +188,7 @@ export function notifySummary(message: string) {
         onClick={() => toast.dismiss(id)}
         className="flex w-88 cursor-pointer items-center gap-3 rounded-xl border border-ok/30 bg-surface p-3 shadow-2xl transition-colors hover:bg-surface-2"
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-ok/15 text-ok">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-ok/15 text-(--ok-ink)">
           <Check className="size-4" strokeWidth={3} />
         </span>
         <div className="min-w-0 flex-1 truncate text-[13px] font-semibold text-content">

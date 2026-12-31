@@ -36,8 +36,8 @@ export const LINE_RANK: Record<LineLevel, number> = {
 };
 
 const LEVEL_CLASS: Record<LineLevel, string> = {
-  error: "text-danger",
-  warn: "text-warn",
+  error: "text-(--danger-ink)",
+  warn: "text-(--warn-ink)",
   debug: "text-content-faint",
   info: "text-content-muted",
 };
@@ -132,9 +132,9 @@ export function OutputLine({
       <span
         className={cn(
           level === "error"
-            ? "text-danger/80"
+            ? "text-(--danger-ink)/80"
             : level === "warn"
-              ? "text-warn/80"
+              ? "text-(--warn-ink)/80"
               : "text-content-faint",
         )}
       >

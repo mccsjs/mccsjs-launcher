@@ -61,7 +61,7 @@ export function ExportPackModal({
         title="导出为整合包"
         subtitle={instance ? instance.name : undefined}
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <Share className="size-4" />
           </div>
         }
@@ -75,7 +75,7 @@ export function ExportPackModal({
               initial={{ scale: 0.6, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: "spring", stiffness: 220, damping: 16 }}
-              className="grid size-16 place-items-center rounded-2xl bg-ok/15 text-ok"
+              className="grid size-16 place-items-center rounded-2xl bg-ok/15 text-(--ok-ink)"
             >
               <Check className="size-8" strokeWidth={2.5} />
             </motion.span>
@@ -141,7 +141,7 @@ export function ExportPackModal({
         )}
 
         {error && (
-          <div className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-danger">
+          <div className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-(--danger-ink)">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span className="wrap-break-word">{error}</span>
           </div>

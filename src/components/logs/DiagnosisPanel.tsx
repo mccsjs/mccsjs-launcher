@@ -164,7 +164,7 @@ export function DiagnosisPanel({
     const action = fixLabel(entry.fix);
     return (
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border-soft bg-surface-2/60 px-3.5 py-3">
-        <Stethoscope className="size-4 shrink-0 self-start text-warn" aria-hidden />
+        <Stethoscope className="size-4 shrink-0 self-start text-(--warn-ink)" aria-hidden />
         <div role="status" className="min-w-40 flex-1 select-text">
           <p className="text-[13px] font-semibold text-content">{entry.title}</p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-content-muted">{entry.detail}</p>
@@ -206,8 +206,8 @@ export function DiagnosisPanel({
         onClick={() => setOpen((value) => !value)}
         className="flex w-full items-center gap-2 px-4 py-2 text-left"
       >
-        <Stethoscope className="size-3.5 shrink-0 text-warn" />
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-warn">
+        <Stethoscope className="size-3.5 shrink-0 text-(--warn-ink)" />
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-(--warn-ink)">
           {found.length === 1 ? "可能原因" : `${found.length} 个可能原因`}
         </span>
         <span className="min-w-0 flex-1 truncate text-[11px] text-content-faint">

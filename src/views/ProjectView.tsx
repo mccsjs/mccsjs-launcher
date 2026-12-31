@@ -371,13 +371,13 @@ export function ProjectView() {
       </div>
 
       {error && (
-        <div className="mx-6 mt-3 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">
+        <div className="mx-6 mt-3 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-(--warn-ink)">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
           <span className="wrap-break-word">{error}</span>
         </div>
       )}
       {notice && (
-        <div className="mx-6 mt-3 rounded-lg border border-ok/30 bg-ok/10 px-3 py-2 text-xs text-ok">
+        <div className="mx-6 mt-3 rounded-lg border border-ok/30 bg-ok/10 px-3 py-2 text-xs text-(--ok-ink)">
           {notice}
         </div>
       )}

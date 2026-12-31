@@ -44,7 +44,7 @@ export function WorldPickerModal({
         title="选择世界"
         subtitle="数据包会安装到所选世界"
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <Globe className="size-4" />
           </div>
         }
@@ -57,7 +57,7 @@ export function WorldPickerModal({
           </div>
         )}
         {error && (
-          <div className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-danger">
+          <div className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-(--danger-ink)">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span className="wrap-break-word">{error}</span>
           </div>

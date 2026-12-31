@@ -160,7 +160,7 @@ function SourceDrawer({
                 )}
               >
                 {item.label}
-                {value === item.id && <Check className="size-3.5 shrink-0 text-(--accent)" />}
+                {value === item.id && <Check className="size-3.5 shrink-0 text-(--accent-ink)" />}
               </button>
             );
           })}
@@ -829,18 +829,18 @@ export function DiscoverView() {
       </div>
 
       {error && (
-        <div className="mx-6 mb-2 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">
+        <div className="mx-6 mb-2 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-(--warn-ink)">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
           <span className="wrap-break-word">{error}</span>
         </div>
       )}
       {notice && (
-        <div className="mx-6 mb-2 rounded-lg border border-ok/30 bg-ok/10 px-3 py-2 text-xs text-ok">
+        <div className="mx-6 mb-2 rounded-lg border border-ok/30 bg-ok/10 px-3 py-2 text-xs text-(--ok-ink)">
           {notice}
         </div>
       )}
       {failedSources.length > 0 && (
-        <div className="mx-6 mb-2 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">
+        <div className="mx-6 mb-2 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-(--warn-ink)">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
           <span>
             {failedSources
@@ -887,7 +887,7 @@ export function DiscoverView() {
                         className={cn(
                           "relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-lg border pr-2.5 pl-3 text-xs transition-colors",
                           selected
-                            ? "border-lava/40 bg-lava/10 font-medium text-ember"
+                            ? "border-lava/40 bg-lava/10 font-medium text-(--accent-ink)"
                             : "border-border bg-surface-2 text-content-muted hover:text-content",
                         )}
                       >
@@ -934,7 +934,7 @@ export function DiscoverView() {
                         className={cn(
                           "relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-lg border px-3 text-xs transition-colors",
                           selected
-                            ? "border-lava/40 bg-lava/10 font-medium text-ember"
+                            ? "border-lava/40 bg-lava/10 font-medium text-(--accent-ink)"
                             : "border-border bg-surface-2 text-content-muted hover:text-content",
                           !compatible && "cursor-not-allowed opacity-40 hover:text-content-muted",
                         )}
@@ -996,7 +996,7 @@ export function DiscoverView() {
             </div>
           ) : modsBlocked ? (
             <div className="flex flex-col items-center gap-3 py-20 text-center">
-              <div className="grid size-12 place-items-center rounded-2xl border border-warn/30 bg-warn/10 text-warn">
+              <div className="grid size-12 place-items-center rounded-2xl border border-warn/30 bg-warn/10 text-(--warn-ink)">
                 <TriangleAlert className="size-6" />
               </div>
               <div className="text-sm font-medium text-content">
@@ -1019,7 +1019,7 @@ export function DiscoverView() {
               {activeFilters > 0 && (
                 <button
                   onClick={() => setFilters(emptyFilters)}
-                  className="text-xs font-medium text-(--accent) hover:underline"
+                  className="text-xs font-medium text-(--accent-ink) hover:underline"
                 >
                   清除 {activeFilters} 个筛选
                 </button>
@@ -1145,7 +1145,7 @@ export function DiscoverView() {
                           if (isPack && packInstance) openInstance(packInstance.id);
                           else if (target) openInstance(target.id);
                         }}
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-ok/15 px-3 text-xs font-semibold text-ok transition-colors hover:bg-ok/25"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-ok/15 px-3 text-xs font-semibold text-(--ok-ink) transition-colors hover:bg-ok/25"
                       >
                         <Check className="size-3.5" />
                         已安装

@@ -36,7 +36,7 @@ export function InstancePicker({
         title="选择实例"
         subtitle={items ? `把 ${items.length} 项内容装到哪个实例` : undefined}
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <Boxes className="size-4" />
           </div>
         }
@@ -64,7 +64,7 @@ export function InstancePicker({
                       {instance.name}
                     </span>
                     {instance.id === selectedId && (
-                      <span className="shrink-0 rounded-md bg-(--accent)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent)">
+                      <span className="shrink-0 rounded-md bg-(--accent)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-ink)">
                         当前
                       </span>
                     )}

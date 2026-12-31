@@ -106,7 +106,7 @@ export function ConfirmDialog({
     if (!open) return null;
     return (
       <div className="absolute inset-0 z-10 flex items-center gap-3 rounded-2xl border border-danger/40 bg-void/95 px-3.5 backdrop-blur">
-        <TriangleAlert className="size-4 shrink-0 text-danger" />
+        <TriangleAlert className="size-4 shrink-0 text-(--danger-ink)" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-xs font-semibold text-content">{title}</div>
           {description && (
@@ -123,7 +123,7 @@ export function ConfirmDialog({
         <button
           onClick={run}
           disabled={busy}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/15 px-2.5 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/25 disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/15 px-2.5 py-1.5 text-xs font-semibold text-(--danger-ink) transition-colors hover:bg-danger/25 disabled:opacity-50"
         >
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : confirmIcon}
           {confirmLabel}
@@ -138,7 +138,7 @@ export function ConfirmDialog({
         <TriangleAlert
           className={cn(
             "mt-0.5 size-4 shrink-0",
-            tone === "danger" ? "text-danger" : "text-warn",
+            tone === "danger" ? "text-(--danger-ink)" : "text-(--warn-ink)",
           )}
         />
         <div className="min-w-0">
@@ -153,7 +153,7 @@ export function ConfirmDialog({
 
       {failure && (
         <div className="border-b border-border-soft px-5 py-4">
-          <div className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+          <div className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-(--danger-ink)">
             {failure}
           </div>
         </div>
@@ -186,7 +186,7 @@ export function ConfirmDialog({
           onClick={run}
           disabled={busy || locked}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-lg bg-danger/15 px-4 py-2 text-sm font-semibold text-danger transition-colors hover:bg-danger/25",
+            "inline-flex items-center gap-1.5 rounded-lg bg-danger/15 px-4 py-2 text-sm font-semibold text-(--danger-ink) transition-colors hover:bg-danger/25",
             (busy || locked) && "cursor-not-allowed opacity-50",
           )}
         >

@@ -253,7 +253,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
             </button>
             <button
               onClick={() => setConfirming(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-danger transition-colors hover:bg-danger/20"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-(--danger-ink) transition-colors hover:bg-danger/20"
             >
               <Trash2 className="size-3.5" />
               Delete {picked.length}
@@ -392,7 +392,7 @@ export function ScreenshotsPanel({ instance }: { instance: Instance }) {
               </button>
               <button
                 onClick={() => setConfirming(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-danger transition-colors hover:bg-danger/20"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-(--danger-ink) transition-colors hover:bg-danger/20"
               >
                 <Trash2 className="size-3.5" />
                 删除

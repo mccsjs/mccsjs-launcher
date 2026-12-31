@@ -182,7 +182,7 @@ export function GcArgsField({
                         className="grid size-6 shrink-0 place-items-center rounded text-content-faint transition-colors hover:bg-surface-3 hover:text-content"
                       >
                         {copied === preset.id ? (
-                          <Check className="size-3 text-ok" />
+                          <Check className="size-3 text-(--ok-ink)" />
                         ) : (
                           <Copy className="size-3" />
                         )}
@@ -217,7 +217,7 @@ export function GcArgsField({
                   ` · 裁剪 ${report.pruned_args.length} 个不支持的参数`}
               </div>
               {report.fell_back && (
-                <div className="mt-1 text-[10px] text-warn">
+                <div className="mt-1 text-[10px] text-(--warn-ink)">
                   已回退：{presetTitle(report.preferred_strategy)} →{" "}
                   {presetTitle(report.chosen_strategy)}
                 </div>

@@ -64,10 +64,10 @@ function pair(added: string[], removed: string[]) {
 }
 
 const ROW_STYLE = {
-  added: { icon: Plus, tone: "text-ok" },
-  changed: { icon: RefreshCw, tone: "text-(--accent)" },
-  replaced: { icon: RefreshCw, tone: "text-(--accent)" },
-  removed: { icon: Minus, tone: "text-danger" },
+  added: { icon: Plus, tone: "text-(--ok-ink)" },
+  changed: { icon: RefreshCw, tone: "text-(--accent-ink)" },
+  replaced: { icon: RefreshCw, tone: "text-(--accent-ink)" },
+  removed: { icon: Minus, tone: "text-(--danger-ink)" },
 } as const;
 
 function shorten(path: string) {
@@ -216,7 +216,7 @@ export function PackUpgrade({
           <span className="text-content-faint">{changes.unchanged} 个未改动</span>
         )}
         {changes.preserved.length > 0 && (
-          <span className="ml-auto inline-flex items-center gap-1.5 text-ok">
+          <span className="ml-auto inline-flex items-center gap-1.5 text-(--ok-ink)">
             <ShieldCheck className="size-3.5" />
             {changes.preserved.length} 个已编辑文件按你的版本保留
           </span>

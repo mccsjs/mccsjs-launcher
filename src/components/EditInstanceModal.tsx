@@ -846,7 +846,7 @@ export function EditInstanceModal({
                       加载中
                     </div>
                   ) : loaderVersions.length === 0 ? (
-                    <div className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-warn">
+                    <div className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-(--warn-ink)">
                       没有构建
                     </div>
                   ) : (
@@ -867,9 +867,9 @@ export function EditInstanceModal({
                 className={cn(
                   "rounded-xl border px-3.5 py-3 text-xs leading-relaxed",
                   warning.tone === "danger"
-                    ? "border-danger/30 bg-danger/10 text-danger"
+                    ? "border-danger/30 bg-danger/10 text-(--danger-ink)"
                     : warning.tone === "warn"
-                      ? "border-warn/30 bg-warn/10 text-warn"
+                      ? "border-warn/30 bg-warn/10 text-(--warn-ink)"
                       : "border-border bg-surface-2 text-content-muted",
                 )}
               >
@@ -933,7 +933,7 @@ export function EditInstanceModal({
                   <span
                     className={cn(
                       stats && sliderMax > stats.available_memory_mb && !usingDefaults
-                        ? "text-warn"
+                        ? "text-(--warn-ink)"
                         : "text-content-faint",
                     )}
                   >
@@ -1151,7 +1151,7 @@ export function EditInstanceModal({
                         set({ envVars: envVars.filter((_, i) => i !== index) })
                       }
                       title={`移除 ${entry.key || "变量"}`}
-                      className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger"
+                      className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-(--danger-ink)"
                     >
                       <Trash2 className="size-4" />
                     </button>
@@ -1170,7 +1170,7 @@ export function EditInstanceModal({
         )}
 
         {error && (
-          <div className="rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-3 text-sm text-danger">
+          <div className="rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-3 text-sm text-(--danger-ink)">
             {error}
           </div>
         )}
@@ -1180,7 +1180,7 @@ export function EditInstanceModal({
         <button
           onClick={() => setConfirmRemove(true)}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs font-semibold text-(--danger-ink) transition-colors hover:bg-danger/20 disabled:opacity-50"
         >
           <Trash2 className="size-3.5" />
           删除实例

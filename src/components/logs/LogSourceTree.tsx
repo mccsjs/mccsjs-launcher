@@ -120,7 +120,7 @@ export function LogSourceTree({
         <ScrollText className="size-3.5 shrink-0 text-content-faint" />
         <span className="min-w-0 flex-1 truncate font-medium">启动器</span>
         {issues > 0 && (
-          <span className="shrink-0 rounded bg-danger/15 px-1.5 text-[10px] font-semibold text-danger">
+          <span className="shrink-0 rounded bg-danger/15 px-1.5 text-[10px] font-semibold text-(--danger-ink)">
             {issues}
           </span>
         )}
@@ -180,7 +180,7 @@ export function LogSourceTree({
               />
               <span className="min-w-0 flex-1 truncate font-medium">{instance.name}</span>
               {crashes > 0 && (
-                <span className="shrink-0 rounded bg-danger/15 px-1.5 text-[10px] font-semibold text-danger">
+                <span className="shrink-0 rounded bg-danger/15 px-1.5 text-[10px] font-semibold text-(--danger-ink)">
                   {crashes}
                 </span>
               )}
@@ -216,7 +216,7 @@ export function LogSourceTree({
                     }
                   >
                     {file.crash ? (
-                      <FileWarning className="size-3.5 shrink-0 text-danger" />
+                      <FileWarning className="size-3.5 shrink-0 text-(--danger-ink)" />
                     ) : file.compressed ? (
                       <FileArchive className="size-3.5 shrink-0 text-content-faint" />
                     ) : (

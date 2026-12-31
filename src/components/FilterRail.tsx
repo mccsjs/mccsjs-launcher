@@ -206,7 +206,7 @@ export function FilterRail({
           {!versionQuery && (taxonomy?.game_versions.length ?? 0) > VERSIONS_COLLAPSED && (
             <button
               onClick={() => setShowAllVersions((v) => !v)}
-              className="mt-0.5 px-2 py-1 text-left text-[11px] font-medium text-(--accent) hover:underline"
+              className="mt-0.5 px-2 py-1 text-left text-[11px] font-medium text-(--accent-ink) hover:underline"
             >
               {showAllVersions
                 ? "收起"

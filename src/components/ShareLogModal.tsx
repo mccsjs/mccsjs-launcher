@@ -79,7 +79,7 @@ export function ShareLogModal({
         title="分享此日志"
         subtitle={`${title} 将上传至 mclo.gs，任何持有链接的人都可查看`}
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <Upload className="size-4" />
           </div>
         }
@@ -87,7 +87,7 @@ export function ShareLogModal({
       />
 
       <div className="flex shrink-0 items-start gap-2.5 border-b border-border-soft px-5 py-3">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" />
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-(--ok-ink)" />
         <p className="text-[11px] leading-relaxed text-content-muted">
           你的账户令牌、会话 ID、API 密钥和主目录名都会在离开本机前移除。{" "}
           {removed > 0 && (
@@ -113,7 +113,7 @@ export function ShareLogModal({
       </div>
 
       {error && (
-        <div className="flex shrink-0 gap-2.5 border-t border-danger/25 bg-danger/[0.07] px-5 py-3 text-xs text-danger">
+        <div className="flex shrink-0 gap-2.5 border-t border-danger/25 bg-danger/[0.07] px-5 py-3 text-xs text-(--danger-ink)">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <span className="break-words">{error}</span>
         </div>
@@ -127,7 +127,7 @@ export function ShareLogModal({
               event.preventDefault();
               void openUrl(link);
             }}
-            className="inline-flex min-w-0 items-center gap-1.5 font-mono text-xs text-(--accent) hover:underline"
+            className="inline-flex min-w-0 items-center gap-1.5 font-mono text-xs text-(--accent-ink) hover:underline"
           >
             <span className="truncate">{link}</span>
             <ExternalLink className="size-3.5 shrink-0" />

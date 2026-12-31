@@ -57,7 +57,7 @@ export function LaunchFailureModal() {
       <ModalHeader
         title={<span id="launch-failure-title">启动失败</span>}
         subtitle={instance?.name}
-        icon={<AlertTriangle className="size-5 text-danger" />}
+        icon={<AlertTriangle className="size-5 text-(--danger-ink)" />}
         onClose={dismiss}
       />
       <ModalBody className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
@@ -68,7 +68,7 @@ export function LaunchFailureModal() {
         {diagnosis && (
           <div className="shrink-0 rounded-xl border border-warn/25 bg-warn/5 px-3.5 py-3">
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-(--warn-ink)" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-content">{diagnosis.title}</p>
                 <p className="mt-0.5 text-[11px] leading-relaxed text-content-muted">

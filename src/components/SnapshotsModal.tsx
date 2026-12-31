@@ -52,7 +52,7 @@ function SnapshotRow({
       <span
         className={cn(
           "grid size-9 shrink-0 place-items-center rounded-lg",
-          automatic ? "bg-surface-3 text-content-faint" : "bg-(--accent)/10 text-(--accent)",
+          automatic ? "bg-surface-3 text-content-faint" : "bg-(--accent)/10 text-(--accent-ink)",
         )}
       >
         {automatic ? <ShieldCheck className="size-4" /> : <DatabaseBackup className="size-4" />}
@@ -77,7 +77,7 @@ function SnapshotRow({
             <button
               type="submit"
               aria-label="存档名称"
-              className="grid size-7 place-items-center text-ok"
+              className="grid size-7 place-items-center text-(--ok-ink)"
             >
               <Check className="size-3.5" />
             </button>
@@ -118,7 +118,7 @@ function SnapshotRow({
           disabled={disabled}
           aria-label="删除"
           title="删除"
-          className="grid size-8 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger disabled:opacity-30"
+          className="grid size-8 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-(--danger-ink) disabled:opacity-30"
         >
           <Trash2 className="size-3.5" />
         </button>
@@ -275,7 +275,7 @@ export function SnapshotsModal({
               快照
               <span
                 title="快照功能仍在开发中。创建和还原已经过测试，但未覆盖所有配置和边缘情况。重要数据请自行备份。"
-                className="cursor-help rounded-md border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warn"
+                className="cursor-help rounded-md border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-(--warn-ink)"
               >
                 实验性
               </span>
@@ -283,7 +283,7 @@ export function SnapshotsModal({
           }
           subtitle={`${instance.name} 的还原点`}
           icon={
-            <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+            <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
               <ArchiveRestore className="size-4" />
             </div>
           }
@@ -352,7 +352,7 @@ export function SnapshotsModal({
             </div>
           ) : (
             blocked && (
-              <div className="mt-3 rounded-lg border border-warn/25 bg-warn/10 px-3 py-2 text-[11px] text-warn">
+              <div className="mt-3 rounded-lg border border-warn/25 bg-warn/10 px-3 py-2 text-[11px] text-(--warn-ink)">
                 {running
                   ? "创建或还原快照前请先停止游戏。"
                   : "请等待当前实例操作完成。"}

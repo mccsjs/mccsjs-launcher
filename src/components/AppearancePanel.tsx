@@ -174,7 +174,7 @@ function SkinTile({
         <button
           onClick={onDelete}
           title={`移除 ${skin.name}`}
-          className="grid size-6 place-items-center rounded text-content-faint hover:bg-danger/15 hover:text-danger"
+          className="grid size-6 place-items-center rounded text-content-faint hover:bg-danger/15 hover:text-(--danger-ink)"
         >
           <Trash2 className="size-3.5" />
         </button>
@@ -320,7 +320,7 @@ export function AppearancePanel({ accountName }: { accountName: string }) {
     <div className="flex flex-col gap-4">
       {error && (
         <div className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-(--danger-ink)" />
           <span className="min-w-0 wrap-break-word text-content-muted">{error}</span>
         </div>
       )}

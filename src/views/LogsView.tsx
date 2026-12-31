@@ -260,9 +260,9 @@ export function LogsView() {
                   className={cn(
                     "shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
                     run.state === "running"
-                      ? "border-ok/30 bg-ok/10 text-ok"
+                      ? "border-ok/30 bg-ok/10 text-(--ok-ink)"
                       : run.state === "crashed"
-                        ? "border-danger/30 bg-danger/10 text-danger"
+                        ? "border-danger/30 bg-danger/10 text-(--danger-ink)"
                         : "border-border bg-surface-2 text-content-muted",
                   )}
                 >
@@ -331,7 +331,7 @@ export function LogsView() {
             className={cn(
               "shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors",
               autoscroll
-                ? "border-lava/40 bg-lava/10 text-ember"
+                ? "border-lava/40 bg-lava/10 text-(--accent-ink)"
                 : "border-border bg-surface-2 text-content-muted hover:text-content",
             )}
           >
@@ -357,7 +357,7 @@ export function LogsView() {
               : `复制全部 ${copyCount} 行`
           }
         >
-          {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
+          {copied ? <Check className="size-3.5 text-(--ok-ink)" /> : <Copy className="size-3.5" />}
           {copied ? "已复制" : narrowed ? `复制 ${copyCount} 行` : "全部复制"}
         </ToolButton>
 
@@ -381,7 +381,7 @@ export function LogsView() {
             {live ? (
               <button
                 onClick={() => killInstance(run.running_id)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-danger transition-colors hover:bg-danger/20"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-(--danger-ink) transition-colors hover:bg-danger/20"
               >
                 <CircleStop className="size-3.5" />
                 停止
@@ -418,7 +418,7 @@ export function LogsView() {
                 onBlur={() => setConfirmDelete(false)}
                 autoFocus
                 title="此操作无法撤销"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-danger transition-colors hover:bg-danger/20"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-(--danger-ink) transition-colors hover:bg-danger/20"
               >
                 <TriangleAlert className="size-3.5" />
                 永久删除
@@ -446,7 +446,7 @@ export function LogsView() {
         )}
 
         {selection.kind === "launcher" && config?.env_override && (
-          <div className="border-b border-border-soft bg-warn/5 px-4 py-1.5 text-[11px] text-warn">
+          <div className="border-b border-border-soft bg-warn/5 px-4 py-1.5 text-[11px] text-(--warn-ink)">
             MCL_LOG={config.env_override} 覆盖了本次会话的捕获级别。
           </div>
         )}

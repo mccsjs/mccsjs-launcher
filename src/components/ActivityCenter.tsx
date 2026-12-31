@@ -60,12 +60,12 @@ function Ring({ fraction }: { fraction: number | null }) {
 }
 
 function StateIcon({ task }: { task: Task }) {
-  if (task.retry_note) return <RotateCw className="size-3.5 animate-spin text-warn" />;
-  if (task.state === "succeeded") return <Check className="size-3.5 text-ok" />;
-  if (task.state === "failed") return <TriangleAlert className="size-3.5 text-danger" />;
+  if (task.retry_note) return <RotateCw className="size-3.5 animate-spin text-(--warn-ink)" />;
+  if (task.state === "succeeded") return <Check className="size-3.5 text-(--ok-ink)" />;
+  if (task.state === "failed") return <TriangleAlert className="size-3.5 text-(--danger-ink)" />;
   if (task.state === "cancelled") return <CircleSlash className="size-3.5 text-content-faint" />;
-  if (task.state === "interrupted") return <TriangleAlert className="size-3.5 text-warn" />;
-  return <Loader2 className="size-3.5 animate-spin text-(--accent)" />;
+  if (task.state === "interrupted") return <TriangleAlert className="size-3.5 text-(--warn-ink)" />;
+  return <Loader2 className="size-3.5 animate-spin text-(--accent-ink)" />;
 }
 
 function Row({ task, onCancel }: { task: Task; onCancel: (id: string) => void }) {
@@ -97,7 +97,7 @@ function Row({ task, onCancel }: { task: Task; onCancel: (id: string) => void })
                 onClick={() => onCancel(task.id)}
                 aria-label={`取消 ${task.title}`}
                 title="取消"
-                className="grid size-5 place-items-center rounded text-content-faint transition-colors hover:bg-danger/15 hover:text-danger"
+                className="grid size-5 place-items-center rounded text-content-faint transition-colors hover:bg-danger/15 hover:text-(--danger-ink)"
               >
                 <X className="size-3" />
               </button>
@@ -107,9 +107,9 @@ function Row({ task, onCancel }: { task: Task; onCancel: (id: string) => void })
 
         <div className="truncate text-[11px] text-content-faint">
           {task.error ? (
-            <span className="text-danger">{localizeError(task.error)}</span>
+            <span className="text-(--danger-ink)">{localizeError(task.error)}</span>
           ) : task.retry_note ? (
-            <span className="text-warn">{task.retry_note}</span>
+            <span className="text-(--warn-ink)">{task.retry_note}</span>
           ) : (
             <>
               {!active && task.subtitle && <span>{task.subtitle} · </span>}
@@ -130,7 +130,7 @@ function Row({ task, onCancel }: { task: Task; onCancel: (id: string) => void })
                 <span> · {relativeTime(task.finished_at)}</span>
               )}
               {task.retries > 0 && !task.retry_note && (
-                <span className="text-warn">
+                <span className="text-(--warn-ink)">
                   {" "}
                   · 已重试 {task.retries}
                   {task.retries === 1 ? " 次" : " 次"}
@@ -209,7 +209,7 @@ export function ActivityCenter({ immersive }: { immersive: boolean }) {
           immersive
             ? "text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] hover:bg-white/15 hover:text-white"
             : "text-content-faint hover:bg-surface-3 hover:text-content",
-          active.length > 0 && "text-(--accent)",
+          active.length > 0 && "text-(--accent-ink)",
         )}
       >
         <span className="relative grid size-7 place-items-center">

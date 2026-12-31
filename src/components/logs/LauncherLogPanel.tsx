@@ -15,19 +15,19 @@ export const RANK: Record<LogLevel, number> = {
 const CRATE_PREFIX = "mccsjs_Launcher_lib::";
 
 const LEVEL_TEXT: Record<LogLevel, string> = {
-  error: "text-danger",
-  warn: "text-warn",
+  error: "text-(--danger-ink)",
+  warn: "text-(--warn-ink)",
   info: "text-content",
   debug: "text-content-muted",
   trace: "text-content-faint",
 };
 
 const LEVEL_PILL: Record<LogLevel, string> = {
-  error: "border-danger/30 bg-danger/10 text-danger",
-  warn: "border-warn/30 bg-warn/10 text-warn",
+  error: "border-danger/30 bg-danger/10 text-(--danger-ink)",
+  warn: "border-warn/30 bg-warn/10 text-(--warn-ink)",
   info: "border-border bg-surface-2 text-content",
-  debug: "border-debug/30 bg-debug/10 text-debug",
-  trace: "border-trace/30 bg-trace/10 text-trace",
+  debug: "border-debug/30 bg-debug/10 text-(--debug-ink)",
+  trace: "border-trace/30 bg-trace/10 text-(--trace-ink)",
 };
 
 function shortTarget(target: string) {

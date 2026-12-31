@@ -25,14 +25,14 @@ export function ArchiveConfirm({
         title="解压嵌套压缩包"
         subtitle="压缩包内包含另一个压缩包"
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <FileArchive className="size-4" />
           </div>
         }
         onClose={onClose}
       />
       <div className="flex flex-col gap-4 px-5 py-4">
-        <div className="flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-3 text-xs text-warn">
+        <div className="flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-3 text-xs text-(--warn-ink)">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <span>
             解压后将识别嵌套压缩包的内容（约 {formatBytes(nested?.size ?? 0)}）。

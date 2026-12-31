@@ -152,7 +152,7 @@ export function UploadModal({
         title={title}
         subtitle={subtitle}
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <FileUp className="size-4" />
           </div>
         }
@@ -173,7 +173,7 @@ export function UploadModal({
           <FileUp
             className={cn(
               "size-7 transition-colors",
-              hovering ? "text-(--accent)" : "text-content-faint",
+              hovering ? "text-(--accent-ink)" : "text-content-faint",
             )}
           />
           <span className="text-sm font-medium text-content">
@@ -201,14 +201,14 @@ export function UploadModal({
         )}
 
         {error && (
-          <div className="mt-3 flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-danger">
+          <div className="mt-3 flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-(--danger-ink)">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span className="break-words">{error}</span>
           </div>
         )}
 
         {rejected > 0 && (
-          <div className="mt-3 flex items-start gap-2 text-[11px] text-warn">
+          <div className="mt-3 flex items-start gap-2 text-[11px] text-(--warn-ink)">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
             <span>
               {rejected} 个项目已跳过，仅支持{" "}

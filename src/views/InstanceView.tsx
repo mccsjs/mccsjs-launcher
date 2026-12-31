@@ -972,7 +972,7 @@ export function InstanceView() {
                 <span className="inline-flex items-center gap-1.5">
                   {t.label}
                   {count > 0 && (
-                    <span className="rounded-full bg-warn/20 px-1.5 text-[10px] font-bold text-warn">
+                    <span className="rounded-full bg-warn/20 px-1.5 text-[10px] font-bold text-(--warn-ink)">
                       {count}
                     </span>
                   )}
@@ -992,7 +992,7 @@ export function InstanceView() {
                   onClick={updateAll}
                   disabled={updatingAll || busyWithTask}
                   title={busyWithTask ? "请等待当前下载完成" : undefined}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs font-semibold text-warn transition-colors hover:bg-warn/20 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs font-semibold text-(--warn-ink) transition-colors hover:bg-warn/20 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {updatingAll ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -1102,7 +1102,7 @@ export function InstanceView() {
                       <span
                         className={cn(
                           "tabular-nums text-[10px]",
-                          option.id === "updates" ? "text-warn" : "text-content-faint",
+                          option.id === "updates" ? "text-(--warn-ink)" : "text-content-faint",
                         )}
                       >
                         {count}
@@ -1255,7 +1255,7 @@ export function InstanceView() {
           removal ? (
             removal.plan.dependents.length > 0 ? (
               <>
-                <span className="font-medium text-danger">
+                <span className="font-medium text-(--danger-ink)">
                   {removal.plan.dependents.join(", ")}
                 </span>{" "}
                 需要此文件。移除它很可能导致游戏无法启动。
@@ -1307,7 +1307,7 @@ export function InstanceView() {
                       className={cn(
                         "grid size-4 shrink-0 place-items-center rounded border",
                         checked
-                          ? "border-danger bg-danger/20 text-danger"
+                          ? "border-danger bg-danger/20 text-(--danger-ink)"
                           : "border-border bg-surface-3",
                       )}
                     >

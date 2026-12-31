@@ -150,7 +150,7 @@ export function UpdateModal() {
           )}
           {installing ? (
             <div className="flex items-center gap-2 text-xs text-content-muted">
-              <Loader2 className="size-3.5 animate-spin text-(--accent)" />
+              <Loader2 className="size-3.5 animate-spin text-(--accent-ink)" />
               正在安装，完成后会自动重启启动器…
             </div>
           ) : downloading ? (

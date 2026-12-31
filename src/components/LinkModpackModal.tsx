@@ -120,7 +120,7 @@ export function LinkModpackModal({
             : `关注整合包，让 ${instance.name} 接收更新`
         }
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <Link2 className="size-4" />
           </div>
         }
@@ -190,7 +190,7 @@ export function LinkModpackModal({
                   </span>
                 </span>
                 {linking === version.id && (
-                  <Loader2 className="size-4 shrink-0 animate-spin text-(--accent)" />
+                  <Loader2 className="size-4 shrink-0 animate-spin text-(--accent-ink)" />
                 )}
               </button>
             ))
@@ -236,7 +236,7 @@ export function LinkModpackModal({
         )}
 
         {error && (
-          <div className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-danger">
+          <div className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-(--danger-ink)">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span className="break-words">{error}</span>
           </div>

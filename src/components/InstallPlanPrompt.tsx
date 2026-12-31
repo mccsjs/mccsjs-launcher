@@ -124,12 +124,12 @@ export function InstallPlanPrompt({
 
               {replacing.length > 0 && (
                 <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2">
-                  <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-warn">
+                  <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-(--warn-ink)">
                     <TriangleAlert className="size-3" />
                     替换已安装的内容
                   </div>
                   {replacing.map((file) => (
-                    <div key={file.project_id} className="py-0.5 text-xs text-warn">
+                    <div key={file.project_id} className="py-0.5 text-xs text-(--warn-ink)">
                       <span className="font-mono opacity-80">{file.replaces}</span> 会先被移除，
                       因此实例中只保留一份{" "}
                       <span className="font-medium">{file.title}</span>。
@@ -141,7 +141,7 @@ export function InstallPlanPrompt({
               {present.length > 0 && (
                 <div className="mt-3 rounded-lg bg-surface-2/60 px-3 py-2">
                   <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-content-faint">
-                    <Check className="size-3 text-ok" />
+                    <Check className="size-3 text-(--ok-ink)" />
                     已安装
                   </div>
                   <div className="text-xs text-content-muted">
@@ -152,12 +152,12 @@ export function InstallPlanPrompt({
 
               {conflicts.length > 0 && (
                 <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2">
-                  <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-warn">
+                  <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-(--warn-ink)">
                     <TriangleAlert className="size-3" />
                     冲突
                   </div>
                   {conflicts.map((c) => (
-                    <div key={c.project_id} className="text-xs text-warn">
+                    <div key={c.project_id} className="text-xs text-(--warn-ink)">
                       {c.title}: {c.reason}
                     </div>
                   ))}
@@ -166,12 +166,12 @@ export function InstallPlanPrompt({
 
               {skipped.length > 0 && (
                 <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2">
-                  <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-warn">
+                  <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-(--warn-ink)">
                     <TriangleAlert className="size-3" />
                     无法解析
                   </div>
                   {skipped.map((s) => (
-                    <div key={s.project_id} className="py-0.5 text-xs text-warn">
+                    <div key={s.project_id} className="py-0.5 text-xs text-(--warn-ink)">
                       <span className="font-medium">{s.title}</span>
                       <span className="opacity-80"> · {s.reason}</span>
                     </div>

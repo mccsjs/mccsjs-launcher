@@ -44,6 +44,12 @@
     --accent-bright: #ffc171;
     --accent-deep: #ef6307;
     --accent-glow: rgba(255, 163, 71, 0.28);
+    --accent-ink: var(--accent);
+    --ok-ink: var(--color-ok);
+    --warn-ink: var(--color-warn);
+    --danger-ink: var(--color-danger);
+    --debug-ink: var(--color-debug);
+    --trace-ink: var(--color-trace);
   }
 
   html[data-theme="light"] {
@@ -63,6 +69,13 @@
     --color-danger: #d93a3f;
     --color-debug: #3a8fb5;
     --color-trace: #7b6ad0;
+
+    --accent-ink: color-mix(in srgb, var(--accent) 46%, #0a1730);
+    --ok-ink: color-mix(in srgb, var(--color-ok) 46%, #04291a);
+    --warn-ink: color-mix(in srgb, var(--color-warn) 45%, #3a2600);
+    --danger-ink: color-mix(in srgb, var(--color-danger) 55%, #33070a);
+    --debug-ink: color-mix(in srgb, var(--color-debug) 45%, #0a2433);
+    --trace-ink: color-mix(in srgb, var(--color-trace) 45%, #150f3d);
   }
 
   html,
@@ -112,6 +125,12 @@
     --color-surface-3: rgba(255, 255, 255, 0.55);
     --color-border: rgba(255, 255, 255, 0.45);
     --color-border-soft: rgba(255, 255, 255, 0.35);
+    --accent-ink: color-mix(in srgb, var(--accent) 46%, #0a1730);
+    --ok-ink: color-mix(in srgb, var(--color-ok) 46%, #04291a);
+    --warn-ink: color-mix(in srgb, var(--color-warn) 45%, #3a2600);
+    --danger-ink: color-mix(in srgb, var(--color-danger) 55%, #33070a);
+    --debug-ink: color-mix(in srgb, var(--color-debug) 45%, #0a2433);
+    --trace-ink: color-mix(in srgb, var(--color-trace) 45%, #150f3d);
     position: relative;
     isolation: isolate;
     background: transparent;
@@ -239,7 +258,7 @@
   .prose-mccsjs h3 { font-size: 1.05rem; }
   .prose-mccsjs p { margin: 0.7em 0; }
   .prose-mccsjs a {
-    color: var(--accent, var(--color-lava));
+    color: var(--accent-ink, var(--accent, var(--color-lava)));
     text-decoration: underline;
     text-underline-offset: 2px;
   }

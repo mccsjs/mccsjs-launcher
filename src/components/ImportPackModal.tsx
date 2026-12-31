@@ -102,7 +102,7 @@ export function ImportPackModal({
         title="导入整合包"
         subtitle={source ? (source.kind === "url" ? source.value : baseName(source.value)) : undefined}
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <FileArchive className="size-4" />
           </div>
         }
@@ -112,7 +112,7 @@ export function ImportPackModal({
       <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
         {reading && (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-            <Loader2 className="size-5 animate-spin text-(--accent)" />
+            <Loader2 className="size-5 animate-spin text-(--accent-ink)" />
             <div className="text-sm font-medium text-content">正在读取整合包</div>
           </div>
         )}
@@ -183,7 +183,7 @@ export function ImportPackModal({
                 {preview.warnings.map((warning) => (
                   <div
                     key={warning}
-                    className="flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-2.5 text-xs text-warn"
+                    className="flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-2.5 text-xs text-(--warn-ink)"
                   >
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                     <span className="wrap-break-word">{warning}</span>
@@ -195,7 +195,7 @@ export function ImportPackModal({
         )}
 
         {error && (
-          <div className="mt-4 flex shrink-0 gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-danger">
+          <div className="mt-4 flex shrink-0 gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-(--danger-ink)">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span className="wrap-break-word">{error}</span>
           </div>

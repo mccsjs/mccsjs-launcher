@@ -374,7 +374,7 @@ export function DropHost() {
       {visible && (
         <div className="pointer-events-none fixed inset-0 z-[200] grid place-items-center bg-black/55 p-10 backdrop-blur-sm">
           <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-(--accent) bg-surface/95 px-10 py-12 text-center shadow-2xl">
-            <span className="grid size-14 place-items-center rounded-2xl bg-(--accent)/15 text-(--accent)">
+            <span className="grid size-14 place-items-center rounded-2xl bg-(--accent)/15 text-(--accent-ink)">
               {reading ? (
                 <Loader2 className="size-7 animate-spin" />
               ) : (

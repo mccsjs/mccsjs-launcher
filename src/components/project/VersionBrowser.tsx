@@ -28,16 +28,16 @@ const PAGE_SIZE = 50;
 type Channel = "all" | "release" | "beta" | "alpha";
 
 const CHANNEL_STYLE: Record<string, string> = {
-  release: "bg-ok/15 text-ok",
-  beta: "bg-warn/15 text-warn",
-  alpha: "bg-danger/15 text-danger",
+  release: "bg-ok/15 text-(--ok-ink)",
+  beta: "bg-warn/15 text-(--warn-ink)",
+  alpha: "bg-danger/15 text-(--danger-ink)",
 };
 
 const DEP_STYLE: Record<string, string> = {
-  required: "bg-danger/15 text-danger",
+  required: "bg-danger/15 text-(--danger-ink)",
   optional: "bg-surface-3 text-content-muted",
   embedded: "bg-surface-3 text-content-faint",
-  incompatible: "bg-warn/15 text-warn",
+  incompatible: "bg-warn/15 text-(--warn-ink)",
 };
 
 
@@ -216,7 +216,7 @@ export function VersionBrowser({
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.75 text-xs font-medium transition-colors",
                   compatibleOnly
-                    ? "border-ok/40 bg-ok/10 text-ok"
+                    ? "border-ok/40 bg-ok/10 text-(--ok-ink)"
                     : "border-border bg-surface-2 text-content-muted hover:text-content",
                 )}
               >
@@ -312,7 +312,7 @@ export function VersionBrowser({
                           className={cn(
                             "rounded px-1.5 py-0.5 text-[10px] font-medium",
                             g === instanceVersion
-                              ? "bg-ok/20 text-ok"
+                              ? "bg-ok/20 text-(--ok-ink)"
                               : "bg-surface-3 text-content-faint",
                           )}
                         >
@@ -345,7 +345,7 @@ export function VersionBrowser({
 
                   <div className="flex shrink-0 items-center gap-1.5">
                   {isInstalledRow ? (
-                    <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-ok/15 px-3 text-xs font-semibold text-ok">
+                    <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-ok/15 px-3 text-xs font-semibold text-(--ok-ink)">
                       <Check className="size-3.5" />
                       当前
                     </span>
@@ -360,11 +360,11 @@ export function VersionBrowser({
                       className={cn(
                         "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all",
                         done
-                          ? "cursor-default bg-ok/15 text-ok"
+                          ? "cursor-default bg-ok/15 text-(--ok-ink)"
                           : isUpdate
-                            ? "bg-warn/15 text-warn hover:bg-warn/25 disabled:opacity-50"
+                            ? "bg-warn/15 text-(--warn-ink) hover:bg-warn/25 disabled:opacity-50"
                             : usable
-                              ? "bg-ok/15 text-ok hover:bg-ok/25 disabled:opacity-50"
+                              ? "bg-ok/15 text-(--ok-ink) hover:bg-ok/25 disabled:opacity-50"
                               : "border border-border bg-surface-3 text-content-faint",
                       )}
                     >
@@ -407,7 +407,7 @@ export function VersionBrowser({
                             className={cn(
                               "rounded px-1.5 py-0.5 text-[10px] font-medium",
                               g === instanceVersion
-                                ? "bg-ok/20 text-ok"
+                                ? "bg-ok/20 text-(--ok-ink)"
                                 : "bg-surface-3 text-content-muted",
                             )}
                           >
@@ -511,7 +511,7 @@ export function VersionBrowser({
                                       className={cn(
                                         "ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-[10px] font-semibold",
                                         depDone
-                                          ? "bg-ok/15 text-ok"
+                                          ? "bg-ok/15 text-(--ok-ink)"
                                           : "bg-surface-3 text-content hover:bg-border",
                                       )}
                                     >

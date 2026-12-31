@@ -103,11 +103,11 @@ function Row({
         className={cn(
           "grid size-8 shrink-0 place-items-center rounded-lg",
           done
-            ? "bg-ok/15 text-ok"
+            ? "bg-ok/15 text-(--ok-ink)"
             : failed
-              ? "bg-danger/15 text-danger"
+              ? "bg-danger/15 text-(--danger-ink)"
               : active
-                ? "bg-(--accent)/15 text-(--accent)"
+                ? "bg-(--accent)/15 text-(--accent-ink)"
                 : "bg-surface-3 text-content-faint",
         )}
       >
@@ -310,7 +310,7 @@ function ManualDownloadDialog({
         title="有几个文件需要手动下载"
         subtitle="CurseForge 允许作者禁止自动下载。请在浏览器中下载这些文件，之后由启动器接管。"
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-warn/25 bg-warn/10 text-warn">
+          <div className="grid size-9 place-items-center rounded-xl border border-warn/25 bg-warn/10 text-(--warn-ink)">
             <ExternalLink className="size-4" />
           </div>
         }
@@ -351,7 +351,7 @@ function ManualDownloadDialog({
 
         {resolving && (
           <div className="flex items-center gap-3 rounded-xl border border-border-soft bg-surface-2/60 px-3.5 py-3 text-xs text-content-muted">
-            <Loader2 className="size-4 shrink-0 animate-spin text-(--accent)" />
+            <Loader2 className="size-4 shrink-0 animate-spin text-(--accent-ink)" />
             正在检查整合包中是否有限制更多的文件
           </div>
         )}

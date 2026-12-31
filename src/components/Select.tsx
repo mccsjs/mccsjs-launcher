@@ -166,7 +166,7 @@ export function Select({
                       {labels?.[option] ?? option}
                     </span>
                     {option === value && (
-                      <Check className="size-3.5 shrink-0 text-(--accent)" />
+                      <Check className="size-3.5 shrink-0 text-(--accent-ink)" />
                     )}
                   </button>
                 ))

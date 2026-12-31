@@ -80,7 +80,7 @@ function AccountCard({
         <button
           onClick={onRemove}
           title={`移除 ${name}`}
-          className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger"
+          className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-(--danger-ink)"
         >
           <Trash2 className="size-4" />
         </button>

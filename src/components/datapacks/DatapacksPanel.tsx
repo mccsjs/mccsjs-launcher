@@ -78,14 +78,14 @@ function State({ pack }: { pack: Datapack }) {
     return (
       <span
         title="文件在此，但此世界已将其关闭"
-        className="shrink-0 rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warn"
+        className="shrink-0 rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-(--warn-ink)"
       >
         游戏中已关闭
       </span>
     );
   }
   return (
-    <span className="shrink-0 rounded border border-ok/30 bg-ok/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ok">
+    <span className="shrink-0 rounded border border-ok/30 bg-ok/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-(--ok-ink)">
       活动中
     </span>
   );
@@ -137,7 +137,7 @@ function PackRow({
               <span>·</span>
               <span
                 title="Minecraft 将格式范围外的数据包标记为不兼容"
-                className="inline-flex items-center gap-1 text-warn"
+                className="inline-flex items-center gap-1 text-(--warn-ink)"
               >
                 <TriangleAlert className="size-3" />
                 Minecraft {gameVersion} 需要格式 {mismatch.needs}
@@ -151,7 +151,7 @@ function PackRow({
         <button
           onClick={onUpdate}
           disabled={busy}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1 text-[11px] font-semibold text-warn transition-colors hover:bg-warn/20 disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1 text-[11px] font-semibold text-(--warn-ink) transition-colors hover:bg-warn/20 disabled:opacity-50"
         >
           <ArrowUpCircle className="size-3.5" />
           更新
@@ -169,7 +169,7 @@ function PackRow({
         onClick={onDelete}
         disabled={busy}
         aria-label={`Delete ${pack.file_name}`}
-        className="grid size-7 shrink-0 place-items-center rounded-lg text-content-faint opacity-0 transition-colors hover:bg-danger/10 hover:text-danger focus-visible:opacity-100 disabled:opacity-50 group-hover/row:opacity-100"
+        className="grid size-7 shrink-0 place-items-center rounded-lg text-content-faint opacity-0 transition-colors hover:bg-danger/10 hover:text-(--danger-ink) focus-visible:opacity-100 disabled:opacity-50 group-hover/row:opacity-100"
       >
         <Trash2 className="size-3.5" />
       </button>
@@ -341,7 +341,7 @@ export function DatapacksPanel({
             </div>
 
             {group.loose && open && (
-              <p className="mb-1 pl-6 text-[11px] text-warn">
+              <p className="mb-1 pl-6 text-[11px] text-(--warn-ink)">
                 这些是随整合包一同导入的，位于所有世界之外，因此 Minecraft 不会加载。请将它们移入世界文件夹后使用。
               </p>
             )}

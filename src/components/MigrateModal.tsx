@@ -140,12 +140,12 @@ function CandidateRow({
             : ""}
         </span>
         {candidate.imported && (
-          <span className="mt-0.5 block text-[11px] text-ok">
+          <span className="mt-0.5 block text-[11px] text-(--ok-ink)">
             已导入启动器
           </span>
         )}
         {candidate.warnings.map((warning) => (
-          <span key={warning} className="mt-0.5 block text-[11px] text-warn">
+          <span key={warning} className="mt-0.5 block text-[11px] text-(--warn-ink)">
             {warning}
           </span>
         ))}
@@ -288,7 +288,7 @@ export function MigrateModal({
         title="从其他启动器导入"
         subtitle="把其他启动器的实例搬进来，游戏本体首次启动时安装。"
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent)">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--accent-ink)">
             <HardDriveDownload className="size-4" />
           </div>
         }
@@ -298,7 +298,7 @@ export function MigrateModal({
       <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
         {scanning && (
           <div className="flex flex-col items-center gap-3 py-14 text-center">
-            <Loader2 className="size-5 animate-spin text-(--accent)" />
+            <Loader2 className="size-5 animate-spin text-(--accent-ink)" />
             <div className="text-sm font-medium text-content">正在查找启动器</div>
           </div>
         )}
@@ -405,7 +405,7 @@ export function MigrateModal({
               initial={{ scale: 0.6, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: "spring", stiffness: 220, damping: 16 }}
-              className="grid size-16 place-items-center rounded-2xl bg-ok/15 text-ok"
+              className="grid size-16 place-items-center rounded-2xl bg-ok/15 text-(--ok-ink)"
             >
               <Check className="size-8" strokeWidth={2.5} />
             </motion.span>
@@ -459,7 +459,7 @@ export function MigrateModal({
                 {outcome.failed.map(([id, reason]) => (
                   <div
                     key={id}
-                    className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-2.5 text-xs text-danger"
+                    className="flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-2.5 text-xs text-(--danger-ink)"
                   >
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                     <span className="wrap-break-word">
@@ -473,7 +473,7 @@ export function MigrateModal({
         )}
 
         {error && (
-          <div className="mt-4 flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-danger">
+          <div className="mt-4 flex gap-2.5 rounded-xl border border-danger/25 bg-danger/[0.07] px-3.5 py-3 text-xs text-(--danger-ink)">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span className="wrap-break-word">{error}</span>
           </div>

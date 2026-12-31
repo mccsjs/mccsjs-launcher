@@ -120,7 +120,7 @@ function ColorField({
         className={cn(
           inputCls,
           "w-28 font-mono text-xs uppercase",
-          !valid && "border-danger/50 text-danger",
+          !valid && "border-danger/50 text-(--danger-ink)",
         )}
       />
       {value.toLowerCase() !== fallback.toLowerCase() && (
@@ -435,7 +435,7 @@ export function SettingsView() {
         <div className="flex items-center justify-end gap-4 px-8 py-2">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 text-xs font-medium text-ok transition-opacity duration-300",
+              "inline-flex items-center gap-1.5 text-xs font-medium text-(--ok-ink) transition-opacity duration-300",
               saved ? "opacity-100" : "opacity-0",
             )}
           >
@@ -630,7 +630,7 @@ export function SettingsView() {
               {rejectedJavas.length > 0 && (
                 <div className="mt-1 space-y-1">
                   {rejectedJavas.map((java) => (
-                    <p key={java.path} className="text-[11px] text-warn">
+                    <p key={java.path} className="text-[11px] text-(--warn-ink)">
                       Java {java.major}（{java.issue}）· {java.path}
                     </p>
                   ))}
@@ -690,9 +690,9 @@ export function SettingsView() {
                   <span
                     className={cn(
                       javaInstallError
-                        ? "text-danger"
+                        ? "text-(--danger-ink)"
                         : installedJava
-                          ? "text-ok"
+                          ? "text-(--ok-ink)"
                           : "text-content-faint",
                     )}
                   >
@@ -1049,7 +1049,7 @@ export function SettingsView() {
                   <button
                     onClick={() => removeEnvVar(index)}
                     title={`移除 ${entry.key || "变量"}`}
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-(--danger-ink)"
                   >
                     <Trash2 className="size-4" />
                   </button>
@@ -1159,7 +1159,7 @@ export function SettingsView() {
                   <span
                     className={cn(
                       "inline-flex items-center gap-1.5 text-xs font-medium",
-                      aiTest.ok ? "text-ok" : "text-danger",
+                      aiTest.ok ? "text-(--ok-ink)" : "text-(--danger-ink)",
                     )}
                   >
                     {aiTest.ok ? (
@@ -1296,7 +1296,7 @@ export function SettingsView() {
                   <span
                     className={cn(
                       "inline-flex items-center gap-1.5 text-xs font-medium",
-                      probe.ok ? "text-ok" : "text-danger",
+                      probe.ok ? "text-(--ok-ink)" : "text-(--danger-ink)",
                     )}
                   >
                     {probe.ok ? (
@@ -1476,7 +1476,7 @@ export function SettingsView() {
                 onClick={() => pickHomeBackground(draft.home_background !== null)}
                 className={cn(
                   actionCls,
-                  !draft.home_background && "border-(--accent) text-(--accent)",
+                  !draft.home_background && "border-(--accent) text-(--accent-ink)",
                 )}
               >
                 {draft.home_background ? "更换图片" : "默认背景"}
@@ -1634,7 +1634,7 @@ export function SettingsView() {
               <button
                 onClick={() => setResetting(true)}
                 title="删除所有实例及其世界、账户、皮肤和全部设置，然后重启进入设置"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-content-faint transition-colors hover:bg-danger/10 hover:text-danger"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-content-faint transition-colors hover:bg-danger/10 hover:text-(--danger-ink)"
               >
                 <TriangleAlert className="size-3.5" />
                 重置启动器
@@ -1657,7 +1657,7 @@ export function SettingsView() {
                 {checkInfo ? (
                   <div className="text-right">
                     <div className="text-xs text-content-faint">最新版本</div>
-                    <div className="mt-1 font-display text-xl font-bold text-ok">
+                    <div className="mt-1 font-display text-xl font-bold text-(--ok-ink)">
                       v{checkInfo.version}
                     </div>
                   </div>
@@ -1698,7 +1698,7 @@ export function SettingsView() {
                   {checking ? "正在检查…" : "检查更新"}
                 </button>
                 {checkInfo && (
-                  <span className="text-xs text-ok">发现新版本 v{checkInfo.version}</span>
+                  <span className="text-xs text-(--ok-ink)">发现新版本 v{checkInfo.version}</span>
                 )}
                 {!checkInfo && checked && (
                   <span className="text-xs text-content-faint">已是最新版本。</span>
@@ -1766,7 +1766,7 @@ export function SettingsView() {
           <span
             className={cn(
               "grid size-4 shrink-0 place-items-center rounded border",
-              deepReset ? "border-danger bg-danger/20 text-danger" : "border-border bg-surface-3",
+              deepReset ? "border-danger bg-danger/20 text-(--danger-ink)" : "border-border bg-surface-3",
             )}
           >
             {deepReset && <Check className="size-3" strokeWidth={3} />}

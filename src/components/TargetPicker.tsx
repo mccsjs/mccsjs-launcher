@@ -55,17 +55,17 @@ function InstanceRow({
         </div>
       </div>
       {installed ? (
-        <span className="shrink-0 rounded bg-ok/15 px-1.5 py-0.5 text-[10px] font-medium text-ok">
+        <span className="shrink-0 rounded bg-ok/15 px-1.5 py-0.5 text-[10px] font-medium text-(--ok-ink)">
           已安装
         </span>
       ) : (
         incompatible && (
-          <span className="shrink-0 rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-medium text-warn">
+          <span className="shrink-0 rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-medium text-(--warn-ink)">
             不兼容
           </span>
         )
       )}
-      {selected && <Check className="size-4 shrink-0 text-(--accent)" />}
+      {selected && <Check className="size-4 shrink-0 text-(--accent-ink)" />}
     </button>
   );
 }
@@ -218,7 +218,7 @@ export function TargetPicker({
                 </div>
               </div>
               {!selected && (
-                <Check className="size-4 shrink-0 text-(--accent)" />
+                <Check className="size-4 shrink-0 text-(--accent-ink)" />
               )}
             </button>
 

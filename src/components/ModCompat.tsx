@@ -30,7 +30,7 @@ export function ModCompat({
         title="模组兼容性警告"
         subtitle="部分模组与实例的加载器不匹配"
         icon={
-          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-warn">
+          <div className="grid size-9 place-items-center rounded-xl border border-border-soft bg-surface-2 text-(--warn-ink)">
             <TriangleAlert className="size-4" />
           </div>
         }
@@ -43,7 +43,7 @@ export function ModCompat({
         {(incompatible ?? []).map((mod) => (
           <div
             key={mod.name}
-            className="flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-2.5 text-xs text-warn"
+            className="flex gap-2.5 rounded-xl border border-warn/25 bg-warn/[0.07] px-3.5 py-2.5 text-xs text-(--warn-ink)"
           >
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span className="min-w-0">

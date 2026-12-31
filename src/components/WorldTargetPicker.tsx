@@ -87,7 +87,7 @@ export function WorldTargetPicker({
               className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-content-muted transition-colors hover:bg-surface-2 hover:text-content"
             >
               <span className="min-w-0 flex-1">每次询问</span>
-              {!selected && <Check className="size-3.5 shrink-0 text-(--accent)" />}
+              {!selected && <Check className="size-3.5 shrink-0 text-(--accent-ink)" />}
             </button>
 
             {worlds.length > 0 && <div className="my-1 h-px bg-border-soft" />}
@@ -107,7 +107,7 @@ export function WorldTargetPicker({
                   </span>
                 </span>
                 {selected === world.folder_name && (
-                  <Check className="size-3.5 shrink-0 text-(--accent)" />
+                  <Check className="size-3.5 shrink-0 text-(--accent-ink)" />
                 )}
               </button>
             ))}

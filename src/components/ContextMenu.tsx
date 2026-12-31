@@ -94,7 +94,7 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState | null; onClose
               item.disabled
                 ? "cursor-not-allowed text-content-faint/40"
                 : item.danger
-                  ? "text-danger hover:bg-danger/15"
+                  ? "text-(--danger-ink) hover:bg-danger/15"
                   : "text-content-muted hover:bg-surface-2 hover:text-content",
             )}
           >

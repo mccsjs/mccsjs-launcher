@@ -10,7 +10,7 @@ export function LocationsDialog({ open, onClose }: { open: boolean; onClose: () 
         id="data-locations-title"
         title="设置各文件夹位置"
         subtitle="将任意一项指向其他磁盘。启动器会迁移已有内容。"
-        icon={<HardDrive className="size-5 text-(--accent)" />}
+        icon={<HardDrive className="size-5 text-(--accent-ink)" />}
         onClose={onClose}
       />
       <ModalBody>

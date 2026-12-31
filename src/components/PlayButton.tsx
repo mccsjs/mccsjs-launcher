@@ -60,7 +60,7 @@ export function PlayButton({
       <button
         onClick={() => openConsole(run.running_id)}
         title="运行中。查看日志。"
-        className={cn(base, "border border-ok/40 bg-ok/10 text-ok hover:bg-ok/20")}
+        className={cn(base, "border border-ok/40 bg-ok/10 text-(--ok-ink) hover:bg-ok/20")}
       >
         <span className="relative flex size-1.5 shrink-0">
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok opacity-75" />

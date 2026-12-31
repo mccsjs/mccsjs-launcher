@@ -83,7 +83,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
     }
   };
 
-  if (error) return <p className="py-4 text-sm text-danger">{error}</p>;
+  if (error) return <p className="py-4 text-sm text-(--danger-ink)">{error}</p>;
   if (!locations) {
     return (
       <div className="flex items-center gap-2 py-4 text-sm text-content-faint">
@@ -196,7 +196,7 @@ export function DataLocations({ heading = true }: { heading?: boolean }) {
                   : "该位置尚无数据，因此只会改变启动器的查找位置。"}
               </span>
               {pending.candidate.occupied && (
-                <span className="block text-warn">
+                <span className="block text-(--warn-ink)">
                   该文件夹已有文件。为避免混在一起，启动器会拒绝移动。
                 </span>
               )}

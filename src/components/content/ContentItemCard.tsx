@@ -142,7 +142,7 @@ export function ContentItemCard({
           onClick={onUpdate}
           disabled={busy || disabled}
           title={disabledReason ?? `更新到 ${item.update.latest_name}`}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-warn/15 px-3 text-xs font-semibold text-warn transition-colors hover:bg-warn/25 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-warn/15 px-3 text-xs font-semibold text-(--warn-ink) transition-colors hover:bg-warn/25 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {busy ? (
             <Loader2 className="size-3.5 animate-spin" />
@@ -159,7 +159,7 @@ export function ContentItemCard({
         disabled={disabled}
         aria-label="删除文件"
         title={disabledReason}
-        className="grid size-8 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-content-faint"
+        className="grid size-8 place-items-center rounded-lg text-content-faint transition-colors hover:bg-danger/15 hover:text-(--danger-ink) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-content-faint"
       >
         <Trash2 className="size-4" />
       </button>

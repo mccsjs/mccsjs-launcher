@@ -35,7 +35,7 @@ function LivePill({
         server
           ? immersive
             ? "border-lava/40 bg-black/50 text-white/85 backdrop-blur hover:bg-lava/15"
-            : "border-lava/40 bg-lava/10 text-lava hover:bg-lava/20"
+            : "border-lava/40 bg-lava/10 text-(--accent-ink) hover:bg-lava/20"
           : immersive
             ? "border-white/20 bg-black/50 text-white/85 backdrop-blur hover:bg-black/70"
             : "border-ok/30 bg-ok/10 text-content-muted hover:bg-ok/20 hover:text-content",
