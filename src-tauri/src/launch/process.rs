@@ -327,6 +327,7 @@ pub fn spawn_process(
             (menu, world, launch_excerpt(&buffer))
         };
         let crash_report = newest_crash_report(&sup_cwd, started_at);
+        let launch_ok = state == "exited" || reached_menu || reached_world;
         if let Err(error) = db.save_launch_record(&crate::db::LaunchRecord {
             id: sup_running_id.clone(),
             instance_id: sup_instance_id.clone(),
@@ -387,6 +388,13 @@ pub fn spawn_process(
             ),
         }
         if let Some(state) = sup_app.try_state::<crate::state::AppState>() {
+            if launch_ok {
+                crate::diagnose::mods::save_snapshot(
+                    &state.paths.cache(),
+                    &sup_instance_id,
+                    &sup_cwd.join("mods"),
+                );
+            }
             let auto_cover = state
                 .db
                 .list_instances(&state.files)

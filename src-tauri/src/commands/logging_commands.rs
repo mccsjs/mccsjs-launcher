@@ -193,87 +193,32 @@ pub fn diagnose_instance(
         || chrono::Utc::now().timestamp(),
         |record| record.ended_at.unwrap_or(record.started_at),
     );
+    let root = PathBuf::from(&instance.dir);
+    let mods_dir = root.join("mods");
     let context = crate::diagnose::Context {
         memory,
         total_memory_mb: crate::sysinfo_probe::usage(&state.paths).total_memory_mb,
         recent_mods: recent_mods(&state, &instance_id, before),
+        mods: crate::diagnose::mods::scan_mods(&mods_dir),
+        mod_changes: crate::diagnose::mods::diff_snapshot(
+            &state.paths.cache(),
+            &instance_id,
+            &mods_dir,
+        ),
     };
-
-    if let Some(record) = record {
-        let mut combined = String::new();
-        if let Some(report) = record.crash_report {
-            combined.push_str(&report);
-            combined.push('\n');
-        }
-        if let Some(excerpt) = record.log_excerpt {
-            combined.push_str(&excerpt);
-            combined.push('\n');
-        }
-        if let Some(extra) = text {
-            combined.push_str(&extra);
-        }
-        return Ok(crate::diagnose::analyze(&combined, &context));
-    }
-
-    let mut combined = String::new();
-    if let Some(name) = name {
-        combined.push_str(&read_instance_log(
-            &state,
-            instance_id,
-            name,
-            crash.unwrap_or(false),
-        )?);
-    } else {
-        let root = PathBuf::from(&instance.dir);
-        for (directory, wanted) in [
-            (root.join("crash-reports"), "txt"),
-            (root.join("logs"), "log"),
-        ] {
-            let Ok(entries) = std::fs::read_dir(&directory) else {
-                continue;
-            };
-            let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
-            for entry in entries.flatten() {
-                let path = entry.path();
-                let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-                if !name.ends_with(wanted) {
-                    continue;
-                }
-                let Ok(metadata) = entry.metadata() else {
-                    continue;
-                };
-                if !metadata.is_file() {
-                    continue;
-                }
-                let Ok(modified) = metadata.modified() else {
-                    continue;
-                };
-                if newest.as_ref().is_none_or(|(best, _)| modified > *best) {
-                    newest = Some((modified, path));
-                }
-            }
-            if let Some((_, path)) = newest {
-                if let Ok(bytes) = std::fs::read(&path) {
-                    combined.push_str(&tail_text(&bytes));
-                    combined.push('\n');
-                }
-            }
-        }
-        if let Some(path) = newest_hs_err(&root) {
-            if let Ok(bytes) = std::fs::read(&path) {
-                combined.push_str(&tail_text(&bytes));
-                combined.push('\n');
-            }
-        }
-    }
-    if let Some(extra) = text {
-        combined.push_str(&extra);
-    }
-
-    Ok(crate::diagnose::analyze(&combined, &context))
+    let sources = collect_sources(
+        &state,
+        &instance_id,
+        &root,
+        name,
+        crash.unwrap_or(false),
+        text,
+        record,
+    )?;
+    Ok(crate::diagnose::analyze(&sources.borrowed(), &context))
 }
 
-/// 启动失败弹窗用的单一诊断
+/// 启动失败弹窗诊断
 #[tauri::command]
 pub fn diagnose_primary(
     state: State<AppState>,
@@ -292,27 +237,138 @@ pub fn diagnose_primary(
         || chrono::Utc::now().timestamp(),
         |record| record.ended_at.unwrap_or(record.started_at),
     );
+    let root = PathBuf::from(&instance.dir);
+    let mods_dir = root.join("mods");
     let context = crate::diagnose::Context {
         memory,
         total_memory_mb: crate::sysinfo_probe::usage(&state.paths).total_memory_mb,
         recent_mods: recent_mods(&state, &instance_id, before),
+        mods: crate::diagnose::mods::scan_mods(&mods_dir),
+        mod_changes: crate::diagnose::mods::diff_snapshot(
+            &state.paths.cache(),
+            &instance_id,
+            &mods_dir,
+        ),
     };
-    let mut combined = String::new();
-    if let Some(record) = record {
-        if let Some(report) = record.crash_report {
-            combined.push_str(&report);
-            combined.push('\n');
-        }
-        if let Some(excerpt) = record.log_excerpt {
-            combined.push_str(&excerpt);
-            combined.push('\n');
-        }
-    }
-    if let Some(extra) = text {
-        combined.push_str(&extra);
-    }
-    let found = crate::diagnose::analyze(&combined, &context);
+    let sources = collect_sources(&state, &instance_id, &root, None, false, text, record)?;
+    let found = crate::diagnose::analyze(&sources.borrowed(), &context);
     Ok(crate::diagnose::primary(&found).cloned())
+}
+
+struct DiagnoseSources {
+    crash_report: Option<String>,
+    log: Option<String>,
+    hs_err: Option<String>,
+    crashed: bool,
+}
+
+impl DiagnoseSources {
+    fn borrowed(&self) -> crate::diagnose::Sources<'_> {
+        crate::diagnose::Sources {
+            crash_report: self.crash_report.as_deref(),
+            log: self.log.as_deref(),
+            hs_err: self.hs_err.as_deref(),
+            crashed: self.crashed,
+        }
+    }
+}
+
+fn read_tail_file(path: &std::path::Path) -> Option<String> {
+    let bytes = std::fs::read(path).ok()?;
+    Some(tail_text(&bytes))
+}
+
+fn newest_ext(dir: &std::path::Path, ext: &str) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if !name.ends_with(ext) {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        if !metadata.is_file() {
+            continue;
+        }
+        let Ok(modified) = metadata.modified() else {
+            continue;
+        };
+        if newest.as_ref().is_none_or(|(best, _)| modified > *best) {
+            newest = Some((modified, path));
+        }
+    }
+    newest.map(|(_, path)| path)
+}
+
+fn collect_sources(
+    state: &State<AppState>,
+    instance_id: &str,
+    root: &std::path::Path,
+    name: Option<String>,
+    crash: bool,
+    text: Option<String>,
+    record: Option<crate::db::LaunchRecord>,
+) -> Result<DiagnoseSources> {
+    if let Some(record) = record {
+        let report = record.crash_report;
+        let mut log = record.log_excerpt.unwrap_or_default();
+        if let Some(extra) = text {
+            if !log.is_empty() {
+                log.push('\n');
+            }
+            log.push_str(&extra);
+        }
+        let crashed = report.is_some()
+            || record.state == "crashed"
+            || record.exit_code.is_some_and(|code| code != 0);
+        return Ok(DiagnoseSources {
+            crash_report: report,
+            log: (!log.is_empty()).then_some(log),
+            hs_err: newest_hs_err(root).and_then(|path| read_tail_file(&path)),
+            crashed,
+        });
+    }
+
+    if let Some(name) = name {
+        let content = read_instance_log(state, instance_id.to_string(), name, crash)?;
+        let mut log = if crash { None } else { Some(content.clone()) };
+        if let Some(extra) = text {
+            match log {
+                Some(ref mut existing) => {
+                    existing.push('\n');
+                    existing.push_str(&extra);
+                }
+                None => log = Some(extra),
+            }
+        }
+        return Ok(DiagnoseSources {
+            crash_report: crash.then_some(content),
+            log,
+            hs_err: newest_hs_err(root).and_then(|path| read_tail_file(&path)),
+            crashed: crash,
+        });
+    }
+
+    let report = newest_ext(&root.join("crash-reports"), ".txt").and_then(|path| read_tail_file(&path));
+    let mut log = newest_ext(&root.join("logs"), ".log").and_then(|path| read_tail_file(&path));
+    if let Some(extra) = text {
+        match log {
+            Some(ref mut existing) => {
+                existing.push('\n');
+                existing.push_str(&extra);
+            }
+            None => log = Some(extra),
+        }
+    }
+    Ok(DiagnoseSources {
+        crashed: report.is_some(),
+        crash_report: report,
+        log,
+        hs_err: newest_hs_err(root).and_then(|path| read_tail_file(&path)),
+    })
 }
 
 fn recent_mods(state: &AppState, instance_id: &str, before: i64) -> Vec<String> {

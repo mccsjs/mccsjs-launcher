@@ -10,6 +10,85 @@ import type { AiInsight, Diagnosis, DiagnosisFix, Instance } from "../../lib/typ
 import { useElapsed } from "../../lib/useElapsed";
 import { useStore } from "../../store";
 
+const CONFIDENCE_LABEL = { high: "高可信", medium: "中可信", low: "低可信" } as const;
+
+const CONFIDENCE_CLASS = {
+  high: "border-ok/30 bg-ok/10 text-(--ok-ink)",
+  medium: "border-warn/30 bg-warn/10 text-(--warn-ink)",
+  low: "border-border bg-surface-2 text-content-faint",
+} as const;
+
+const SOURCE_LABEL: Record<string, string> = {
+  crash_terminal: "崩溃报告·终止异常",
+  crash_cause: "异常链",
+  crash_detail: "报告详情",
+  hs_err_frame: "hs_err 崩溃帧",
+  hs_err_info: "hs_err 信息",
+  jvm_stderr: "JVM 输出",
+  log_error: "日志错误",
+  log_info: "日志",
+};
+
+function ConfidenceBadge({ value }: { value: Diagnosis["confidence"] }) {
+  return (
+    <span
+      className={cn(
+        "shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium",
+        CONFIDENCE_CLASS[value],
+      )}
+    >
+      {CONFIDENCE_LABEL[value]}
+    </span>
+  );
+}
+
+function DiagnosisEvidenceView({ entry }: { entry: Diagnosis }) {
+  const items = entry.evidence_list ?? [];
+  if (items.length > 0) {
+    return (
+      <div className="mt-2 flex flex-col gap-1.5">
+        {items.map((item, index) => (
+          <div
+            key={`${item.source}-${item.line}-${index}`}
+            className="rounded-lg border border-border-soft bg-surface/70 px-2.5 py-1.5"
+          >
+            <p className="text-[10px] text-content-faint">
+              {SOURCE_LABEL[item.source] ?? item.source}
+              {item.line > 0 ? ` · 第 ${item.line} 行` : ""}
+            </p>
+            <p className="mt-0.5 break-all font-mono text-[10px] whitespace-pre-wrap text-content-muted">
+              {item.text}
+            </p>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (!entry.evidence) return null;
+  return (
+    <p className="mt-2 rounded-lg border border-border-soft bg-surface/70 px-2.5 py-1.5 font-mono text-[10px] whitespace-pre-wrap break-all text-content-faint">
+      {entry.evidence}
+    </p>
+  );
+}
+
+function RelatedMods({ mods }: { mods: string[] }) {
+  if (!mods || mods.length === 0) return null;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <span className="text-[10px] text-content-faint">相关模组</span>
+      {mods.map((mod) => (
+        <span
+          key={mod}
+          className="rounded border border-(--accent-ink)/25 bg-(--accent)/10 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-ink)"
+        >
+          {mod}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function fixLabel(fix: DiagnosisFix) {
   if (fix === "open_mods_folder") return { label: "打开模组文件夹", icon: FolderOpen };
   if (fix === "reset_jvm_args") return { label: "清空自定义 JVM 参数", icon: Wrench };
@@ -166,8 +245,12 @@ export function DiagnosisPanel({
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border-soft bg-surface-2/60 px-3.5 py-3">
         <Stethoscope className="size-4 shrink-0 self-start text-(--warn-ink)" aria-hidden />
         <div role="status" className="min-w-40 flex-1 select-text">
-          <p className="text-[13px] font-semibold text-content">{entry.title}</p>
+          <div className="flex items-center gap-2">
+            <p className="text-[13px] font-semibold text-content">{entry.title}</p>
+            <ConfidenceBadge value={entry.confidence} />
+          </div>
           <p className="mt-0.5 text-[11px] leading-relaxed text-content-muted">{entry.detail}</p>
+          <RelatedMods mods={entry.mods} />
           {entry.subjects.length > 0 && (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {entry.subjects.map((subject) => (
@@ -180,11 +263,7 @@ export function DiagnosisPanel({
               ))}
             </div>
           )}
-          {entry.evidence && (
-            <p className="mt-1.5 break-all font-mono text-[10px] text-content-faint">
-              {entry.evidence}
-            </p>
-          )}
+          <DiagnosisEvidenceView entry={entry} />
         </div>
         {action && (
           <button
@@ -232,10 +311,14 @@ export function DiagnosisPanel({
               >
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold text-content">{entry.title}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-[13px] font-semibold text-content">{entry.title}</p>
+                      <ConfidenceBadge value={entry.confidence} />
+                    </div>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-content-muted">
                       {entry.detail}
                     </p>
+                    <RelatedMods mods={entry.mods} />
                     {entry.subjects.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {entry.subjects.map((subject) => (
@@ -248,11 +331,7 @@ export function DiagnosisPanel({
                         ))}
                       </div>
                     )}
-                    {entry.evidence && (
-                      <p className="mt-2 rounded-lg border border-border-soft bg-surface/70 px-2.5 py-1.5 font-mono text-[10px] whitespace-pre-wrap break-all text-content-faint">
-                        {entry.evidence}
-                      </p>
-                    )}
+                    <DiagnosisEvidenceView entry={entry} />
                   </div>
                   {action && (
                     <button

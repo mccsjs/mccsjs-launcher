@@ -1031,7 +1031,16 @@ export type DiagnosisKind =
   | "files"
   | "graphics"
   | "native"
-  | "hint";
+  | "hint"
+  | "unknown";
+
+export type DiagnosisConfidence = "high" | "medium" | "low";
+
+export interface DiagnosisEvidence {
+  source: string;
+  line: number;
+  text: string;
+}
 
 export interface AiInsight {
   root_cause: string;
@@ -1047,6 +1056,9 @@ export interface Diagnosis {
   detail: string;
   subjects: string[];
   evidence: string | null;
+  evidence_list: DiagnosisEvidence[];
+  mods: string[];
+  confidence: DiagnosisConfidence;
   fix: DiagnosisFix;
 }
 
