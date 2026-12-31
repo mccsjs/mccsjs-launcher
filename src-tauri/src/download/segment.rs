@@ -5,7 +5,8 @@ use tokio::io::AsyncWriteExt;
 use crate::{error::Result, files::FileManager};
 
 pub const THRESHOLD: u64 = 1024 * 1024;
-const MIN_SIZE: u64 = 2 * 1024 * 1024;
+const MIN_SEGMENT_BYTES: u64 = 1024 * 1024;
+const MAX_SEGMENT_BYTES: u64 = 2 * 1024 * 1024;
 pub const MAX_SEGMENTS: u64 = 512;
 pub const ASSET_MAX_SEGMENTS: u64 = 8;
 
@@ -20,7 +21,9 @@ pub fn plan_limited(size: u64, concurrency: usize, max_segments: u64) -> Vec<Seg
     if size < THRESHOLD || concurrency <= 1 {
         return Vec::new();
     }
-    let count = (size / MIN_SIZE)
+    let target = (size / (concurrency as u64 * 2).max(1))
+        .clamp(MIN_SEGMENT_BYTES, MAX_SEGMENT_BYTES);
+    let count = (size / target)
         .clamp(1, concurrency as u64)
         .min(max_segments) as usize;
     let chunk = size / count as u64;
@@ -78,13 +81,15 @@ mod tests {
     fn plan_splits_large_files_by_target_size() {
         let size = 23_028_853;
         let segments = plan_limited(size, 64, MAX_SEGMENTS);
-        assert_eq!(segments.len(), (size / MIN_SIZE) as usize);
+        assert_eq!(segments.len(), (size / MIN_SEGMENT_BYTES) as usize);
         assert_eq!(segments[0].start, 0);
         assert_eq!(segments.last().unwrap().end, size);
         for pair in segments.windows(2) {
             assert_eq!(pair[0].end, pair[1].start);
         }
-        assert!(segments.iter().all(|seg| seg.end - seg.start >= MIN_SIZE));
+        assert!(segments
+            .iter()
+            .all(|seg| seg.end - seg.start >= MIN_SEGMENT_BYTES));
     }
 
     #[test]
@@ -96,9 +101,10 @@ mod tests {
     #[test]
     fn plan_segments_mod_sized_files() {
         let segments = plan_limited(5 * 1024 * 1024, 64, MAX_SEGMENTS);
-        assert_eq!(segments.len(), 2);
+        assert_eq!(segments.len(), 5);
         assert_eq!(segments.last().unwrap().end, 5 * 1024 * 1024);
-        assert!(plan_limited(1_915_377, 64, MAX_SEGMENTS).len() == 1);
+        assert_eq!(plan_limited(2_300_000, 64, MAX_SEGMENTS).len(), 2);
+        assert_eq!(plan_limited(1_915_377, 64, MAX_SEGMENTS).len(), 1);
     }
 
     #[test]

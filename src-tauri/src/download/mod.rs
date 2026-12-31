@@ -1658,8 +1658,8 @@ async fn download_small(
 }
 
 const SEGMENT_WORKER_LIMIT: usize = 16;
-const SEGMENTED_FILES_LIMIT: usize = 4;
-const SPLIT_MIN_REMAINING: u64 = 4 * 1024 * 1024;
+const SEGMENTED_FILES_LIMIT: usize = 16;
+const SPLIT_MIN_REMAINING: u64 = 512 * 1024;
 const MAX_SEGMENT_SPLITS: usize = 64;
 const SEGMENT_SPLIT_REQUEST: &str = "segment split requested";
 
@@ -2027,7 +2027,17 @@ async fn race_tail_segment(
 ) -> Result<u64> {
     let expected = end.saturating_sub(start);
     let first = tail_candidate(client, files, spec, partial, seg, start, end, 0, route_offset);
-    let second = tail_candidate(client, files, spec, partial, seg, start, end, 1, route_offset);
+    let second = tail_candidate(
+        client,
+        files,
+        spec,
+        partial,
+        seg,
+        start,
+        end,
+        1,
+        route_offset.saturating_add(1),
+    );
     tokio::pin!(first, second);
     let winner = tokio::select! {
         result = &mut first => match result {
