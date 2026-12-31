@@ -123,9 +123,34 @@ const ASSET_BATCH_CONCURRENCY: usize = 512;
 const ADAPT_GAIN_RATIO: f64 = 1.05;
 const ADAPT_DROP_RATIO: f64 = 0.7;
 const ADAPT_EWMA_ALPHA: f64 = 0.25;
-const ADAPT_FLOOR_DIVISOR: usize = 2;
+const ADAPT_FLOOR_DIVISOR: usize = 3;
 const ADAPT_FAILURE_DROP: u32 = 2;
+const ADAPT_PRESSURE_WINDOWS: u32 = 2;
 const ADAPT_SAMPLE_INTERVAL: Duration = Duration::from_secs(5);
+
+fn congestion_failure(error: &Error) -> bool {
+    let is_pressure_status = |status: reqwest::StatusCode| {
+        !status.is_client_error()
+            || status == reqwest::StatusCode::REQUEST_TIMEOUT
+            || status == reqwest::StatusCode::TOO_MANY_REQUESTS
+    };
+    match error {
+        Error::HttpStatus(status) | Error::HttpResponse { status, .. } => {
+            is_pressure_status(*status)
+        }
+        Error::Http(http) => match http.status() {
+            Some(status) => is_pressure_status(status),
+            None => true,
+        },
+        Error::Other(text) => {
+            text.contains("stalled")
+                || text.contains("timed out")
+                || text.contains("too slow")
+                || text.contains("busy")
+        }
+        _ => false,
+    }
+}
 
 fn adapt_floor(base: usize) -> usize {
     (base / ADAPT_FLOOR_DIVISOR).max(1)
@@ -139,6 +164,7 @@ fn next_concurrency(
     sample_bps: f64,
     failures: u32,
     saturated: bool,
+    pressure_windows: &mut u32,
 ) -> (usize, f64) {
     let mut next = current.max(1);
     let floor = adapt_floor(base).min(next);
@@ -150,14 +176,18 @@ fn next_concurrency(
     } else if saturated && sample_bps > 0.0 {
         next_baseline = baseline * (1.0 - ADAPT_EWMA_ALPHA) + sample_bps * ADAPT_EWMA_ALPHA;
     }
-    if failures >= ADAPT_FAILURE_DROP {
-        let cut = (next / 4).max(2);
-        next = next.saturating_sub(cut).max(floor);
-    } else if saturated && baseline > 0.0 {
-        if sample_bps <= baseline * ADAPT_DROP_RATIO {
+    let pressured = failures >= ADAPT_FAILURE_DROP
+        || (saturated && baseline > 0.0 && sample_bps <= baseline * ADAPT_DROP_RATIO);
+    if pressured {
+        *pressure_windows = pressure_windows.saturating_add(1);
+        if *pressure_windows >= ADAPT_PRESSURE_WINDOWS {
             let cut = (next / 4).max(2);
             next = next.saturating_sub(cut).max(floor);
-        } else if sample_bps >= baseline * ADAPT_GAIN_RATIO {
+            *pressure_windows = 0;
+        }
+    } else {
+        *pressure_windows = 0;
+        if saturated && baseline > 0.0 && sample_bps >= baseline * ADAPT_GAIN_RATIO {
             next = (next + ADAPT_STEP).min(ADAPT_MAX);
         }
     }
@@ -2927,6 +2957,7 @@ where
     let mut limit = base_concurrency;
     let mut baseline = 0.0_f64;
     let mut seen_failures = 0usize;
+    let mut pressure_windows = 0u32;
     let mut last_bytes = 0u64;
     let mut last_sample_at = started;
 
@@ -2969,13 +3000,27 @@ where
                 if elapsed < 1.0 {
                     continue;
                 }
-                let total_failed = sink.lock().unwrap().len();
-                let failures = total_failed.saturating_sub(seen_failures) as u32;
+                let (total_failed, failures) = {
+                    let sink = sink.lock().unwrap();
+                    let total = sink.len();
+                    let failures = sink[seen_failures.min(total)..]
+                        .iter()
+                        .filter(|(_, error)| congestion_failure(error))
+                        .count() as u32;
+                    (total, failures)
+                };
                 seen_failures = total_failed;
                 let sample_bps = delta as f64 / elapsed;
                 let saturated = active >= limit;
-                let (next_limit, next_baseline) =
-                    next_concurrency(base_concurrency, limit, baseline, sample_bps, failures, saturated);
+                let (next_limit, next_baseline) = next_concurrency(
+                    base_concurrency,
+                    limit,
+                    baseline,
+                    sample_bps,
+                    failures,
+                    saturated,
+                    &mut pressure_windows,
+                );
                 baseline = next_baseline;
                 if next_limit != limit {
                     tracing::debug!(
@@ -3317,22 +3362,50 @@ mod tests {
     }
 
     #[test]
+    fn terminal_errors_do_not_count_as_congestion() {
+        assert!(!congestion_failure(&Error::HttpStatus(
+            reqwest::StatusCode::FORBIDDEN
+        )));
+        assert!(!congestion_failure(&Error::HttpStatus(
+            reqwest::StatusCode::NOT_FOUND
+        )));
+        assert!(congestion_failure(&Error::HttpStatus(
+            reqwest::StatusCode::TOO_MANY_REQUESTS
+        )));
+        assert!(congestion_failure(&Error::HttpStatus(
+            reqwest::StatusCode::SERVICE_UNAVAILABLE
+        )));
+        assert!(congestion_failure(&Error::other(
+            "download stalled with no data"
+        )));
+        assert!(!congestion_failure(&Error::other(
+            "all sources reject this file"
+        )));
+    }
+
+    #[test]
     fn adaptive_concurrency_backs_off_on_failure() {
-        let (limit, baseline) = next_concurrency(64, 64, 0.0, 1024.0, 0, true);
+        let mut pressure = 0;
+        let (limit, baseline) = next_concurrency(64, 64, 0.0, 1024.0, 0, true, &mut pressure);
         assert_eq!(limit, 64);
         assert_eq!(baseline, 1024.0);
-        let (slowed, _) = next_concurrency(64, 64, 1024.0, 1024.0, 2, true);
+        let (first, _) = next_concurrency(64, 64, 1024.0, 1024.0, 2, true, &mut pressure);
+        assert_eq!(first, 64);
+        let (slowed, _) = next_concurrency(64, 64, 1024.0, 1024.0, 2, true, &mut pressure);
         assert!(slowed < 64);
         assert!(slowed >= adapt_floor(64));
-        let (grown, _) = next_concurrency(64, 64, 1024.0, 1200.0, 0, true);
+        let (grown, _) = next_concurrency(64, 64, 1024.0, 1200.0, 0, true, &mut pressure);
         assert_eq!(grown, 64 + ADAPT_STEP);
-        let (dropped, _) = next_concurrency(64, 64, 1024.0, 500.0, 0, true);
+        let (first_drop, _) = next_concurrency(64, 64, 1024.0, 500.0, 0, true, &mut pressure);
+        assert_eq!(first_drop, 64);
+        let (dropped, _) = next_concurrency(64, 64, 1024.0, 500.0, 0, true, &mut pressure);
         assert!(dropped < 64);
-        let (idle, _) = next_concurrency(64, 64, 1024.0, 10.0, 0, false);
+        let (idle, _) = next_concurrency(64, 64, 1024.0, 10.0, 0, false, &mut pressure);
         assert_eq!(idle, 64);
+        let mut pressure = 0;
         let mut limit = 8;
         for _ in 0..8 {
-            limit = next_concurrency(8, limit, 1024.0, 0.0, 2, true).0;
+            limit = next_concurrency(8, limit, 1024.0, 0.0, 2, true, &mut pressure).0;
         }
         assert_eq!(limit, adapt_floor(8));
     }

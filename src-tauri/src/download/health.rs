@@ -54,7 +54,7 @@ const DEFAULT_THROTTLE_COOLDOWN: Duration = Duration::from_secs(30);
 const THROTTLE_COOLDOWN_CAP: Duration = Duration::from_secs(60);
 const CONNECT_EWMA_ALPHA: f64 = 0.25;
 const TERMINAL_TTL: Duration = Duration::from_secs(120);
-const TERMINAL_HOST_COOLDOWN: Duration = Duration::from_secs(30);
+const TERMINAL_HOST_COOLDOWN: Duration = Duration::from_secs(300);
 const TERMINAL_HOST_LIMIT: u32 = 2;
 static TERMINAL_ROUTES: LazyLock<Mutex<HashMap<String, Instant>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -374,7 +374,7 @@ pub fn record_terminal_failure(route: &Route, status: reqwest::StatusCode) {
         entry.0 = entry.0.saturating_add(1);
         if entry.0 >= TERMINAL_HOST_LIMIT {
             drop(hosts);
-            record_host_throttle(&host, Some(TERMINAL_HOST_COOLDOWN));
+            record_host_cooldown(&host, TERMINAL_HOST_COOLDOWN);
         }
     }
 }
@@ -541,6 +541,18 @@ pub fn record_host_throttle(host: &str, retry_after: Option<Duration>) {
     let mut map = HOST_BREAKERS.lock().unwrap();
     let entry = map.entry(host.to_string()).or_default();
     entry.cooldown_until = Some(now + throttle_cooldown(retry_after));
+}
+
+fn record_host_cooldown(host: &str, cooldown: Duration) {
+    if host.is_empty() {
+        return;
+    }
+    let until = Instant::now() + cooldown.min(MAX_COOLDOWN);
+    let mut map = HOST_BREAKERS.lock().unwrap();
+    let entry = map.entry(host.to_string()).or_default();
+    if entry.cooldown_until.is_none_or(|current| current < until) {
+        entry.cooldown_until = Some(until);
+    }
 }
 
 /// 主机是否冷却中

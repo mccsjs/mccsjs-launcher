@@ -347,11 +347,11 @@ fn mirror_routes(parsed: &Url, path: &str) -> Vec<Route> {
         }
         "edge.forgecdn.net" | "mediafilez.forgecdn.net" | "media.forgecdn.net" => {
             for (base, candidate) in [
+                (MEDIAFILEZ, "mediafilez.forgecdn.net"),
                 (EDGE_FORGECDN, "edge.forgecdn.net"),
                 (MEDIA_FORGECDN, "media.forgecdn.net"),
-                (MEDIAFILEZ, "mediafilez.forgecdn.net"),
             ] {
-                if candidate == host {
+                if candidate == host && candidate != "mediafilez.forgecdn.net" {
                     continue;
                 }
                 push_range(
@@ -502,6 +502,23 @@ mod tests {
             !all.iter().any(|url| url.contains("mcimirror")),
             "Forge CDN 文件不由 MCIM 兜底"
         );
+    }
+
+    #[test]
+    fn forgecdn_prefers_mediafilez_first() {
+        for host in [
+            "edge.forgecdn.net",
+            "media.forgecdn.net",
+            "mediafilez.forgecdn.net",
+        ] {
+            let url = format!("https://{host}/files/1/2/mod.jar");
+            let routes = resolve_routes(&url, DownloadSourceMode::Auto);
+            assert_eq!(
+                routes[0].url,
+                "https://mediafilez.forgecdn.net/files/1/2/mod.jar",
+                "wrong priority for {host}"
+            );
+        }
     }
 
     #[test]

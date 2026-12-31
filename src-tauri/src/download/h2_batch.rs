@@ -11,7 +11,7 @@ use futures::StreamExt;
 use tokio::io::AsyncWriteExt;
 use tokio_util::sync::CancellationToken;
 
-use super::{health, mirror, next_concurrency, Error, Result, DownloadSpec, ADAPT_MAX, ADAPT_SAMPLE_INTERVAL};
+use super::{congestion_failure, health, mirror, next_concurrency, Error, Result, DownloadSpec, ADAPT_MAX, ADAPT_SAMPLE_INTERVAL};
 use crate::{files::FileManager, network::NetworkManager};
 
 const BATCH_CONCURRENCY: usize = 72;
@@ -119,6 +119,7 @@ where
     let mut limit = base;
     let mut baseline = 0.0_f64;
     let mut seen_failures = 0usize;
+    let mut pressure_windows = 0u32;
     let mut last_bytes = bytes.load(Ordering::Relaxed);
     let mut last_at = Instant::now();
     let mut ticker = tokio::time::interval_at(
@@ -168,13 +169,27 @@ where
                 if elapsed < 1.0 {
                     continue;
                 }
-                let total_failed = sink.lock().unwrap().len();
-                let failures = total_failed.saturating_sub(seen_failures) as u32;
+                let (total_failed, failures) = {
+                    let sink = sink.lock().unwrap();
+                    let total = sink.len();
+                    let failures = sink[seen_failures.min(total)..]
+                        .iter()
+                        .filter(|(_, error)| congestion_failure(error))
+                        .count() as u32;
+                    (total, failures)
+                };
                 seen_failures = total_failed;
                 let sample_bps = delta as f64 / elapsed;
                 let saturated = active >= limit;
-                let (next_limit, next_baseline) =
-                    next_concurrency(base, limit, baseline, sample_bps, failures, saturated);
+                let (next_limit, next_baseline) = next_concurrency(
+                    base,
+                    limit,
+                    baseline,
+                    sample_bps,
+                    failures,
+                    saturated,
+                    &mut pressure_windows,
+                );
                 baseline = next_baseline;
                 if next_limit != limit {
                     tracing::debug!(
@@ -278,9 +293,13 @@ mod tests {
     #[test]
     fn adaptive_concurrency_grows_and_shrinks() {
         let base = BATCH_CONCURRENCY;
-        let (grown, _) = next_concurrency(base, base, 1024.0, 1200.0, 0, true);
+        let mut pressure = 0;
+        let (grown, _) = next_concurrency(base, base, 1024.0, 1200.0, 0, true, &mut pressure);
         assert!(grown > base, "fast network must raise concurrency");
-        let (slow, _) = next_concurrency(base, base, 1024.0, 400.0, 0, true);
+        let mut pressure = 0;
+        let (first, _) = next_concurrency(base, base, 1024.0, 400.0, 0, true, &mut pressure);
+        assert_eq!(first, base);
+        let (slow, _) = next_concurrency(base, base, 1024.0, 400.0, 0, true, &mut pressure);
         assert!(slow < base, "slow network must lower concurrency");
     }
 
