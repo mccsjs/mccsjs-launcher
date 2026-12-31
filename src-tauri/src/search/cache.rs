@@ -10,7 +10,7 @@ use serde::de::DeserializeOwned;
 use crate::{config::DownloadSourceMode, db::CachedResponse, error::Result, state::AppState};
 
 pub const TTL_TAGS: i64 = 60 * 60 * 24;
-pub const TTL_SEARCH: i64 = 60 * 5;
+pub const TTL_SEARCH: i64 = 60 * 30;
 pub const TTL_PROJECT: i64 = 60 * 60;
 pub const TTL_VERSIONS: i64 = 60 * 15;
 pub const TTL_FILES: i64 = 60 * 60;
@@ -19,6 +19,8 @@ pub const MAX_STALE_FALLBACK: i64 = 60 * 60 * 24;
 
 const POST_DEADLINE: Duration = Duration::from_secs(30);
 const API_ROUTE_TIMEOUT: Duration = Duration::from_secs(10);
+const CURSEFORGE_ROUTE_TIMEOUT: Duration = Duration::from_secs(25);
+const CURSEFORGE_OFFICIAL_TIMEOUT: Duration = Duration::from_secs(3);
 const API_TOTAL_DEADLINE: Duration = Duration::from_secs(30);
 const ROUTE_COOLDOWN: Duration = Duration::from_secs(20);
 const HEDGE_DELAY: Duration = Duration::from_secs(2);
@@ -90,6 +92,35 @@ fn rejects_key(status: StatusCode) -> bool {
     matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)
 }
 
+fn is_curseforge_api(url: &str) -> bool {
+    url.starts_with("https://api.curseforge.com/")
+}
+
+fn route_timeout(target: &str, is_mirror: bool) -> Duration {
+    if !is_curseforge_api(target) && !target.contains("/curseforge/") {
+        return API_ROUTE_TIMEOUT;
+    }
+    if is_mirror {
+        CURSEFORGE_ROUTE_TIMEOUT
+    } else {
+        CURSEFORGE_OFFICIAL_TIMEOUT
+    }
+}
+
+fn terminal_route_failure(error: &crate::error::Error) -> bool {
+    match error {
+        crate::error::Error::HttpStatus(status)
+        | crate::error::Error::HttpResponse { status, .. } => matches!(
+            *status,
+            StatusCode::UNAUTHORIZED
+                | StatusCode::FORBIDDEN
+                | StatusCode::NOT_FOUND
+                | StatusCode::GONE
+        ),
+        _ => false,
+    }
+}
+
 /// 校验 MCIM 缓存日期
 fn mcim_body_fresh(body: &str) -> bool {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(body) else {
@@ -156,7 +187,7 @@ async fn try_route<T: DeserializeOwned, F: Fn(&str, bool) -> RequestBuilder>(
     if remaining.is_zero() {
         return RouteOutcome::Failed(crate::error::Error::other("API deadline exceeded"));
     }
-    let timeout = API_ROUTE_TIMEOUT.min(remaining);
+    let timeout = route_timeout(target, is_mirror).min(remaining);
     let mut request = build(target, is_mirror);
     if !is_mirror {
         if let Some(etag) = cached.as_ref().and_then(|entry| entry.etag.as_deref()) {
@@ -257,6 +288,34 @@ pub async fn fetch<T: DeserializeOwned>(
     let mut key_rejected = false;
     let deadline = tokio::time::Instant::now() + API_TOTAL_DEADLINE;
     let ordered = order_routes(&routes);
+    if is_curseforge_api(url) {
+        for (target, is_mirror) in ordered {
+            match try_route(
+                state, key, ttl_secs, &cached, target, is_mirror, &build, deadline,
+            )
+            .await
+            {
+                RouteOutcome::Success(value) => return Ok(value),
+                RouteOutcome::KeyRejected(error) => {
+                    key_rejected = true;
+                    last_error = Some(error);
+                }
+                RouteOutcome::Failed(error) => {
+                    let terminal = is_mirror && terminal_route_failure(&error);
+                    last_error = Some(error);
+                    if terminal {
+                        break;
+                    }
+                }
+            }
+        }
+        if !key_rejected {
+            if let Some(entry) = servable_stale(&cached) {
+                return Ok(serde_json::from_str(&entry.body)?);
+            }
+        }
+        return Err(last_error.unwrap_or_else(|| crate::error::Error::other("API 请求失败")));
+    }
     let mut iter = ordered.into_iter();
     let Some(first) = iter.next() else {
         return Err(last_error.unwrap_or_else(|| crate::error::Error::other("API 请求失败")));
@@ -418,6 +477,28 @@ mod tests {
         assert!(super::is_coolable_error(&crate::error::Error::other("error sending request")));
         assert!(!super::is_coolable_error(&crate::error::Error::other("API deadline exceeded")));
         assert!(!super::is_coolable_error(&crate::error::Error::other("镜像缓存已过期")));
+    }
+
+    #[test]
+    fn curseforge_route_timeouts_are_relaxed() {
+        assert_eq!(
+            super::route_timeout("https://mod.mcimirror.top/curseforge/v1/mods/search", true),
+            super::CURSEFORGE_ROUTE_TIMEOUT
+        );
+        assert_eq!(
+            super::route_timeout("https://api.curseforge.com/v1/mods/search", false),
+            super::CURSEFORGE_OFFICIAL_TIMEOUT
+        );
+        assert_eq!(
+            super::route_timeout("https://api.modrinth.com/v2/search", false),
+            super::API_ROUTE_TIMEOUT
+        );
+        assert_eq!(
+            super::route_timeout("https://mod.mcimirror.top/modrinth/v2/search", true),
+            super::API_ROUTE_TIMEOUT
+        );
+        assert!(super::terminal_route_failure(&crate::error::Error::HttpStatus(StatusCode::NOT_FOUND)));
+        assert!(!super::terminal_route_failure(&crate::error::Error::other("request timed out")));
     }
 
     #[test]

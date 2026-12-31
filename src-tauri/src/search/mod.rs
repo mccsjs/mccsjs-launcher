@@ -23,6 +23,7 @@ fn all_not_supported() -> Error {
 
 const ALL_CHUNK: u32 = 50;
 const SOURCE_TIMEOUT: Duration = Duration::from_secs(8);
+const CURSEFORGE_SOURCE_TIMEOUT: Duration = Duration::from_secs(35);
 
 #[derive(Default)]
 struct Prefix {
@@ -167,7 +168,7 @@ pub async fn search(
                         async {
                             if need_curseforge {
                                 match tokio::time::timeout(
-                                    SOURCE_TIMEOUT,
+                                    CURSEFORGE_SOURCE_TIMEOUT,
                                     fetch_more(
                                         state,
                                         Provider::Curseforge,
