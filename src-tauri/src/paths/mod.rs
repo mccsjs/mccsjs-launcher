@@ -473,7 +473,9 @@ impl Paths {
     }
 
     pub fn home_background(&self, extension: &str) -> PathBuf {
-        self.media().join(format!("home-background.{extension}"))
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        self.media()
+            .join(format!("home-background-{}.{extension}", &id[..12]))
     }
 
     pub fn skins(&self) -> PathBuf {

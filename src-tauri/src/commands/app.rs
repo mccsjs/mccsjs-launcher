@@ -250,13 +250,16 @@ pub async fn set_home_background(
             .write_atomic_async(&destination, bytes)
             .await?;
         settings.home_background = Some(destination.display().to_string());
-    } else if let Some(previous) = previous {
-        let _ = state
-            .files
-            .remove_file_if_exists_async(PathBuf::from(&previous))
-            .await;
     }
     state.db.save_settings(&settings)?;
+    if let Some(previous) = previous {
+        if settings.home_background.as_deref() != Some(previous.as_str()) {
+            let _ = state
+                .files
+                .remove_file_if_exists_async(PathBuf::from(&previous))
+                .await;
+        }
+    }
     Ok(settings)
 }
 
