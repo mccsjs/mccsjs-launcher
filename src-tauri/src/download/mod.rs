@@ -1492,6 +1492,7 @@ async fn download_small(
             } else {
                 client.download_h2_get(&route.url)
             }
+            .header(reqwest::header::ACCEPT_ENCODING, "identity")
             .timeout(FILE_TOTAL_BUDGET_MAX);
             if offset > 0 {
                 request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
