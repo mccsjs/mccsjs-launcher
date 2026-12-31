@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Plus } from "lucide-react";
 
@@ -30,7 +31,7 @@ export function InstanceSheet({
 
   useEscape(open, onClose);
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <>
@@ -118,6 +119,7 @@ export function InstanceSheet({
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
