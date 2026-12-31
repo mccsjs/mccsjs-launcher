@@ -34,7 +34,12 @@ pub async fn ensure_agent(state: &AppState) -> crate::error::Result<PathBuf> {
     );
     let response = match state
         .network
-        .send_download_once(state.network.download_get(&url))
+        .send_download_once(
+            state
+                .network
+                .download_get(&url)
+                .header(reqwest::header::ACCEPT_ENCODING, "identity"),
+        )
         .await
     {
         Ok(response) => response,
@@ -45,7 +50,12 @@ pub async fn ensure_agent(state: &AppState) -> crate::error::Result<PathBuf> {
             );
             state
                 .network
-                .send_download_once(state.network.download_get(&mirror))
+                .send_download_once(
+                    state
+                        .network
+                        .download_get(&mirror)
+                        .header(reqwest::header::ACCEPT_ENCODING, "identity"),
+                )
                 .await?
         }
     };
